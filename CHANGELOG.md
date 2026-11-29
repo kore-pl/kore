@@ -3,6 +3,30 @@
 本项目的所有重要变更都记录在这里。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.8] - 2026-11-29
+
+> 本次是 **fix**（hands-on-r51 七条 P2 分诊 task-366 后 lead 裁决：内核 5 条合并一次 bump），按 semver 为 patch。
+> 全部是用户可见文案与引导，不改行为面：首启凭据仍只在非 TTY 给路径不打印明文（G-30），
+> CSRF 双提交校验逻辑与验证码挑战防暴破行为不修，P2-4 默认路径（零侵入 G-31 / 需 ADR-0023）不修。
+> 0.1.8 < 0.2.0 仍落在 24 仓 `requires_kore` 上界内，`make version-check` 不阻断；
+> 本次只 commit 不 push / 不打 tag / 不建 Release（发版由 lead 统一组织）。
+
+### Fixed
+
+- **首启凭据读取格式白话化（P2-1 / USABILITY 原则④）**：非 TTY 提示追加
+  `请用 cat <凭据路径> 读取，文件为两行：username=账号、password=口令。`——按 task 指定口径给可读命令行
+  （实际文件为 `username: ` / `password: ` 冒号格式，字段名一致；仍不打印明文，G-30）。
+- **CSRF 失败给「怎么办」（P2-2）**：401 文案改为「CSRF 校验失败：请刷新页面重试；脚本调用请检查请求头为
+  X-Kore-CSRF 且与 kore_csrf cookie 一致。」；保留「CSRF」字样避免打破既有 contains 断言，头名与 cookie 名为公开契约。
+- **验证码触发引导（P2-3）**：`writeCaptchaRequired` 文案改为「密码错误次数过多，请点登录框右侧的验证码图片
+  （看不清请点『换一张』）后再试。」；`writeCaptchaInvalid`（:73）已合规不动，challenge 先于口令的防暴破行为面不修。
+- **监控空态死链（P2-6）**：历史曲线空态 hint 的启用入口由不存在的「插件」页改为「软件商店 → 插件管理」，
+  并说明「离线安装后……直接建任务会失败」，给可执行的下一步。
+- **建站 CTA 打不开怎么办（P2-7）**：建站成功卡片增「复制本机 hosts 行」按钮（一键复制 `127.0.0.1 <domain>`），
+  提示补上域名解析与 Windows hosts 路径——未解析域名也能在本机按域名 Host 预览；CTA 行为本身正确不改。
+- **版本涟漪与 UI 证据**：`VERSION` / `main.go` / `README.md` / `docs/CORE.md` 同步 0.1.8；web 经 embed 进二进制，
+  `make frontend` 重打 `web/dist`；G-28 双端截图 + 三问自评见 `.agents/verify/kore-p2-selfeval.md`。
+
 ## [0.1.7] - 2026-11-29
 
 > 本次是 **fix**（宝塔真机实测独立验收 task-351/commit fbb093f 坐实的 G-03 fd≤64 硬红线突破），按 semver 为 patch。

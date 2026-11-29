@@ -63,7 +63,7 @@ func (s *Server) handleCaptcha(w http.ResponseWriter, r *http.Request) {
 // writeCaptchaRequired 写"需要先过验证码"的 428；文案给"怎么办"（USABILITY §4）。
 func writeCaptchaRequired(w http.ResponseWriter, detail string) {
 	writeError(w, http.StatusPreconditionRequired, codeCaptchaRequired,
-		"密码错误，请输入右侧验证码", detail)
+		"密码错误次数过多，请点登录框右侧的验证码图片（看不清请点『换一张』）后再试。", detail)
 }
 
 // writeCaptchaInvalid 写验证码错 / 过期 / 用过的 401；不回显答案、不区分具体原因给前端文案，

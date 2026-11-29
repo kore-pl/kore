@@ -462,6 +462,18 @@
         navigator.clipboard.writeText(url).then(function () { setStatus('访问地址已复制：' + url, 'ok'); }, fail);
       } else { fail(); }
     });
+    // 未解析域名时打不开的最简自助：一键复制 hosts 行，本机就能用域名预览（nginx 按域名匹配 Host）。
+    var hostsLine = '127.0.0.1 ' + domain;
+    var copyHosts = add(ops, el('button', 'btn btn-ghost', '复制本机 hosts 行'));
+    copyHosts.type = 'button';
+    on(copyHosts, function () {
+      var fail = function () { setStatus('浏览器不允许自动复制：请手动在 /etc/hosts 加一行 ' + hostsLine, 'fail'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(hostsLine).then(function () {
+          setStatus('hosts 行已复制：请粘贴到 /etc/hosts，之后用 ' + url + ' 即可在本机预览', 'ok');
+        }, fail);
+      } else { fail(); }
+    });
     var manage = add(ops, el('button', 'btn btn-ghost', '管理这个站点'));
     manage.type = 'button';
     on(manage, function () {
@@ -473,7 +485,8 @@
     again.type = 'button';
     on(again, function () { loadWizard(); });
     add(body, el('p', 'field-hint',
-      '打不开怎么办：先确认域名已解析到这台机器（本机测试可在 /etc/hosts 加一行「127.0.0.1 ' + domain + '」），再确认 nginx 已运行并 reload。'));
+      '打不开怎么办：域名还没解析到这台机器时浏览器会打不开；本机预览请先点「复制本机 hosts 行」把「127.0.0.1 ' + domain +
+      '」贴到 /etc/hosts（Windows 为 C:\\Windows\\System32\\drivers\\etc\\hosts），再用上面的地址打开；正式访问请把域名解析到本机公网 IP。若仍打不开，再确认 nginx 已运行并 reload。'));
     if (dirSkipped) {
       add(body, el('p', 'row-note-fail', '站点目录没创建成功，页面可能 404：' + dirSkipped));
       var fixOps = add(body, el('div', 'site-edit-ops'));

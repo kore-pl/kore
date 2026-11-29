@@ -241,8 +241,10 @@ func isSafeMethod(method string) bool {
 }
 
 // writeCSRFDenied 统一返回 401，不区分"缺 cookie / 缺 header / 不匹配"。
+// 文案保留「CSRF」字样（既有 contains 断言依赖），并给出浏览器/脚本两种「怎么办」（USABILITY §4）。
 func writeCSRFDenied(w http.ResponseWriter) {
-	writeError(w, http.StatusUnauthorized, pluginapi.E_UNAUTHORIZED, "CSRF 校验失败", "")
+	writeError(w, http.StatusUnauthorized, pluginapi.E_UNAUTHORIZED,
+		"CSRF 校验失败：请刷新页面重试；脚本调用请检查请求头为 X-Kore-CSRF 且与 kore_csrf cookie 一致。", "")
 }
 
 // authorizeTargetAction 按目标操作做 capability 校验（裁决40/42，M4 落地）。
