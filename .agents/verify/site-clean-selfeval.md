@@ -77,7 +77,8 @@ P1 五条全部落地，并在**真实无 nginx** 的隔离实例上跑通：`si
 | `cd kore && make version-check` | **0**：`内核 VERSION=0.1.9 覆盖 24 个插件，全部落在 requires_kore 区间内` |
 | `cd kore && make frontend` | **0**：首屏 gzip **91092 B / 307200 B**（≤300 KiB），i18n 增量 2941/3072 B |
 | `node --check web/sites.js` / `web/site-edit.js` | **0 / 0** |
-| `cd kore && make check` | **0**（21 段；输出见提交/报告） |
+| `cd kore && make check` | **0**（21/21 段全部通过；仅 WARN 不阻断：docs 行数、他仓 README_VERSION_DRIFT、G-33 usability 存量） |
+| `kored 0.1.9` 内核 dist | `dist/kore-0.1.9.tar.gz` sha256 `d0246573cb57a06469a5b25bb10dbfb9337554d89067d6060df2acec6c4641e1`（包内 `kored 0.1.9` + `checksums.txt`） |
 
 ## 5. G-29 运行态边界
 
@@ -85,7 +86,20 @@ P1 五条全部落地，并在**真实无 nginx** 的隔离实例上跑通：`si
 - 隔离实例独立 `--config`，state/run/log/confd 全在 `kore-pl/.tmp-site-p1/`；验证完 `job_kill` 停进程并整树删除。
 - 只 commit，不 push / 不打 tag / 不建 Release；未联网业务（Go 依赖下载属构建依赖，未访问业务接口）。
 
-## 6. 已知边界（不冒充）
+## 6. 提交与临时资产
+
+| 仓 | commit | 说明 |
+| --- | --- | --- |
+| `kore-plugin-site` | `3f6f1f1` | `[agent:site-p1] fix(site): mode=off 不静默成功 + 默认根/冲突路径/受控写目录同源（0.9.0）` |
+| `kore-plugins` | `63035a3` | `[agent:site-p1] chore(index): 同步 site 0.9.0（sha/size/账本/预设/市场重签）` |
+| `kore` | `8930fa8` | `[agent:site-p1] fix(web): 建站未生效不冒充成功 + 无 nginx 三选一引导（0.1.9）` |
+
+隔离实例（`.tmp-site-p1/`）、Playwright 一次性脚本、Go 构建缓存（`.gocache-site-p1/`、
+`.gomodcache-site-p1/`）与内核 dist 暂存目录已全部删除；`dist/kore-0.1.9.tar.gz` + `.sha256` 作为交付物保留。
+site 仓他人未提交改动（`apply.go` staged blob `11f8d3f`、`rollback.go` 删除+未跟踪重建、`zeroparam_test.go`）
+在提交前后逐字保留（临时索引提交，未 `git add`/`reset`/`stash` 他们的内容）。
+
+## 7. 已知边界（不冒充）
 
 - 本次环境无运行中的 nginx 容器，「一键连接已检测容器」只验证 UI 禁用态与后端 `config.set` 契约；
   设计 §4 P1 第 2 条（有容器 → 连接 → `applied=true`、Host 回 200）**未在本轮真机复跑**。
