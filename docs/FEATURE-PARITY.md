@@ -240,6 +240,7 @@ kore 是**薄壳 + 独立插件**（无内置 web server，裁决37），BT/1Pan
 - 总评 PASS（0 可利用漏洞）；五类攻击面 14 可测子项、4 informational、3 未验证/限制。
 - ① CLI 四模式重置（`--set` / `--generate` / `--hash`）凭据 GONE、P2 200 / P1 401；② 删除 fail-open 只告警不吞重置、state_dir 外诱饵无误删；③ SIGHUP 是 OS 信号非 HTTP 可达、10 连发只 1 次真实吊销、冷字段夹带 ignored；④ 旧 cookie 在 system/info / audit / security/status / alerts（含 POST）/ logout 全 401、50ms×50 交错无复活；⑤ `/proc` cmdline 无口令、日志 / 配置 / 审计库无明文。
 - V4b must_change 非阻断（`X-Kore-Password-Hint:1`）与 V4c API token 独立存活属 ADR-0055 / [SECURITY.md](./SECURITY.md) 既定设计，判 NOT_APPLICABLE。
+- V5a 补测（round77）：原 NOT VERIFIED 项已用 `dsh-root` 提权→降 nobody 补测为 PASS / VERIFIED，见 [credential-v5a-live-r77.md](../.agents/verify/credential-v5a-live-r77.md) `5be18de` + 验收 `026de5d`；误配边界不判默认部署 VULN。
 
 ### 13.4 诚实边界（必须原样保留，不得弱化）
 
@@ -247,5 +248,5 @@ kore 是**薄壳 + 独立插件**（无内置 web server，裁决37），BT/1Pan
 2. RSS 17352 是共享页假象、私有副本 14744 / 隔离重编译 14560 才是可比口径，不与 §12 竞品 docker stats 混排。
 3. p95 亚毫秒级是本机低负载客户端口径，非服务端极限、非 SLA。
 4. 吞吐单客户端 GIL 保守下界。
-5. 安全红队 V5a 低权降权 uid=1000 无法 setpriv 如实 **NOT VERIFIED**、V4d 竞态 50ms×50 采样级非形式化、ApplyCredentialSnapshot 返 false 未构造出可利用场景——均不写成 PASS。
+5. 安全红队 V5a 低权降权原判 **NOT VERIFIED**（成因是 harness 限制：pt 直接 setpriv 被内核拒，非产品结论），已由 round77 补测为 **PASS / VERIFIED**：用 `dsh-root` 提权→`setpriv` 降 nobody 实测，默认防护（config 644 / 配置目录 755 pt 属主 / state 700）下 nobody 执行 `admin-password --set --stdin` 在 `atomicWrite0600 → CreateTemp` 处被目录写权限拒绝（rc=2），哈希不变、旧口令 200 / 新口令 401，静态 0600 保护得到动态确证；误配 config 目录 777 时 nobody 能改哈希，如实记为「配置错误前提下的行为」且**不判默认部署 VULN**（场景 C 坐实边界是配置父目录写权限，非 state_dir）。锚点 [credential-v5a-live-r77.md](../.agents/verify/credential-v5a-live-r77.md) `5be18de` / 独立验收 [credential-v5a-live-verification.md](../.agents/verify/credential-v5a-live-verification.md) `026de5d`。V4d 竞态 50ms×50 采样级非形式化、ApplyCredentialSnapshot 返 false 未构造出可利用场景——这两项仍**不写成 PASS**。
 6. 不作「全面超越竞品」断言——这里只是当前版本自家守护证据，架构不可比与 §0 历史结论不变。
