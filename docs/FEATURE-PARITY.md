@@ -10,7 +10,7 @@
 | 作用 | 用一张矩阵回答"v1 到底对标到什么程度"：每个能力域由哪个插件实现，或为什么不做 |
 | 不作用 | 不写插件字段规格（见 [PLUGIN-CATALOG.md](./PLUGIN-CATALOG.md)）、不写场景预设（见 [SCENARIOS.md](./SCENARIOS.md)）、不写内核模块（见 [CORE.md](./CORE.md)） |
 | 口径 | **覆盖 22 项能力域：14 项由生产级插件承载 / 8 项由基础级插件承载；6 项明确不做。** "对标"指能力覆盖，不指界面逐像素一致 |
-| 证据等级 | 本矩阵为**【矩阵断言】**（draft、规划口径，每行无 URL / 摘录 / 日期），不是竞品一手实测；round 27 一手核实的结论见 [parity-evidence-r27.md](../.agents/verify/parity-evidence-r27.md)：功能全面对标=**中**、功能全面超越=**弱（不成立）**、资源全面超越=**弱**。凡本表"持平 / 有"不得读作"相对竞品领先"，未证项与有意偏离项按该报告单列。**round 37 订正（task-273 官方全文 / task-274 回写；monitor 一处已由 round 38/task-276 据代码实证反向订正）**：关键差距点证据已由【片段】升级为【官方全文】但仍**不推翻「全面超越不成立」**——API token IP 绑定已由 commit `3fb0754` 闭合；monitor 采**双概念口径**：数据层=60 点×60s 默认 / 720 点可配 `history.json` 环形缓冲、无按天长期留存，前端视图层=四档时间范围控件＋ts 分桶＋空态已交付（R37「无天/周视图」系只读插件 README 未读主仓 monitor.js 的误判，round 38 反向订正），真实剩余差距=按天长期留存 30 天（BT 默认 30 天≈43,200 点，量级差默认 60×/上限 1.5×）；DB 主从是 1Panel 付费 xpack 且显式否认「复制=自动切换」、BT「双向同步」=库列表/元数据同步；通知渠道维持不判落后。竞品全文是声明非真机行为、不能作我方超越证据，资源/默认参数仍【未验证】 |
+| 证据等级 | **本矩阵能力覆盖行仍属【矩阵断言】**（draft、规划口径，每行无 URL / 摘录 / 日期）；但**资源与典型操作口径已由 round54–63 补齐一手同口径真机实测**，见 [parity-live-evidence-r67.md](../.agents/verify/parity-live-evidence-r67.md) 与 §12。**升级后的口径：有一手同口径实测，但架构不可比，仍不作全面超越断言。** 历史结论保留：round 27 一手核实见 [parity-evidence-r27.md](../.agents/verify/parity-evidence-r27.md)（功能全面对标=**中**、功能全面超越=**弱（不成立）**、资源全面超越=**弱**）；**round 37 订正（task-273 官方全文 / task-274 回写；monitor 一处已由 round 38/task-276 据代码实证反向订正）**将关键差距点由【片段】升级为【官方全文】，但同样**不推翻「全面超越不成立」**——API token IP 绑定已由 `3fb0754` 闭合；monitor 采**双概念口径**：数据层=60 点×60s 默认 / 720 点可配 `history.json` 环形缓冲、无按天长期留存，前端视图层=四档时间范围控件＋ts 分桶＋空态已交付（R37「无天/周视图」系只读插件 README 未读主仓 monitor.js 的误判，round 38 反向订正），真实剩余差距=按天长期留存 30 天（BT 默认 30 天≈43,200 点，量级差默认 60×/上限 1.5×）；DB 主从是 1Panel 付费 xpack 且显式否认「复制=自动切换」、BT「双向同步」=库列表/元数据同步；通知渠道维持不判落后。**证据分级纪律（全程适用）**：① 官方声明级数字（BT「2000 万装机」、1Panel「188→94MB」等）属【声明级】，**不与一手实测混排**；② RSS 一律**双口径分列**（面板主进程 `/proc VmRSS` vs 宿主 `docker stats` 整容器），不可只报一个数或跨口径相比；③ **架构不可比单列**——kore 薄壳＋独立插件（无内置 web server，裁决37）vs BT/1Panel 单体自带 nginx/MySQL/PHP，RSS 比的是「各自主进程」而非 kore 主壳 vs 竞品整包；④ 隔离容器/单一本机/非生产，写操作不同业务动作、不同日，**不作全面超越断言**；⑤ round54 实测的 kore fd=79 是**修复前快照**，已由 `024abf2` 修到 **9**（独立验收 `b077bcb` PASS）。凡本表"持平 / 有"不得读作"相对竞品领先" |
 
 ## 1. 对标原则
 
@@ -24,18 +24,18 @@
 
 | 能力域 | 宝塔专业版 | 1Panel 专业版 | kore 方案（插件 id） | 深度等级 | 分期 | 差异说明 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 网站/站点管理 | 有（+ 站点隔离、防跨站） | 有（应用 + 网站） | `site`（站点生命周期、目录/端口/日志归属） | 生产级 | M2 | 不做"拖拽建站"；站点是配置对象，不是画布 |
+| 网站/站点管理 | 有（+ 站点隔离、防跨站） | 有（应用 + 网站） | `site`（站点生命周期、目录/端口/日志归属） | 生产级 | M2 | 不做"拖拽建站"；站点是配置对象，不是画布。**一手实测锚点**：r59 隔离容器内 BT（`:lnmp`）建站 `ELAPSED=0.285871s` 成功、1Panel 应用商店装 OpenResty 后建站 `WALL=0.254226s` 成功（均 API + vhost/HTTP 回读，详见 §12 / [parity-live-evidence-r67.md](../.agents/verify/parity-live-evidence-r67.md)）；架构形态不同，耗时不横向比 |
 | 域名与伪静态 | 有（模板库） | 有 | `site`（域名绑定 + 伪静态规则片段） | 生产级 | M2 | 只内置 8 个常用模板（WP/Laravel/ThinkPHP 等），其余用户自填 |
 | 反向代理 | 有（可视化） | 有（OpenResty） | `site`（upstream + 路径规则） | 生产级 | M2 | 不内置 OpenResty 全家桶，复用宿主 nginx/caddy（插件探测） |
 | SSL 证书与自动续期 | 有（ACME 自动） | 有（ACME 自动） | `ssl`（ACME 签发/续期，内核 `cert_renew` 事件触发） | 生产级 | M2 | 内核只发 `cert.renew_due` 事件；联网只在插件内、且由事件触发 |
 | PHP 运行时 | 有（多版本共存） | 有（容器化） | `runtime-php`（多版本 FPM 管理） | 生产级 | M2 | 不打包 PHP 二进制；管理宿主已装版本，缺失时给安装命令。**版本切换 + 进程守护已实现**（0.3.0 `880d00b`，主壳 `b614884`）：`guard.*` 七方法 + `use`，`setsid` + 状态落盘、无常驻 supervisor（上限 32 应用）；**扩展管理已落地**（0.4.0 `ext.install`/`ext.list`/`ext.remove`，隔离前缀 pecl、不碰宿主）；**dist / 索引已同步（当前 `runtime-php` 0.4.0）** |
 | Node 运行时 | 有（PM2） | 有 | `runtime-node`（进程守护 + 端口分配） | 基础级 | M3 | 不内嵌 PM2；用插件自带的轻量守护（0.3.0 `6fc250b` 已实现：`guard.*` 七方法 + 默认版本切换 `use`；无常驻 supervisor、上限 32 应用）；**扩展管理已落地**（0.4.0 `ext.install`/`ext.list`/`ext.remove`，隔离前缀 npm、不碰宿主全局，前端已接）；**dist / 索引已同步（当前 `runtime-node` 0.4.1）** |
 | Python 运行时 | 部分（uwsgi） | 有 | `runtime-python`（venv + uwsgi/gunicorn 模板） | 基础级 | M3 | 只做模板生成与进程守护（0.4.0 `7e855ea` 已实现 `guard.*` 七方法 + 版本切换；无常驻 supervisor、上限 32 应用），不接管依赖解析；**dist / 索引已同步（当前 `runtime-python` 0.4.2）**；扩展管理 `ext.*` 仍缺（真缺，保留） |
-| MySQL/MariaDB 管理 | 有（含备份/优化） | 有 | `db-mysql`（实例管理、慢查询、备份钩子） | 生产级 | M3 | 不内置数据库二进制；管理宿主实例，`mysqldump` 走备份插件 |
+| MySQL/MariaDB 管理 | 有（含备份/优化） | 有 | `db-mysql`（实例管理、慢查询、备份钩子） | 生产级 | M3 | 不内置数据库二进制；管理宿主实例，`mysqldump` 走备份插件。**一手实测锚点**：r59 隔离容器内 BT（`:lnmp` 自带 MySQL）建库 `ELAPSED=0.112444s` 成功、1Panel 应用商店装 MySQL 8.0.46 后建库 `WALL=0.189857s` 成功（均 API + MySQL 直连回读，详见 §12 / [parity-live-evidence-r67.md](../.agents/verify/parity-live-evidence-r67.md)）；耗时不横向比 |
 | PostgreSQL 管理 | 有（R37 全文：「双向同步」=库列表/元数据同步，非跨机数据复制/主从） | 有（R37 全文：主从部署属付费 xpack，有状态/复制信息展示、显式否认「复制=自动切换」、未提读写分离） | `db-postgres`（实例、连接、备份钩子） | 基础级 | M3 | 同上；逻辑备份走 `pg_dump`。R37 订正：DB 主从 round31「不做」与 G-11/VISION 契约维持、不派卡、可重开判据②未触发（详见 [FEATURE-GAP-BACKLOG.md](./FEATURE-GAP-BACKLOG.md) C16） |
 | Redis | 有（键浏览） | 有 | `redis`（实例、内存策略、键扫描） | 生产级 | M3 | 键扫描做限额（默认 1 万键），不做全量遍历 |
 | 文件管理 | 有（在线编辑/上传/压缩/权限） | 有（文件管理器） | `file`（浏览/编辑/上传/解压/权限） | 生产级 | M2 | 只允许在"站点根 + 白名单目录"内操作；越界即拒 |
-| 计划任务 cron | 有（可视化 + 日志） | 有 | `cron`（任务定义 + 执行记录 + 日志） | 生产级 | M2 | 写系统 cron 或插件自有调度（二选一，按宿主探测）；任务输出落 `tasks/` |
+| 计划任务 cron | 有（可视化 + 日志） | 有 | `cron`（任务定义 + 执行记录 + 日志） | 生产级 | M2 | 写系统 cron 或插件自有调度（二选一，按宿主探测）；任务输出落 `tasks/`。**一手实测锚点**：BT（`:latest`，r56）建计划任务 `SECONDS=0.141979` 成功并回读 crontab.db、1Panel（r56）两次 cronjob create `WALL=0.0051s` / `0.0081s` 成功并回读 total=2（详见 §12 / [parity-live-evidence-r67.md](../.agents/verify/parity-live-evidence-r67.md)）；业务动作与 kore 不同、耗时不横向比 |
 | 系统监控与告警 | 有（CPU/内存/磁盘/告警；R37 全文：按分钟采集、默认保存 30 天≈43,200 点、昨天/今天/7 天/自定义切换） | 有（含告警渠道；R37 全文：可配保留天数/采集间隔，未给默认数字） | `monitor`（采样 + 阈值告警）+ 内核通知通道（Webhook / 邮件 / 企业微信 / 钉钉 / 飞书） | 生产级 | M3 | 只做本机指标；告警渠道支持 webhook/邮件/IM 机器人，不做短信/电话。**跨平台采集已实现**（0.5.0 `47cdc20`/`4395d1f`，主壳 `bc84e32`）：Linux 真机验证过，macOS / Windows 仅交叉编译 + fixture 单测、真机未验证。**R37 订正已被 round 38/task-276 据代码实证反向订正（双概念口径）**：**数据层**=60 点×60s 默认 / 上限 720 点可配 `history.json` 环形缓冲、无按天长期留存；**前端视图层**=`web/monitor.js` 已交付昨天/今天/7 天/自定义四档时间范围控件＋ts 分桶（≤720 桶取末值）＋空态（`web/monitor.js:44-55/395-449/861-902/905-935`，commit `0b924b4`，验收 `e5150c5` PASS，G-28 双端截图）。R37「无天/周视图 / 天周视图是错述」系只读插件 README 未读主仓 monitor.js 的误判；真实剩余差距=**按天长期留存 30 天**（量级差默认 60×/上限 1.5×），**round 39 已正式裁决不做并写四条可重开判据（task-279 代码实证 / G-23 留痕，见 FEATURE-GAP-BACKLOG §2 C9），不派卡**。通知渠道 BT7/1Panel6/我方5，缺短信/Bark/公众号属形态差异/有意不做，不判落后 |
 | 防火墙/端口 | 有（可视化 iptables/firewalld） | 有（含端口放行） | `firewall`（规则管理 + 端口放行） | 生产级 | M3 | 不接管宿主全部规则；只管理带 `kore:` 注释的规则段，避免与运维手写规则打架。**IP 黑白名单 + 防爆破已实现**（0.3.0 `553d247`，主壳 `bcdf857`）：`ipList`/`ipAllow`/`ipDeny`/`ipRemove`/`bruteSet`，root_actions 收敛 13 条；真 nft 下发未在本机验证（无 root），IPv6 名单不做（走 ufw 替代） |
 | WAF | 有（专业版核心卖点） | 有 | `waf`（规则集 + 拦截日志） | 基础级 | M4 | 不做云端规则订阅；规则本地化、可 diff；先覆盖 OWASP Top10 常用 30 条 |
@@ -169,5 +169,45 @@
 | [SCENARIOS.md](./SCENARIOS.md) | 首次安装按场景选插件；预设是本矩阵的"组合装" |
 | [VISION.md](./VISION.md) | 非目标与五锚点；本矩阵的"不做"必须与 VISION 非目标一致 |
 | [CORE.md](./CORE.md) | `installer` / `market`（软件商店）两个内核模块的规格 |
+
+## 12. 一手同口径真机实测回填（round54–63）
+
+> **口径升级**：§0「资源/默认参数仍【未验证】」已由本节的一手实测取代——现在**有一手同口径实测**；但**架构不可比**，**仍不作全面超越断言**。
+> 完整数字、命令、退出码、commit 锚点、隔离边界与不可比项逐条见 [parity-live-evidence-r67.md](../.agents/verify/parity-live-evidence-r67.md)；本节只回填结论性锚点，**数字均逐字抄自一手报告，不四舍五入、不混口径**。
+
+### 12.1 空载资源与首屏（RSS 双口径分列，互不混排）
+
+| 口径 | 首屏 HTTP / 字节 / TTFB | 空载 VmRSS 中位数（面板主进程 `/proc`，或 kore `/proc`） | 宿主整容器 `docker stats` | CPU | fd | 线程 | 证据 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 宝塔 `:latest` | 200 / 30569 B / 0.024618–0.058982 s（浏览器 UA，安全入口 `/btpanel`） | 81,292 KiB（≈79.39 MiB，20/20 一致） | 149.65 MiB（20×3s，min 149.1 / max 150.7，含 23–24 PID） | 2 ticks/60s（≈0.033%） | 7 | 1 | [competitor-bt-live.md](../.agents/verify/competitor-bt-live.md) `e3f5337` |
+| 1Panel v1.10.34-lts | 200 / 3449 B / 0.001290–0.002718 s（安全入口 `mfy8eeeymt`，Vue SPA 壳） | 133,592 KiB（≈130.46 MiB，第二批；第一批 134,164 KiB） | 165.7–174.9 MiB（62 PIDs） | 25 ticks/60s（≈0.417%，含应用商店同步重试，非绝对静默） | 13–14 | 26 | [competitor-1panel-live.md](../.agents/verify/competitor-1panel-live.md) `6d0e5e3` |
+| kore 主壳（隔离实例） | 200 / 1551 B / 0.000780–0.001526 s | 14,460 KiB（20/20 一致） | —（非容器口径） | 0 ticks/120s | 79※ | 14 | [competitor-bt-live.md](../.agents/verify/competitor-bt-live.md) `e3f5337` |
+| kore 主壳 + resident 插件（terminal 0.2.2） | 200 / 1551 B / 0.000803–0.002264 s | 主壳 14,840 KiB + 插件 6,456 KiB | —（非容器口径） | 主壳 1 tick/120s | 82 + 76※ | 15 + 5 | [competitor-bt-live.md](../.agents/verify/competitor-bt-live.md) `e3f5337` |
+
+> ※ **fd=79/82 是 round54 修复前快照，已修到 9**：commit `024abf2`（`fix(core): 启动关闭继承fd收敛G-03硬红线(79→9)`），独立验收 `b077bcb` PASS。VmRSS 主壳 14.4–14.8 MiB 在 ≤16 MiB 硬红线内，但未达 8 MiB 目标值。
+> 面板主进程 `/proc VmRSS` 与宿主 `docker stats` 整容器**是两个口径**（后者含 systemd/journald/dockerd/面板子进程/缓存），严禁跨口径相比或只报其一。1Panel CPU 窗口含应用商店同步失败重试日志、BT 曾有一次 `check502Task` 冲到 242.5 MiB / 100% CPU 后回落 149 MiB / 0.03–0.1%，均如实保留、不 cherry-pick 低值。
+
+### 12.2 典型写操作（业务动作不同、不同日，耗时不横向比）
+
+| 动作 | 宝塔 | 1Panel | 证据 |
+| --- | --- | --- | --- |
+| 登录 | `bt 5` 官方重置（用户名为 `btpanel` 而非 `admin`），`status:true` | 修正 AES-256 密钥形态（32 hex 字符 UTF-8）+ 补 `EntranceCode` 头后 `CODE=200` | [competitor-bt-write.md](../.agents/verify/competitor-bt-write.md) `65571d4` / [competitor-1p-write.md](../.agents/verify/competitor-1p-write.md) `36f3b80` |
+| 计划任务 | `POST /crontab` `SECONDS=0.141979` 成功 + crontab.db 回读 VERIFIED | 两次 cronjob create `WALL=0.0051s` / `0.0081s` 成功 + search 回读 total=2 VERIFIED | 同上 |
+| 建站点 | r59 换 `:lnmp`（自带 nginx/php/mysql）`ELAPSED=0.285871s` 成功 + vhost/HTTP/SQLite 回读（早前 `:latest` 因无 Web 服务 BLOCKED） | r59 应用商店装 OpenResty 后 `WALL=0.254226s` 成功 + HTTP/search 回读（早前容器无 nginx 时 `CODE=500 record not found`） | [competitor-site-db-r59.md](../.agents/verify/competitor-site-db-r59.md) `1e228d5` |
+| 建数据库 | r59 `:lnmp` `ELAPSED=0.112444s` 成功 + API/MySQL SHOW DATABASES 回读（早前 `:latest` 因无 MySQL BLOCKED） | r59 应用商店装 MySQL 8.0.46 后 `WALL=0.189857s` 成功 + MySQL 直连回读 | 同上 |
+
+> 上述 BLOCKED 状态是「隔离镜像缺依赖 + 禁网口径下无法完成」的**过程记录，不是「BT/1Panel 不能建站建库」的功能结论**；r59 补齐依赖后已全部 VERIFIED。kore 侧仅有登录 0.084s / enable 插件 0.022s，业务动作不同，**不横向比较耗时**。
+
+### 12.3 架构不可比（单列，不拿主壳比整包）
+
+kore 是**薄壳 + 独立插件**（无内置 web server，裁决37），BT/1Panel 是**单体自带 nginx/MySQL/PHP/容器运行时**。§12.1 的 RSS 比的是「各自主进程」——kore 主壳单进程 vs BT `BT-Panel` 主进程 / 1Panel `/usr/bin/1panel` 主进程；**不是** kore 主壳 vs 竞品整容器（后者含几十个进程与缓存，另列 `docker stats` 口径仅供参照）。安装耗时亦不可比：BT `:latest` pull 61.339 s / `:lnmp` pull 104.615510152 s、1Panel install.sh `3.638 s`（首次依赖准备装 Docker/compose ≈2 min 不计）——镜像体积、依赖预置与网络条件各异，**不作谁快谁慢的排名**。
+
+### 12.4 诚实边界（不作全面超越断言）
+
+1. 全部为**本机单机、单容器、非生产**的一手实测；只在隔离容器 + 高位端口运行，未碰 8787 主实例 / `.kore-local-*` / 宿主端口 / 宿主凭据。
+2. 官方声明级数字（BT「2000 万装机」、1Panel「188→94MB」等）属【声明级】，**不与一手实测混排**，亦不作超越证据。
+3. 写操作业务动作不同、同硬件不同日，**耗时不可横向比较**；观察窗口有限，不代表长期稳态或生产负载。
+4. BT/1Panel 登录均走官方合法路径（`bt 5` 重置 / 修正协议字段），验证码经本地 vision 读取、未爆磅、未绕过鉴权；凭据全程 `[REDACTED]`。
+5. **结论仅事实并列，不作"全面超越竞品"断言**——能力覆盖、资源、易用性的整体判断仍以 §0 的历史结论（功能全面超越=弱/不成立）与 §3 差异说明为准。
 
 > 对标不是"功能数量对齐"，是**每个能力都能说清由谁提供、什么时候有、差在哪**。矩阵里出现"后续支持"这类词，就等于没回答。
