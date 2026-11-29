@@ -142,7 +142,7 @@ $ docker exec bt-site-r59 sh -c '/www/server/mysql/bin/mysql -uroot -p[REDACTED]
 
 ### 2.1 解锁登录（RSA+AES 32hex UTF-8 + EntranceCode 头 + 本地 vision 读验证码）
 
-承接 round56 已验证协议口径，本轮发现一处**新细节并纠正**：官方 `login-form-48K7tC3V.js` 原文 `{name:s.name, password:Z(s.password), captcha:s.captcha, captchaID:C.captchaID, authMethod:'session'}` —— **用户名与验证码为明文，仅口令加密**（round56/round57 曾把用户名也加密）。加密链：`rsaB64:ivB64:ctB64`（AES key 32hex 字符按 UTF-8 = 32 字节 AES-256，PKCS7，iv 16B；RSA 公钥来自 `Set-Cookie: panel_public_key`）。
+承接 round56 已验证协议口径，本轮从官方前端 JS 原文核对到一处**新细节**：官方 `login-form-48K7tC3V.js` 原文 `{name:s.name, password:Z(s.password), captcha:s.captcha, captchaID:C.captchaID, authMethod:'session'}` —— **用户名与验证码为明文，仅口令加密**。加密链：`rsaB64:ivB64:ctB64`（AES key 32hex 字符按 UTF-8 = 32 字节 AES-256，PKCS7，iv 16B；RSA 公钥来自 `Set-Cookie: panel_public_key`）。
 
 ```
 $ # 官方 v1.10.34-lts install.sh 安装（port 18894 / entrance r59entr / user r59admin，口令 0600）
