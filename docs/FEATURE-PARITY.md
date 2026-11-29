@@ -196,7 +196,7 @@
 | 建站点 | r59 换 `:lnmp`（自带 nginx/php/mysql）`ELAPSED=0.285871s` 成功 + vhost/HTTP/SQLite 回读（早前 `:latest` 因无 Web 服务 BLOCKED） | r59 应用商店装 OpenResty 后 `WALL=0.254226s` 成功 + HTTP/search 回读（早前容器无 nginx 时 `CODE=500 record not found`） | [competitor-site-db-r59.md](../.agents/verify/competitor-site-db-r59.md) `1e228d5` |
 | 建数据库 | r59 `:lnmp` `ELAPSED=0.112444s` 成功 + API/MySQL SHOW DATABASES 回读（早前 `:latest` 因无 MySQL BLOCKED） | r59 应用商店装 MySQL 8.0.46 后 `WALL=0.189857s` 成功 + MySQL 直连回读 | 同上 |
 
-> 上述 BLOCKED 状态是「隔离镜像缺依赖 + 禁网口径下无法完成」的**过程记录，不是「BT/1Panel 不能建站建库」的功能结论**；r59 补齐依赖后已全部 VERIFIED。kore 侧仅有登录 0.084s / enable 插件 0.022s，业务动作不同，**不横向比较耗时**。
+> 上述 BLOCKED 状态是「隔离镜像缺依赖 + 禁网口径下无法完成」的**过程记录，不是「BT/1Panel 不能建站建库」的功能结论**；r59 补齐依赖后已全部 VERIFIED。kore 侧建站亦已补齐一手同口径证据：round 68 在隔离真机用真实浏览器点「连接已检测容器」后 `site.create` 返回 `applied=true` / `status=applied`（**非** `saved_not_applied`），三重回读全绿（容器内 `nginx -T` 含 `server_name` + 带 Host 头 curl HTTP 200 + `site.list` `reloaded=true`），锚点 [site-connect-container-live.md](../.agents/verify/site-connect-container-live.md) `30467da`、独立验收终态 PASS `7b2e0c5`。kore 侧另采集到登录 0.084s / enable 插件 0.022s；业务动作不同，**该次实测未采集 kore 侧建站耗时，故不填耗时列、不与竞品耗时横向比较**。
 
 ### 12.3 架构不可比（单列，不拿主壳比整包）
 
@@ -209,5 +209,6 @@ kore 是**薄壳 + 独立插件**（无内置 web server，裁决37），BT/1Pan
 3. 写操作业务动作不同、同硬件不同日，**耗时不可横向比较**；观察窗口有限，不代表长期稳态或生产负载。
 4. BT/1Panel 登录均走官方合法路径（`bt 5` 重置 / 修正协议字段），验证码经本地 vision 读取、未爆磅、未绕过鉴权；凭据全程 `[REDACTED]`。
 5. **结论仅事实并列，不作"全面超越竞品"断言**——能力覆盖、资源、易用性的整体判断仍以 §0 的历史结论（功能全面超越=弱/不成立）与 §3 差异说明为准。
+6. kore 建站 VERIFIED 属**本机隔离环境**（`nginx:alpine` 容器 + 隔离 kored 0.1.9），不代表所有发行版 / 容器形态。
 
 > 对标不是"功能数量对齐"，是**每个能力都能说清由谁提供、什么时候有、差在哪**。矩阵里出现"后续支持"这类词，就等于没回答。
