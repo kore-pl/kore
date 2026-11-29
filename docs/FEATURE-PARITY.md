@@ -169,6 +169,7 @@
 | [SCENARIOS.md](./SCENARIOS.md) | 首次安装按场景选插件；预设是本矩阵的"组合装" |
 | [VISION.md](./VISION.md) | 非目标与五锚点；本矩阵的"不做"必须与 VISION 非目标一致 |
 | [CORE.md](./CORE.md) | `installer` / `market`（软件商店）两个内核模块的规格 |
+| §13（当前版本守护证据） | 当前版本 v0.1.11 资源 / 性能 / 安全三对一手报告与独立验收的统一入口：[resource-guard-r73.md](../.agents/verify/resource-guard-r73.md) / [perf-guard-r74.md](../.agents/verify/perf-guard-r74.md) / [credential-sighup-redteam-r75.md](../.agents/verify/credential-sighup-redteam-r75.md) |
 
 ## 12. 一手同口径真机实测回填（round54–63）
 
@@ -212,3 +213,39 @@ kore 是**薄壳 + 独立插件**（无内置 web server，裁决37），BT/1Pan
 6. kore 建站 VERIFIED 属**本机隔离环境**（`nginx:alpine` 容器 + 隔离 kored 0.1.9），不代表所有发行版 / 容器形态。
 
 > 对标不是"功能数量对齐"，是**每个能力都能说清由谁提供、什么时候有、差在哪**。矩阵里出现"后续支持"这类词，就等于没回答。
+
+## 13. 当前版本 v0.1.11 守护证据（一手，非超越断言）
+
+> 本节只把当前版本 v0.1.11（版本常量 `cmd/kored/main.go:17` = 0.1.11）已验收的三份一手守护证据建统一入口：资源（r73）/ 性能（r74）/ 安全对抗（r75），每份均含一手报告 + G-09 独立验收。数字逐字抄自一手报告，不四舍五入、不自算、不改口径；**这里只是当前版本自家守护证据，不构成对 §12 竞品实测的任何超越断言**，架构不可比与 §0 历史结论不变。§12 标题锁定 round54–63，历史数字一字未改。
+
+### 13.1 资源守护（r73）
+
+- 一手报告 [resource-guard-r73.md](../.agents/verify/resource-guard-r73.md)（commit `99b64ba`，118 行）；独立验收 [resource-guard-r73-verification.md](../.agents/verify/resource-guard-r73-verification.md)（commit `c6cea2e`，138 行，总评 PASS）。
+- 隔离实例 `127.0.0.1:51989`（非 8787）、pid 13、60s 空闲窗口、`close_fds=True` 干净启动。
+- 五项硬红线 PASS：fd T0/T1=9、goroutine=9、CPU Δ1 tick=10ms/60s、出站 0、ticker 去白名单 0 行（唯一 `internal/core/scheduler/loop.go:18`）；healthz 200。
+- VmRSS 主采中位 **17352 KiB** 表面超 16 MiB，四组对照证为共享页假象：宿主 `bin/kored` 17352 / 同 sha 字节一致私有副本 14744（差 2608 KiB）/ 隔离重编译 14560 / v0.1.4 对照 14508；基线 [g19-idle-live.md](../.agents/verify/g19-idle-live.md) v0.1.4=14656 KiB。smaps 同一 `r-xp` 段：宿主 Rss 4872 / Pss 2436 / Shared_Clean 4872 / Private_Clean 0 vs 私有副本 Rss 4488 / Pss 4488 / Private_Clean 4488；RssAnon 四组 4944–5264 无版本性增长。**不构成资源回归**。
+- 诚实标注：verifier 明确「运行态数值未独立重放」（harness / 隔离实例 / 对照二进制已删），采信一手证据 + 逻辑自洽复核；不调参、不回派优化卡（G-22）。
+
+### 13.2 性能守护（r74）
+
+- 一手报告 [perf-guard-r74.md](../.agents/verify/perf-guard-r74.md)（commit `7c502dc`，167 行）；独立验收 [perf-guard-r74-verification.md](../.agents/verify/perf-guard-r74-verification.md)（commit `291878f`，110 行，总评 PASS）。被测 `c6cea2e`（`e880efc` 后仅文档、代码零 diff）。
+- 方法逐字对齐 [perf-regression-r48.md](../.agents/verify/perf-regression-r48.md) §1.1：Python `http.client` 每请求新建 TCP、`perf_counter` 包围 request→read、n=200 弃 30 预热、nearest-rank 第 190 位=p95；隔离端口 55331、A/B 55333。
+- p95（v0.1.11）：healthz 0.5252 / system-info 401 0.5625 / auth/session 带会话 0.6757 / system-info 带会话 0.7280 ms；login×5 mean 71.14ms；未认证拒绝 0.6209ms；就绪 51.95ms≤1000ms；5xx=0。
+- 吞吐 req/s（单/4/8/16）=2754.8 / 3942.1（峰值）/ 3445.4 / 2742.5，err=0；口径为客户端保守下界，非服务端极限。
+- 受控 A/B（HEAD→BASE v0.1.4→HEAD）：healthz p95 H1=0.5473 / BASE=0.5410 / H2=0.5380 ms，统计等价。r48→r74 数字差异归机器负载（r48 loadavg 5.4–5.8 vs 本轮 2.9–3.8）+ GIL / 建连噪声，**非代码因果，不包装成性能提升**。p95≤50ms PASS（最慢 0.728ms 约 69× 余量）；不派优化卡（G-22）。
+
+### 13.3 安全对抗（r75）
+
+- 一手报告 [credential-sighup-redteam-r75.md](../.agents/verify/credential-sighup-redteam-r75.md)（commit `a4c4ff5`，355 行）；独立验收 [credential-sighup-redteam-verification.md](../.agents/verify/credential-sighup-redteam-verification.md)（commit `50b381d`，224 行，总评 PASS）。被测 SHA `291878f`（v0.1.11-6-g291878f，代码与 `e880efc` 零 diff）。
+- 总评 PASS（0 可利用漏洞）；五类攻击面 14 可测子项、4 informational、3 未验证/限制。
+- ① CLI 四模式重置（`--set` / `--generate` / `--hash`）凭据 GONE、P2 200 / P1 401；② 删除 fail-open 只告警不吞重置、state_dir 外诱饵无误删；③ SIGHUP 是 OS 信号非 HTTP 可达、10 连发只 1 次真实吊销、冷字段夹带 ignored；④ 旧 cookie 在 system/info / audit / security/status / alerts（含 POST）/ logout 全 401、50ms×50 交错无复活；⑤ `/proc` cmdline 无口令、日志 / 配置 / 审计库无明文。
+- V4b must_change 非阻断（`X-Kore-Password-Hint:1`）与 V4c API token 独立存活属 ADR-0055 / [SECURITY.md](./SECURITY.md) 既定设计，判 NOT_APPLICABLE。
+
+### 13.4 诚实边界（必须原样保留，不得弱化）
+
+1. 三份均为本机隔离实测，非生产、未碰 8787 / 宿主。
+2. RSS 17352 是共享页假象、私有副本 14744 / 隔离重编译 14560 才是可比口径，不与 §12 竞品 docker stats 混排。
+3. p95 亚毫秒级是本机低负载客户端口径，非服务端极限、非 SLA。
+4. 吞吐单客户端 GIL 保守下界。
+5. 安全红队 V5a 低权降权 uid=1000 无法 setpriv 如实 **NOT VERIFIED**、V4d 竞态 50ms×50 采样级非形式化、ApplyCredentialSnapshot 返 false 未构造出可利用场景——均不写成 PASS。
+6. 不作「全面超越竞品」断言——这里只是当前版本自家守护证据，架构不可比与 §0 历史结论不变。
