@@ -146,3 +146,8 @@ $ ls -d /tmp/ksc*                                      → (空，隔离临时�
 - `make secret-check`：exit 0，无 FAIL（本报告无明文口令，仅 `***` 类占位口径；口令只存 harness 内存/0600 临时文件，已删）。
 - `git diff --check`：无输出（exit 0）。
 - 提交：精确 `git add .agents/verify/site-connect-container-live.md` + `git commit -s`，仅提交本报告，不 push；工作区中他人 dirty 文件（`scripts/usability-pending.txt`、多个 `.agents/verify/*.md`、`.gocache-*/`、`data/`、`dist/` 等）保持原样未触碰。
+
+## 4. 诚实边界与未执行项
+
+- **适用范围**：本报告仅证明「连接已检测容器」路径在本机隔离环境（`nginx:alpine` 容器 + 隔离 `kored` 0.1.9 实例）真跑通，**不代表所有发行版 / 所有 nginx 容器形态都通，不作「全面超越竞品」断言**。
+- **未执行项**：任务卡步骤 6 的**可选对照（停掉容器后再 `site.list` 观察检测结果）本轮未执行**；此处如实标注，不夸大结论。
