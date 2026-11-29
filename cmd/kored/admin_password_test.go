@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -616,6 +617,218 @@ func TestCredentialLifecycleGuard(t *testing.T) {
 				t.Fatal("更新安装不得新建凭据文件")
 			}
 		})
+	}
+}
+
+// setupResetWithStateDir 准备一份 paths.state_dir 指向独立目录的配置与本实例的旧明文
+// 凭据（明文代号化 P1/P2，不落文档；G-30）。注入的凭据路径函数与生产同源：非空
+// state_dir → <state_dir>/initial-admin-credential，空串 → 安装根（供反例用）。
+func setupResetWithStateDir(t *testing.T, installRootDecoy string) (configPath, stateDir, credPath string) {
+	t.Helper()
+	dir := t.TempDir()
+	stateDir = filepath.Join(dir, "state")
+	if err := os.MkdirAll(stateDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	configPath = filepath.Join(dir, "config.yaml")
+	cfg := fmt.Sprintf("server:\n  addr: \"127.0.0.1:1\"\npaths:\n  state_dir: %q\n", stateDir)
+	if err := os.WriteFile(configPath, []byte(cfg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	credPath = filepath.Join(stateDir, "initial-admin-credential")
+	if err := os.WriteFile(credPath, []byte("username: admin\npassword: P1-legacy-plaintext\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	old := initialAdminCredentialPathFn
+	initialAdminCredentialPathFn = func(base string) string {
+		if strings.TrimSpace(base) == "" {
+			if installRootDecoy != "" {
+				return filepath.Join(installRootDecoy, "initial-admin-credential")
+			}
+			return filepath.Join(dir, "install-root", "initial-admin-credential")
+		}
+		return filepath.Join(base, "initial-admin-credential")
+	}
+	t.Cleanup(func() { initialAdminCredentialPathFn = old })
+	return configPath, stateDir, credPath
+}
+
+// assertCredentialGone 断言一次性凭据文件已不存在。
+func assertCredentialGone(t *testing.T, credPath string) {
+	t.Helper()
+	if _, err := os.Stat(credPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("重置后旧明文凭据文件应已删除，stat err=%v", err)
+	}
+}
+
+// assertHashMatches 断言配置里的新哈希只认新口令、不认旧明文 P1。
+func assertHashMatches(t *testing.T, configPath, want string) {
+	t.Helper()
+	hash := loadAdminHash(t, configPath)
+	ok, err := auth.VerifyPassword(hash, want)
+	if err != nil || !ok {
+		t.Fatalf("新哈希应校验新口令 %q: ok=%v err=%v", want, ok, err)
+	}
+	ok, err = auth.VerifyPassword(hash, "P1-legacy-plaintext")
+	if err != nil || ok {
+		t.Fatalf("新哈希不应认旧明文 P1: ok=%v err=%v", ok, err)
+	}
+}
+
+// TestAdminPasswordResetConsumesCredentialAllModes 覆盖任务卡核心缺口：
+// --generate / --set --stdin / --hash 三种模式写新哈希成功后都必须消费一次性凭据
+// 文件（旧明文 P1），避免残留失效明文滞留磁盘（ADR-0055 §5 / ADR-0057）。
+func TestAdminPasswordResetConsumesCredentialAllModes(t *testing.T) {
+	const newPlain = "P2-new-plaintext"
+	hashP2, err := auth.HashPassword(newPlain)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("generate", func(t *testing.T) {
+		configPath, _, credPath := setupResetWithStateDir(t, "")
+		withAdminFakes(t, false)
+		var stdout, stderr bytes.Buffer
+		code := runAdminPassword([]string{"--generate", "--config", configPath}, &stdout, &stderr)
+		if code != exitOK {
+			t.Fatalf("--generate 应退出 0，实际 %d，stderr=%s", code, stderr.String())
+		}
+		assertCredentialGone(t, credPath)
+		assertHashMatches(t, configPath, generatedPassword(t, stdout.String()))
+		if strings.Contains(stderr.String(), "警告") {
+			t.Fatalf("正常消费不应告警: %s", stderr.String())
+		}
+	})
+
+	t.Run("set-stdin", func(t *testing.T) {
+		configPath, _, credPath := setupResetWithStateDir(t, "")
+		withAdminFakes(t, false)
+		adminStdin = strings.NewReader(newPlain + "\n")
+		var stdout, stderr bytes.Buffer
+		code := runAdminPassword([]string{"--set", "--stdin", "--config", configPath}, &stdout, &stderr)
+		if code != exitOK {
+			t.Fatalf("--set --stdin 应退出 0，实际 %d，stderr=%s", code, stderr.String())
+		}
+		assertCredentialGone(t, credPath)
+		assertHashMatches(t, configPath, newPlain)
+	})
+
+	t.Run("hash", func(t *testing.T) {
+		configPath, _, credPath := setupResetWithStateDir(t, "")
+		withAdminFakes(t, false)
+		var stdout, stderr bytes.Buffer
+		code := runAdminPassword([]string{"--hash", hashP2, "--config", configPath}, &stdout, &stderr)
+		if code != exitOK {
+			t.Fatalf("--hash 应退出 0，实际 %d，stderr=%s", code, stderr.String())
+		}
+		assertCredentialGone(t, credPath)
+		assertHashMatches(t, configPath, newPlain)
+	})
+}
+
+// TestAdminPasswordResetConsumeIdempotent 覆盖幂等：凭据已被消费 / 根本不存在时
+// 再次重置仍成功，不报错、不阻断（消费侧把 os.ErrNotExist 当成功）。
+func TestAdminPasswordResetConsumeIdempotent(t *testing.T) {
+	configPath, _, credPath := setupResetWithStateDir(t, "")
+	hash, err := auth.HashPassword("P2-new-plaintext")
+	if err != nil {
+		t.Fatal(err)
+	}
+	withAdminFakes(t, false)
+	for i := 0; i < 2; i++ {
+		var stdout, stderr bytes.Buffer
+		if code := runAdminPassword([]string{"--hash", hash, "--config", configPath}, &stdout, &stderr); code != exitOK {
+			t.Fatalf("第 %d 次重置应成功，退出码 %d，stderr=%s", i+1, code, stderr.String())
+		}
+		assertCredentialGone(t, credPath)
+	}
+}
+
+// TestAdminPasswordResetUsesStateDirNotInstallRoot 覆盖隔离实例路径绑定：
+// state_dir 与安装根不同时，只删本实例 state_dir 下的凭据，不误删安装根的；
+// 旧实现若按空串走 InstallRoot() 会删错文件、留着本实例的旧明文（反例）。
+func TestAdminPasswordResetUsesStateDirNotInstallRoot(t *testing.T) {
+	decoyRoot := t.TempDir()
+	configPath, _, credPath := setupResetWithStateDir(t, decoyRoot)
+	decoy := filepath.Join(decoyRoot, "initial-admin-credential")
+	if err := os.WriteFile(decoy, []byte("username: admin\npassword: P1-decoy\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	hash, err := auth.HashPassword("P2-new-plaintext")
+	if err != nil {
+		t.Fatal(err)
+	}
+	withAdminFakes(t, false)
+	var stdout, stderr bytes.Buffer
+	if code := runAdminPassword([]string{"--hash", hash, "--config", configPath}, &stdout, &stderr); code != exitOK {
+		t.Fatalf("重置应退出 0，实际 %d，stderr=%s", code, stderr.String())
+	}
+	assertCredentialGone(t, credPath)
+	if _, err := os.Stat(decoy); err != nil {
+		t.Fatalf("安装根的凭据不应被误删，stat err=%v", err)
+	}
+}
+
+// TestAdminPasswordResetKeepsLegacyBackup 覆盖迁移备份保护：消费只删主凭据文件，
+// 老单行格式升级留下的 <cred>.legacy 备份必须原样保留（不误删数据）。
+func TestAdminPasswordResetKeepsLegacyBackup(t *testing.T) {
+	configPath, _, credPath := setupResetWithStateDir(t, "")
+	backup := credPath + ".legacy"
+	if err := os.WriteFile(backup, []byte("P1-legacy-backup\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	hash, err := auth.HashPassword("P2-new-plaintext")
+	if err != nil {
+		t.Fatal(err)
+	}
+	withAdminFakes(t, false)
+	var stdout, stderr bytes.Buffer
+	if code := runAdminPassword([]string{"--hash", hash, "--config", configPath}, &stdout, &stderr); code != exitOK {
+		t.Fatalf("重置应退出 0，实际 %d，stderr=%s", code, stderr.String())
+	}
+	assertCredentialGone(t, credPath)
+	data, err := os.ReadFile(backup)
+	if err != nil || string(data) != "P1-legacy-backup\n" {
+		t.Fatalf(".legacy 备份不得被删除或改动: data=%q err=%v", data, err)
+	}
+}
+
+// TestAdminPasswordResetConsumeFailureOnlyWarns 覆盖删除失败语义：凭据落点不可删
+// （非空目录）时重置仍返回成功、新哈希落盘，仅打一条告警，不让用户以为口令没改。
+func TestAdminPasswordResetConsumeFailureOnlyWarns(t *testing.T) {
+	configPath, _, _ := setupResetWithStateDir(t, "")
+	blockedDir := filepath.Join(t.TempDir(), "initial-admin-credential")
+	if err := os.MkdirAll(blockedDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(blockedDir, "keep"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	initialAdminCredentialPathFn = func(string) string { return blockedDir }
+
+	hash, err := auth.HashPassword("P2-new-plaintext")
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldStderr := os.Stderr
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stderr = w
+	var stdout, stderr bytes.Buffer
+	code := runAdminPassword([]string{"--hash", hash, "--config", configPath}, &stdout, &stderr)
+	_ = w.Close()
+	os.Stderr = oldStderr
+	warn, _ := io.ReadAll(r)
+	_ = r.Close()
+
+	if code != exitOK {
+		t.Fatalf("删除失败不应阻断重置，退出码 %d，stderr=%s", code, stderr.String())
+	}
+	assertHashMatches(t, configPath, "P2-new-plaintext")
+	if !strings.Contains(string(warn), "警告: 删除一次性凭据文件失败") {
+		t.Fatalf("删除失败应打告警，实际 stderr=%q", warn)
 	}
 }
 

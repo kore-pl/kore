@@ -111,6 +111,10 @@ func runAdminPassword(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "写入配置失败: %v\n", err)
 		return exitConfig
 	}
+	// ADR-0055 §5 / ADR-0057：CLI 重置写新哈希成功后必须消费一次性凭据文件，
+	// 否则残留的旧明文（P1）登不上新哈希、又滞留磁盘。与首启生成侧、在线改密
+	// 钩子同源，都绑定本实例的 state_dir；删除失败只告警、不阻断重置结果。
+	consumeAdminResetCredential(path, stderr)
 	if plain != "" {
 		fmt.Fprintf(stdout, "\n管理员口令（只显示这一次，请立即保存）：%s\n", plain)
 	}
@@ -429,6 +433,24 @@ func writeAdminBootstrapHash(path, hash string) error {
 	doc = upsertAuthKey(doc, "initialized", "true")
 	doc = upsertAuthKey(doc, "must_change_password", "true")
 	return atomicWrite0600(path, doc)
+}
+
+// consumeAdminResetCredential 在 CLI 口令重置写哈希成功后删除本实例的一次性凭据文件。
+//
+// state_dir 必须经 config.Load 按 --config（KORE_CONFIG > --config > profile 默认）
+// 解析出的真实 Paths.StateDir 取得，与首启写入 / 在线改密钩子同源；绝不能传空串
+// 走 coreconfig.InstallRoot()——自定义 state_dir 的隔离实例会因此漏删凭据（G-30）。
+// 配置解析失败（例如刚写入的 YAML 暂不可读）时退回空串兜底，仍尝试按安装根删除，
+// 只告警不阻断：重置已经成功，消费失败不该让用户以为口令没改。
+func consumeAdminResetCredential(path string, stderr io.Writer) {
+	stateDir := ""
+	snap, _, err := coreconfig.Load(coreconfig.Options{FlagPath: path})
+	if err != nil {
+		fmt.Fprintf(stderr, "警告: 重置后解析配置 state_dir 失败，按默认落点消费凭据: %v\n", err)
+	} else {
+		stateDir = snap.Paths.StateDir
+	}
+	consumeInitialAdminCredential(stateDir)
 }
 
 // adminPasswordConfigPath 按与 serve 相同的语义解析配置文件并归一为绝对路径。

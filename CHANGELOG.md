@@ -3,6 +3,22 @@
 本项目的所有重要变更都记录在这里。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.11] - 2026-11-30
+
+> 本次是 **fix**（task-407）：CLI 重置管理员口令成功后必须消费一次性管理员凭据文件，
+> 与在线改密 `SetCredentialConsumedHook` 对称；不改协议 / 不改宿主写 / 不新增 ADR。
+> 0.1.11 < 0.2.0 仍落在 24 仓 `requires_kore` 上界内；只 commit 不 push / 不打 tag /
+> 不建 Release。
+
+### Fixed
+
+- **CLI 重置口令不再遗留失效的旧明文凭据**：`kored admin-password --generate` / `--set` /
+  `--stdin` / `--hash` 写新哈希成功后，按 `--config` 解析出的本实例 `paths.state_dir`
+  删除 `initial-admin-credential`（与首启落点、在线改密消费同源；绝不按空串回退安装根，
+  避免隔离实例误删 / 漏删）。删除失败仅告警不阻断，口令已改的事实照常返回；老单行格式
+  升级留下的 `.legacy` 备份不误删，重复重置幂等。回归覆盖三模式、幂等、state_dir 与安装根
+  分离、`.legacy` 保护与删除失败告警，全部使用 `t.TempDir()` 与 P1/P2 明文代号。
+
 ## [0.1.10] - 2026-11-30
 
 > 本次是 **fix**（r70 小白走查两处用户可见卡点，任务卡 task-403）：只改前端文案与
