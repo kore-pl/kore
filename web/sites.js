@@ -10,7 +10,9 @@
   // plugin：'' 未知 / 'ready' 已装可用 / 'missing' 未安装（E_NOTFOUND）；
   // nginxMode/nginxReason 来自 site.list 的探测结果（off 时页面要给「怎么办」）。
   var S = { sites: [], detail: null, editor: null, editorReady: null,
-    plugin: '', nginxMode: '', nginxReason: '', storeEntry: null };
+    plugin: '', nginxMode: '', nginxReason: '', storeEntry: null,
+    // 后端回报的默认根父目录 / 安装命令 / 已检测容器：不在前端写死 /var/www。
+    defaultRootBase: '', installCommand: '', nginxContainer: '' };
   function el(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -110,7 +112,7 @@
     if (/nginx|NGINX/.test(msg) && /没有|未检测|找不到|not found|missing/.test(msg)) {
       return '本机没有可用的 nginx：站点配置能保存但浏览器打不开。请先安装 nginx 并启动，或到「连接配置」改用已有的 nginx 容器。';
     }
-    if (code === 'E_CONFLICT') return '目标已存在或状态冲突：刷新后按当前状态重试。';
+    if (code === 'E_CONFLICT') return '目标路径上已有不是本插件生成的文件（插件不会自动删除或覆盖）：请把该文件改名或迁移后重试。';
     if (/nginx 配置校验失败/.test(msg)) return '配置未通过 nginx -t，插件已回滚；请检查路径、端口或模板是否冲突。';
     if (/重载失败/.test(msg)) return '文件已写入但 nginx 未确认；页面的 applied/reloaded 会如实显示。';
     if (/证书|私钥|cert_path|key_path/.test(msg)) return '证书与私钥必须是存在的绝对路径，且与证书域名匹配。';
@@ -173,11 +175,21 @@
     if (data.backup_path) table.appendChild(row('备份路径', el('span', 'mono', data.backup_path)));
     table.appendChild(row('nginx -t', flag(data.test_passed, data.test_skipped, '通过', '失败', data.test_output)));
     table.appendChild(row('已 reload', flag(data.reloaded, data.reload_skipped, '已重载', '未重载')));
-    if (data.applied !== undefined) table.appendChild(row('整体生效', flag(data.applied, false, '已生效', '未生效')));
+    if (data.config_saved !== undefined) table.appendChild(row('配置保存', data.config_saved ? '已保存' : '未保存'));
+    if (data.status === 'saved_not_applied') {
+      // 配置已落盘但没有 nginx 加载：不能显示成「已生效」。
+      table.appendChild(row('整体生效', chip('na', '已保存配置 · 未生效')));
+    } else if (data.applied !== undefined) {
+      table.appendChild(row('整体生效', flag(data.applied, false, '已生效', '未生效')));
+    }
     if (data.changed !== undefined) table.appendChild(row('配置变更', data.changed ? '是' : '否（与当前字节一致，已短路）'));
     if (data.enabled !== undefined) table.appendChild(row('启用状态', data.enabled ? '已启用' : '已停用'));
     if (data.created !== undefined) table.appendChild(row('新建片段', data.created ? '是' : '否（覆盖已有）'));
     if (data.deleted !== undefined) table.appendChild(row('已删除', data.deleted ? '是' : '无托管站点可删'));
+    if (data.message) {
+      var note = add(box, el('p', data.status === 'saved_not_applied' ? 'row-note-fail' : 'field-hint', data.message));
+      note.setAttribute('data-role', 'result-message');
+    }
     S.resultHost.replaceChildren(box);
   }
   function confirmBox(text, onOk) {
@@ -277,8 +289,8 @@
           if (!domain) return;
           load(true).then(function () { return openDetail(domain, true); }).then(function () { if (msg) setStatus(msg, 'ok'); });
         }
-        : function (created, steps) {
-          if (created) paintCreated(created, steps);
+        : function (created, steps, result) {
+          if (created) paintCreated(created, steps, result);
           load(true);
         }
     };
@@ -411,25 +423,109 @@
       installStatus('安装没完成：' + errText(err) + ' ' + hintFor('', err), 'fail');
     });
   }
+  // ---------------- 无 nginx 的三个可执行选项（P1 三选一） ----------------
+  // 复制安装命令 / 连接已检测容器 / 仅保存配置——三个动作都不静默失败：
+  // 没有命令或容器时按钮禁用并说明原因，用户永远知道下一步能做什么。
+  function copyText(text, okMsg, failMsg) {
+    var fail = function () { setStatus(failMsg || ('浏览器不允许自动复制：请手动复制 ' + text), 'fail'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(function () { setStatus(okMsg, 'ok'); }, fail);
+    }
+    fail();
+  }
+  function copyInstallCommand() {
+    var cmd = S.installCommand;
+    if (!cmd) {
+      setStatus('没能识别本机包管理器：请按发行版自行安装 nginx（Debian/Ubuntu 用 apt，Fedora/RHEL 用 dnf，Alpine 用 apk），装好并启动后点「刷新」重试', 'fail');
+      return;
+    }
+    copyText(cmd, '安装命令已复制：' + cmd + '（安装并启动 nginx 后点「刷新」重试）',
+      '浏览器不允许自动复制：请手动复制 ' + cmd);
+  }
+  function connectNginxContainer() {
+    var name = S.nginxContainer;
+    if (!name) return;
+    setStatus('正在把插件连接到 nginx 容器 ' + name + '…');
+    invoke('site.config.set', { values: { nginx_mode: 'docker', docker_container: name } }).then(function () {
+      setStatus('已连接 nginx 容器 ' + name + '，正在重新检测…', 'ok');
+      return load(true);
+    }).then(function () {
+      if (String(S.nginxMode) === 'off') {
+        setStatus('已保存容器连接，但当前仍未检测到可用的 nginx：请确认容器在运行、且 conf.d 已挂载到宿主目录', 'fail');
+      } else {
+        setStatus('已切换到容器模式：现在建站会真正校验并 reload nginx', 'ok');
+      }
+    }, function (err) {
+      setStatus('连接容器失败：' + errText(err) + (hintFor('site.config.set', err) ? ' ' + hintFor('site.config.set', err) : ''), 'fail');
+    });
+  }
+  // appendRecoveryActions 是提示条与「配置已保存·未生效」卡片共用的三选一动作区。
+  function appendRecoveryActions(ops) {
+    var install = add(ops, el('button', 'btn btn-primary', '复制安装命令'));
+    install.type = 'button';
+    install.setAttribute('data-action', 'site-copy-install');
+    install.disabled = !S.installCommand;
+    if (!S.installCommand) install.title = '没能识别本机包管理器，请按发行版安装 nginx';
+    on(install, copyInstallCommand);
+
+    var name = S.nginxContainer || '';
+    var connect = add(ops, el('button', 'btn', name ? '连接已检测容器 · ' + name : '连接已检测容器'));
+    connect.type = 'button';
+    connect.setAttribute('data-action', 'site-connect-container');
+    connect.disabled = !name;
+    if (!name) connect.title = '当前没有检测到运行中的 nginx 容器';
+    on(connect, connectNginxContainer);
+
+    var save = add(ops, el('button', 'btn btn-ghost', '仅保存配置'));
+    save.type = 'button';
+    save.setAttribute('data-action', 'site-save-only');
+    on(save, function () {
+      setStatus('已选择「仅保存配置」：建站只写配置、不会生效；装好 nginx 后重新建站或点「启用」即可生效', 'ok');
+    });
+    return { install: install, connect: connect, save: save };
+  }
   // nginx 不可用时给「怎么办」：配置能写、浏览器打不开这件事必须说清楚（否则新人以为站点坏了）。
   function paintNginxNotice() {
     if (!S.nginxHost) return;
     S.nginxHost.textContent = '';
     if (S.plugin !== 'ready' || String(S.nginxMode) !== 'off') return;
     var box = add(S.nginxHost, el('section', 'panel site-nginx-note'));
-    add(box, el('span', 'panel-title', '本机还没有可用的 nginx'));
+    add(box, el('span', 'panel-title', '本机还没有可用的 nginx：配置可以保存，但不会自动生效'));
     add(box, el('p', 'site-nginx-text',
-      '站点配置可以照常保存，但浏览器打不开：请先安装 nginx 并启动，再点「刷新」重试；本机已有 nginx 容器时，到「连接配置」把运行方式改成 docker 并填容器名。' +
+      '新建/删除站点会如实标记「配置已保存 · 未生效」，不会显示成已建好。选一种继续：装 nginx（复制命令）后点「刷新」；' +
+      '已有 nginx 容器就一键连接；只想先留配置就选「仅保存配置」。' +
       (S.nginxReason ? '（检测结果：' + S.nginxReason + '）' : '')));
     box.style.padding = 'var(--kore-space-3) var(--kore-space-4)';
     var ops = add(box, el('div', 'site-edit-ops'));
     ops.style.padding = 'var(--kore-space-2) 0 0';
-    var cfg = add(ops, el('button', 'btn', '打开连接配置'));
+    appendRecoveryActions(ops);
+    var cfg = add(ops, el('button', 'btn btn-ghost', '打开连接配置'));
     cfg.type = 'button';
     on(cfg, function () { if (S.configToggle) S.configToggle(); });
+    var cmd = add(box, el('p', 'field-hint',
+      S.installCommand
+        ? '安装命令（按本机发行版识别）：'
+        : '未识别本机包管理器（apt/dnf/apk）：请按发行版安装 nginx 后点「刷新」。'));
+    cmd.appendChild(el('span', 'mono', S.installCommand || 'nginx 安装命令不可用'));
   }
   // 建站成功后的出口：立刻能在浏览器看到结果；打不开时给 hosts / nginx 两条「怎么办」。
-  function paintCreated(domain, steps) {
+  // 管理入口与「再建一个」在两种结果卡片里共用。
+  function appendManageOps(ops, domain) {
+    var manage = add(ops, el('button', 'btn btn-ghost', '管理这个站点'));
+    manage.type = 'button';
+    on(manage, function () {
+      openDetail(domain).then(function () {
+        if (S.detailHost && S.detailHost.scrollIntoView) S.detailHost.scrollIntoView({ block: 'start' });
+      });
+    });
+    var cfg = add(ops, el('button', 'btn btn-ghost', '打开连接配置'));
+    cfg.type = 'button';
+    on(cfg, function () { if (S.configToggle) S.configToggle(); });
+    var again = add(ops, el('button', 'btn btn-ghost', '再建一个站点'));
+    again.type = 'button';
+    on(again, function () { loadWizard(); });
+  }
+  function paintCreated(domain, steps, result) {
     if (!S.wizardHost || !domain) return;
     S.wizardHost.textContent = '';
     var sslOk = false, dirSkipped = '';
@@ -437,13 +533,36 @@
       if (s.name === '绑定证书' && s.state === 'ok') sslOk = true;
       if (s.name === '创建站点目录' && s.state === 'skip') dirSkipped = String(s.detail || '');
     });
-    var url = (sslOk ? 'https://' : 'http://') + domain;
-    var card = add(S.wizardHost, el('section', 'panel site-created'));
+    var notApplied = !!(result && (result.status === 'saved_not_applied' || result.applied === false));
+    var card = add(S.wizardHost, el('section', 'panel site-created' + (notApplied ? ' site-created-pending' : '')));
     var head = add(card, el('div', 'panel-head'));
-    add(head, el('span', 'panel-title', '站点已建好 · ' + domain));
-    add(head, el('span', 'panel-meta', '下一步：在浏览器打开看看'));
     var body = add(card, el('div', 'site-created-body'));
     body.style.padding = '0 var(--kore-space-4) var(--kore-space-3)';
+
+    // 配置已保存但没有 nginx 加载：绝不渲染「站点已建好」，也不给浏览器 CTA——
+    // 此刻打开一定打不开，给了就是让用户去撞墙。
+    if (notApplied) {
+      add(head, el('span', 'panel-title', '配置已保存 · 未生效 · ' + domain));
+      add(head, el('span', 'panel-meta', '已写入 vhost，但本机没有 nginx 加载它'));
+      add(body, el('p', 'row-note-fail', (result && result.message) || msgCreateFallback()));
+      if (result && result.vhost_path) {
+        var pathLine = add(body, el('p', 'field-hint', '配置片段：'));
+        pathLine.appendChild(el('span', 'mono', result.vhost_path));
+      }
+      var ops = add(body, el('div', 'site-edit-ops'));
+      ops.style.padding = 'var(--kore-space-2) 0 var(--kore-space-3)';
+      appendRecoveryActions(ops);
+      appendManageOps(ops, domain);
+      add(body, el('p', 'field-hint',
+        '为什么不能直接打开：本机没有 nginx 在监听，浏览器一定打不开。装好并启动 nginx 后点「刷新」（或重新建站），配置才会真正生效；' +
+        '已有 nginx 容器时点「连接已检测容器」会写入容器模式并重新检测。'));
+      if (dirSkipped) add(body, el('p', 'row-note-fail', '站点目录没创建成功，启用后页面可能 404：' + dirSkipped));
+      return;
+    }
+
+    var url = (sslOk ? 'https://' : 'http://') + domain;
+    add(head, el('span', 'panel-title', '站点已建好 · ' + domain));
+    add(head, el('span', 'panel-meta', '下一步：在浏览器打开看看'));
     var line = add(body, el('div', 'site-created-url'));
     line.style.margin = 'var(--kore-space-2) 0 var(--kore-space-3)';
     line.style.wordBreak = 'break-all';
@@ -457,33 +576,17 @@
     var copy = add(ops, el('button', 'btn btn-ghost', '复制访问地址'));
     copy.type = 'button';
     on(copy, function () {
-      var fail = function () { setStatus('浏览器不允许自动复制：请手动选中地址 ' + url + ' 复制', 'fail'); };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).then(function () { setStatus('访问地址已复制：' + url, 'ok'); }, fail);
-      } else { fail(); }
+      copyText(url, '访问地址已复制：' + url, '浏览器不允许自动复制：请手动选中地址 ' + url + ' 复制');
     });
     // 未解析域名时打不开的最简自助：一键复制 hosts 行，本机就能用域名预览（nginx 按域名匹配 Host）。
     var hostsLine = '127.0.0.1 ' + domain;
     var copyHosts = add(ops, el('button', 'btn btn-ghost', '复制本机 hosts 行'));
     copyHosts.type = 'button';
     on(copyHosts, function () {
-      var fail = function () { setStatus('浏览器不允许自动复制：请手动在 /etc/hosts 加一行 ' + hostsLine, 'fail'); };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(hostsLine).then(function () {
-          setStatus('hosts 行已复制：请粘贴到 /etc/hosts，之后用 ' + url + ' 即可在本机预览', 'ok');
-        }, fail);
-      } else { fail(); }
+      copyText(hostsLine, 'hosts 行已复制：请粘贴到 /etc/hosts，之后用 ' + url + ' 即可在本机预览',
+        '浏览器不允许自动复制：请手动在 /etc/hosts 加一行 ' + hostsLine);
     });
-    var manage = add(ops, el('button', 'btn btn-ghost', '管理这个站点'));
-    manage.type = 'button';
-    on(manage, function () {
-      openDetail(domain).then(function () {
-        if (S.detailHost && S.detailHost.scrollIntoView) S.detailHost.scrollIntoView({ block: 'start' });
-      });
-    });
-    var again = add(ops, el('button', 'btn btn-ghost', '再建一个站点'));
-    again.type = 'button';
-    on(again, function () { loadWizard(); });
+    appendManageOps(ops, domain);
     add(body, el('p', 'field-hint',
       '打不开怎么办：域名还没解析到这台机器时浏览器会打不开；本机预览请先点「复制本机 hosts 行」把「127.0.0.1 ' + domain +
       '」贴到 /etc/hosts（Windows 为 C:\\Windows\\System32\\drivers\\etc\\hosts），再用上面的地址打开；正式访问请把域名解析到本机公网 IP。若仍打不开，再确认 nginx 已运行并 reload。'));
@@ -497,6 +600,10 @@
         if (window.KoreShell && typeof window.KoreShell.navigate === 'function') window.KoreShell.navigate('files');
       });
     }
+  }
+  // msgCreateFallback 是后端没给 message 时的兜底文案（保持「已保存·未生效」口径一致）。
+  function msgCreateFallback() {
+    return '配置已保存，但本机没有可用的 nginx，尚未生效：安装并启动 nginx 后重新建站即可生效。';
   }
   // ---------------- 运行状态（site.status）----------------
   // 三态口径：presence 用 present/absent/unknown 表达；unknown 是「查不到」，
@@ -1075,6 +1182,9 @@
       S.plugin = 'ready';
       S.nginxMode = data && data.nginx_mode ? String(data.nginx_mode) : '';
       S.nginxReason = data && data.nginx_reason ? String(data.nginx_reason) : '';
+      S.defaultRootBase = data && data.default_root_base ? String(data.default_root_base) : '';
+      S.installCommand = data && data.nginx_install_command ? String(data.nginx_install_command) : '';
+      S.nginxContainer = data && data.nginx_container ? String(data.nginx_container) : '';
       S.sites = Array.isArray(data.sites) ? data.sites : [];
       paintNginxNotice();
       paintList();

@@ -3,6 +3,25 @@
 本项目的所有重要变更都记录在这里。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.9] - 2026-11-29
+
+> 本次是 **fix**（site P1 配套前端，方案 DESIGN-CLEAN-SITE §4 P1）：只改站点视图的
+> 结果语义与无 nginx 引导，不新增宿主写、不改协议。0.1.9 < 0.2.0 仍落在 24 仓
+> `requires_kore` 上界内；只 commit 不 push / 不打 tag / 不建 Release。
+
+### Fixed
+
+- **网站页不再把「配置已保存」渲染成「站点已建好」**：`site.create` 在 mode=off 时返回
+  `status="saved_not_applied"`，前端结果卡片改为「配置已保存 · 未生效」，不再给
+  「在浏览器打开 / 复制 hosts」等必然打不开的 CTA；状态栏同步用未生效口径。
+- **无 nginx 提示条升级为三选一**：复制安装命令（命令来自后端按 `/etc/os-release` 识别）、
+  连接已检测到的 nginx 容器（写 `nginx_mode=docker` 后重新检测）、仅保存配置；
+  没有命令/容器时按钮禁用并说明原因，不静默失败。
+- **建站向导默认根不再写死 `/var/www`**：默认根父目录由 `site.list.default_root_base`
+  回报；用户未手改目录时不提交 `root`，让后端按 `KORE_PLUGIN_DATA` 决定零侵入默认根。
+- **E_CONFLICT 提示带具体处理建议**：明确「目标路径上已有不是本插件生成的文件，
+  插件不会自动删除或覆盖；请改名或迁移」，不再只说「刷新后重试」。
+
 ## [0.1.8] - 2026-11-29
 
 > 本次是 **fix**（hands-on-r51 七条 P2 分诊 task-366 后 lead 裁决：内核 5 条合并一次 bump），按 semver 为 patch。

@@ -17,25 +17,28 @@
   var PHP_TEMPLATES = ['wordpress', 'laravel', 'thinkphp', 'discuz'];
   function isPHPTemplate(name) { return PHP_TEMPLATES.indexOf(name) >= 0; }
   function certBase(file) { return String(file || '').replace(/\.(crt|pem)$/i, ''); }
-  function autoRoot(domain) { return domain ? '/var/www/' + domain : ''; }
-  // 已有站点的根大概率落在本机的约定父目录（零侵入安装为 <data>/sites/<domain>，
-  // 历史安装为 /var/www/<domain>）。打开表单时只读探测一次：取现有站点的根，剥掉
-  // 末段域名，用它当新站点的父目录前缀——这样"已自动检测"不是写死的 /var/www。
-  // 探测失败或没有站点就保持默认前缀，不打扰用户（原则 2：探测不到才让人填）。
-  function detectRootBase(ctx, done) {
-    var fallback = '';
-    function finish() { done(fallback); }
+  // 默认根父目录由**后端**回报（site.list.default_root_base：注入 KORE_PLUGIN_DATA 时为
+  // <data>/sites，历史布局才是 /var/www），前端不再写死 /var/www（方案 §1.1 / 裁决）。
+  function autoRoot(base, domain) { return base && domain ? base + '/' + domain : ''; }
+  // 旧后端没有 default_root_base 时的只读兜底：从第一个已托管站点的 root 剥掉域名。
+  // 探测失败/没有站点就保持空——"未手改不提交 root"仍然成立，由后端决定默认根。
+  function detectLegacyRootBase(ctx, done) {
     ctx.invoke('site.list', {}).then(function (data) {
       var sites = Array.isArray(data && data.sites) ? data.sites : [];
-      if (!sites.length) { finish(); return; }
+      if (!sites.length) { done(''); return; }
       ctx.invoke('site.get', { domain: sites[0].domain }).then(function (g) {
         var root = g && g.root ? String(g.root) : '';
-        if (root.charAt(0) === '/' && root.indexOf('/' + sites[0].domain) >= 0) {
-          fallback = root.slice(0, root.lastIndexOf('/'));
-        }
-        finish();
-      }, finish);
-    }, finish);
+        var suffix = '/' + sites[0].domain;
+        done(root.charAt(0) === '/' && root.indexOf(suffix) >= 0 ? root.slice(0, root.lastIndexOf('/')) : '');
+      }, function () { done(''); });
+    }, function () { done(''); });
+  }
+  function loadRootBase(ctx, done) {
+    ctx.invoke('site.list', {}).then(function (data) {
+      var base = data && data.default_root_base ? String(data.default_root_base) : '';
+      if (base) { done(base); return; }
+      detectLegacyRootBase(ctx, done);
+    }, function () { detectLegacyRootBase(ctx, done); });
   }
   function paintSteps(host, steps) {
     host.textContent = '';
@@ -70,9 +73,9 @@
     add(head, el('span', 'panel-title', '一键建站'));
     add(head, el('span', 'panel-meta', '填域名即可：目录自动推断、可自动创建；SSL 与伪静态在「高级选项」里'));
     var form = add(panel, el('form', 'site-form site-wizard'));
-    var w = { rootTouched: false, certs: [], certLoaded: false, certError: '', rootBase: '/var/www' };
-    // 打开表单就只读探测一次现有站点的目录前缀；用户一旦手动填过域名/目录就不再覆盖。
-    detectRootBase(ctx, function (base) {
+    var w = { rootTouched: false, certs: [], certLoaded: false, certError: '', rootBase: '' };
+    // 打开表单就向后端要一次默认根父目录；用户一旦手动填过域名/目录就不再覆盖。
+    loadRootBase(ctx, function (base) {
       if (base) w.rootBase = base;
       if (!w.rootTouched) syncRoot();
     });
@@ -87,17 +90,17 @@
     w.badge = add(rootLabel, el('span', 'auto-badge', '已自动检测'));
     w.badge.hidden = true;
     w.root = add(rootField, el('input', 'field-input'));
-    w.root.type = 'text'; w.root.placeholder = '/var/www/demo.kore.test'; w.root.autocomplete = 'off';
+    w.root.type = 'text'; w.root.placeholder = '留空 = 后端默认目录（安装目录内 sites/<域名>）'; w.root.autocomplete = 'off';
     w.root.setAttribute('data-field', 'root');
-    add(rootField, el('p', 'field-hint', '按域名自动推断；要放别处就直接改。改过之后点「恢复自动」可回到推断值。'));
+    add(rootField, el('p', 'field-hint', '按后端默认根自动推断；要放别处就直接改。没改过时不会把目录提交给后端，装在哪里由后端决定。'));
     var resetLine = add(form, el('div', 'site-edit-ops'));
     w.reset = add(resetLine, el('button', 'btn btn-ghost', '恢复自动推断'));
     w.reset.type = 'button'; w.reset.setAttribute('data-action', 'wizard-root-reset');
     w.reset.hidden = true;
     on(w.reset, function () {
       var d = w.domain.value.trim().toLowerCase();
-      w.root.value = d ? w.rootBase + '/' + d : '';
-      w.rootTouched = false; w.reset.hidden = true; w.badge.hidden = !d;
+      w.root.value = autoRoot(w.rootBase, d);
+      w.rootTouched = false; w.reset.hidden = true; w.badge.hidden = !d || !w.rootBase;
     });
     var dirLine = add(form, el('label', 'field field-check'));
     w.makeDir = add(dirLine, el('input', 'files-checkbox'));
@@ -159,8 +162,9 @@
     function syncRoot() {
       if (w.rootTouched) return;
       var d = w.domain.value.trim().toLowerCase();
-      w.root.value = d ? w.rootBase + '/' + d : '';
-      w.badge.hidden = !d;
+      w.root.value = autoRoot(w.rootBase, d);
+      if (w.rootBase) w.root.placeholder = autoRoot(w.rootBase, 'demo.kore.test');
+      w.badge.hidden = !d || !w.rootBase;
     }
     function syncCertHint() {
       var dir = (w.certDir.value.trim() || '/etc/kore/ssl').replace(/\/+$/, '');
@@ -209,16 +213,19 @@
       ev.preventDefault();
       var domain = w.domain.value.trim().toLowerCase();
       var rootPath = w.root.value.trim();
+      // 用户没手改目录时不提交 root：让后端按 KORE_PLUGIN_DATA 决定零侵入默认根，
+      // 前端只负责展示推断值（避免把 /var/www 写死进配置）。
+      var submitRoot = w.rootTouched ? rootPath : '';
       if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(domain)) {
         ctx.setStatus('域名不合法：请填小写字母、数字或连字符，至少两段并用点分开，例如 demo.kore.test', 'fail'); w.domain.focus(); return;
       }
-      if (!rootPath || rootPath.charAt(0) !== '/') {
+      if (submitRoot && submitRoot.charAt(0) !== '/') {
         ctx.setStatus('站点目录要填以 / 开头的完整路径；要恢复自动推断请点「恢复自动推断」', 'fail'); w.root.focus(); return;
       }
       if (w.ssl.checked && !w.cert.value) {
         ctx.setStatus('已勾选 SSL，但证书列表为空：请先在 SSL 页自签/导入证书，或取消勾选', 'fail'); return;
       }
-      var steps = [], stopped = false;
+      var steps = [], stopped = false, createdResult = null;
       function record(step) { steps.push(step); paintSteps(stepsHost, steps); }
       function runStep(name, run, describe) {
         if (stopped) { record({ name: name, state: 'skip', detail: '前一步失败，未执行' }); return Promise.resolve(null); }
@@ -247,6 +254,10 @@
       var chain = Promise.resolve(null);
       if (w.makeDir.checked) {
         chain = chain.then(function () {
+          if (!rootPath) {
+            record({ name: '创建站点目录', state: 'skip', detail: '未推断出目录路径：仅保存配置，可到「文件管理」自行建目录' });
+            return null;
+          }
           return runBestEffort('创建站点目录', function () {
             var rel = rootPath.replace(/^\/+/, '').replace(/\/+$/, '') + '/index.html';
             var welcome = '<!doctype html>\n<html lang="zh-CN">\n<head><meta charset="utf-8"><title>站点已创建</title></head>\n' +
@@ -256,10 +267,15 @@
         });
       }
       chain = chain.then(function () {
+        var params = { domain: domain };
+        if (submitRoot) params.root = submitRoot;
         return runStep('创建站点', function () {
-          return ctx.invoke('site.create', { domain: domain, root: rootPath });
+          return ctx.invoke('site.create', params).then(function (r) { createdResult = r; return r; });
         }, function (r) {
-          return (r.vhost_path || '目录 ' + rootPath) + '；nginx -t ' + (r.test_skipped ? '未检测' : r.test_passed ? '通过' : '失败') +
+          var pending = r && (r.status === 'saved_not_applied' || r.applied === false);
+          return (r.vhost_path || '目录 ' + (r.root || rootPath || '默认')) + '；' +
+            (pending ? '配置已保存·未生效' : '已生效') +
+            '；nginx -t ' + (r.test_skipped ? '未检测' : r.test_passed ? '通过' : '失败') +
             '；reload ' + (r.reload_skipped ? '未执行' : r.reloaded ? '已重载' : '未重载');
         });
       });
@@ -309,11 +325,17 @@
           return;
         }
         var skipped = steps.filter(function (s) { return s.state === 'skip'; }).length;
-        ctx.setStatus('已建好 ' + domain + '（' + steps.length + ' 步' + (skipped ? '，' + skipped + ' 步跳过见明细' : '全部完成') + '）', 'ok');
+        var pending = createdResult && (createdResult.status === 'saved_not_applied' || createdResult.applied === false);
+        if (pending) {
+          // 已保存 ≠ 已建好：状态栏不能用绿色成功文案，卡片也不给浏览器 CTA。
+          ctx.setStatus('配置已保存，但尚未生效：' + domain + '（本机没有可用的 nginx；按下方提示装好 nginx 后重新建站即可）', 'fail');
+        } else {
+          ctx.setStatus('已建好 ' + domain + '（' + steps.length + ' 步' + (skipped ? '，' + skipped + ' 步跳过见明细' : '全部完成') + '）', 'ok');
+        }
         w.domain.value = ''; w.root.value = ''; w.rootTouched = false; w.badge.hidden = true; w.reset.hidden = true;
         w.makeDir.checked = true; w.ssl.checked = false; w.sslBox.hidden = true; w.rewrite.value = 'none';
         w.phpBox.hidden = true; w.phpVersion.value = 'auto'; w.phpSocket.value = '';
-        ctx.after(domain, steps);
+        ctx.after(domain, steps, createdResult);
       });
     });
   }
