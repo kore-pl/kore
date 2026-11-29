@@ -137,7 +137,7 @@ $ ls -d /tmp/ksc*                                      → (空，隔离临时�
 第一次完整尝试暴露两个 harness 侧问题，**均已修复后重跑通过**：
 
 1. 浏览器点击被首次登录的 onboarding 弹层（`.kore-onboard-backdrop`）拦截：`locator.click: Timeout 30000ms exceeded … <div role="dialog" class="kore-onboard-panel"> … intercepts pointer events`。修复：点击前先 `.kore-onboard-skip` 关闭弹层。
-2. 备用 API 直调用错了方法名 `config.set`，返回 `{"code":"E_INVALID","message":"方法 \"config.set\" 的域与插件 \"site\" 不一致"}`（[handlers_invoke.go](<../../internal/core/httpapi/handlers_invoke.go>:82) 要求 `<plugin>.<method>`；[info.json](<../../../kore-plugin-site/info.json>) 声明的是 `site.config.set`）。修复为 `site.config.set`（本轮最终未走到降级路径，浏览器点击已成功）。
+2. 备用 API 直调用错了方法名 `config.set`，返回 `{"code":"E_INVALID","message":"方法 \"config.set\" 的域与插件 \"site\" 不一致"}`（[handlers_invoke.go:82](../../internal/core/httpapi/handlers_invoke.go) 要求 `<plugin>.<method>`；[info.json](<../../../kore-plugin-site/info.json>) 声明的是 `site.config.set`）。修复为 `site.config.set`（本轮最终未走到降级路径，浏览器点击已成功）。
 
 两处都是 harness/环境问题，**不是被测产品缺陷**；修复后同一隔离链路一次通过。
 
