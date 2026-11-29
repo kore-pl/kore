@@ -297,7 +297,7 @@ func ensureInitialAdminCredential(path, stateDir string, stderr io.Writer) {
 	}
 	// 非 TTY：绝不打印明文，只给路径（ADR-0055 §3 / G-30）。
 	fmt.Fprintf(stderr, "初始管理员凭据已生成，请在自己的终端读取：%s（权限 0600）。\n", credPath)
-	fmt.Fprintf(stderr, "请用 cat %s 读取，文件为两行：username=账号、password=口令。\n", credPath)
+	fmt.Fprintf(stderr, "请用 cat %s 读取，文件为两行：username: 账号、password: 口令。\n", credPath)
 	fmt.Fprintln(stderr, "打开面板输入凭据文件里的账号与口令，建议登录后设置一个新口令（可选，不强制）；改密成功后该文件会自动删除。")
 }
 

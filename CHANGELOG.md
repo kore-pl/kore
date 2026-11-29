@@ -14,8 +14,9 @@
 ### Fixed
 
 - **首启凭据读取格式白话化（P2-1 / USABILITY 原则④）**：非 TTY 提示追加
-  `请用 cat <凭据路径> 读取，文件为两行：username=账号、password=口令。`——按 task 指定口径给可读命令行
-  （实际文件为 `username: ` / `password: ` 冒号格式，字段名一致；仍不打印明文，G-30）。
+  `请用 cat <凭据路径> 读取，文件为两行：username: 账号、password: 口令。`——与真实凭据格式
+  （`credential_format.go` 的 `username: ` / `password: ` 冒号空格前缀）逐字一致，用户照提示即可读到；仍不打印明文（G-30）。
+  （首版曾按 task 文案写成等号 `username=`，独立验收判误导后本版改为冒号，避免用户找不到等号格式。）
 - **CSRF 失败给「怎么办」（P2-2）**：401 文案改为「CSRF 校验失败：请刷新页面重试；脚本调用请检查请求头为
   X-Kore-CSRF 且与 kore_csrf cookie 一致。」；保留「CSRF」字样避免打破既有 contains 断言，头名与 cookie 名为公开契约。
 - **验证码触发引导（P2-3）**：`writeCaptchaRequired` 文案改为「密码错误次数过多，请点登录框右侧的验证码图片
