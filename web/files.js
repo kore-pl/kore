@@ -78,7 +78,26 @@
       });
     });
   }
+  // 只读位置写入失败属于"选错位置"，不是运维故障：这类错误只在日志里保留内部码 /
+  // 英文原文，界面一律给白话"怎么办"（G-33 A3/A4）。归一化只命中 E_INTERNAL +
+  // read-only/EROFS，其它错误（E_CONFLICT、单帧上限、解压/改名/batch 等）原样返回，
+  // 不破坏 hintFor 的既有白话提示。
+  var READONLY_FS_RE = /read-only file system|EROFS|只读文件系统/i;
+  function readOnlyFsText(err) {
+    if (!err || err.code !== 'E_INTERNAL') return '';
+    var msg = String(err.message || '');
+    var detail = String(err.detail || '');
+    if (!READONLY_FS_RE.test(msg) && !READONLY_FS_RE.test(detail)) return '';
+    // 内部码与英文细节只进控制台日志，绝不进入用户可见文案。
+    if (typeof console !== 'undefined' && console.warn) {
+      console.warn('[kore/files] 只读位置写入失败（内部信息仅日志保留）: ' +
+        msg + (detail ? ' | detail=' + detail : ''));
+    }
+    return tr('files.err.readOnlyFs', '这个位置不能写文件，请点到 home 或你的站点目录再试');
+  }
   function errText(err) {
+    var ro = readOnlyFsText(err);
+    if (ro) return ro;
     var text = err && err.message ? String(err.message) : tr('files.err.unknown', '未知错误');
     return err && err.detail && text.indexOf(err.detail) < 0 ? text + '（' + err.detail + '）' : text;
   }

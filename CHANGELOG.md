@@ -3,6 +3,24 @@
 本项目的所有重要变更都记录在这里。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.10] - 2026-11-30
+
+> 本次是 **fix**（r70 小白走查两处用户可见卡点，任务卡 task-403）：只改前端文案与
+> 提示，不新增宿主写、不改协议、不改行为面。0.1.10 < 0.2.0 仍落在 24 仓
+> `requires_kore` 上界内；只 commit 不 push / 不打 tag / 不建 Release。
+
+### Fixed
+
+- **计划任务备份预设不再误导小白建失败任务（N1）**：预设卡说明与填入状态条改为
+  明确「命令里的 /var/www、/var/backups 不是 Kore 实际路径，必须先改成你的站点目录
+  （数据目录/sites/域名）与备份目录」；命令输入框旁常驻醒目必改警示并把该字段标红，
+  输入改好后警示自动消失。后端 `cron.templates` 的同类模板同样覆盖。预设仍保留，
+  不要求填 cron 语法。系统 crontab 不注入 `KORE_STATE_DIR`，故不把路径改成变量蒙混。
+- **只读位置新建文件不再外泄内部错误（N2）**：`E_INTERNAL` + `read-only file system`
+  这类错误在 `errText` 局部归一为白话「这个位置不能写文件，请点到 home 或你的站点
+  目录再试」，内部码与英文细节只进 `console.warn` 日志；其它错误（E_CONFLICT、
+  单帧上限、解压/改名/batch 等 8 类 hint）保持原样不回归。
+
 ## [0.1.9] - 2026-11-29
 
 > 本次是 **fix**（site P1 配套前端，方案 DESIGN-CLEAN-SITE §4 P1）：只改站点视图的

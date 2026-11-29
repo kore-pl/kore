@@ -33,7 +33,7 @@
   var QUICK_PRESETS = [
     { id: 'backup', name: '每天备份站点', type: 'shell', schedule: '0 3 * * *',
       command: 'tar czf /var/backups/site-$(date +%F).tar.gz /var/www', comment: '每日备份站点',
-      why: '每天 03:00 打包 /var/www 到 /var/backups' },
+      why: '注意：命令里的 /var/www 和 /var/backups 不是 Kore 的实际路径，必须先改成你的站点目录（数据目录/sites/域名），否则到点会失败' },
     { id: 'cleanup', name: '每周清理日志', type: 'shell', schedule: '0 4 * * 0',
       command: "find /var/log -name '*.log' -mtime +14 -delete", comment: '每周清理日志',
       why: '每周日 04:00 删除 14 天前的 .log' },
@@ -117,6 +117,18 @@
     if (!S.status) return;
     S.status.textContent = text;
     S.status.className = 'task-status ' + (tone === 'fail' ? 'row-note-fail' : tone === 'ok' ? 'row-note-ok' : 'muted');
+  }
+  // 常用任务预设里的 /var/www、/var/backups 只是示例路径，Kore 的真实站点根在
+  // <数据目录>/sites/<域名>。系统 crontab 执行时不注入 KORE_STATE_DIR，所以不能
+  // 把预设改成 $KORE_STATE_DIR/... 蒙混过关——只能明确提示用户改成实际路径（修法 b）。
+  var PLACEHOLDER_PATH_RE = /\/var\/www|\/var\/backups/;
+  function commandNeedsPathFix(value) { return PLACEHOLDER_PATH_RE.test(String(value || '')); }
+  function updateCmdWarn() {
+    if (!S.form || !S.form.cmdWarn || !S.form.command) return;
+    var bad = commandNeedsPathFix(S.form.command.value);
+    S.form.cmdWarn.hidden = !bad;
+    // 标红命令输入框 + 警示语，用户一眼看到"必改"，不会以为开箱可用。
+    S.form.command.style.borderColor = bad ? 'var(--kore-danger)' : '';
   }
   // 管理员权限提示：优先用共享组件（P0-2），组件缺失或原因为空时回退到不含内部实现词的人话。
   function rootHint(reason, options) {
@@ -222,14 +234,23 @@
     } else {
       S.form.command.value = preset.command || '';
     }
+    updateCmdWarn();
     S.form.panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
     S.form.submit.focus();
-    setStatus('已填入「' + preset.name + '」：' + preset.why + '。检查后点「新增任务」即可（共 2 步）', 'ok');
+    var mustFix = preset.type === 'shell' && commandNeedsPathFix(preset.command);
+    setStatus('已填入「' + preset.name + '」：' + preset.why +
+      (mustFix ? '。改好路径后再点「新增任务」（共 2 步）' : '。检查后点「新增任务」即可（共 2 步）'), mustFix ? 'fail' : 'ok');
   }
 
   // 预设卡优先来自后端 cron.templates；后端不可用（插件未装/版本旧）保持内置 4 张，不白屏。
   function presetFromTemplate(t) {
-    return { id: t.id, name: t.name, why: t.description || '', type: t.type,
+    var why = t.description || '';
+    // 后端 cron.templates 的备份模板同样写死 /var/www、/var/backups；
+    // 即便插件描述只说"需按实际路径调整"，也要在此统一成小白看得懂的必改警示。
+    if (t.type === 'shell' && commandNeedsPathFix(t.command)) {
+      why = '注意：命令里的 /var/www 和 /var/backups 不是 Kore 的实际路径，必须先改成你的站点目录（数据目录/sites/域名）与备份目录，否则到点会失败';
+    }
+    return { id: t.id, name: t.name, why: why, type: t.type,
       schedule: t.schedule, command: t.command, url: t.url, method: t.method, comment: t.comment };
   }
   function paintQuickPresets(list, source) {
@@ -277,6 +298,7 @@
     S.form.params.value = '';
     S.form.comment.value = '';
     S.form.comment.readOnly = false;
+    updateCmdWarn();
     S.form.submit.textContent = '新增任务';
     S.form.cancel.hidden = true;
     setType('shell');
@@ -288,6 +310,7 @@
     setType('shell');
     S.form.schedule.value = entry.schedule;
     S.form.command.value = entry.command;
+    updateCmdWarn();
     S.form.comment.value = entry.comment || '';
     S.form.comment.readOnly = true;
     S.form.submit.textContent = '保存修改（第 ' + entry.index + ' 条）';
@@ -422,6 +445,7 @@
 
   function resetForm() {
     S.form.schedule.value = ''; S.form.command.value = '';
+    updateCmdWarn();
     S.form.url.value = ''; S.form.headers.value = ''; S.form.body.value = '';
     S.form.plugin.value = ''; S.form.pluginMethod.value = ''; S.form.params.value = '';
     S.form.comment.value = '';
@@ -1770,6 +1794,12 @@
     add(cmdField, el('span', 'field-label', '命令'));
     var command = add(cmdField, el('input', 'field-input mono'));
     command.type = 'text'; command.placeholder = '/usr/local/bin/backup.sh'; command.autocomplete = 'off';
+    // 预设命令里的示例路径必改提示（N1）：常驻字段旁，路径仍是占位符时显红。
+    var cmdWarn = add(cmdField, el('div', 'task-cmd-warn row-note-fail',
+      '请先把命令里的 /var/www 改成你的实际站点目录，把 /var/backups 改成你的实际备份目录，再新增任务（否则到点会失败）'));
+    cmdWarn.style.cssText = 'margin-top:6px;font-weight:600;line-height:1.5;';
+    cmdWarn.hidden = true;
+    command.addEventListener('input', updateCmdWarn);
 
     var http = add(form, el('div', 'task-type-group task-type-http'));
     http.hidden = true;
@@ -1809,7 +1839,8 @@
 
     return {
       shell: shell, http: http, plugin: plugin,
-      command: command, url: url, httpMethod: httpMethod, headers: headers, body: body,
+      command: command, cmdWarn: cmdWarn,
+      url: url, httpMethod: httpMethod, headers: headers, body: body,
       pluginInput: pluginInput, pluginMethod: pluginMethod, params: params
     };
   }
@@ -1876,7 +1907,8 @@
     S.form = {
       panel: formPanel, typeSelect: typeSelect, submit: submit, cancel: cancel, hint: hint,
       schedule: schedule, comment: comment,
-      command: fields.command, url: fields.url, httpMethod: fields.httpMethod,
+      command: fields.command, cmdWarn: fields.cmdWarn,
+      url: fields.url, httpMethod: fields.httpMethod,
       headers: fields.headers, body: fields.body,
       plugin: fields.pluginInput, pluginMethod: fields.pluginMethod, params: fields.params,
       typeShell: fields.shell, typeHTTP: fields.http, typePlugin: fields.plugin
