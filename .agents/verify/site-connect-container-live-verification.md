@@ -96,3 +96,17 @@
 
 ---
 复核者：`site-connect-verifier`（独立 verifier，G-09）｜G-09 角色不可兼任：本复核与实现者 `site-connect-live` 完全独立。
+
+## 终态复验（2026-11-29，回派补披露后）
+
+> 本节为追加复验记录，**不改写上方原六维结论与 BLOCKED 判定历史**；上方内容按复核当时事实保留。
+
+- 复验触发：implementer `site-connect-live` 追加 commit `d91a49c20218c9af44b0500315995abf83ae1e17`（`[agent:site-connect-live] docs(verify): 补充适用边界与未做对照披露`）。
+- 只读核对 `git show --stat d91a49c`：单文件 +5 insertions（`.agents/verify/site-connect-container-live.md`），无其它改动，含 `Signed-off-by`。
+- 回读报告 `:150-153` 新增「## 4. 诚实边界与未执行项」，两条披露齐备：
+  - (a) 适用边界：`:152`「仅证明本机隔离环境（`nginx:alpine` + 隔离 `kored` 0.1.9）真跑通，**不代表所有发行版 / 所有 nginx 容器形态都通，不作『全面超越竞品』断言**」。
+  - (b) 未执行项：`:153`「任务卡步骤 6 的可选对照（停容器后再 `site.list`）本轮未执行；如实标注，不夸大结论」。
+- 判定：第④维 BLOCKED 的两处根因均已消除；**④由 FAIL 转 PASS**，最终结论由 BLOCKED **转 PASS**。①②③⑤⑥ 五维事实层面无变化，仍 PASS。全程未重跑任何实验，事实数据未变。
+- 复验后六维终态：①PASS ②PASS ③PASS ④PASS(补披露后) ⑤PASS ⑥PASS → **最终总评：PASS**。
+
+复核者：`site-connect-verifier`（独立 verifier，G-09）｜终态复验仅回读补披露 commit，不复用实现者实验结论。
