@@ -57,16 +57,23 @@ printf '[OK] 首屏体积达标：%d 字节 ≤ %d 字节，余量 %d 字节\n' 
 # 把他人 728 行概览实现带进首屏（app.js gzip 39163→49329，+10166 B），期间零报警，
 # 到 533d938 才被撤回。故这里加一条非阻断告警，让漂移在 review 里可见。
 #
-# 基线语义：一份「已评审、来源写清」的首屏快照。当前 = 2026-11-25 抽取插件管理子系统
-# 之后的仓库快照（合计 83182 B；含 f8b54a3 概览交付 app.js 50016→38003，以及他人已入库的
-# style.css 移动适配 19422→22217）。比旧基线 81528 B 高 1654 B，全部来自这两笔已评审的首屏
-# 功能；同一 style.css 基准下为 80387 B，比旧基线低 1141 B（= 概览 +10.1 KiB − 抽取 −12.0 KiB）。
+# 基线语义：一份「已评审、来源写清」的首屏快照。当前 = 2026-12-01 task-112 死代码清理后的
+# 快照（合计 84974 B）。相对 2026-11-25 快照（83182 B）的差额逐项有来源，无未签字的漂移：
+#   · app.js 38003→37648：task-112 / [agent:firstscreen-90k] 删除 P1「KPI 下沉」后遗留的
+#     死函数与死 CSS（paintOvMetrics / paintOvStatus / buildOvSysDetails / ovTrend / ovNetCard /
+#     ovCountRow / ovBar / ovMetricCard / ovSeries / ovPushSample / paintOvAlerts），并停掉
+#     首屏对 site.list / discover.services 的空请求；清理前实测 43766 B，清理后 37648 B；
+#   · shell.js 19015→20268：dccecd7（agent:ui-p0）顶栏收敛与 tab 推荐提示、482b3eb（agent:ui-p1）
+#     的 HUB_DEFS / sectionView / LEGACY_SUB 分区导航；
+#   · style.css 22217→23111：ead8908（agent:ui-p2）行按钮减法 / 详情抽屉，以及 565cb1e 起的
+#     手机端宽表卡片化（均已经双端截图验收）；
+#   · index.html / i18n.js / i18n-zh-CN.js 三项不变。
 # 合法增长落地时，同轮把下面六个数字更新为新快照并在提交说明里写明来源；
 # 不更新就会每次跑都 WARN——这正是设计意图：首屏变大必须有人签字，不能靠余量悄悄吃掉。
-# 触发条件：合计 > 基线 +5%（当前 87341 B）或 > 绝对线 90000 B。
+# 触发条件：合计 > 基线 +5%（当前 89222 B）或 > 绝对线 90000 B。
 declare -A BASE_FILES=(
-  [index.html]=1006 [style.css]=22217 [app.js]=38003
-  [shell.js]=19015 [i18n.js]=1594 [i18n-zh-CN.js]=1347
+  [index.html]=1006 [style.css]=23111 [app.js]=37648
+  [shell.js]=20268 [i18n.js]=1594 [i18n-zh-CN.js]=1347
 )
 BASE_TOTAL=0
 for f in "${FILES[@]}"; do

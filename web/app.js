@@ -48,13 +48,10 @@
   // sys=null 表示尚未采样；svc 各键 null 表示该来源读取失败或插件未启用（诚实降级，不编 0）。
   var ov = {
     sys: null, sysSrc: '', sysReason: '',
-    svc: { sites: null, ssl: null, db: null },
-    alerts: null, alertBusy: false,
+    svc: { ssl: null },
     // 任务 / 商店 / 采样趋势：任一来源失败只让对应待办缺席，不拖垮整页（诚实降级，不编 0）。
     jobs: { cron: null, sched: null },
-    store: { presets: null },
-    // 会话内趋势采样：monitor 插件无 history 时（内核降级 / 插件未装）用本地重绘采样兜底。
-    sess: { cpu: [], mem: [], disk: [] }
+    store: { presets: null }
   };
 
   function el(tag, className, text) {
@@ -1059,55 +1056,8 @@
       '.ov-note{margin:0 0 var(--kore-space-2);padding:var(--kore-space-2) var(--kore-space-3);' +
         'color:var(--kore-warning);background:var(--kore-warning-bg);border:1px solid var(--kore-warning);' +
         'border-radius:var(--kore-radius-control);font-size:var(--kore-font-12);word-break:break-word}',
-      // 5 张指标卡（CPU / 内存 / 磁盘 / 负载 / 网络）：auto-fit 让宽屏一行 5 张、
-      // 窄屏自动折行，不靠固定列数（加卡不用改布局）。
-      '.ov-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(176px,1fr));' +
-        'gap:var(--kore-space-3);margin-bottom:var(--kore-space-6)}',
-      '.ov-card{display:flex;flex-direction:column;gap:var(--kore-space-2);padding:var(--kore-space-4);' +
-        'background:var(--kore-bg-1);border:1px solid var(--kore-border-1);border-radius:var(--kore-radius-container);min-width:0}',
-      '.ov-card-head{display:flex;align-items:center;justify-content:space-between;gap:var(--kore-space-2)}',
-      '.ov-card-title{color:var(--kore-text-3);font-size:var(--kore-font-12)}',
-      '.ov-value{display:flex;align-items:baseline;gap:var(--kore-space-1)}',
-      '.ov-num{font-size:var(--kore-font-32);font-weight:600;line-height:1.1;' +
-        'font-variant-numeric:tabular-nums;color:var(--kore-text-1)}',
-      '.ov-unit{font-size:var(--kore-font-12);color:var(--kore-text-3)}',
-      '.ov-bar{height:4px;border-radius:2px;background:var(--kore-bg-2);overflow:hidden}',
-      '.ov-bar-fill{height:100%;border-radius:2px;background:var(--kore-success)}',
-      '.ov-tone-warn{background:var(--kore-warning)}',
-      '.ov-tone-fail{background:var(--kore-danger)}',
       '.ov-caption{margin:0;color:var(--kore-text-3);font-size:var(--kore-font-12);line-height:1.5;' +
         'white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-      '.ov-status{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--kore-space-3);' +
-        'margin-bottom:var(--kore-space-6)}',
-      '.ov-panel .panel-head{padding:var(--kore-space-3) var(--kore-space-4) 0}',
-      '.ov-panel-body{display:flex;flex-direction:column;gap:var(--kore-space-2);padding:var(--kore-space-3) var(--kore-space-4) var(--kore-space-4)}',
-      '.ov-row{display:flex;align-items:center;justify-content:space-between;gap:var(--kore-space-3);min-height:24px}',
-      '.ov-row-label{color:var(--kore-text-3);font-size:var(--kore-font-12)}',
-      '.ov-row-value{display:inline-flex;align-items:center;gap:var(--kore-space-2)}',
-      '.ov-row-num{font-size:var(--kore-font-16);font-weight:600;color:var(--kore-text-1);' +
-        'font-variant-numeric:tabular-nums}',
-      '.ov-row-link{cursor:pointer;min-height:var(--kore-touch);margin:0 calc(var(--kore-space-3) * -1);' +
-        'padding:0 var(--kore-space-3);border-radius:var(--kore-radius-control)}',
-      '.ov-row-link:hover{background:var(--kore-bg-2)}',
-      '.ov-row-link:focus-visible{outline:2px solid var(--kore-info);outline-offset:1px}',
-      '.ov-row-go{color:var(--kore-text-3);font-size:var(--kore-font-16);line-height:1}',
-      '.ov-alert-panel{margin-bottom:var(--kore-space-4)}',
-      '.ov-alert-body{display:flex;flex-direction:column;gap:var(--kore-space-2);padding:var(--kore-space-3) var(--kore-space-4) var(--kore-space-4)}',
-      '.ov-alert{display:flex;gap:var(--kore-space-3);padding:var(--kore-space-2) var(--kore-space-3);' +
-        'background:var(--kore-bg-2);border:1px solid var(--kore-border-1);border-left:4px solid var(--kore-text-3);' +
-        'border-radius:var(--kore-radius-control)}',
-      '.ov-alert.is-critical{border-left-color:var(--kore-danger)}',
-      '.ov-alert.is-warning{border-left-color:var(--kore-warning)}',
-      '.ov-alert.is-info{border-left-color:var(--kore-info)}',
-      '.ov-alert-main{flex:1;min-width:0}',
-      '.ov-alert-line{display:flex;align-items:baseline;gap:var(--kore-space-2);flex-wrap:wrap}',
-      '.ov-alert-sev{flex:0 0 auto;font-size:var(--kore-font-12);font-weight:600;color:var(--kore-text-2)}',
-      '.ov-alert-sev.is-critical{color:var(--kore-danger)}',
-      '.ov-alert-sev.is-warning{color:var(--kore-warning)}',
-      '.ov-alert-what{font-weight:600;overflow-wrap:anywhere}',
-      '.ov-alert-time{color:var(--kore-text-3);font-size:var(--kore-font-12)}',
-      '.ov-alert-ok{display:flex;align-items:center;gap:var(--kore-space-2);padding:var(--kore-space-1) 0}',
-      '.ov-alert-ok span:last-child{margin-left:auto}',
       // 健康状态卡（首屏第一块）：分数 + 一句话结论 + 七项分项；异常项整块可点直达。
       '.ov-hero{display:flex;flex-direction:column;gap:var(--kore-space-3);margin-bottom:var(--kore-space-4);' +
         'padding:var(--kore-space-4);background:var(--kore-bg-1);border:1px solid var(--kore-border-1);' +
@@ -1174,32 +1124,8 @@
       '.ov-todo-detail{font-size:var(--kore-font-12);color:var(--kore-text-3);line-height:1.5;overflow-wrap:anywhere}',
       '.ov-todo-cta{font-size:var(--kore-font-12);color:var(--kore-info);white-space:nowrap;flex:0 0 auto}',
       '.ov-todo-all{margin-left:auto;min-height:var(--kore-touch)}',
-      // 迷你趋势：静态条形，点一下 / 方向键把单点读数写出来（G-32「数据点可读」）。
-      '.ov-trend{margin-top:var(--kore-space-1)}',
-      '.ov-trend-bars{display:flex;align-items:flex-end;gap:2px;height:26px;cursor:crosshair}',
-      '.ov-trend-bar{flex:1 1 0;min-width:2px;max-width:14px;align-self:flex-end;' +
-        'background:var(--kore-info);opacity:0.55;border-radius:1px 1px 0 0}',
-      '.ov-trend-bar.is-active{opacity:1;background:var(--kore-text-1)}',
-      '.ov-trend-read{margin:2px 0 0;font-size:var(--kore-font-12);color:var(--kore-text-3);' +
-        'font-variant-numeric:tabular-nums;line-height:1.4;overflow-wrap:anywhere}',
-      '.ov-trend:focus-visible{outline:2px solid var(--kore-info);outline-offset:1px}',
-      '.ov-net{display:flex;flex-wrap:wrap;gap:var(--kore-space-3)}',
-      '.ov-net-line{font-size:var(--kore-font-16);font-weight:600;color:var(--kore-text-1);' +
-        'font-variant-numeric:tabular-nums}',
-      '.ov-card-btn{min-height:var(--kore-touch);align-self:flex-start}',
-      '.ov-sysinfo{margin-bottom:var(--kore-space-4);background:var(--kore-bg-1);' +
-        'border:1px solid var(--kore-border-1);border-radius:var(--kore-radius-container)}',
-      '.ov-sysinfo>summary{cursor:pointer;padding:var(--kore-space-3) var(--kore-space-4);' +
-        'color:var(--kore-text-2);font-size:var(--kore-font-13)}',
-      '.ov-sysinfo>summary:hover{color:var(--kore-text-1)}',
-      '.ov-sysinfo .rows{margin:0 var(--kore-space-4) var(--kore-space-3)}',
-      '.ov-sysinfo .ov-caption{padding:0 var(--kore-space-4) var(--kore-space-3)}',
-      '@media (max-width:1024px){.ov-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}' +
-        '.ov-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}',
-      '@media (max-width:639px){.ov-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--kore-space-2)}' +
-        '.ov-status{grid-template-columns:1fr;gap:var(--kore-space-2)}' +
-        '.ov-card{padding:var(--kore-space-3)}' +
-        '.ov-head{flex-wrap:wrap}' +
+      '@media (max-width:1024px){.ov-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}',
+      '@media (max-width:639px){.ov-head{flex-wrap:wrap}' +
         '.ov-hero{padding:var(--kore-space-3);gap:var(--kore-space-2)}' +
         '.ov-hero-main{gap:var(--kore-space-3)}' +
         '.ov-hero-tools{width:100%}' +
@@ -1217,18 +1143,17 @@
     document.head.appendChild(style);
   }
 
-  /* ===================== 概览重排（DESIGN-AUDIT P0-3 · DESIGN-SYSTEM C1/C4/C7/C8/C10） =====================     顶层设计：首屏 1 秒内先看到 4 个 32px 大数字（指标卡），其次状态点（服务/插件卡），
-     最后才是说明文字（折叠的系统信息 + 告警摘要）。键值表不再平铺 12 行同字号。
+  /* ===================== 概览（DESIGN-REDUCTION §2.2 / P1 减法后的首屏） =====================
+     首屏只 3 块：焦点 1（健康分 + 七项检查）→ 快捷 ≤3 → 待办 ≤3；KPI 5 卡与服务/插件计数
+     已下沉监控 hub，对应渲染实现不再保留在首屏（task-112 清掉遗留死代码）。
      数据来源（每个视图一次，不轮询，G-19）：
        monitor.system（插件）→ 不可用时降级 /api/v1/system/metrics（内核采样，monitor.js 同口径）
-       site.list / ssl.list / discover.services → 服务卡计数（插件缺席显示「未启用」，不编 0）
+       ssl.list → 证书检查（插件缺席显示「未启用」，不编 0）
        audit（5 分钟窗口）+ state.plugins + state.info → 告警摘要（阈值与 alerts.js 同一本账）
      样式随视图注入（integrity.js 先例）：不进 style.css、不占首屏预算。 */
   var OV_INVOKE = {
     system: '/api/v1/invoke/monitor/monitor.system',
-    sites: '/api/v1/invoke/site/site.list',
-    ssl: '/api/v1/invoke/ssl/ssl.list',
-    discover: '/api/v1/invoke/discover/discover.services'
+    ssl: '/api/v1/invoke/ssl/ssl.list'
   };
   var OV_METRICS = '/api/v1/system/metrics';
   var OV_AUDIT = '/api/v1/audit';
@@ -1239,12 +1164,10 @@
   var OV_DISK_TODO = 85;      // 磁盘到这条线就进「待办」，不再只是变黄
   var OV_CERT_WARN_DAYS = 30; // 证书剩余天数
   var OV_CERT_FAIL_DAYS = 7;
-  var OV_TREND_MAX = 24;      // 迷你趋势最多保留的采样点（单图 ≤1000 点，G-32）
   var OV_TODO_MAX = 3;        // 待办一屏最多 3 条（§2.2：焦点 1 + 快捷 ≤3 + 待办 1）
   var OV_ALERT_WINDOW_MS = 5 * 60 * 1000;
   var OV_DENIED_BURST = 5;
   var OV_HIGH_RISK = { 'root.action': '提权动作被拒绝', 'capability.denied': '权限不足被拒绝（需要管理员账号；能力由插件声明授予，无逐项授权开关）' };
-  var OV_SEV_TEXT = { critical: '严重', warning: '警告', info: '提示' };
 
   function ovNum(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
   function ovTone(pct) {
@@ -1259,38 +1182,6 @@
     if (title) { chip.title = title; chip.setAttribute('aria-label', text + '（' + title + '）'); }
     return chip;
   }
-  function ovBar(pct, toneName, label) {
-    var v = Math.max(0, Math.min(100, ovNum(pct) === null ? 0 : pct));
-    var bar = el('div', 'ov-bar');
-    bar.setAttribute('role', 'progressbar');
-    bar.setAttribute('aria-valuemin', '0');
-    bar.setAttribute('aria-valuemax', '100');
-    bar.setAttribute('aria-valuenow', String(Math.round(v)));
-    bar.setAttribute('aria-label', label);
-    var fill = el('div', 'ov-bar-fill ov-tone-' + toneName);
-    fill.style.width = v.toFixed(1) + '%';
-    bar.appendChild(fill);
-    return bar;
-  }
-  function ovMetricCard(title, num, unit, toneName, chipText, chipTitle, barPct, caption, trend) {
-    var card = el('section', 'ov-card');
-    var head = el('div', 'ov-card-head');
-    head.appendChild(el('span', 'ov-card-title', title));
-    if (chipText) head.appendChild(ovChip(toneName, chipText, chipTitle));
-    card.appendChild(head);
-    var val = el('div', 'ov-value');
-    val.appendChild(el('span', 'ov-num', num));
-    if (unit) val.appendChild(el('span', 'ov-unit', unit));
-    card.appendChild(val);
-    if (barPct !== null && barPct !== undefined) {
-      card.appendChild(ovBar(barPct, toneName, title + '占用 ' +
-        (ovNum(barPct) === null ? '—' : barPct.toFixed(1)) + '%'));
-    }
-    if (trend) card.appendChild(trend);
-    card.appendChild(el('p', 'ov-caption', caption));
-    return card;
-  }
-
 
   /* ---------- 概览：健康状态 / 待办 / 快捷入口 / 迷你趋势 ----------
      战略「操作更简便」的首页版本：登录后第一屏用 3 秒回答两件事——
@@ -1309,91 +1200,6 @@
     if (!route) return;
     if (route === '!alerts') { openAlertCenter(); return; }
     if (window.KoreShell && typeof window.KoreShell.navigate === 'function') window.KoreShell.navigate(route);
-  }
-
-  // 趋势序列：优先用 monitor 插件的 history（一次请求带回来，不额外定时采样）；
-  // 插件缺席时退回「本次会话内每次重绘的采样」，够画一条可信的迷你曲线。
-  function ovSeries(kind) {
-    var hist = (ov.sys && ov.sys.history) || {};
-    var key = { cpu: 'cpu_percent', mem: 'memory_percent', disk: 'disk_percent' }[kind];
-    var arr = key && Array.isArray(hist[key]) ? hist[key] : null;
-    if (arr && arr.length) return arr.slice(-OV_TREND_MAX);
-    return (ov.sess[kind] || []).slice(-OV_TREND_MAX);
-  }
-
-  // 会话采样：每次真正拿到一份系统数据才追加一个点（不在重绘里重复推）。
-  function ovPushSample() {
-    var sys = ov.sys || {}, cpu = sys.cpu || {}, mem = sys.memory || {};
-    var disks = Array.isArray(sys.disks) ? sys.disks : [], root = null;
-    for (var i = 0; i < disks.length; i++) {
-      if (disks[i] && disks[i].mount === '/') { root = disks[i]; break; }
-    }
-    var pts = { cpu: ovNum(cpu.usage_percent), mem: ovNum(mem.used_percent), disk: ovNum(root && root.used_percent) };
-    Object.keys(pts).forEach(function (k) {
-      if (pts[k] === null) return;
-      var arr = ov.sess[k];
-      arr.push(pts[k]);
-      while (arr.length > OV_TREND_MAX) arr.shift();
-    });
-  }
-
-  // 迷你趋势：静态条形（G-32：静态图优先轻量实现，单图点 ≤ OV_TREND_MAX）。
-  // 每个点 hover 有 title、点击/方向键把读数写进下一行——手机上点到哪根就读哪根。
-  function ovTrend(kind, unit) {
-    var values = ovSeries(kind);
-    if (!values.length) return null;
-    var max = 0, min = 1e9;
-    for (var i = 0; i < values.length; i++) {
-      var v = ovNum(values[i]);
-      if (v === null) continue;
-      if (v > max) max = v;
-      if (v < min) min = v;
-    }
-    if (min > max) { min = 0; max = 0; }
-    var scale = Math.max(max, 1);
-    var wrap = el('div', 'ov-trend');
-    wrap.tabIndex = 0;
-    wrap.setAttribute('role', 'group');
-    wrap.setAttribute('aria-label', '近 ' + values.length + ' 次采样趋势，方向键逐点读取');
-    var bars = el('div', 'ov-trend-bars');
-    var nodes = [];
-    for (var j = 0; j < values.length; j++) {
-      var n = ovNum(values[j]);
-      var bar = el('div', 'ov-trend-bar');
-      bar.style.height = Math.max(4, Math.min(100, ((n === null ? 0 : n) / scale) * 100)).toFixed(1) + '%';
-      bar.title = (n === null ? '—' : n.toFixed(1) + unit);
-      bar.setAttribute('aria-hidden', 'true');
-      nodes.push(bar);
-      bars.appendChild(bar);
-    }
-    wrap.appendChild(bars);
-    // 读数用短句（卡片窄，长句会被省略号切掉）：次数 + 低 / 高 / 最新。
-    var last = ovNum(values[values.length - 1]);
-    var read = el('p', 'ov-trend-read', '近 ' + values.length + ' 次 · 低 ' + min.toFixed(1) + unit +
-      ' 高 ' + max.toFixed(1) + unit + ' 最新 ' + (last === null ? '—' : last.toFixed(1) + unit));
-    wrap.appendChild(read);
-    var active = -1;
-    function pick(idx) {
-      if (idx < 0) idx = 0;
-      if (idx > values.length - 1) idx = values.length - 1;
-      if (idx === active) return;
-      if (active >= 0 && nodes[active]) nodes[active].className = 'ov-trend-bar';
-      active = idx;
-      if (nodes[active]) nodes[active].className = 'ov-trend-bar is-active';
-      var pv = ovNum(values[active]);
-      read.textContent = '第 ' + (active + 1) + ' 次采样 · ' + (pv === null ? '—' : pv.toFixed(1) + unit);
-    }
-    wrap.addEventListener('click', function (ev) {
-      var rect = bars.getBoundingClientRect();
-      if (!rect.width) return;
-      var ratio = (ev.clientX - rect.left) / rect.width;
-      pick(Math.round(ratio * (values.length - 1)));
-    });
-    wrap.addEventListener('keydown', function (ev) {
-      if (ev.key === 'ArrowRight') { ev.preventDefault(); pick(active < 0 ? 0 : active + 1); }
-      else if (ev.key === 'ArrowLeft') { ev.preventDefault(); pick(active < 0 ? values.length - 1 : active - 1); }
-    });
-    return wrap;
   }
 
   // 服务聚合检查：告警（严重/警告）+ 插件运行失败，用同一个 tone 表达「要不要管」。
@@ -1803,7 +1609,6 @@
       if (res.ok && res.data && res.data.cpu) {
         ov.sysSrc = 'plugin'; ov.sysReason = '';
         ov.sys = res.data;
-        ovPushSample();
         return;
       }
       return ovFetchKernelMetrics(res.ok ? 'monitor 插件未返回系统数据' : 'monitor 插件不可用（HTTP ' + res.status + '）');
@@ -1816,10 +1621,8 @@
       ov.sysSrc = res.ok ? 'kernel' : 'none';
       ov.sysReason = reason;
       ov.sys = res.ok ? res.data : null;
-      ovPushSample();
     }, function () {
       ov.sysSrc = 'none'; ov.sysReason = reason; ov.sys = null;
-      ovPushSample();
     });
   }
 
@@ -1848,30 +1651,16 @@
       return res.ok ? res.data : null;
     }, function () { return null; });
   }
+  // 只拉证书：站点 / 数据库计数随 KPI 卡一起下沉监控 hub（§2.2），首屏不再发这两次空请求。
   function ovLoadServices() {
-    return Promise.all([
-      ovFetchInvoke(OV_INVOKE.sites),
-      ovFetchInvoke(OV_INVOKE.ssl),
-      ovFetchInvoke(OV_INVOKE.discover)
-    ]).then(function (out) {
-      ov.svc.sites = out[0] && Array.isArray(out[0].sites) ? out[0].sites : null;
-      ov.svc.ssl = out[1] && Array.isArray(out[1].certs) ? out[1].certs : null;
-      var db = null;
-      if (Array.isArray(out[2])) {
-        for (var i = 0; i < out[2].length; i++) {
-          var s = out[2][i];
-          if (s && (s.id === 'mysql' || s.id === 'mariadb') && s.found && s.running) { db = s; break; }
-        }
-      }
-      ov.svc.db = db;
+    return ovFetchInvoke(OV_INVOKE.ssl).then(function (out) {
+      ov.svc.ssl = out && Array.isArray(out.certs) ? out.certs : null;
     });
   }
 
   // 告警摘要：阈值与 alerts.js 同一本账（审计 denied 激增/高危、插件 failed/反复重启、
   // 槽位满、内核降级告警）；只读 audit/plugins/info，不落库、不轮询（G-19）。
   function ovCollectAlerts() {
-    ov.alertBusy = true;
-    paintOvAlerts();
     var since = new Date(Date.now() - OV_ALERT_WINDOW_MS).toISOString();
     var tasks = [
       request(OV_AUDIT + '?since=' + encodeURIComponent(since) + '&order=desc&limit=200')
@@ -1913,8 +1702,6 @@
       var rank = { critical: 0, warning: 1, info: 2 };
       alerts.sort(function (a, b) { return rank[a.severity] - rank[b.severity]; });
       ov.alerts = alerts;
-      ov.alertBusy = false;
-      paintOvAlerts();
     });
   }
 
@@ -1923,214 +1710,6 @@
     if (isNaN(d.getTime())) return '—';
     function p(n) { return n < 10 ? '0' + n : String(n); }
     return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
-  }
-
-  // 网络卡：monitor 插件才带 network（内核基础指标不含网络）。按主要网卡展示累计收发
-  // （除环回，取 rx 最大的一块）；不可用时如实显示「未启用 + 安装入口」，不画 0。
-  function ovNetCard(sys) {
-    var nets = sys && Array.isArray(sys.network) ? sys.network : [];
-    var card = el('section', 'ov-card');
-    var head = el('div', 'ov-card-head');
-    head.appendChild(el('span', 'ov-card-title', '网络'));
-    card.appendChild(head);
-    var primary = null, errs = 0, ifaces = 0;
-    for (var i = 0; i < nets.length; i++) {
-      var n = nets[i] || {};
-      if (!n.name || /^lo(?:opback)?\d*$/.test(n.name)) continue;
-      ifaces++;
-      errs += (ovNum(n.rx_errors) || 0) + (ovNum(n.tx_errors) || 0);
-      if (!primary || (ovNum(n.rx_bytes) || 0) > (ovNum(primary.rx_bytes) || 0)) primary = n;
-    }
-    if (!primary) {
-      head.appendChild(ovChip('na', '未启用', '网络收发统计由监控插件采集'));
-      var empty = el('div', 'ov-value');
-      empty.appendChild(el('span', 'ov-num', '—'));
-      card.appendChild(empty);
-      var btn = el('button', 'btn btn-ghost ov-card-btn', '去商店装监控插件');
-      btn.type = 'button';
-      btn.addEventListener('click', function () { ovGo('store'); });
-      card.appendChild(btn);
-      card.appendChild(el('p', 'ov-caption', '装上「监控」插件后这里是每块网卡的累计收发与错误数'));
-      return card;
-    }
-    head.appendChild(ovChip(errs > 0 ? 'warn' : 'ok', errs > 0 ? ('错误 ' + errs) : '正常',
-      errs > 0 ? '收/发错误累计非零，检查网卡与链路' : '未发现网卡收/发错误'));
-    var val = el('div', 'ov-net');
-    val.appendChild(el('span', 'ov-net-line', '↓ ' + (primary.rx_human || '—')));
-    val.appendChild(el('span', 'ov-net-line', '↑ ' + (primary.tx_human || '—')));
-    card.appendChild(val);
-    card.appendChild(el('p', 'ov-caption', (primary.name || '—') + ' · 累计收发' +
-      (ifaces > 1 ? ' · 另有 ' + (ifaces - 1) + ' 块' : '')));
-    card.title = '共 ' + ifaces + ' 块网卡，按累计接收量最大的一块展示（可去监控页看逐块明细）';
-    return card;
-  }
-
-  function paintOvMetrics(host) {
-    if (!host || !host.isConnected) return;
-    host.textContent = '';
-    var sys = ov.sys, src = ov.sysSrc;
-    var cpu = (sys && sys.cpu) || {}, mem = (sys && sys.memory) || {},
-      load = (sys && sys.load) || {}, disks = (sys && Array.isArray(sys.disks)) ? sys.disks : [];
-    var root = null;
-    for (var i = 0; i < disks.length; i++) {
-      if (disks[i] && disks[i].mount === '/') { root = disks[i]; break; }
-    }
-    var cpuPct = ovNum(cpu.usage_percent), memPct = ovNum(mem.used_percent);
-    var load1 = ovNum(load.load1), cores = ovNum(cpu.cores);
-    var diskPct = ovNum(root && root.used_percent);
-    var loadTone = 'na';
-    if (load1 !== null && cores) loadTone = load1 > cores * 2 ? 'fail' : load1 > cores ? 'warn' : 'ok';
-    var cards = [
-      ovMetricCard('CPU', cpuPct === null ? '—' : cpuPct.toFixed(1), '%', ovTone(cpuPct),
-        cpuPct === null ? '' : (cpuPct >= 90 ? '过高' : cpuPct >= 80 ? '偏高' : '正常'),
-        cpuPct === null ? '' : '阈值：≥80% 偏高、≥90% 过高', cpuPct,
-        cores ? cores + ' 核 · 采样 ' + (ovNum(cpu.sample_interval_ms) || '—') + ' ms' : '总使用率',
-        ovTrend('cpu', '%')),
-      ovMetricCard('内存', memPct === null ? '—' : memPct.toFixed(1), '%', ovTone(memPct),
-        memPct === null ? '' : (memPct >= 90 ? '过高' : memPct >= 80 ? '偏高' : '正常'),
-        memPct === null ? '' : '阈值：≥80% 偏高、≥90% 过高', memPct,
-        memPct === null ? '内核指标不含内存占比，需 monitor 插件'
-          : (mem.used_human || '—') + ' / ' + (mem.total_human || '—'),
-        ovTrend('mem', '%')),
-      ovMetricCard('磁盘 /', diskPct === null ? '—' : diskPct.toFixed(1), '%', ovTone(diskPct),
-        diskPct === null ? '' : (diskPct >= 90 ? '过高' : diskPct >= 80 ? '偏高' : '正常'),
-        diskPct === null ? '' : '阈值：≥80% 偏高、≥90% 过高', diskPct,
-        root ? (root.used_human || '—') + ' / ' + (root.total_human || '—')
-          : (src === 'kernel' && ovNum(sys && sys.disk_used_kib) !== null
-            ? '内核汇总 ' + ((sys.disk_used_kib / 1048576).toFixed(1)) + ' / ' +
-              ((sys.disk_total_kib / 1048576).toFixed(1)) + ' GiB'
-            : '未读取到根分区'),
-        ovTrend('disk', '%')),
-      ovMetricCard('负载', load1 === null ? '—' : load1.toFixed(2), '', loadTone,
-        load1 === null || !cores ? '' : (load1 > cores * 2 ? '过高' : load1 > cores ? '偏高' : '正常'),
-        load1 === null ? '' : '对照核数：1× 核数内正常、1–2× 偏高、>2× 过高',
-        load1 !== null && cores ? (load1 / cores) * 100 : null,
-        '5 分钟 ' + (ovNum(load.load5) === null ? '—' : load.load5.toFixed(2)) +
-        ' · 15 分钟 ' + (ovNum(load.load15) === null ? '—' : load.load15.toFixed(2)))
-    ];
-    cards.push(ovNetCard(sys));
-    for (var c = 0; c < cards.length; c++) host.appendChild(cards[c]);
-    if (src === 'kernel' || src === 'none') {
-      var note = document.getElementById('kore-ov-note');
-      if (note && note.isConnected) {
-        note.hidden = false;
-        // 不把 HTTP 404 / 插件内部原因摆在正文：给「现在能用什么 + 下一步装什么」。
-        note.textContent = '监控插件还没装：指标暂用内核采样（不含内存占比）。装好「监控」插件后这里会完整显示。';
-        if (ov.sysReason) note.title = '检测结果：' + ov.sysReason;
-        if (!note.querySelector('.ov-note-btn')) {
-          var installBtn = el('button', 'btn btn-ghost ov-note-btn', '去商店装监控插件');
-          installBtn.type = 'button';
-          installBtn.style.marginLeft = 'var(--kore-space-2)';
-          installBtn.style.minHeight = 'var(--kore-touch)';
-          installBtn.addEventListener('click', function () {
-            if (window.KoreShell && typeof window.KoreShell.navigate === 'function') window.KoreShell.navigate('store');
-          });
-          note.appendChild(installBtn);
-        }
-      }
-    }
-  }
-
-  // route 给了就把整行做成入口：概览上看到「未启用」时，点一下直接到能处理它的页面，
-  // 不用先想「这在哪个菜单里」（USABILITY 原则 4「空状态给下一步按钮」的概览版）。
-  function ovCountRow(label, toneName, valueText, route) {
-    var rowEl = el('div', 'ov-row' + (route ? ' ov-row-link' : ''));
-    rowEl.appendChild(el('span', 'ov-row-label', label));
-    var val = el('span', 'ov-row-value');
-    val.appendChild(el('span', 'dot ' + (toneName === 'na' ? '' : toneName)));
-    val.appendChild(el('span', 'ov-row-num', valueText));
-    rowEl.appendChild(val);
-    if (route) {
-      rowEl.appendChild(el('span', 'ov-row-go', '\u203a'));
-      rowEl.setAttribute('role', 'button');
-      rowEl.setAttribute('tabindex', '0');
-      rowEl.title = '打开' + label + '管理';
-      var jump = function () {
-        if (window.KoreShell && typeof window.KoreShell.navigate === 'function') window.KoreShell.navigate(route);
-      };
-      rowEl.addEventListener('click', jump);
-      rowEl.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); jump(); }
-      });
-    }
-    return rowEl;
-  }
-  function paintOvStatus(host) {
-    if (!host || !host.isConnected) return;
-    host.textContent = '';
-    // 服务卡：站点 / 证书 / 数据库——[色点]+[数字]，句子进 title。
-    var svc = el('section', 'panel ov-panel');
-    var svcHead = el('div', 'panel-head');
-    svcHead.appendChild(el('span', 'panel-title', '服务'));
-    svc.appendChild(svcHead);
-    var svcBody = el('div', 'ov-panel-body');
-    var sites = ov.svc.sites, certs = ov.svc.ssl;
-    svcBody.appendChild(ovCountRow('站点', sites === null ? 'na' : (sites.length ? 'ok' : 'na'),
-      sites === null ? '未启用' : String(sites.length), 'sites'));
-    svcBody.appendChild(ovCountRow('证书', certs === null ? 'na' : (certs.length ? 'ok' : 'na'),
-      certs === null ? '未启用' : String(certs.length), 'ssl'));
-    var db = ov.svc.db;
-    svcBody.appendChild(ovCountRow('数据库', db ? 'ok' : 'na', db
-      ? (String(db.id) === 'mariadb' ? 'MariaDB 运行中' : 'MySQL 运行中')
-      : '未检测到', 'db'));
-    svc.appendChild(svcBody);
-    host.appendChild(svc);
-
-    // 插件卡：计数口径与 pluginCounts / 已装插件页同一本账；常驻槽位来自 system/info.supervisor。
-    var c = pluginCounts();
-    var sup = (state.info && state.info.supervisor) || {};
-    var plug = el('section', 'panel ov-panel');
-    var plugHead = el('div', 'panel-head');
-    plugHead.appendChild(el('span', 'panel-title', '插件'));
-    plug.appendChild(plugHead);
-    var plugBody = el('div', 'ov-panel-body');
-    plugBody.appendChild(ovCountRow('已装', '', String(c.total)));
-    plugBody.appendChild(ovCountRow('运行', c.running ? 'ok' : 'na', String(c.running)));
-    plugBody.appendChild(ovCountRow('空闲', c.idle ? 'ok' : 'na', String(c.idle)));
-    plugBody.appendChild(ovCountRow('已停用', 'na', String(c.disabled)));
-    if (c.failed) plugBody.appendChild(ovCountRow('异常', 'fail', String(c.failed)));
-    var resident = ovNum(sup.resident), residentMax = ovNum(sup.resident_max);
-    var slotText = resident === null ? '常驻 —' : '常驻 ' + resident + ' / ' +
-      (residentMax === null ? '3' : residentMax);
-    var lazySlots = ovNum(sup.lazy_slots);
-    if (lazySlots !== null) slotText += ' · lazy 可用 ' + lazySlots;
-    plugBody.appendChild(el('p', 'ov-caption', slotText));
-    plug.appendChild(plugBody);
-    host.appendChild(plug);
-  }
-
-  function paintOvAlerts() {
-    var host = document.getElementById('kore-ov-alert-body');
-    if (!host || !host.isConnected) return;
-    host.textContent = '';
-    if (ov.alertBusy || ov.alerts === null) {
-      host.appendChild(el('p', 'ov-caption', '正在检查最近 5 分钟的告警…'));
-      return;
-    }
-    if (!ov.alerts.length) {
-      var ok = el('div', 'ov-alert-ok');
-      ok.appendChild(el('span', 'dot ok'));
-      ok.appendChild(el('span', null, '一切正常'));
-      ok.appendChild(el('span', 'ov-caption', '检查于 ' + ovFmtClock('')));
-      host.appendChild(ok);
-      return;
-    }
-    var top = ov.alerts.slice(0, 3);
-    for (var i = 0; i < top.length; i++) {
-      var a = top[i];
-      var item = el('div', 'ov-alert is-' + a.severity);
-      var main = el('div', 'ov-alert-main');
-      var line = el('div', 'ov-alert-line');
-      line.appendChild(el('span', 'ov-alert-sev is-' + a.severity, OV_SEV_TEXT[a.severity] || '提示'));
-      line.appendChild(el('span', 'ov-alert-what', a.title));
-      if (a.time) line.appendChild(el('span', 'ov-alert-time', ovFmtClock(a.time)));
-      main.appendChild(line);
-      item.appendChild(main);
-      host.appendChild(item);
-    }
-    if (ov.alerts.length > 3) {
-      host.appendChild(el('p', 'ov-caption', '还有 ' + (ov.alerts.length - 3) + ' 条未展示'));
-    }
   }
 
   // 告警中心是浮层组件（KoreAlerts 导出 open/close/probe/refresh，没有 render），
@@ -2164,36 +1743,6 @@
     };
     s.onerror = function () { ovAlertError(new Error('告警中心脚本加载失败')); };
     document.head.appendChild(s);
-  }
-
-  // 剩余键值收进折叠区（C4：主体连续纯文字 ≤3 行 → 超出转表格并折叠）。
-  function buildOvSysDetails() {
-    var data = state.info || {};
-    var sup = data.supervisor && typeof data.supervisor === 'object' ? data.supervisor : {};
-    var details = el('details', 'ov-sysinfo');
-    details.id = 'kore-ov-sysinfo';
-    var summary = el('summary', null, '系统信息');
-    summary.setAttribute('aria-label', '展开系统信息（版本、平台、cgroup 模式等只读键值）');
-    details.appendChild(summary);
-    var rows = [
-      row('版本', data.version || '—'),
-      row('常驻插件', residentText(sup)),
-      row('插件总数', fmtInt(state.plugins.length)),
-      row('平台', [data.os, data.arch].filter(Boolean).join(' · ') || '—'),
-      row('cgroup', data.cgroup_mode || '—')
-    ];
-    if (Array.isArray(data.warnings) && data.warnings.length) {
-      rows.push(row('降级告警', humanWarnings(data)));
-    }
-    var table = el('table', 'rows');
-    for (var i = 0; i < rows.length; i++) table.appendChild(rows[i]);
-    details.appendChild(table);
-    var restarts = typeof sup.restarts === 'number' && isFinite(sup.restarts) ? sup.restarts : 0;
-    if (restarts > 0) {
-      var note = el('p', 'ov-caption', '累计重启 ' + restarts + ' 次（历史累计，不代表当前抖动）');
-      details.appendChild(note);
-    }
-    return details;
   }
 
   function buildOverviewInto(root) {
