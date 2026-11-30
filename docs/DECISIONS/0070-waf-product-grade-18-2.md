@@ -220,3 +220,12 @@ grep -rnE "17 ?(项|个)? ?生产级|3 ?(项|个)? ?基础级|17/3|19/3" \
 - **B1 现状（更新 §3.1 的时点口径）**：kill -9 / `ENOSPC` / cgroup 三类**已从合成标签转为真实故障用例**（仍断言 `E_UPSTREAM` / `E_INTERNAL`、两文件回滚、不 reload，并额外取证真实 PID / errno / `memory.max`）；**timeout 与四方法（status / rules / logs / toggle）合成矩阵仍是合成**（`tests/fault/timeout_test.go` 仍走 `wafop.FaultTimeout`，`tests/fault/helper_test.go:39` 的 `NewFaultError(kind)` 仍覆盖四方法契约）。故 B1 由「四类全合成」降为「部分真实」，字面口径仍未全满足，保持 v1.1 非阻断登记；`scripts/fault-synthetic-pending.txt` 的 waf 行归 task-109（waf-timeout-real）维护，本卡只读核对（截至本节落笔，该行内容与本节一致：三类真实 + timeout/四方法合成），不抢改。
 - **复审口径**：ADR-0072 §7 #1 的完整复审条件（四类真实 + 逐仓移出合成清单）**尚未满足**，本次仅做 B1 状态更新；待 timeout 真实注入落地并改造四方法合成矩阵后，再按 §8 #1 把 ② 升为字面口径，并从合成登记清单移除 waf。
 - **不变**：§1–§9 的 18/2 裁决、§2.4 双口径、§3.2 B2、§3.3 B3 与 §8 复审条件均不变；`docs/RELEASE-NOTES-0.1.15.md:102` 已同轮改写。明细见 `.agents/verify/b1-doc-fix.md`。
+
+## 11. 追加注记（2026-12-01，append-only：B1 状态再更新——真实超时也已落地）
+
+> 本节只追加，不改 §0–§10 原文。
+
+- **触发**：`kore-plugin-waf` `0032c41`（`[agent:waf-timeout-real]`，task-109）新增 `tests/fault/real_timeout_test.go` 并扩展 `real_fault_helper_test.go`（+135 行）：真实子进程 `sleep 5` + `context` 100ms 到点由 `os/exec` 杀掉并回收，断言 `E_UPSTREAM` / 超时文案 / 两文件回滚 / 不 reload，并取证 `context.DeadlineExceeded`、替身 SIGKILL、存活时间与 PID 回收；`KORE_REAL_FAULT=1` 门控，默认 skip。
+- **B1 现状（更新 §10 的时点口径）**：kill -9 / 超时 / `ENOSPC` / cgroup **四类均有真实故障用例**（`d06998b` 三类 + `0032c41` 超时）；仍为合成的只剩四方法（status / rules / logs / toggle）`NewFaultError(kind)` 矩阵。`scripts/fault-synthetic-pending.txt` 的 waf 行已由 task-109 `ad095f2` 同步为「四类均真实 + 仅四方法合成」，与本注记一致。
+- **复审口径**：§8 #1 的「四类真实」条件已满足；但 ADR-0072 §7 #1 的「逐仓移出合成清单」未满足（四方法矩阵仍为合成，pending 保留 waf 行）。故本 ADR 仍按 §2.4 双口径披露，**不宣布 ② 已升为完全字面口径**；待四方法矩阵改造并移出清单后，再按 §8 #1 复审。
+- **不变**：§1–§9 的 18/2 裁决、§2.4 双口径、§3.2 B2、§3.3 B3 与 §8 复审条件均不变；`docs/RELEASE-NOTES-0.1.15.md:102` 已同轮更新为四类口径。

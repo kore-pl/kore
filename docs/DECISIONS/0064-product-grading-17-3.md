@@ -226,3 +226,9 @@ git status --short
 > 本节只追加，不改 §0–§9 原文。
 
 - `waf` 的 B1 已按 [ADR-0070](./0070-waf-product-grade-18-2.md) §10 更新：kill -9 / `ENOSPC` / cgroup 三类已有真实故障用例（`kore-plugin-waf` `d06998b`，`KORE_REAL_FAULT=1` 门控），timeout 与四方法合成矩阵仍为合成并保持 v1.1 登记；§8 / §9 中「B1（合成）」的表述按此注记解释。
+
+## 11. 追加注记（2026-12-01，append-only：B1 状态再更新——四类真实）
+
+> 本节只追加，不改 §0–§10 原文。
+
+- `waf` 的 B1 已按 [ADR-0070](./0070-waf-product-grade-18-2.md) §11 再次更新：kill / 超时 / 磁盘满 / cgroup 四类均有 `KORE_REAL_FAULT=1` 门控真跑用例（`d06998b` 三类 + `0032c41` 真实超时）；仍为合成的是四方法级 `NewFaultError` 注入矩阵（v1.1 债务，`scripts/fault-synthetic-pending.txt` 保留 waf 行）；§8–§10 中关于超时的旧口径按本节更新，以四类真实为准。
