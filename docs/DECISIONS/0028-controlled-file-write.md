@@ -232,3 +232,18 @@ mode 一致、0600 片段保持、重复回滚幂等、被篡改的 0777 备份�
 | §6 推荐「内容不做语义校验」 | 同 §8 nginx 例外口径：sshd 前缀也例外；校验器实现放 `pkg/pluginapi/sshdconf.go`（与 `RootCommandPolicies` / `nginxconf.go` 同层），`cmd/` / `internal/core` 不出现 sshd 业务词（G-01） | ADR-0060 §5 |
 
 **不改变的**：一期四条边界（属主校验、文件名前缀、路径锁、root-action 接线）仍按「实施记录 §4」处置；审计仍只存哈希不存全文；回滚仍走备份 + `purge_op: file.restore`；应用 ≠ reload（ADR-0060 §3.3，不新开 reload 命令形状）。`sshd -T` 写后复核生效值属 P2/P3 接线，本 P1 不改内核执行路径。
+
+## 10. 修订记录：nginx WAF 片段纳入受控写（2026-11-30，ADR-0062）
+
+> 本节是 **append-only 修订记录**，不改 §1–§9 原文（与「实施记录」、§8 / §9 同一口径：原文保留，修订单列）。裁决与威胁模型见 [ADR-0062](./0062-nginx-waf-conf-d-category.md)；本节目的是「原文条款如何被该 ADR 扩展」的最小索引，不重复 ADR 论证。
+
+| 原文 | 修订后（`nginx.waf.conf.d` 类目的扩展口径） | 依据 |
+| --- | --- | --- |
+| §3 白名单表：`/etc/nginx/conf.d/` 由 §8 列入，本期**不新增目录** | 沿用 §8 的目录结论：新类目 `nginx.waf.conf.d` 的 `Dir` 与 site 的 `nginx.conf.d` **逐字相同**（`/etc/nginx/conf.d/`），只新增**类目数据**（`Suffix=.conf` / `Mode=0644` / `Owner=root:root` / `PluginNamePrefix=true` / `ContentPolicy=nginx.waf.v1` / `MaxBytes=32 KiB`）；零新路径校验代码 | ADR-0062 §3.1 |
+| §3 表格备注「文件名 `kore-<plugin>-*.conf`」 | 沿用：waf 文件名强制 `kore-waf-*.conf`，与 site 的 `kore-site-*.conf` 分属两个命名空间（`internal/core/filewrite/declared.go:62-69`） | ADR-0062 §3.1 |
+| §2「内容不做语义校验——内核不认识 sshd/nginx 语法（G-01）」/ §6 推荐「内容不做语义校验」 | 对该类目**不适用**：写盘前必须过**纯文本指令级 allowlist** `nginx.waf.v1`（默认全拒；顶层只允许叶子指令、禁一切块、指令数 ≤8、至少 1 条 `limit_req`）；校验器实现放 `pkg/pluginapi/nginxwaf.go`（与 `nginxconf.go` / `sshdconf.go` 同层），`cmd/` / `internal/core` 不出现 nginx 业务词（G-01） | ADR-0062 §3.2 |
+| §5 拒绝的输入清单 | 追加：任何块（`server`/`location`/`if`/`map`/`geo`/`upstream`）；allowlist 外指令；`limit_req_zone` 的 key 非 `$binary_remote_addr`、zone 名不以 `kore_waf_` 开头、size >16m、rate 越界 1..1000；`limit_req` 引用未在本片段定义的 zone；`limit_*_status` 非 429/503；引号 / 续行 / 行内 `#` / `;` 注入 / `%` 变量 / `{}` | ADR-0062 §3.2 |
+| §7#1「新增白名单目录须先改 ADR」 | **未触发**：目录已在 §8 白名单内，本次只增类目；复审经 ADR-0062 完成（协议级新增类目仍须 ADR，见 `filewrite.go:65` 注释） | ADR-0062 §4 |
+| §4「审计存哈希不存全文」 | 不变：WAF 片段同样只记 `sha256` / size / mode / 备份路径 | 沿用 |
+
+**不改变的**：一期四条边界（属主校验、文件名前缀、路径锁、root-action 接线）仍按「实施记录 §4」处置；审计仍只存哈希不存全文；回滚仍走备份 + `purge_op: file.restore`；ADR-0022 的 `nginx -t` / `-T` / `-s reload` 形状不改；ADR-0023 §3.5 豁免清单不改（仍走既有「nginx conf.d」条目 + `changes.jsonl`）；`nginx -t` 仍只当语法/锁死门，**生效性由写后 `nginx -T` dump 复核承担**（ADR-0062 §3.3 第三道门）。
