@@ -211,3 +211,12 @@ git status --short
 - **升级依据与附条件**：`waf` 的 ① 边界用例（12 顶层 / 31 子用例 / 43 RUN）与 ② 故障注入（6 顶层 / 16 子用例 / 22 RUN，按门禁口径）实跑通过并进 CI；能力面由 ADR-0062（CC，真机 E2E `92b6db1`）与 ADR-0068（P1，真机 E2E `85ba5a9`）支撑；② 为合成故障、§8 DoD 退避重启未实现、L7/P1 未进四类套件三项作为 B1–B3 非阻断技术债登记于 ADR-0070 §3，字面物理口径**未满足**，不得写成已满足。
 - **不变**：`depth_level` 元数据轴仍为 **23 production / 1 basic（仅 `integrity`）**；本 ADR 不因此重新解释该轴，也不把 waf 的元数据 production 当作本次升级的依据。
 - **下游**：`PLUGIN-CATALOG` §6.1、`V1-GOALS`、`ROADMAP`、`AGENTS.md`、`README.md`、`FEATURE-PARITY`、`PARITY-GAP`、`PLUGIN-MATURITY`、`scripts/copy-consistency-check.sh` 已在同一轮同步（清单见 ADR-0070 §4）；`.agents/LOG/DECISIONS.md` 已按 G-23 追加裁决行。
+
+## 9. 追加注记（2026-12-01，append-only：判据② 执行口径）
+
+> 本节只追加，不改 §0–§8 原文（纪律见 `:3`；`:194` 要求「后续再改分级名单或计数，必须新开 ADR」）。
+
+- **触发**：task-97 审计（`09513b8`）证明旧门禁 ② 只查「`tests/fault/` 存在 + `func Test`」，四类不齐 / 合成 / 实跑红均不可见；[ADR-0072](./0072-fault-gate-b.md)（accepted）按方案 B 整改判据②。
+- **口径变更**：判据② 从「目录存在」升级为「四类硬检查（kill -9 / 超时 / 磁盘满 / cgroup，缺类 FAIL）+ 合成检测（登记 `scripts/fault-synthetic-pending.txt`，v1.1 期限；未登记 FAIL）+ `go test ./tests/fault/...` 实跑（红/超时 FAIL）」。本 ADR §0–§8 中「判据② 满足」的表述，自本注记起按 ADR-0072 口径解释；不得再把「有目录/有测试」写成「故障注入已通过」。
+- **不变**：产品分级 **18 生产级 / 2 基础级 = 20 个产品插件**与 `depth_level` **23 production / 1 basic** 两轴计数均不变；§1–§8 的裁决过程、被否方案与复审条件继续有效。`waf` 的 B1（合成）在 ADR-0070 §3.1 继续登记，并同步出现在 `scripts/fault-synthetic-pending.txt`。
+- **下游**：`QUALITY-GATES`、`AGENTS.md`、`scripts/presets-check.sh`、ADR-0070 §9 已同轮更新；明细见 `.agents/verify/fault-gate.md`。

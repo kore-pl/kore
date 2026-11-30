@@ -202,3 +202,12 @@ grep -rnE "17 ?(项|个)? ?生产级|3 ?(项|个)? ?基础级|17/3|19/3" \
 4. **`ssh-guard` / `integrity` 任一升生产级** → 重算 18/2 与 20/2，同轮改 CATALOG §6.1、V1-GOALS、ROADMAP、AGENTS、README 与本 ADR，并新开 ADR（ADR-0064 §7 #1 的机制继续有效）。
 5. **`presets-check` 的 depth 判据 / `copy-consistency` EXPECT 变更** → 本 ADR §4/§5 的检查方法失效，须同轮更新。
 6. **任一 production 仓失去 `tests/fault/` 或 `tests/boundary/`** → 按 G-20 降级或补测，分级数字随之重算，不得静默保留。
+
+## 9. 追加注记（2026-12-01，append-only：② 执行口径按 ADR-0072 收紧）
+
+> 本节只追加，不改 §0–§8 原文。
+
+- **触发**：task-97 审计（`09513b8`）证明判据② 旧门禁只查目录；[ADR-0072](./0072-fault-gate-b.md)（accepted）按方案 B 把 ② 升级为「四类硬检查 + 合成登记 + 实跑」。
+- **waf 的 ② 仍按 §2.4 双口径披露**：四类文件齐 + 实跑 PASS 成立（39 RUN / 0 FAIL），但四类共用 `wafop.NewFaultError(kind)`（§3.1 B1），已登记 `scripts/fault-synthetic-pending.txt`（2026-12-01 / v1.1 / 理由同 B1）；门禁输出为 `[WARN]`，不得写成「真实故障注入已通过」。
+- **不变**：§1–§8 的 18/2 裁决、B1–B3 技术债与复审条件；补齐真实注入后按 §8 #1 复审，并从合成登记清单删除 waf。
+- **同步**：`QUALITY-GATES`、`AGENTS.md`、ADR-0064 §9 已同轮更新；明细见 `.agents/verify/fault-gate.md`。

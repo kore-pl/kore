@@ -1,0 +1,39 @@
+# G-20 判据② 合成故障登记清单（方案 B：合成 WARN + 登记，缺类/实跑红 FAIL）
+#
+# 判据真源：docs/PLUGIN-CATALOG.md:90「故障注入通过（kill -9、超时、磁盘满、cgroup 超限四类各 1 次）」
+# 执行口径：docs/DECISIONS/0072-fault-gate-b.md（accepted，2026-12-01）
+# 检测规则：scripts/presets-check.sh 的 FAULT_SYNTHETIC_RE（NewFaultError / InjectFault /
+#   KORE_FAULT / FaultKind / faultError( / certs.Fault* / logic.Fault* / FaultKilled /
+#   合成故障 / 合成桩 / 不是真实）。
+#
+# 分层：
+#   · 在清单里 → [WARN]，不阻断 make check；合成登记必须在 v1.1 前补真实注入并删除本行
+#   · 不在清单里（新增合成）→ [FAIL]，阻断
+#   · 清单条目已无合成迹象 / 已非 production / 已不在索引 → [WARN] 陈旧条目提示移除
+# 清单不是放行名单，只是带期限的债务登记；真实注入补齐后移出清单 = 转硬判据。
+#
+# 字段（一行一仓，| 分隔，理由内不得含 |）：id|登记日期|期限|理由
+#
+# 2026-12-01 首登：20 仓。其中 18 产品级仓 16 条（site / dns 无合成）；另有
+# discover / process / terminal（支撑件）与 ssh-guard（产品基础级、depth=production）
+# 由同一检测面命中，一并登记，避免「同一门禁两套口径」。
+app-deploy|2026-12-01|v1.1|四类方法级注入共用 apop.NewFaultError(kind)；artifact_test.go 的真实只读数据根仅旁证，不覆盖四类命名用例
+backup|2026-12-01|v1.1|四类共用 backupop.NewFaultError(kind)，只验证 classify() 映射，无真实 SIGKILL/ENOSPC/cgroup 写入
+container|2026-12-01|v1.1|四类共用 containerop.NewFaultError(kind)，无真实物理故障
+cron|2026-12-01|v1.1|四类共用 Store.InjectFault(croncore.Fault*) 测试钩子，无真实 SIGKILL/ENOSPC/cgroup 写入
+db-mysql|2026-12-01|v1.1|四类共用 mysqlop.NewFaultError(kind)，无真实物理故障
+db-postgres|2026-12-01|v1.1|kill/timeout 真实（fault_test.go SIGKILL/不回 hello），disk/cgroup 仍为 pgop.NewFaultError
+discover|2026-12-01|v1.1|四类共用 probe.NewFaultError(kind)，无真实物理故障（支撑件，非 18 产品）
+file|2026-12-01|v1.1|四类共用 fileop.NewFaultError(kind)，无真实物理故障
+firewall|2026-12-01|v1.1|四类共用 fwop.NewFaultError(kind)，无真实物理故障
+logs|2026-12-01|v1.1|四类方法级断言用 logic.Fault* 合成旗标；同文件真实 SIGKILL(sleep)、/dev/full、context 仅旁证，不命中插件
+monitor|2026-12-01|v1.1|四类共用 monitor.NewFaultError(kind)，无真实物理故障
+process|2026-12-01|v1.1|四类共用 procfs.NewFaultError(kind)，无真实物理故障（支撑件，非 18 产品）
+redis|2026-12-01|v1.1|四类共用 redisop.NewFaultError(kind)，无真实物理故障
+runtime-node|2026-12-01|v1.1|四类共用 nodeop.NewFaultError(kind)，无真实物理故障
+runtime-php|2026-12-01|v1.1|四类共用 phpop.NewFaultError(kind)，无真实物理故障
+runtime-python|2026-12-01|v1.1|四类共用 pyop.NewFaultError(kind)；pip_kill_recovery_test 也走 NewFaultError
+ssh-guard|2026-12-01|v1.1|disk 为 UDS 桩回 507 合成 ENOSPC；cgroup 仅 pids.max 真实 + synthetic OOM 分支；kill/timeout 真实（产品基础级，非 18 产品）
+ssl|2026-12-01|v1.1|四类通过 certs.FaultKind 构造注入（KORE_FAULT 同源）；仅 timeout_test.go 真实 TLS 握手超时为旁证
+terminal|2026-12-01|v1.1|四类共用 Manager.InjectFault(terminal.Fault*) 测试钩子；kill_test.go 的真实 SIGKILL 杀 shell 为旁证（支撑件，非 18 产品）
+waf|2026-12-01|v1.1|四类共用 wafop.NewFaultError(kind)，只验证 classify() switch（ADR-0070 B1）

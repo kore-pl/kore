@@ -24,10 +24,28 @@
 #      判据不放宽：清单是「存量豁免登记」，不是放行名单——新仓新错一律 FAIL。
 #   6) out_of_box × depth_level（G-20 明文：basic 插件不得被预设标为「开箱可用」）：
 #      out_of_box=true 的预设不得引用索引 depth_level≠production 的插件（不看 desired）。
-#   7) 生产级声明内容（G-20 判据①②，2026-11-24 接入）：声明 production 的插件必须**真的**
-#      满足两条判据，而不只是索引与 info.json 自洽：
-#        判据② 故障注入：<插件仓>/tests/fault/ 存在，且含 `func Test` 的 *_test.go（静态核对；
-#                实跑由各仓 CI / make check 负责，本门禁不重复跑 go test）
+#   7) 生产级声明内容（G-20 判据①②，2026-11-24 接入；判据② 2026-12-01 按方案 B 强化）：
+#      声明 production 的插件必须**真的**满足两条判据，而不只是索引与 info.json 自洽：
+#        判据② 故障注入（硬判据，清单不豁免）：
+#          a) <插件仓>/tests/fault/ 存在，且含 `func Test` 的 *_test.go；
+#          b) 四类硬检查：kill -9 / 超时 / 磁盘满 / cgroup 超限 各 ≥1，缺类即 FAIL。
+#             取证面 = 文件名 + 测试函数名 + 文件内容关键词（三选一命中即算该类有覆盖；
+#             逐类关键词规则见 FAULT_CATEGORIES 的注释）。关键词只证明「有该类测试」，
+#             不证明「真实注入」——真实性由 c) 单独披露。
+#          c) 合成检测：tests/fault/ 命中 NewFaultError / InjectFault / KORE_FAULT /
+#             FaultKind / faultError( / certs.Fault* / logic.Fault* / FaultKilled /
+#             合成故障 / 合成桩 / 不是真实 → 必须在 scripts/fault-synthetic-pending.txt
+#             登记（id|登记日期|期限 v1.1|理由）：
+#               · 已登记 → [WARN]（存量合成债，v1.1 前补真实注入；移出清单 = 转硬判据）
+#               · 未登记 → [FAIL]（新增合成不得静默通过）
+#               · 登记条目已无合成迹象 / 已非 production / 已不在索引 → [WARN] 提示移除
+#          d) 实跑：静态核对后执行
+#             `GOWORK=off go test -count=1 -timeout <FAULT_TEST_TIMEOUT>s ./tests/fault/...`
+#             （单仓上限 FAULT_TEST_TIMEOUT=180s，超时杀进程组；超时值可经环境变量覆盖，
+#             并写进 FAIL 证据）。PASS 才算满足；FAIL / 编译失败 / 超时 → 判据②不满足。
+#             实跑使用短 GOTMPDIR：UDS 用例受 sun_path 108 字节上限约束，长 TMPDIR 会把
+#             测试名拼进 socket 路径导致 EINVAL——门禁判测试逻辑，不判宿主 TMPDIR 长度。
+#          e) 判据② 不提供「缺类清单豁免」；合成登记不是放行名单，只是带 v1.1 期限的债务登记。
 #        判据① 边界用例：<插件仓>/tests/boundary/ 存在 + 含 `func Test` 的 *_test.go
 #                + 并发证据 ≥1（`t.Parallel` / `go func` / `sync.`）
 #                + 四类代表性覆盖各 ≥1（异常输入 / 并发 / 权限 / 资源耗尽；取文件名 + 注释行）
@@ -54,9 +72,13 @@ PLUGIN_REPOS_DIR="${PLUGIN_REPOS_DIR:-$ROOT/..}"
 DEPTH_PENDING_FILE="${DEPTH_PENDING_FILE:-$ROOT/scripts/depth-level-pending.txt}"
 # 判据① 边界用例已知待裁决清单（G-20）：存量补测试的登记处，新增声明缺失即 FAIL
 BOUNDARY_PENDING_FILE="${BOUNDARY_PENDING_FILE:-$ROOT/scripts/boundary-pending.txt}"
+# 判据② 合成故障登记清单（G-20）：存量合成注入的登记处，新增合成未登记即 FAIL
+FAULT_SYNTHETIC_PENDING_FILE="${FAULT_SYNTHETIC_PENDING_FILE:-$ROOT/scripts/fault-synthetic-pending.txt}"
 # 判据① 真跑单仓上限（秒）：超过即杀进程组并按「不满足」处理，门禁不无限等
 BOUNDARY_TEST_TIMEOUT="${BOUNDARY_TEST_TIMEOUT:-120}"
-export BOUNDARY_TEST_TIMEOUT
+# 判据② 真跑单仓上限（秒）：同上；超时值写进 FAIL 证据，可经环境变量覆盖
+FAULT_TEST_TIMEOUT="${FAULT_TEST_TIMEOUT:-180}"
+export BOUNDARY_TEST_TIMEOUT FAULT_TEST_TIMEOUT
 
 usage() {
   cat <<'USAGE'
@@ -66,10 +88,12 @@ usage() {
   preset.json   指定要校验的预设文件，可多个（默认扫描 presets 目录）
   --help        打印本帮助
 
-环境变量: INDEX_FILE / PRESETS_DIR / PLUGIN_REPOS_DIR / DEPTH_PENDING_FILE / BOUNDARY_PENDING_FILE / BOUNDARY_TEST_TIMEOUT
+环境变量: INDEX_FILE / PRESETS_DIR / PLUGIN_REPOS_DIR / DEPTH_PENDING_FILE / BOUNDARY_PENDING_FILE / BOUNDARY_TEST_TIMEOUT / FAULT_SYNTHETIC_PENDING_FILE / FAULT_TEST_TIMEOUT
   DEPTH_PENDING_FILE    指向 depth_level 已知待裁决清单（默认 scripts/depth-level-pending.txt）
   BOUNDARY_PENDING_FILE 指向判据① 边界用例已知待裁决清单（默认 scripts/boundary-pending.txt）
   BOUNDARY_TEST_TIMEOUT 判据① go test 单仓上限秒数（默认 120；超时按不满足处理）
+  FAULT_SYNTHETIC_PENDING_FILE 指向判据② 合成故障登记清单（默认 scripts/fault-synthetic-pending.txt）
+  FAULT_TEST_TIMEOUT    判据② go test 单仓上限秒数（默认 180；超时按不满足处理）
 
 退出码: 0 无 FAIL；1 有 FAIL；2 参数错误。
 USAGE
@@ -217,7 +241,7 @@ BIN_MAX_BYTES="${BIN_MAX_BYTES:-26214400}"
 
 python3 - "$INDEX_FILE" "$PLUGIN_REPOS_DIR" "$RSS_RED_MIB" "$RSS_GOAL_MIB" \
          "$MAX_RESIDENT" "$BIN_MAX_BYTES" "$DEPTH_PENDING_FILE" "$BOUNDARY_PENDING_FILE" \
-         "${PRESETS[@]}" <<'PY'
+         "$FAULT_SYNTHETIC_PENDING_FILE" "$FAULT_TEST_TIMEOUT" "${PRESETS[@]}" <<'PY'
 import glob
 import json
 import os
@@ -226,6 +250,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 
 index_file = sys.argv[1]
@@ -236,7 +261,9 @@ max_resident = int(sys.argv[5])
 bin_max = int(sys.argv[6])
 pending_file = sys.argv[7]
 boundary_pending_file = sys.argv[8]
-preset_files = sys.argv[9:]
+fault_synthetic_pending_file = sys.argv[9]
+fault_timeout = float(sys.argv[10])
+preset_files = sys.argv[11:]
 
 TOKEN_RE = re.compile(r"^(>=|<=|>|<|=)?(\d+)\.(\d+)\.(\d+)$")
 SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
@@ -537,13 +564,185 @@ def run_boundary_tests(repo_dir):
     return False, summarize_go_test_failure(output), elapsed
 
 
+# ── G-20 判据②：故障注入四类 + 合成披露 + 实跑（2026-12-01，方案 B） ──
+# 四类取证面 = 文件名 + 测试函数名 + 文件内容关键词（任一命中即算该类有覆盖）。
+# 关键词规则（与 docs/PLUGIN-CATALOG.md:90 的四类一一对应，只增不减）：
+#   kill -9    文件名 kill；测试名 Kill；内容 SIGKILL / Process.Kill / Process.Signal / kill -9 / Kill9
+#   超时        文件名 timeout；测试名 Timeout；内容 DeadlineExceeded / ETIMEDOUT / timed out /
+#              context deadline / 超时
+#   磁盘满      文件名 disk|full|enospc；测试名 Disk|Full|ENOSPC；内容 ENOSPC / no space left /
+#              /dev/full / 磁盘满 / disk full / DiskFull / 只读状态 / chmod 0[45]xx
+#              （只读目录是真实 EACCES 写失败的物理旁证，按磁盘写失败计入；不是 ENOSPC，报告须注明）
+#   cgroup 超限 文件名 cgroup；测试名 Cgroup；内容 cgroup / memory.max / memory_max / ulimit /
+#              TasksMax / pids.max
+# 关键词只证明「有该类测试/代码」，不证明「真实注入」——真实性由 FAULT_SYNTHETIC_RE 单独披露。
+FAULT_CATEGORIES = {
+    "kill -9": {
+        "file": re.compile(r"kill", re.I),
+        "test": re.compile(r"kill", re.I),
+        "content": re.compile(r"SIGKILL|Process\.Kill|Process\.Signal|kill -9|Kill9"),
+    },
+    "超时": {
+        "file": re.compile(r"timeout", re.I),
+        "test": re.compile(r"timeout", re.I),
+        "content": re.compile(r"DeadlineExceeded|ETIMEDOUT|timed out|context deadline|超时"),
+    },
+    "磁盘满": {
+        "file": re.compile(r"disk|full|enospc", re.I),
+        "test": re.compile(r"disk|full|enospc", re.I),
+        "content": re.compile(
+            r"ENOSPC|no space left|/dev/full|磁盘满|disk full|DiskFull|只读状态|chmod 0[45]", re.I),
+    },
+    "cgroup 超限": {
+        "file": re.compile(r"cgroup", re.I),
+        "test": re.compile(r"cgroup", re.I),
+        "content": re.compile(r"cgroup|memory\.max|memory_max|ulimit|TasksMax|pids\.max", re.I),
+    },
+}
+
+# 合成注入的识别面：这些标识出现在 tests/fault/ 里，说明测试用进程内旗标 / 桩错误 /
+# 环境开关模拟故障，而不是真实 SIGKILL / 真实超时 / ENOSPC / cgroup 限制。
+# 「合成故障 / 合成桩 / 不是真实」是测试作者自己的诚实标注（当前只有 ssh-guard 命中）；
+# 检测是辅助证据，不替代人工审计——命中必须登记，未命中不等于真实。
+FAULT_SYNTHETIC_RE = re.compile(
+    r"NewFaultError|InjectFault|KORE_FAULT|FaultKind|faultError\(|"
+    r"(?:certs|logic)\.Fault[A-Z]|FaultKilled|合成故障|合成桩|不是真实"
+)
+
+
+def fault_test_names(paths):
+    names = []
+    for path in paths:
+        names.extend(re.findall(r"(?m)^func (Test\w+)", read_text(path)))
+    return names
+
+
+def missing_fault_categories(paths):
+    """四类覆盖核对：文件名 / 测试函数名 / 内容关键词三选一命中。返回缺失类别列表。"""
+    names = fault_test_names(paths)
+    texts = [(path, read_text(path)) for path in paths]
+    missing = []
+    for category, rule in FAULT_CATEGORIES.items():
+        if any(rule["file"].search(os.path.basename(path)) for path in paths):
+            continue
+        if any(rule["test"].search(name) for name in names):
+            continue
+        if any(rule["content"].search(text) for _path, text in texts):
+            continue
+        missing.append(category)
+    return missing
+
+
+def synthetic_hits(paths, limit=3):
+    """返回合成注入命中（file:line 标记），最多 limit 条；未命中返回空列表。"""
+    hits = []
+    for path in paths:
+        text = read_text(path)
+        for match in FAULT_SYNTHETIC_RE.finditer(text):
+            line = text.count("\n", 0, match.start()) + 1
+            hits.append(f"{os.path.basename(path)}:{line} {match.group(0)}")
+            if len(hits) >= limit:
+                return hits
+    return hits
+
+
+def load_fault_synthetic_pending(path):
+    """合成故障登记清单：一行一仓 `id|登记日期(YYYY-MM-DD)|期限(v1.1)|理由`，# 起注释。
+
+    文件缺失 = 空清单：所有合成命中都按「未登记 → FAIL」处理，不静默放过。
+    返回 (records, order, bad_lines)。
+    """
+    records = {}
+    order = []
+    bad = []
+    if not os.path.isfile(path):
+        return records, order, bad
+    with open(path, encoding="utf-8") as fh:
+        for lineno, raw in enumerate(fh, 1):
+            line = raw.split("#", 1)[0].strip()
+            if not line:
+                continue
+            parts = [part.strip() for part in line.split("|")]
+            if len(parts) != 4 or not all(parts):
+                bad.append(
+                    f"{os.path.basename(path)}:{lineno} 字段数≠4（id|日期|期限|理由）：{line}")
+                continue
+            pid, date, deadline, reason = parts
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+                bad.append(f"{os.path.basename(path)}:{lineno} 日期不是 YYYY-MM-DD：{date!r}")
+                continue
+            if deadline != "v1.1":
+                bad.append(f"{os.path.basename(path)}:{lineno} 期限必须是 v1.1：{deadline!r}")
+                continue
+            if pid in records:
+                bad.append(f"{os.path.basename(path)}:{lineno} 重复 id：{pid}")
+                continue
+            records[pid] = {"date": date, "deadline": deadline, "reason": reason}
+            order.append(pid)
+    return records, order, bad
+
+
+def run_fault_tests(repo_dir, timeout_s):
+    """真跑 `go test ./tests/fault/... -count=1`，返回 (ok, detail, elapsed_s)。
+
+    与判据① runner 同源：插件仓是独立 module，必须 GOWORK=off；子进程独立会话，
+    超时杀进程组。GOTMPDIR 用短临时目录：UDS 用例受 Linux sun_path 108 字节上限约束，
+    长 TMPDIR（如 /tmp/gotmp-faultaudit）会把「测试名 + 子测试名」拼进 socket 路径导致
+    bind EINVAL；测试内的短 socket 目录是主修复，这里再加一层环境隔离。目录用完即删。
+    """
+    go_bin = shutil.which("go")
+    if not go_bin:
+        return False, "无法实跑 go test：PATH 中没有 go（门禁不降级为静态猜测）", 0.0
+    env = dict(os.environ)
+    env["GOWORK"] = "off"
+    try:
+        tmpdir = tempfile.mkdtemp(prefix="kf", dir="/tmp")
+    except OSError:
+        tmpdir = tempfile.mkdtemp(prefix="kf")
+    env["GOTMPDIR"] = tmpdir
+    started = time.monotonic()
+    proc = subprocess.Popen(
+        [go_bin, "test", "./tests/fault/...", "-count=1", f"-timeout={timeout_s:g}s"],
+        cwd=repo_dir, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, start_new_session=True,
+        # close_fds=False：与判据① 一致，继承父进程已打开的 fd，不改变 fd 类用例的实际预算。
+        close_fds=False,
+    )
+    try:
+        output, _ = proc.communicate(timeout=timeout_s + 30)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.communicate()
+        shutil.rmtree(tmpdir, ignore_errors=True)
+        return (False, f"go test 超时（>{timeout_s:g}s，已杀进程组）",
+                time.monotonic() - started)
+    elapsed = time.monotonic() - started
+    shutil.rmtree(tmpdir, ignore_errors=True)
+    if proc.returncode == 0:
+        return True, "", elapsed
+    return False, summarize_go_test_failure(output), elapsed
+
+
 boundary_pending_ids, boundary_pending_order = load_pending(boundary_pending_file)
-print("生产级声明内容（G-20 判据①②）：production 的 tests/fault + tests/boundary")
+fault_pending_ids, fault_pending_order, fault_pending_bad = load_fault_synthetic_pending(
+    fault_synthetic_pending_file)
+for bad_line in fault_pending_bad:
+    n_fail += 1
+    print(f"[FAIL] 判据② 合成登记清单格式错误: {bad_line}")
+print("生产级声明内容（G-20 判据①②）：production 的 tests/fault（四类+合成+实跑）+ tests/boundary")
 n_prod = 0
 n_prod_ok = 0
 n_boundary_run = 0
 n_boundary_pass = 0
 n_boundary_time = 0.0
+n_fault_run = 0
+n_fault_pass = 0
+n_fault_time = 0.0
+n_fault_synth_warn = 0
+fault_pending_seen = set()
 for pid in sorted(by_id):
     entry = by_id[pid]
     idx_level = entry.get("depth_level")
@@ -552,17 +751,51 @@ for pid in sorted(by_id):
         continue
     n_prod += 1
     fault_issues = []
+    fault_warns = []
     boundary_issues = []
     repo_dir = os.path.join(repos_dir, f"kore-plugin-{pid}")
     if not os.path.isdir(repo_dir):
         fault_issues.append(f"缺 ../kore-plugin-{pid}/ 仓库目录，无法核对判据①②")
     else:
-        # 判据②（硬判据，待裁决清单不豁免）：故障注入用例必须真实存在
+        # 判据②（硬判据，待裁决清单不豁免）：四类覆盖 + 合成披露 + 实跑
         fault_root = os.path.join(repo_dir, "tests", "fault")
+        fault_files = go_test_files(fault_root)
         if not os.path.isdir(fault_root):
             fault_issues.append("判据②不满足：缺 tests/fault/")
-        elif not has_test_func(go_test_files(fault_root)):
+        elif not has_test_func(fault_files):
             fault_issues.append("判据②不满足：tests/fault/ 无含 func Test 的 *_test.go")
+        else:
+            missing_fault = missing_fault_categories(fault_files)
+            if missing_fault:
+                fault_issues.append(
+                    "判据②不满足：故障注入四类缺 " + "、".join(missing_fault))
+            synth_hits = synthetic_hits(fault_files)
+            if synth_hits:
+                if pid in fault_pending_ids:
+                    fault_pending_seen.add(pid)
+                    record = fault_pending_ids[pid]
+                    n_fault_synth_warn += 1
+                    fault_warns.append(
+                        "合成故障已登记（期限 "
+                        f"{record['deadline']}，登记 {record['date']}；理由：{record['reason']}）: "
+                        + "；".join(synth_hits)
+                        + f"（{os.path.basename(fault_synthetic_pending_file)}）")
+                else:
+                    fault_issues.append(
+                        "判据②不满足：检测到合成注入但未登记 "
+                        f"{os.path.basename(fault_synthetic_pending_file)}（命中 "
+                        + "；".join(synth_hits)
+                        + "；补真实注入或登记 v1.1 期限与理由）")
+            # 实跑：即使静态缺类也跑，暴露「缺类 + 实跑红」两类证据，不因静态结论省掉运行面。
+            n_fault_run += 1
+            run_ok, run_detail, run_elapsed = run_fault_tests(repo_dir, fault_timeout)
+            n_fault_time += run_elapsed
+            if run_ok:
+                n_fault_pass += 1
+            else:
+                fault_issues.append(
+                    "判据②不满足：go test ./tests/fault/... -count=1 未通过"
+                    f"（{run_elapsed:.1f}s，单仓上限 {fault_timeout:g}s）：{run_detail}")
 
         # 判据①（分层上线）：目录 / 用例 / 并发证据 / 四类覆盖
         boundary_root = os.path.join(repo_dir, "tests", "boundary")
@@ -595,6 +828,10 @@ for pid in sorted(by_id):
     if fault_issues:
         for issue in fault_issues:
             print(f"[FAIL] production 判据②不满足（硬判据，清单不豁免）: {pid}: {issue}")
+    if fault_warns:
+        for warn in fault_warns:
+            n_warn += 1
+            print(f"[WARN] production 判据② 合成故障登记（非真实注入，v1.1 前补）: {pid}: {warn}")
     if boundary_issues:
         if pid in boundary_pending_ids:
             n_warn += 1
@@ -623,8 +860,26 @@ for pid in boundary_pending_order:
     print(f"[WARN] 判据①②待裁决清单陈旧条目: {pid} {reason} —— "
           f"请从 {os.path.basename(boundary_pending_file)} 移除")
 
-print(f"[INFO] production 声明核对: {n_prod} 条 · 判据①②全满足 {n_prod_ok} 条"
-      f"（其余为待裁决 WARN 或已 FAIL）")
+for pid in fault_pending_order:
+    if pid in fault_pending_seen:
+        continue
+    n_warn += 1
+    if pid not in by_id:
+        reason = "已不在索引"
+    elif not (by_id[pid].get("depth_level") == "production"
+              or repo_levels.get(pid) == "production"):
+        reason = "已不是 production"
+    else:
+        reason = "tests/fault/ 已无合成注入迹象（真实注入已补齐？）"
+    print(f"[WARN] 判据② 合成登记清单陈旧条目: {pid} {reason} —— "
+          f"请从 {os.path.basename(fault_synthetic_pending_file)} 移除"
+          "（移除后转硬判据：仍合成即 FAIL）")
+
+print(f"[INFO] production 声明核对: {n_prod} 条 · 判据①②硬判据通过 {n_prod_ok} 条"
+      f"（其中合成登记 WARN {n_fault_synth_warn} 条；其余为待裁决 WARN 或已 FAIL）")
+print(f"[INFO] 判据② 实跑: {n_fault_run} 个仓 → go test PASS {n_fault_pass} / "
+      f"不通过 {n_fault_run - n_fault_pass} · 累计 {n_fault_time:.1f}s"
+      f"（单仓上限 {fault_timeout:g}s；静态已不满足的仓仍跑，暴露实跑红）")
 print(f"[INFO] 判据① 实跑: 静态核对通过 {n_boundary_run} 个仓 → "
       f"go test PASS {n_boundary_pass} / 不通过 {n_boundary_run - n_boundary_pass} · "
       f"累计 {n_boundary_time:.1f}s（单仓上限 {BOUNDARY_TEST_TIMEOUT:g}s；"
@@ -775,7 +1030,10 @@ print("检查范围: id 可在索引解析 + 版本区间被实际版本满足�
       " + 常驻 RSS 红线与目标 + 同时常驻数 + 单插件包体积"
       " + 索引↔仓库 depth_level 一致性（G-20：新增不一致 FAIL / 已知待裁决 WARN）"
       " + out_of_box 预设不得引用 non-production 插件（G-20）"
-      " + production 判据② tests/fault/ 与判据① tests/boundary/（用例/并发/四类静态核对"
+      " + production 判据② tests/fault/ 四类硬检查（kill/超时/磁盘满/cgroup，缺类 FAIL）"
+      " + 合成注入检测（NewFaultError/InjectFault 等：登记 WARN / 未登记 FAIL）"
+      " + GOWORK=off go test ./tests/fault/... -count=1 真跑（红/超时 FAIL）"
+      " + 判据① tests/boundary/（用例/并发/四类静态核对"
       " + 静态通过后 GOWORK=off go test ./tests/boundary/ -count=1 真跑；"
       "清单内 WARN / 清单外 FAIL）")
 print(f"presets-check: {n_pass} pass, {n_warn} warn, {n_fail} fail")
