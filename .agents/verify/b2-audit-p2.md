@@ -47,7 +47,7 @@ bash scripts/docs-check.sh                                # docs-check=0，5 pas
 ```
 
 - `docs-check` 的 1 WARN 是既有 11 份超长文档行数（`docs/DATA-MODEL.md` 改动前 440 行、改动后 444 行，两态均超 400），非本卡引入，不阻断。
-- 写域核对：`git diff --name-only 8686ed2..HEAD` 仅 9 个文件，全部落在 supervisor/**、ADR-0071（append）、DATA-MODEL；本报告为第 10 个文件，属任务卡指定产出。
+- 写域核对：`git diff --name-only 28d6ea5^..aa08455` 共 10 个文件（9 个实现/测试/文档 + 本报告），全部落在写域；期间并发提交 `b2253c8`（p1-status-index）不在本卡提交内，未混入。
 - 未跑全量 `make check`（21 段）/ cross-build / 全仓 race：任务卡验收命令只要求上表四项；`go build ./...` 已覆盖主 module 编译。
 
 ## 5. 兼容性
