@@ -30,7 +30,7 @@
 | `l7.enable` | `waf.l7.enable` = `system:admin` + 方法内强制 `confirm=true` | `{rate:1..1000, burst?:1..1000, status?:429\|503(默认503), confirm:true}` | 渲染 → 受控写 → `nginx -t` → `nginx -T` 查 marker → `nginx -s reload`；结果 `applied/verified/enabled/fragment/rate/burst/status/steps[]`；失败回滚并在错误 `detail` 带 `hint/rolled_back/steps[]` |
 | `l7.disable` | `waf.l7.disable` = `system:admin` + 方法内强制 `confirm=true` | `{confirm:true}` | 受控删片段 → `nginx -t` → `nginx -s reload`；失败写回；片段本不存在时 `already_disabled=true` 幂等成功、不执行任何提权动作 |
 
-- 能力键必须带插件 id 域（协议 §3.1.2.1：`<id>.<action>`），因此写 `waf.l7.*`；分派层同时接受裸 `l7.*`（与既有 `waf.<verb>`/裸 `<verb>` 口径一致）。
+- 能力键必须带插件 id 域（协议 §3.1.2.1：`<id>.<action>`），因此写 `waf.l7.*`；分派层同时接受裸 `l7.*`（与既有 `waf.<verb>`/裸 `<verb>` 口径一致）。内核 `effectiveInvokeRequirement` 先用 `fullMethodName(plugin, method)` 把裸 `l7.status` 归一成 `waf.l7.status` 再查表（`internal/core/httpapi/invoke_capability.go`），所以两种调用形式都命中同一条方法级能力，**不会**回退成插件级 `system:admin`。
 - 参数对象严格解码（未知字段 `E_INVALID`）；`confirm` 缺失返回 `E_UNAUTHORIZED` + 可操作 hint；密码/凭据零涉及。
 
 ## 2. 门顺序与失败路径
