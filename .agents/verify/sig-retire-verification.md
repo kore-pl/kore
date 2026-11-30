@@ -1,12 +1,12 @@
 # ADR-0063 B 案落地独立验收（task-5 · verifier）
 
 > 状态: PASS（B1/B3 硬判据全过；B2 列明节事实成立；P0=0 / P1=0 / P2=5，见 §8）· 归属: verifier-sig（G-09：不复用实现者结论、不修改被验收代码）· 更新: 2026-11-30 · 里程碑: M5
-> 被验提交: `8684af9`（B1/B3 代码）、`300bf61`（B2 文档）、`aea2404`（DATA-MODEL signed 形状）；基线 `f14b502`；验收时 HEAD `2865edc`（后续 `8099bf5` / `2865edc` 为并发文档任务，`aea2404..HEAD` 无 `*.go` 漂移）。
+> 被验提交: `8684af9`（B1/B3 代码）、`300bf61`（B2 文档）、`aea2404`（DATA-MODEL signed 形状）；基线 `f14b502`。验收期间并发提交推进到 `06a94ac`（sig-residual），本报告已在 `06a94ac` 之上复核：该提交收口 CORE `--scenario` 与 PLUGIN-PROTOCOL 包签名描述，并把 `installer.go` 注释改为退役口径（仅注释、无运行逻辑变更）。报告初版提交 `e0bbca1`；本终稿按当前树修订，门禁见 §4 最新一轮。
 > 独立复跑环境: `GOCACHE=/tmp/gocache-verif-sig`、`GOTMPDIR=/tmp/gotmp-verif-sig`（按任务卡；本机 `/tmp` 跨调用持久已实测）。`~/go/pkg/mod` 默认可写，构建期出现 `go: downloading go.etcd.io/bbolt v1.5.0 / golang.org/x/sys v0.45.0`，`go.mod` / `go.sum` 无改动。
 
 ## 1. 总评
 
-**PASS**。三提交在写域内、B1（CLI `--sha256` 必填）与 B3（死代码 / `signed` 字段 / `plugins.allow_unsigned` 退役）经独立黑盒复跑成立；B2 的 SECURITY §10/§11/§12.1/§13、CORE（allow_unsigned + CLI 表）、DATA-MODEL（signed / allow_unsigned）、ROADMAP M5 退出条件、PARITY-GAP G04 与计数均已按代码事实改写。剩余 5 项均为文档/注释级残留（P2，不改运行行为），其中 SECURITY 威胁模型与 ROADMAP M5 交付物两处属「同一文档内新事实与旧承诺并存」，建议在 M5 收口前顺手清掉。
+**PASS**。三提交在写域内、B1（CLI `--sha256` 必填）与 B3（死代码 / `signed` 字段 / `plugins.allow_unsigned` 退役）经独立黑盒复跑成立；B2 的 SECURITY §10/§11/§12.1/§13、CORE（allow_unsigned + CLI 表）、DATA-MODEL（signed / allow_unsigned）、ROADMAP M5 退出条件、PARITY-GAP G04 与计数均已按代码事实改写。验收期间并发 `06a94ac` 已收口 CORE `--scenario` 旧文案与 PLUGIN-PROTOCOL 包签名描述，本报告已在最新树复核。剩余 5 项均为文档/注释级残留（P2，不改运行行为），其中 SECURITY 威胁模型与 ROADMAP M5 交付物两处属「同一文档内新事实与旧承诺并存」，建议在 M5 收口前顺手清掉。
 
 - 判据通过：6 / 6（详见 §3）。
 - 黑盒用例：7 / 7 符合预期（A–G，详见 §5）。
@@ -24,12 +24,14 @@
 | 测试包 | 自造 `verifycli-0.1.0.tar.gz`：`info.json`（9 必填字段齐全）+ `bin/verifycli`（0755）+ `web/index.js`；sha256 `4c37e8ad611dcf1209231cd9ad02c61a2548498a6709cb044d941faf2f14af0e` |
 | 隔离运行态 | 配置 `paths.state_dir=/tmp/cli-verify-sig/state`；不碰主实例 `.kore-local-*` / 8787 / 宿主 |
 
+> 并发收口：`06a94ac`（agent:sig-residual）不在本三提交内，但在验收窗口内把 CORE `--scenario`、PLUGIN-PROTOCOL 包签名描述及 `installer.go` 的“M4 验签”注释改为退役口径；本报告已在 `06a94ac` 之上复核并重跑构建/测试（§4 最新一轮）。
+
 ## 3. 逐项判据表
 
 | # | 判据 | 结论 | 关键证据 |
 | --- | --- | --- | --- |
-| 1 | `go build ./...` / `go vet` / 目标 `go test` 全绿 | **PASS** | 退出码 0 / 0 / 0；`cmd/kored` 12.009s、installer 0.840s、config 0.022s，见 §4 |
-| 2 | `docs-check.sh` / `secret-check.sh` | **PASS** | 均退出码 0；`5 pass, 1 warn, 0 fail`；`0 FAIL / 47 处匹配（5 WARN）`，见 §4 |
+| 1 | `go build ./...` / `go vet` / 目标 `go test` 全绿 | **PASS** | 退出码 0 / 0 / 0；`cmd/kored` 12.078s、installer 0.831s、config 0.020s（`06a94ac` 之上最终一轮），见 §4 |
+| 2 | `docs-check.sh` / `secret-check.sh` | **PASS** | 均退出码 0；`5 pass, 1 warn, 0 fail`；`0 FAIL / 48 处匹配（5 WARN）`，见 §4 |
 | 3 | CLI 缺 `--sha256` → exit 2 | **PASS** | 黑盒 A：exit 2 + 可操作中文原因 |
 | 4 | CLI 非法 hex → exit 2 | **PASS** | 黑盒 B（`ABCDEF`）与 F（64 位大写）均 exit 2，错误点名「不是 64 位小写 hex」 |
 | 5 | 合法但摘要不符 → 非 0 且语义为摘要不符 | **PASS** | 黑盒 C / G：exit 2，原文「包 sha256 不符：声明 … 实际 …」，无「文件不存在」 |
@@ -38,7 +40,7 @@
 | 8 | `plugins.allow_unsigned` 退役、无生效消费者、无热更、不导出 | **PASS** | `Plugins.AllowUnsigned` 零命中；`reload.go` / `handlers_migrate.go` 已删；旧键加载发 WARN（黑盒实测）；`store.allow_unsigned` 为另一对象且 market 测试绿 |
 | 9 | `signature.absent` / `signature.reject` 与 SECURITY 文案一致 | **PASS** | Go 代码零命中；SECURITY §11 明确「事件不存在、不要再引用」 |
 | 10 | SECURITY §10/§11/§12.1/§13 事实 | **PASS（附 P2-2）** | 包级签名退役、索引 sha256 信任根、CLI `--sha256`、离线边界均与代码一致；§10 对本地包路径错误码表述偏了一档 |
-| 11 | CORE allow_unsigned / CLI 表 | **PASS（附 P2-3）** | 退役行与 `--package --sha256` 行准确；相邻 `--scenario` 行仍写「未实现」，与实现及 SECURITY 新文案矛盾 |
+| 11 | CORE allow_unsigned / CLI 表 | **PASS** | 退役行、`--package --sha256` 行与 `--scenario` 行（已实现 M9）在 `06a94ac` 后均与实现一致；初稿发现的 `--scenario` 旧文案已由该并发提交收口（残留仅剩 ADR-0063 §2.4 表述，见 P2-3） |
 | 12 | DATA-MODEL signed / allow_unsigned | **PASS** | 记录 schema 无 `signed`；`plugins.allow_unsigned` 标已退役；`store.allow_unsigned` 保留且语义区分清楚 |
 | 13 | ROADMAP M5 退出条件 | **PASS（附 P2-4）** | 退出条件改成「商店 sha256 对已验签索引 + CLI `--sha256`」；交付物列仍留 `ed25519 校验/签名` |
 | 14 | PARITY-GAP G04 已闭环声明与计数 | **PASS** | 14 行 = 待推进 6 + 受阻 2 + 不排期/不做 3 + 不可比 1 + 文档回写 1 + 已闭环 1；G04 描述与三提交事实一致 |
@@ -50,10 +52,10 @@
 | --- | --- | --- | --- |
 | 1 | `export GOCACHE=/tmp/gocache-verif-sig GOTMPDIR=/tmp/gotmp-verif-sig; go build ./...` | **0** | 无输出（全部包编译通过） |
 | 2 | `go vet ./cmd/kored/... ./internal/core/installer/...` | **0** | 无输出 |
-| 3 | `go test -count=1 ./cmd/kored/... ./internal/core/installer/... ./internal/core/config/...` | **0** | `ok cmd/kored 12.009s` / `ok installer 0.840s` / `ok config 0.022s` |
+| 3 | `go test -count=1 ./cmd/kored/... ./internal/core/installer/... ./internal/core/config/...` | **0** | `ok cmd/kored 12.078s` / `ok installer 0.831s` / `ok config 0.020s`（`06a94ac` 之上最终一轮） |
 | 4 | `go test -count=1 ./internal/core/market/...`（补跑：确认 `store.allow_unsigned` 未被误伤） | **0** | `ok internal/core/market 0.013s` |
 | 5 | `bash scripts/docs-check.sh` | **0** | `docs-check: 5 pass, 1 warn, 0 fail` / `结果: 门禁通过（1 WARN 不阻断）` |
-| 6 | `bash scripts/secret-check.sh` | **0** | `secret-check: 0 FAIL / 47 处匹配（占位写法 / grep 正则模式均合规，5 WARN）` |
+| 6 | `bash scripts/secret-check.sh` | **0** | `secret-check: 0 FAIL / 48 处匹配（占位写法 / grep 正则模式均合规，5 WARN）`；本报告自身对扫描器 0 命中 |
 | 7 | `go build -o /tmp/cli-verify-sig/bin/kored ./cmd/kored` | **0** | 二进制可执行；`kored version` 退出 0 |
 | 8 | `grep -rn "ReadSignature\|hasSignature" internal/ cmd/` | **1**（零命中） | 无输出；`internal/core/installer/signature.go` 不存在（`ls` 退出 2） |
 | 9 | `grep -rn "Plugins\.AllowUnsigned" internal/ cmd/` | **1**（零命中） | 无输出（执行侧消费者为零） |
@@ -111,12 +113,13 @@
 | SECURITY 威胁模型 / 供应链面 / §14（:23、:34、:35、:397、:399） | 仍写「插件包（未签名期）」「M4 起 ed25519 强制签名」「M0–M3 未签名期」「M4 ed25519 强制签名 + 公钥轮换」 | 同文件 §10/§13 已写「已退役」；代码不验包签名 | **P2-1** |
 | CORE（:279） | `plugins.allow_unsigned` 不生效、不热更、不导出，旧键 WARN | 与实现一致（黑盒 WARN） | **PASS** |
 | CORE（:379） | `install --package --sha256` 必填，缺失/非法 exit 2，摘要不符拒绝，不再回退旁路 | 黑盒 A–F 一致 | **PASS** |
-| CORE（:122、:127、:378） | `--scenario` 未实现 / 返回 `E_UNSUPPORTED` | `cae416b` 已实现；黑盒 exit 2 报「未提供离线包目录」；SECURITY §12.1 也写其存在 | **P2-3** |
+| CORE（:122、:127、:378） | `--scenario` 未实现 / 返回 `E_UNSUPPORTED` | 初稿基于 `2865edc` 时为旧文案；`06a94ac` 已改为「已实现（M9）/ 不要求 `--sha256` / `--offline-dir`、`--yes` 仍未实现」，与代码 `cae416b` 及黑盒行为一致 | **PASS（并发收口）** |
+| PLUGIN-PROTOCOL §2.1 / §2.3 / §12（:26-44、:391、:476、:507） | 曾写 `signature` 为 M4 强制产物、`allow_unsigned` / `signed` 生效、`E_UNAUTHORIZED` 含签名不符 | `06a94ac` 已改为「包级签名退役 / 两类产物 / 摘要锚定已验签索引或 CLI `--sha256` / 索引验签失败」；不在本三提交写域，但属同源残留，已并发收口 | **PASS（并发收口，非本三提交交付项）** |
 | DATA-MODEL（:61、:63、:78、:122、:126、:172） | `plugins.allow_unsigned` 已退役；`store.allow_unsigned` 为索引签名另一对象；插件记录无 `signed` | 与实现 / state.db 实测一致 | **PASS** |
 | ROADMAP M5 退出条件（:54、:174） | 商店包 sha256 必须对已验签索引；CLI 单包必须 `--sha256` | 与实现一致 | **PASS** |
 | ROADMAP M5 目标 / 交付物（:54、:81、:108、:172-173、:359） | 仍列「签名」「`ed25519` 校验」为 M5 交付 | ADR-0063 在 v1.0/v1.1 范围内退役包签名；索引验签是 M2 已交付 | **P2-4** |
 | PARITY-GAP G04 与计数（:6、:69、:78） | 14 条 = 待推进 6 + 受阻 2 + 不排期/不做 3 + 不可比 1 + 文档回写 1 + 已闭环 1；G04 已闭环 | 逐行统计 14 行且分类一致；G04 描述与三提交事实一致 | **PASS**（证据指针为实现者报告；本报告提供独立证据） |
-| ADR-0063 §2.4（:94、:96） | 空值兜底路径「唯一可达调用方是 CLI 单包安装」；`--scenario` 直接 `E_UNSUPPORTED` | `--scenario` 已实现且以空 `ExpectedSHA256` 复用 `runPackageInstall`（`install_scenario.go:158-162`），依赖旁路 `.sha256`；SECURITY §12.1 已把该路径披露为既有边界 | **P2-3（合并）** |
+| ADR-0063 §2.4（:94、:96） | 空值兜底路径「唯一可达调用方是 CLI 单包安装」；`--scenario` 直接 `E_UNSUPPORTED` | `--scenario` 已实现且以空 `ExpectedSHA256` 复用 `runPackageInstall`（`install_scenario.go:158-162`），依赖旁路 `.sha256`；CORE 已由 `06a94ac` 修正，ADR 证据段仍过时；SECURITY §12.1 已把该路径披露为既有边界 | **P2-3（仅 ADR）** |
 
 ## 8. 问题清单
 
@@ -134,7 +137,7 @@
 | --- | --- | --- | --- |
 | P2-1 | `docs/SECURITY.md:23`、`:34`、`:35`、`:397`、`:399` | 威胁模型、供应链面与 §14 仍承诺「未签名期」「M4 起 ed25519 强制签名 / 公钥轮换」，与同文件 §10:305、§13:380「包级签名已退役（ADR-0063）」直接矛盾。300bf61 未触及这些行，属同文件残留；按 G-06「文档与代码不一致不得合并」的严格口径可升级为 P1 | 改成「包级签名已退役；篡改检测 = 已验签索引 sha256（商店）+ 显式 `--sha256`（CLI）」；§14 把 M4 签名项标为已裁决退役 / 待 §8 条件重开 |
 | P2-2 | `docs/SECURITY.md:305` | 把「商店两条安装路径」摘要不符统一写成 `E_UPSTREAM`。实际下载路径才是 `E_UPSTREAM`（`market/download.go:89`，ErrUpstream 包装）；本地包路径 `installError` 对纯 `ErrChecksum` 返回 `E_INVALID`（`market/download.go:92-93`），`handlers_store.go:217` 注释也写「E_UPSTREAM / E_INVALID」 | 按路径分开写：下载安装 = `E_UPSTREAM`；本地包安装 = `E_INVALID`；拒绝语义（`ErrChecksum`）不变 |
-| P2-3 | `docs/CORE.md:122`、`:127`、`:378`；`docs/DECISIONS/0063-…md:94`、`:96` | `--scenario` 事实链自相矛盾：CORE 与 ADR-0063 §2.4 仍写「未实现 / 直接返回 E_UNSUPPORTED / 唯一空值兜底调用方」，实际 `cae416b` 已实现离线批量（黑盒实测进入规划），且 SECURITY §12.1 已按「存在」描述；该批量路径仍以空 `ExpectedSHA256` 复用单装链路、依赖旁路 `.sha256`（SECURITY §12.1 已披露为既有边界） | CORE 改成「已实现（停服 + `--presets-dir` / `--packages-dir`），无 `--sha256` 参数契约」；ADR-0063 §2.4 把「唯一」改成「`--package` 与 `--scenario` 批量两条本地输入路径」，并注明批量路径的摘要来源 |
+| P2-3 | `docs/DECISIONS/0063-…md:94`、`:96` | ADR-0063 §2.4 仍称空值兜底路径「唯一可达调用方是 CLI 单包安装」、`--scenario` 直接 `E_UNSUPPORTED`；实际 `--scenario` 已实现（`cae416b`）并以空 `ExpectedSHA256` 复用单装链路、依赖旁路 `.sha256`。CORE 的对应旧文案已由并发 `06a94ac` 修正，本项只剩 ADR 证据段过时；SECURITY §12.1 已把该批量路径披露为既有边界（非提权：本地管理员输入） | 在 ADR §2.4 注明「另有 `--scenario` 批量路径复用单装链路，仍回退旁路 `.sha256`（见 SECURITY §12.1）」，并把「唯一」改准；不要求本轮改码 |
 | P2-4 | `docs/ROADMAP.md:54`、`:81`、`:108`、`:172-173`、`:359` | M5 目标 / 交付物仍写「签名」「`ed25519` 校验」，与 ADR-0063（v1.0/v1.1 范围内退役包签名；A 案仅在 §8 条件触发时重开）及 M5 新退出条件不一致；若指索引验签，则它是 M2 已交付，不应作为 M5 新交付 | 明确 M5 的 ed25519 只指「索引验签（M2 已交付）」，包级签名不在 M5 交付物；或将「若 §8 触发则重开 A」写成括号条件 |
 | P2-5 | `web/migrate.js:16` | 导出 schema 注释仍含 `plugins{allow_unsigned(bool),autostart:string[]}`；Go 侧 300bf61 已从 `migratePluginConfig` / `configToMigrate` 移除该键（`handlers_migrate.go`）。无运行时消费者（仅注释），但属「看起来还留着旧开关」的残留 | 从注释中删除 `allow_unsigned(bool)`，与 Go 导出形状对齐 |
 
@@ -150,7 +153,7 @@
 
 - **未触碰**台账明示的禁区：`internal/core/market/`、`web/`、`docs/FEATURE-PARITY.md`、`docs/PLUGIN-MATURITY.md`、`docs/PLUGIN-CATALOG.md`。
 - `git status --short -- <上述全部路径>`：空输出（三提交文件无未提交残留）。
-- `git diff --stat aea2404..HEAD -- '*.go'`：空（后续 `8099bf5` / `2865edc` 仅文档/证据，代码零漂移，本轮构建/测试/黑盒结果对 `8684af9` 仍有效）。
+- `git diff --stat aea2404..HEAD -- '*.go'`：**非空但仅注释**——并发 `06a94ac` 改了 `internal/core/installer/installer.go` 的 7 行注释（退役口径），无运行逻辑；在该提交之上已重跑 `go build` / `go vet` / 目标测试，退出码 0/0/0（§4 为最新一轮），黑盒结论对当前树仍有效。
 - `git show --check` 三提交：退出码均 0。
 
 ### 9.2 并发 dirty 文件（已排除，不属本任务）
@@ -167,7 +170,7 @@
 4. 未构造「旧 state JSON 带 `signed` 字段」的兼容导入实测；依据为 `encoding/json` 对未声明字段的默认忽略语义 + 字段已删 + 新记录零 `signed`。
 5. 未跑通 `--scenario` 批量**成功**安装（只验证规划期 fail-closed 与参数契约）；该路径的空摘要边界见 P2-3 / SECURITY §12.1。
 6. 未复验索引 ed25519 验签与 24/24 索引 sha256 链（ADR-0063 §2.6 已做）；本轮只独立抽验 24/24 插件 dist 无 `signature`。
-7. 验收时 HEAD 已因并发提交推进到 `2865edc`；三提交本身的文件与行为未变（见 §9）。
+7. 验收期间 HEAD 因并发提交推进到 `06a94ac`（并在其上提交本报告初版 `e0bbca1`）；三提交本身的内容未变，`06a94ac` 的 Go 改动仅 `installer.go` 注释，已在其上重跑构建/测试（§4）。
 8. 本报告不修改任何被验收代码、测试、评分或门禁脚本；未对实现者报告内容做任何复用性引用（仅在其作为证据指针时标注）。
 
 ## 11. 一句话结论
