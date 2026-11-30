@@ -169,7 +169,7 @@ $ echo $?
 
 | 仓 | HEAD | `git status --short` |
 | --- | --- | --- |
-| `kore` | `7d6d598`（本卡提交前）→ 本卡提交后见 §7 | 本卡提交后仅剩既有未跟踪资产（`.agents/verify/` 历史报告、`dist/`、`data/`）与既有未暂存的 `M scripts/usability-pending.txt`（他人在途，未动） |
+| `kore` | `d4577d5`（本卡主提交，提交前 `7d6d598`） | 本卡提交后仅剩既有未跟踪资产（`.agents/verify/` 历史报告、`dist/`、`data/`）与既有未暂存的 `M scripts/usability-pending.txt`（他人在途，未动） |
 | `kore-plugin-integrity` | `4462883` | `?? zeroparam_test.go`（既有未跟踪，属 G-33 A1 另一轨道；任务限定只提交 `tests/boundary/**`，未动） |
 | `kore-plugin-echo` | `a403f60` | 空 |
 
@@ -184,7 +184,7 @@ $ echo $?
 | 跨仓 race 门禁 | `bash scripts/race-gate-check.sh` | 0 | 24/24 仓 -race 通过 |
 | usability | `bash scripts/usability-check.sh` | 0 | 0 fail（A1 integrity 失败消除） |
 | oss-check | `bash scripts/oss-check.sh` | 0 | 8 pass / 0 warn / 0 fail |
-| 文档门禁 | `bash scripts/docs-check.sh` | 见 §7 回填 | 见 §7 |
+| 文档门禁 | `bash scripts/docs-check.sh` | 0 | 5 pass / 1 warn / 0 fail（WARN 为既有行数越界） |
 
 ## 7. 提交列表
 
@@ -192,7 +192,7 @@ $ echo $?
 | --- | --- | --- |
 | `kore-plugin-integrity` | `4462883329e0031823d508b91d13cd16de862156` | `tests/boundary/**` 四类 19 Test |
 | `kore-plugin-echo` | `a403f60012ef2fbc57840902a6e42169f4cd07f1` | `zeroparam_test.go` |
-| `kore` | （提交后回填 `KORE_SHA`） | `.gitignore` + `docs/PARITY-GAP.md` + 终验订正段 + 本报告 |
+| `kore` | `d4577d53ea426a6ba9cb8be3011b4a00ab3c61a9`（主提交） | `.gitignore` + `docs/PARITY-GAP.md` + 终验订正段 + 本报告；本报告 sha 回填提交见 `git log -1 -- .agents/verify/ws-cleanup.md` |
 
 ## 8. 未做项 / 边界（不掩盖）
 
