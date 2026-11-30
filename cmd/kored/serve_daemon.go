@@ -125,7 +125,10 @@ func (d *daemon) status(view registry.View, grant *installer.Grant) (httpapi.Plu
 		ID: view.ID, Name: view.Name, Version: view.Version,
 		Lifecycle: string(view.Lifecycle), DepthLevel: manifest.DepthLevel,
 		State: state.Actual, Desired: state.Desired, Restarts: state.Restarts,
-		PID: runtimePID(runtimeView, hasRuntime), Enabled: view.State == registry.StateEnabled,
+		// Crashes 直接取 supervisor 运行视图的内存计数：只统计 ready 态进程意外退出，
+		// 与 Restarts（启动失败累计）分开；未登记运行视图时为 0（ADR-0071 §7.3/§7.4）。
+		Crashes: runtimeCrashes(runtimeView, hasRuntime),
+		PID:     runtimePID(runtimeView, hasRuntime), Enabled: view.State == registry.StateEnabled,
 		// Web / GrantedCapabilities 供前端桥按 FRONTEND §4 建帧与限权。
 		// 已授予能力优先取 plugins bucket 的 granted_capabilities 记录（谁授的/何时/哪些）；
 		// 记录缺失时回退清单声明，保证存量库与单管理员路径行为不变。
@@ -272,4 +275,12 @@ func runtimePID(view supervisor.View, ok bool) int {
 		return 0
 	}
 	return view.PID
+}
+
+// runtimeCrashes 取运行态崩溃累计；无运行态时为 0。
+func runtimeCrashes(view supervisor.View, ok bool) int {
+	if !ok {
+		return 0
+	}
+	return view.Crashes
 }

@@ -138,6 +138,11 @@
         'border-top:1px solid var(--kore-border-1)}',
       '.plugin-detail[hidden]{display:none}',
       '.plugin-detail .row-note{flex:1 1 100%;margin-top:var(--kore-space-1)}',
+      // 崩溃计数（crashes）：只统计 ready 后异常退出（ADR-0071 §7.3），≥1 才渲染。
+      // 徽标塞进状态格而不新增列/表头，移动端继续走 data-label 卡片，不破响应式。
+      '.plugin-state-cell{display:flex;flex-wrap:wrap;align-items:center;gap:var(--kore-space-1);min-width:0}',
+      '.plugin-crash-tag{color:var(--kore-warning);border-color:var(--kore-warning);white-space:nowrap}',
+      '.plugin-crash-note{color:var(--kore-warning)}',
       '.plugin-batch-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--kore-space-2);' +
         'padding:var(--kore-space-2) var(--kore-space-3);margin-bottom:var(--kore-space-2);' +
         'background:var(--kore-bg-2);border:1px solid var(--kore-border-1);' +
@@ -266,7 +271,16 @@
     tr.appendChild(cell('最新版本', latestCell(plugin, upState)));
     tr.appendChild(cell('深度', depthLabel(plugin.depth_level)));
     tr.appendChild(cell('运行方式', lifecycleLabel(plugin.lifecycle)));
-    tr.appendChild(cell('状态', statusTag(pluginStateTag(plugin))));
+    var stateTag = statusTag(pluginStateTag(plugin));
+    var crash = crashBadge(plugin);
+    if (crash) {
+      // 徽标塞进状态格而不是新增列：列数/表头/移动端 data-label 全不变。
+      var stateWrap = el('div', 'plugin-state-cell');
+      stateWrap.appendChild(stateTag);
+      stateWrap.appendChild(crash);
+      stateTag = stateWrap;
+    }
+    tr.appendChild(cell('状态', stateTag));
 
     var enabled = plugin.enabled === true;
     var action = enabled ? 'disable' : 'enable';
@@ -352,6 +366,10 @@
     }
     pingBtn.addEventListener('click', function () { invokePing(plugin, pingBtn, note); });
     detail.appendChild(pingBtn);
+
+    // ≥1 次崩溃才在详情里解释口径；0 次不占位，正常插件详情保持原样。
+    var crashNote = crashDetailNote(plugin);
+    if (crashNote) detail.appendChild(crashNote);
 
     detailBtn.addEventListener('click', function () {
       var open = !detail.hidden;
@@ -589,6 +607,30 @@
       return { cls: 'fail', text: '异常', title: '插件进程异常退出（failed），请查看日志或重启内核。' };
     }
     return { cls: 'fail', text: '异常', title: '非预期状态：state=' + st + '，期望 ' + desired + '；请查看日志。' };
+  }
+
+  // crashes 是 supervisor 本次内核会话内的内存计数：ready 后进程异常退出才 +1，
+  // 主动停用与启动失败不计（ADR-0071 §7.3），kored 重启后归零。0 不渲染，避免噪声。
+  function crashCount(plugin) {
+    var n = plugin && typeof plugin.crashes === 'number' && isFinite(plugin.crashes) ? plugin.crashes : 0;
+    return n > 0 ? n : 0;
+  }
+
+  // 状态格内的「崩溃 N 次」徽标：不新增列，移动端卡片布局不变。
+  function crashBadge(plugin) {
+    var n = crashCount(plugin);
+    if (!n) return null;
+    var badge = el('span', 'tag tag-muted plugin-crash-tag', '崩溃 ' + fmtInt(n) + ' 次');
+    badge.title = '本次内核会话内累计崩溃 ' + fmtInt(n) + ' 次：仅进程异常退出计入，主动停用/启动失败不计';
+    return badge;
+  }
+
+  // 详情抽屉的口径说明：避免把崩溃次数误读成重启次数。
+  function crashDetailNote(plugin) {
+    var n = crashCount(plugin);
+    if (!n) return null;
+    return el('p', 'row-note plugin-crash-note',
+      '崩溃 ' + fmtInt(n) + ' 次（本次内核会话内累计，仅进程异常退出计入；主动停用与启动失败不计，内核重启后从 0 开始）');
   }
 
   function replaceRow(plugin) {

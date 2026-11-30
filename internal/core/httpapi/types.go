@@ -45,8 +45,13 @@ type PluginStatus struct {
 	State string `json:"state"`
 	// Desired 持久化期望状态。
 	Desired string `json:"desired"`
-	// Restarts 重启计数。
+	// Restarts 重启计数（启动失败累计，只增不减；语义见 ADR-0071 §7.3）。
 	Restarts int `json:"restarts"`
+	// Crashes 崩溃累计次数：仅 ready 状态下的进程意外退出计入；主动 Stop、
+	// 启动期失败均不计（与 Restarts 分开，ADR-0071 §7.3）。由装配层从
+	// supervisor.View.Crashes 填入；未登记运行视图时为 0。纯追加字段，
+	// 旧客户端忽略即可，restarts 字段名与语义不变。
+	Crashes int `json:"crashes"`
 	// PID 插件进程号；未运行时为 0。
 	PID int `json:"pid"`
 	// Enabled 是否已在 registry 置为 enabled。
