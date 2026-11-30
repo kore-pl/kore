@@ -55,6 +55,9 @@ func TestAuditLifecycleEvents(t *testing.T) {
 	pidFile := filepath.Join(root, "plugin.pid")
 	env := newTestEnv(t, "echo", map[string]string{"pid_file": pidFile}, func(o *supervisor.Options) {
 		o.Auditor = rec
+		// 假时钟不触发：崩溃后的自动退避重试保持挂起，显式恢复路径不被打断
+		// （ADR-0071；自动重试本身由 backoff_test.go 覆盖）。
+		o.Clock = newFakeClock()
 	})
 	ctx := context.Background()
 

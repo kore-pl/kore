@@ -27,7 +27,7 @@ type View struct {
 	State State
 	// PID 插件进程号；无进程时为 0。
 	PID int
-	// Restarts 启动失败累计次数（M1 只计数，不做退避）。
+	// Restarts 启动失败累计次数（含退避重试失败；ADR-0071）。
 	Restarts int
 	// LastError 最近一次失败原文。
 	LastError string

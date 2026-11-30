@@ -3,6 +3,7 @@ package supervisor
 import (
 	"context"
 	"log/slog"
+	"os/exec"
 	"time"
 
 	"github.com/pengtang1024/kore/internal/core/registry"
@@ -63,6 +64,19 @@ type Options struct {
 	ResidentMax int
 	// IdleTimeout 是 lazy 空闲退出时长，默认 60s；清单 idle_timeout_s 优先。
 	IdleTimeout time.Duration
+	// RetryMax 是崩溃后连续自动重试上限，默认 3（ADR-0071）；耗尽后保持 failed，
+	// 等下一次显式 enable / invoke。
+	RetryMax int
+	// RetryBase 是首次退避间隔，默认 1s；后续每次翻倍。
+	RetryBase time.Duration
+	// RetryMaxDelay 是单次退避间隔上限，默认 4s（3 次尝试恰为 1s / 2s / 4s）。
+	RetryMaxDelay time.Duration
+	// Clock 是退避等待的时间源，nil 用系统单次定时器；测试注入假时钟以精确断言
+	// 1s / 2s / 4s 而不真实等待（ADR-0071 的可测试性要求）。
+	Clock Clock
+	// Command 是进程启动器，nil 时等价于 exec.Command(name)。测试用它统计 / 替换
+	// 实际拉起的进程（例如连续失败场景），生产路径不设置。
+	Command func(name string) *exec.Cmd
 	// Auditor 是审计出口（M3-C）；nil 表示不审计。由装配层注入 store 实现，
 	// supervisor 只依赖该单方法接口，不 import config/store（G-01）。
 	Auditor Auditor
@@ -101,6 +115,21 @@ func (o *Options) withDefaults() {
 	}
 	if o.IdleTimeout <= 0 {
 		o.IdleTimeout = defaultIdleTimeout
+	}
+	if o.RetryMax <= 0 {
+		o.RetryMax = defaultRetryMax
+	}
+	if o.RetryBase <= 0 {
+		o.RetryBase = defaultRetryBase
+	}
+	if o.RetryMaxDelay <= 0 {
+		o.RetryMaxDelay = defaultRetryMaxDelay
+	}
+	if o.RetryMaxDelay < o.RetryBase {
+		o.RetryMaxDelay = o.RetryBase
+	}
+	if o.Clock == nil {
+		o.Clock = systemClock{}
 	}
 	if o.Logger == nil {
 		o.Logger = slog.Default()

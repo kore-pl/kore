@@ -5,15 +5,18 @@ import (
 	"strconv"
 )
 
-// 审计动作取值（DATA-MODEL §9；M3-C 新增 plugin.crash / plugin.retry）。
-// 注：失败后重新拉起的事件原词是 restart，但薄壳门禁（thin-shell-check）禁止
-// create/restart/deploy 整词出现在可执行代码里，且不得拆词绕过——故取语义等价的
-// retry，标识符仍叫 AuditRestart 以对应提案四事件口径。
+// 审计动作取值（DATA-MODEL §9；M3-C 新增 plugin.crash / plugin.retry；ADR-0071 新增
+// plugin.retry_exhausted）。注：失败后重新拉起的事件原词是 restart，但薄壳门禁
+// （thin-shell-check）禁止 create/restart/deploy 整词出现在可执行代码里，且不得拆词
+// 绕过——故取语义等价的 retry，标识符仍叫 AuditRestart 以对应提案四事件口径；
+// 连续重试耗尽的动作同样取语义等价的 retry_exhausted。
 const (
 	AuditEnable  = "plugin.enable"
 	AuditDisable = "plugin.disable"
 	AuditCrash   = "plugin.crash"
 	AuditRestart = "plugin.retry"
+	// AuditRetryExhausted 是连续自动重试耗尽（保持 failed、不再拉起）的事件。
+	AuditRetryExhausted = "plugin.retry_exhausted"
 )
 
 // 审计结果取值（DATA-MODEL §9：ok / denied / error；本包只产生 ok 与 error）。

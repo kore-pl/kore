@@ -24,7 +24,8 @@ const (
 	StateReady State = "ready"
 	// StateDraining 停止中：已发 kore.shutdown，等在途退出（≤5s）。
 	StateDraining State = "draining"
-	// StateFailed 启动失败：进程已 SIGKILL，需人工 enable 才重试。
+	// StateFailed 启动失败或连续重试耗尽：进程已 SIGKILL；退避窗口内仍为 failed，
+	// 耗尽后不再自动拉起，等下一次显式 enable / invoke（ADR-0071）。
 	StateFailed State = "failed"
 )
 
@@ -33,6 +34,10 @@ type instance struct {
 	manifest *registry.Manifest
 	socket   string
 
+	// opMu 串行「冷启动主体」与 Stop：退避重试可能在任意时刻触发，若与主动 Stop
+	// 交错，Stop 会在进程尚未 attach 时提前返回并留下无主进程（ADR-0071 §2.5）。
+	// 锁序恒为 gate → opMu；Stop 只取 opMu，不取 gate。
+	opMu  sync.Mutex
 	mu    sync.Mutex
 	state State
 	cmd   *exec.Cmd
@@ -51,6 +56,12 @@ type instance struct {
 	lastUsed   atomic.Uint64
 	idleGen    uint64
 	idleCancel chan struct{}
+
+	// 退避重试状态（ADR-0071，均由 mu 保护）：retryAttempts 是连续启动失败次数，
+	// retryGen 是调度代次，retryCancel 非空表示有重试在等待 / 执行（关闭即取消）。
+	retryAttempts int
+	retryGen      uint64
+	retryCancel   chan struct{}
 
 	// oneshotIdle 是调用串行令牌（容量 1、预填 1）：Ensure 取走、本次调用回收后归还。
 	oneshotIdle chan struct{}
@@ -194,11 +205,13 @@ func (i *instance) takeRuntime() (net.Listener, net.Conn, *exec.Cmd) {
 	return listener, conn, cmd
 }
 
-// markReady 记录握手成功：连接交给 bus 转发使用。
+// markReady 记录握手成功：连接交给 bus 转发使用；成功启动即清零连续失败计数
+// （ADR-0071：稳定 ready 后下一次崩溃重新从 1s 起算）。
 func (i *instance) markReady(conn net.Conn) {
 	i.mu.Lock()
 	i.state = StateReady
 	i.conn = conn
+	i.retryAttempts = 0
 	i.mu.Unlock()
 }
 

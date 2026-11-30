@@ -3,6 +3,8 @@
 // 行为由 <KORE_STATE_DIR>/fake.conf 控制（key=value 每行一条）：
 //
 //	hello_delay=2.1s   连接后延迟多久再发 kore.hello（用于制造握手超时）
+//	hello_bad=1        发送 plugin_id 不匹配的 kore.hello（制造秒级握手拒绝，
+//	                   供退避重试的连续失败用例快速走完 3 次尝试）
 //	ready_marker=/path 握手成功后写一个标记文件（用于证明进程活到了就绪）
 //	pid_file=/path     启动后立即写入自身 pid（用于断言进程确已被 SIGKILL）
 //	hold_method=name   收到该方法后不写响应（模拟执行超时，只能靠内核超时回收）
@@ -64,7 +66,7 @@ func run() error {
 		return fmt.Errorf("连接 socket: %w", err)
 	}
 	defer func() { _ = conn.Close() }()
-	if err := handshake(conn); err != nil {
+	if err := handshake(conn, settings); err != nil {
 		return err
 	}
 	if marker := settings["ready_marker"]; marker != "" {
@@ -75,10 +77,15 @@ func run() error {
 	return serve(conn, settings)
 }
 
-// handshake 发出 kore.hello 并读完响应帧。
-func handshake(conn net.Conn) error {
+// handshake 发出 kore.hello 并读完响应帧；hello_bad=1 时故意发错 plugin_id，
+// 让 supervisor 快速拒绝（不走 2s 握手超时，连续失败用例无需真实等待）。
+func handshake(conn net.Conn, settings map[string]string) error {
+	pluginID := os.Getenv("KORE_PLUGIN_ID")
+	if settings["hello_bad"] == "1" {
+		pluginID += "-mismatch"
+	}
 	params, err := json.Marshal(map[string]any{
-		"plugin_id":     os.Getenv("KORE_PLUGIN_ID"),
+		"plugin_id":     pluginID,
 		"version":       fakeVersion,
 		"protocol":      pluginapi.Protocol,
 		"requires_kore": defaultRequiresKore,

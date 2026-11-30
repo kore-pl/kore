@@ -39,6 +39,13 @@ func (m *Manager) Stop(ctx context.Context, id string) error {
 	if !ok {
 		return nil
 	}
+	// 主动 Stop 先取消待执行 / 执行中的退避重试：主动停止不得被自动重试复活
+	// （ADR-0071 §2.5）。取消在等启动锁之前，执行中的尝试结束时代次已失效。
+	inst.cancelRetry()
+	// 与冷启动主体互斥：若重试正在拉起，等它结束再停，避免 Stop 在进程 attach
+	// 之前返回而留下无主进程。
+	inst.opMu.Lock()
+	defer inst.opMu.Unlock()
 	switch inst.currentState() {
 	case StateStopped, StateDraining:
 		return nil

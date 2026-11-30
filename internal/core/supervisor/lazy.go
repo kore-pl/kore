@@ -12,6 +12,12 @@ import (
 // 保证并发唤醒不会突破「resident + 活跃 lazy ≤ MaxSlots」的硬上限。
 // ResidentMax < MaxSlots 时，lazy 至少保留 max_slots-resident_max 个槽位。
 func (m *Manager) ensureLazy(ctx context.Context, inst *instance) error {
+	return m.ensureLazyGuarded(ctx, inst, nil)
+}
+
+// ensureLazyGuarded 是 ensureLazy 的带守卫变体：guard 在冷启动锁内复核，供退避重试
+// 确认自己仍是当前代次（Stop / 显式唤醒已取消时不再拉起）。
+func (m *Manager) ensureLazyGuarded(ctx context.Context, inst *instance, guard func() bool) error {
 	m.slotMu.Lock()
 	defer m.slotMu.Unlock()
 	if inst.currentState() == StateReady {
@@ -22,7 +28,7 @@ func (m *Manager) ensureLazy(ctx context.Context, inst *instance) error {
 		return err
 	}
 	return m.gate(inst.manifest.ID).do(ctx, func(ctx context.Context) error {
-		return m.startIfNeeded(ctx, inst)
+		return m.startIfNeededGuarded(ctx, inst, guard)
 	})
 }
 

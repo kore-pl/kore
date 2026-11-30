@@ -104,6 +104,8 @@
 1. `internal/core/auth`（PBKDF2 / session / 双 `Path=/` cookie / CSRF）与 `market`（`POST /api/v1/store/install`、`GET /store/jobs/{id}`）——M1 回 501，属 M1-05/M1-13 未完成。
 2. web 壳（`web/dist/index.html` + `id="app"`，≤30 KiB）：仓库当前无 `web/`，随 M2 前端一起做。
 3. 退避重启 / 心跳探测 / `run.json` 孤儿核对：supervisor 目前只累计 `restarts`，不做退避（`manager.go:8` 明示归 M1-12/13）。
+
+   > **2026-12-01 注记（task-74）**：退避重启已落地并 accepted——策略 / 状态机 / 参数 / 审计 / 并发与槽位协调 / 被否方案见 [ADR-0071](DECISIONS/0071-supervisor-backoff-retry.md)；本条原文保留为 M1 时点口径，心跳探测与 `run.json` 孤儿核对仍为延期项。
 4. capability 方法级细粒度校验（只校验"有没有声明"）、audit 写入（store 无 audit 接口）、bus 多路复用收口。
 5. `internal/core/registry/validate.go` 241 行超单文件 200 行上限，未登记技术债（M0 遗留 D-1 的同类项，`serve.go` 已拆分闭环）。
 6. bbolt mmap 页计入 `RssFile`（6,624 KiB 主体），归 M4 设计层瘦身；M1 不调阈值。

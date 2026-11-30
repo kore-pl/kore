@@ -15,11 +15,22 @@ import (
 	"github.com/pengtang1024/kore/pkg/pluginapi"
 )
 
-// start 执行一次冷启动：bind socket → exec 插件 → 2s 内完成 hello 握手。
+// start 执行一次冷启动（显式路径）：不取消、不校验退避代次。
+func (m *Manager) start(ctx context.Context, inst *instance) error {
+	return m.startGuarded(ctx, inst, nil)
+}
+
+// startGuarded 是冷启动的唯一入口：opMu 串行本次启动与 Stop，guard 在持锁后复核
+// 一次（退避重试用它确认代次仍有效，避免在 Stop 之后又把进程拉起来）。
 //
 // M3-C：从 failed 状态恢复的启动在发生时直接落审计（plugin.retry）；
 // 正常首次启动的 plugin.enable 由 Start 层记录，两处不重复。
-func (m *Manager) start(ctx context.Context, inst *instance) error {
+func (m *Manager) startGuarded(ctx context.Context, inst *instance, guard func() bool) error {
+	inst.opMu.Lock()
+	defer inst.opMu.Unlock()
+	if guard != nil && !guard() {
+		return errf(pluginapi.E_CONFLICT, "插件 %s 的自动重试已被取消", inst.manifest.ID)
+	}
 	recovering := inst.currentState() == StateFailed
 	err := m.startOnce(ctx, inst)
 	if !recovering {
@@ -95,7 +106,10 @@ func (m *Manager) spawn(inst *instance, acct platform.Account, dataDir string) e
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command(filepath.Join(inst.manifest.Dir, inst.manifest.Entry))
+	cmd, err := m.command(inst)
+	if err != nil {
+		return err
+	}
 	cmd.Dir = stateDir
 	env := m.pluginEnv(inst, stateDir, dataDir, token)
 	if m.opts.Credentials != nil {
@@ -197,6 +211,20 @@ func (m *Manager) openLog(id string) (io.Writer, error) {
 	return file, nil
 }
 
+// command 构造插件进程句柄：默认 exec.Command(清单入口)，测试可经 Options.Command
+// 替换 / 包装启动器（仍由 spawn 统一设置 Dir / Env / 凭据）。
+func (m *Manager) command(inst *instance) (*exec.Cmd, error) {
+	name := filepath.Join(inst.manifest.Dir, inst.manifest.Entry)
+	if m.opts.Command == nil {
+		return exec.Command(name), nil
+	}
+	cmd := m.opts.Command(name)
+	if cmd == nil {
+		return nil, errf(pluginapi.E_INTERNAL, "插件 %s 的进程启动器返回空命令", inst.manifest.ID)
+	}
+	return cmd, nil
+}
+
 // reap 回收子进程：关闭连接与监听器，把 ready 状态下的意外退出记为 failed。
 func (m *Manager) reap(inst *instance, cmd *exec.Cmd, exited chan struct{}) {
 	waitErr := cmd.Wait()
@@ -218,6 +246,12 @@ func (m *Manager) reap(inst *instance, cmd *exec.Cmd, exited chan struct{}) {
 	if crashed {
 		m.removeSocket(inst.socket)
 		m.logger.Warn("插件进程意外退出", "plugin_id", inst.manifest.ID, "err", waitErr)
+		// 崩溃（非主动 Stop）即调度一次退避重试；oneshot 不自动重试（attempt=0）。
+		// 定时器在审计前同步创建，保证「崩溃审计可见」时「重试已登记」。
+		attempt, delay := m.planCrashRetry(inst)
+		if attempt > 0 {
+			m.startRetry(inst, delay)
+		}
 		// M3-C：crash 在发生时直接落审计（plugin.crash），不等下次请求对账。
 		pid := 0
 		if cmd.Process != nil {
@@ -226,7 +260,8 @@ func (m *Manager) reap(inst *instance, cmd *exec.Cmd, exited chan struct{}) {
 		m.record(context.Background(), AuditEvent{
 			Subject: AuditSubjectSystem, Action: AuditCrash, Plugin: inst.manifest.ID,
 			Result: AuditResultError,
-			Detail: detail("err", errorText(waitErr), "pid", strconv.Itoa(pid)),
+			Detail: detail("err", errorText(waitErr), "pid", strconv.Itoa(pid),
+				"attempts", strconv.Itoa(attempt), "next_delay", delay.String()),
 		})
 	}
 	close(exited)

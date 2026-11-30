@@ -5,8 +5,10 @@
 // client 身份 connect；2s 硬超时内未完成 kore.hello 即 SIGKILL 并置 failed。
 //
 // 三种 lifecycle 全部支持：resident 常驻、lazy 冷启+空闲退出、oneshot 单次调用
-// 用完即停（见 oneshot.go）。退避重启、心跳探测、热升级、run.json 孤儿进程核对
-// 按任务拆分归 M1-12/13，本包不含任何 ticker/轮询（G-19）：状态变化全部由事件驱动。
+// 用完即停（见 oneshot.go）。崩溃后的自动退避重试见 backoff.go 与 ADR-0071
+// （默认 3 次、1s/2s/4s；oneshot 不自动重试）；心跳探测、热升级、run.json 孤儿
+// 进程核对按任务拆分归后续里程碑，本包不含任何 ticker/轮询（G-19）：状态变化
+// 全部由事件驱动，重试只用一个单次定时器。
 package supervisor
 
 import (
@@ -125,6 +127,8 @@ func (m *Manager) Start(ctx context.Context, id string) error {
 		})
 		return err
 	}
+	// 显式 enable 是新的用户意图：取消上一轮崩溃留下的退避重试并重新计数（ADR-0071）。
+	inst.resetRetry()
 	if inst.isLazy() || inst.isOneshot() {
 		m.record(ctx, AuditEvent{
 			Subject: AuditSubjectAdmin, Action: AuditEnable, Plugin: id,
@@ -165,6 +169,8 @@ func (m *Manager) Ensure(ctx context.Context, id string) (net.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
+	// 显式 invoke 是新的用户意图：取消失败留下的退避重试并重新计数（ADR-0071 §2.4）。
+	inst.resetRetry()
 	if inst.isOneshot() {
 		return m.ensureOneshot(ctx, inst)
 	}
@@ -196,6 +202,12 @@ func (m *Manager) Ensure(ctx context.Context, id string) (net.Conn, error) {
 // 冷启动闸门——同插件的并发请求仍按队列上限排队，不会因串行化把 429 变成全成功。
 // 已在 ready 的实例直接放行；占位在该次启动结束（成功或失败）后释放。
 func (m *Manager) startResident(ctx context.Context, inst *instance) error {
+	return m.startResidentGuarded(ctx, inst, nil)
+}
+
+// startResidentGuarded 在 startResident 基础上接受一个冷启动锁内的复核守卫：
+// 退避重试用它确认自己仍是当前代次（Stop / 显式启动已取消时不再拉起）。
+func (m *Manager) startResidentGuarded(ctx context.Context, inst *instance, guard func() bool) error {
 	m.slotMu.Lock()
 	if inst.currentState() == StateReady {
 		m.slotMu.Unlock()
@@ -211,7 +223,7 @@ func (m *Manager) startResident(ctx context.Context, inst *instance) error {
 	m.slotMu.Unlock()
 
 	err := m.gate(inst.manifest.ID).do(ctx, func(ctx context.Context) error {
-		return m.startIfNeeded(ctx, inst)
+		return m.startIfNeededGuarded(ctx, inst, guard)
 	})
 
 	m.slotMu.Lock()
@@ -313,14 +325,15 @@ func (m *Manager) gate(id string) *gate {
 	return g
 }
 
-// startIfNeeded 幂等启动：ready 直接返回，draining 拒绝，其余走一次冷启动。
-func (m *Manager) startIfNeeded(ctx context.Context, inst *instance) error {
+// startIfNeededGuarded 是幂等启动：ready 直接返回，draining 拒绝，其余走一次
+// 冷启动；guard 在启动锁内复核，供退避重试确认代次仍然有效。
+func (m *Manager) startIfNeededGuarded(ctx context.Context, inst *instance, guard func() bool) error {
 	switch inst.currentState() {
 	case StateReady:
 		return nil
 	case StateDraining:
 		return errf(pluginapi.E_CONFLICT, "插件 %s 正在停止，拒绝启动", inst.manifest.ID)
 	default:
-		return m.start(ctx, inst)
+		return m.startGuarded(ctx, inst, guard)
 	}
 }
