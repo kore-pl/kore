@@ -408,3 +408,115 @@ git commit -m "[agent:final-gate] docs(verify): 本轮全量门禁与跨仓交�
 | P1-2 | **已订正为 HEAD 口径**：integrity boundary 入库后 HEAD 为 24/24；`docs/PARITY-GAP.md` §1.1 / §1.2 / §2 G03 / §4 同步为「24/24 且全部已跟踪」，并注明 G-20 判据①仍只约束 production（23 仓），integrity 仍 basic、其边界用例属额外覆盖 | `git -C kore-plugin-integrity ls-files tests/boundary \| wc -l` = 5；`git cat-file -e HEAD:tests/boundary/helper_test.go` 通过；PARITY-GAP 命中「24/24 仓齐备且全部已跟踪」「24 / 24 仓有且全部入库」；`bash scripts/docs-check.sh` 结果见 `ws-cleanup.md` §7 |
 
 补充边界（不改变上文结论）：P2-1～P2-4 未在本卡处置；`kore-plugin-integrity/zeroparam_test.go` 为另一轨道的既有未跟踪文件，本卡任务限定只提交 `tests/boundary/**`，未动；integrity 仓 `make check` 的根包 `TestInfoJSONPluginSDKCheck` 在干净 HEAD 即失败（`info.json` 的 `method_capabilities` 键 `integrity.verify_file` 动作段含下划线），与本卡无关、未越界修改。本卡未复跑 `make check` 全 21 段，未 push / 未 amend / 未 `git add .`。
+
+## 11. 复跑段（final-gate · 2026-11-30 17:44–17:52 · make check 全 21 段）
+
+> 本节是 ws-cleanup 处置后的**独立复跑追加**，不修改 §0–§10 的原文与结论。§0 的 FAIL 是 17:10–17:25 那次运行的快照；本节是对同一工作区 17:44 之后状态的重新认证，时点不同、结论不同，两者都保留可追溯。
+> 触发：lead 通知 P0-1 / P0-2 / P1-1 / P1-2 已处置（kore `d4577d5` + `3ffdc27`、integrity `4462883`、echo `a403f60`）；本轮先核对现场，再完整复跑 21 段。
+
+### 11.1 复跑现场（先核对，后跑）
+
+| 项 | 实测 |
+| --- | --- |
+| `kore` HEAD | `3ffdc27e8035ec74691d550d0571ab9b537351b4`（`d4577d5` 清理缓存 + 回写口径；`3ffdc27` 回填 sha） |
+| `kore` 非 untracked 改动 | 仅 `M scripts/usability-pending.txt`（既有未提交，见 §11.4，不是本轮引入） |
+| `kore` 内验证缓存 | `ls -d .verify-gocache-* .verify-modcache-* .tmp-gotmp` 无匹配；`.gitignore` 已追加三条规则 |
+| `kore-plugin-integrity` | HEAD `4462883`；`git ls-files tests/boundary \| wc -l` = **5**（HEAD 口径 24/24 成立） |
+| `kore-plugin-echo` | HEAD `a403f60`（`zeroparam_test.go` 已入库）；`git status --short` 空 |
+| 索引 ↔ 24 仓 | **24/24 版本+depth 一致**；23 production / 1 basic（`integrity`） |
+| 其余 5 仓 | dns `6c21e72` / container `7bc61e1` / db-postgres `d41485d` / runtime-node `9b44aa9` / runtime-python `76ac4c1`，均 clean |
+| 环境 | 同 §1：`GOCACHE=/home/pt/Work/GolandProjects/kore-pl/.verify-gocache-final`、`GOTMPDIR=/tmp/gotmp-final`；`GOMODCACHE=/home/pt/go/pkg/mod` 可写，未改 |
+
+### 11.2 命令与 21 段逐段结果
+
+```bash
+cd /home/pt/Work/GolandProjects/kore-pl/kore
+export GOCACHE=/home/pt/Work/GolandProjects/kore-pl/.verify-gocache-final
+export GOTMPDIR=/tmp/gotmp-final
+make check
+[OK] 门禁全部通过
+$ echo $?        # 0
+```
+
+- 全日志 `[FAIL]` 行数：**0**；`MAKE_CHECK_EXIT=0`。
+- 逐段（全部 PASS）：
+
+| # | 段 | 结果 | 本轮关键输出 |
+| ---: | --- | --- | --- |
+| 1 | docs-check | PASS | `docs-check: 5 pass, 1 warn, 0 fail`（11 份行数越界 WARN） |
+| 2 | 依赖白名单 + 兼容基线（文本层） | PASS | `[OK] 兼容基线通过`；第三方 2/3（bbolt、yaml.v3）；同仓 module `replace => ./pkg/pluginapi` |
+| 3 | 薄壳边界 | PASS | `thin-shell-check: 4 pass, 0 fail（扫描 209 个可执行 .go 文件）` |
+| 4 | repo-check | PASS | `repo-check: 5 pass, 0 fail` |
+| 5 | canonical-check | PASS | `canonical-check: 14 pass, 0 warn, 0 fail` |
+| 6 | log-check | PASS | `log-check: 8 pass, 0 warn` |
+| 7 | wt-check | PASS | `wt-check: 4 pass, 0 warn`（仅主工作树） |
+| 8 | **oss-check** | **PASS（原 P0-1 已消除）** | `oss-check: 8 pass, 0 warn, 0 fail` / `结果: 门禁通过` |
+| 9 | case-check | PASS | `case-check: 27 pass, 1 warn, 0 fail`（2 个 URL owner 大写 WARN） |
+| 10 | frontend 首屏 | PASS（带 WARN） | `[OK] 首屏体积达标：91092 字节 ≤ 307200 字节`；`[WARN] 首屏体积漂移：91092 > 基线+5%（87341）或绝对线（90000）` |
+| 11 | 零侵入门禁 | PASS | `zero-intrusion-check: 17 pass, 2 info, 0 fail` |
+| 12 | secret-check | PASS | `0 FAIL / 48 处匹配（5 WARN）` |
+| 13 | 插件仓开源资产 | PASS | `汇总: 25 pass / 0 warn / 0 fail` |
+| 14 | store-check | PASS（WARN 级段） | `store-check: 24 pass, 0 fail, 29 warn`；`DIST 检查: 233 一致 / 0 缺件跳过 / 23 未收录跳过` |
+| 15 | presets-check | PASS | `presets-check: 8 pass, 0 warn, 0 fail`；`depth_level 核对: 24 个 · 不一致 0 条`；`判据① 实跑: go test PASS 23 / 不通过 0 · 25.7s` |
+| 16 | 公钥单一真源 + market | PASS | 两端公钥同值 `3e461a07…d2df1c0`；`market/plugins.js 与索引逐字节一致（24 个插件）` |
+| 17 | 交叉编译（G-16） | PASS | `[OK] 全仓交叉编译五目标全通过（exit 0，耗时 1905ms）` |
+| 18 | **race 门禁（跨仓）** | **PASS（原 P0-2 已修复）** | `[INFO] race 门禁：有边界用例 24 仓 · -race 真跑通过 24 仓`；`[OK] race 门禁通过（接线完整 + -race 真跑全绿）` |
+| 19 | 全仓 `-race`（kore） | PASS | `[OK] 全仓 -race 通过（17 个包，75s，零 DATA RACE）` |
+| 20 | usability-check（G-33） | PASS（0 fail） | `usability-check: 0 pass, 502 warn, 0 fail, 194 unverified（24 插件 / 10 一级菜单 / 3 视图）`；无 `[FAIL]` 行 |
+| 21 | 嵌套 module `pkg/pluginapi` `-race` | PASS | `[OK] pkg/pluginapi 全量 -race 通过（2 个包，1s，零 DATA RACE）` |
+
+### 11.3 原 P0 / P1 关闭核对（只认本轮输出）
+
+| 编号 | 原问题 | 本轮证据 | 结论 |
+| --- | --- | --- | --- |
+| P0-1 | `.verify-modcache-sig/` 使 oss-check 323 FAIL | 第 8 段 `8 pass, 0 warn, 0 fail`；kore 内 `.verify-*` 无匹配；clean 树反证仍成立（§3.2） | **已关闭** |
+| P0-2 | integrity 未跟踪 `tests/boundary` 编译失败 | 第 18 段 24/24 仓 `-race` PASS；第 20 段 0 fail；`git ls-files tests/boundary` = 5 | **已关闭** |
+| P1-1 | echo `zeroparam_test.go` 未跟踪 | echo HEAD `a403f60`，`git status --short` 空 | **已关闭** |
+| P1-2 | PARITY-GAP「24/24」为工作树口径 | PARITY-GAP 已写「24/24 仓齐备且全部已跟踪」；integrity 5 文件在 HEAD | **已关闭** |
+
+### 11.4 剩余风险（不改变本轮 PASS，但影响「提交/干净克隆」口径）
+
+**P1-3（新发现）**：A1 用例仍有 15 个插件仓是**未跟踪文件**，且 `scripts/usability-pending.txt` 工作树有未提交改动（HEAD 22 条 `A1` → 工作树 5 条，移除 17 条）：
+
+```text
+未跟踪 A1 测试文件（15 仓）：
+app-deploy -> zero_param_test.go
+cron -> zeroparam_test.go
+db-mysql -> internal/mysqlop/zeroparam_test.go
+discover -> zeroparam_test.go
+file -> internal/fileop/zeroparam_test.go
+integrity -> zeroparam_test.go
+logs -> zeroparam_test.go
+monitor -> zeroparam_test.go
+process -> internal/procfs/zeroparam_test.go
+redis -> internal/redisop/zeroparam_test.go
+runtime-php -> internal/phpop/zeroparam_test.go
+site -> zeroparam_test.go
+ssh-guard -> zeroparam_test.go
+terminal -> zeroparam_test.go
+waf -> internal/wafop/zeroparam_test.go
+```
+
+- 第 20 段 `0 fail` 在**当前工作树**成立：A1 扫描不读 git，直接找到这些未跟踪文件并 `go test -run ZeroParam` 真跑通过。
+- HEAD 口径不会因此变红：HEAD 的 `usability-pending.txt` 仍有 22 条 A1 豁免，缺测试仓按 WARN 处理（`exit 0`）；但**若只提交 `usability-pending.txt` 的删减而不提交上述 15 仓测试，干净克隆会把 A1 转成 FAIL**。
+- 本轮证据：`git -C kore-plugin-* status --short` 列出上述 `??`；`git diff -- scripts/usability-pending.txt` 显示移除 17 条 A1；第 20 段有 4 条 `[WARN] A1 ... 清单条目已不再违规`（runtime-node / runtime-php / runtime-python / ssh-guard）。
+- 建议：15 仓测试 + `usability-pending.txt` 删减**同批提交**（或回退 pending 改动）；`kore-plugin-integrity/zeroparam_test.go` 同样未跟踪，不能只交 boundary。
+
+**原 P2 仍未处置（非阻断）**：P2-1 `docs/ROADMAP.md:113` 的「初始 12/8」历史注记；P2-2 前端 91,092 B 漂移 WARN（硬线 300 KiB 仍过）；P2-3 `oss-check` prune 名单未补 `.verify-modcache-*`、`case-check` 仍扫 1.2 GiB `.tmp`（本轮第 9 段约 3.5 分钟）；P2-4 `kore-plugin-site` 半暂存（`MM apply.go` / `D rollback.go` / `D tests/boundary/rollback_window_test.go` / `?? rollback.go` / `?? tests/boundary/rollback_window_test.go` / `?? zeroparam_test.go`）。
+
+**本轮 WARN 汇总（均不阻断）**：docs 1、case 1、frontend 1、secret 5、store 29、usability 502 warn + 194 unverified。
+
+### 11.5 复跑结论
+
+**PASS（当前工作区现场）**：`make check` **exit 0**，21/21 段 PASS，全日志 0 条 `[FAIL]`；原 P0-1 / P0-2 / P1-1 / P1-2 均已闭环。保留意见只有 P1-3：本轮 PASS 依赖 15 仓未跟踪 A1 测试与未提交的 `usability-pending.txt` 改动，提交时必须同批收口，否则干净克隆口径会变化。
+
+诚实边界：本节只认证当前共享工作树（HEAD `3ffdc27` + 现有未跟踪资产）；未在干净克隆上复跑 21 段；未跑 `budget-check` / `mem` / `idle`；未 push / 未 amend / 未 `git add .`。
+
+### 11.6 提交
+
+```bash
+cd /home/pt/Work/GolandProjects/kore-pl/kore
+git commit -m "[agent:final-gate] docs(verify): 复跑 21 段全量门禁并更新最终门禁结论" -- .agents/verify/round1-final-gate.md
+```
+
+本节提交 sha 由 `git log -1 --format=%H -- .agents/verify/round1-final-gate.md` 查询，不回填（自指限制、不改历史）。
