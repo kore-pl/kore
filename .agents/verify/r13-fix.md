@@ -14,15 +14,15 @@
 | store-check | ✅ exit 0，**0 warn** | 24 pass / 0 fail / 0 warn（修改前 4 warn） |
 | copy-consistency | ✅ exit 0 | 23 pass / 0 warn / 0 skip / 0 fail（修改前后同） |
 | git diff 写域 | ✅ 仅 4 个写域文件 | §4 |
-| 提交 | ✅ 两仓各 1 次，均带 `[agent:r13-fix]` | §4 |
+| 提交 | ✅ db-mysql 1 次；kore 1 次任务提交 + 1 次证据文件格式修正（未 amend，原因 §6） | §4、§6 |
 
 **一句话**：证据文件断链与 db-mysql 4 条 `DOC_VERSION_DRIFT` 同轮清零，三门禁全绿；5 处之外零改动。
 
 ## 1. 5 处 before / after
 
 1. `kore/.agents/verify/dbmysql-real.md:7`（ADR-0072 链接补一层 `../../`）
-   - before：``[ADR-0072](docs/DECISIONS/0072-fault-gate-b.md)``
-   - after：``[ADR-0072](../../docs/DECISIONS/0072-fault-gate-b.md)``
+   - before：链接目标 `docs/DECISIONS/0072-fault-gate-b.md`（相对 `.agents/verify/` 少一层上跳）
+   - after：链接目标 `../../docs/DECISIONS/0072-fault-gate-b.md`
 
 2. `kore-plugin-db-mysql/README.md:159`（构建验收代码块中的 dist 示例）
    - before：``tar -tzf dist/db-mysql-0.5.3.tar.gz | head -1   # info.json``
@@ -85,7 +85,7 @@ docs-check 的 1 条 WARN 为 11 份 `docs/*.md` 行数越界（既有，修改�
 | 仓 | 分支 | commit | message | 提交文件 |
 | --- | --- | --- | --- | --- |
 | `kore-plugin-db-mysql` | `develop` | `b5d7c73b60678f9931c28c4d73dca1d503d8126c`（父 `808df5e`） | `[agent:r13-fix] docs(db-mysql): README/CONTRIBUTING 版本示例对齐 0.6.2（task-117）` | `README.md`、`CONTRIBUTING.md`（2 files, 4 insertions / 4 deletions） |
-| `kore` | `main` | 与本报告同一提交（自引用无法预写 sha，复核：`git log -1 --format=%H -- .agents/verify/r13-fix.md`） | `[agent:r13-fix] docs(verify): 修复 dbmysql-real ADR-0072 断链并落 r13 修补报告（task-117）` | `.agents/verify/dbmysql-real.md`、`.agents/verify/r13-fix.md` |
+| `kore` | `main` | `ff29b06`（断链修复 + 报告初版）+ 本次格式修正提交（sha 见 `git log -1 --format=%H -- .agents/verify/r13-fix.md`） | 两次均以 `[agent:r13-fix]` 开头；第二次 `docs(verify): r13-fix 报告 before/after 改纯路径，避免链接扫描误判（task-117）` | 第一次：`.agents/verify/dbmysql-real.md` + `.agents/verify/r13-fix.md`；第二次：仅 `.agents/verify/r13-fix.md` |
 
 - db-mysql 提交后 `git status --short` 为空；`git show --name-only` 仅 `CONTRIBUTING.md` / `README.md`，未夹带他人改动。
 - kore 提交采用临时索引（`GIT_INDEX_FILE` + `read-tree HEAD` + `update-index --add <两个写域文件>`），不碰共享暂存区；提交后以 `git show --name-only` 核对仅含上述 2 个文件。
@@ -96,3 +96,9 @@ docs-check 的 1 条 WARN 为 11 份 `docs/*.md` 行数越界（既有，修改�
 - **`CONTRIBUTING.md:46` 的 `打 tag v0.5.3`（tag 示例）保持未改**：store-check 的 `DOC_VERSION_DRIFT` 正则只扫 `dist/<id>-<ver>.tar.gz`，该行不在判据内；同时任务卡明确「只改 5 处」且未枚举该行，按范围纪律不扩面。若需与 dist 示例一并对齐为 `v0.6.2`，建议另开卡处理。
 - 本卡未跑 `make check` 全量（21 段、约 320s）：验收清单只要求上述三门禁；如需全量回归，另行派发 verifier 执行。
 - 未修改任何门禁脚本、测试、评分资产；未写长期 memory；未 push。
+
+## 6. kore 第二次提交的原因（如实披露）
+
+报告初版（`ff29b06`）把 before 的完整链接字面串放进行内代码；`docs-check` 的链接提取只跳过 ``` / ~~~ 围栏代码块、不跳过行内代码，把历史证据当成活链接检查，导致 `断链: .agents/verify/r13-fix.md → docs/DECISIONS/0072-fault-gate-b.md`（1,727 条中 1 条，exit 1）。
+
+仓库 `AGENTS.md` 禁 `amend` / `reset` / 改写历史，任务卡亦写明「不 amend」，故只能追加一次**仅本文件**的格式修正提交：将 before / after 改为纯目标路径（不再构成 markdown 链接），断链归零。该次提交不涉及 5 处之外的产品 / 文档内容。
