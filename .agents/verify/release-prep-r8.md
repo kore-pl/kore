@@ -14,7 +14,7 @@
 | 待打 tag | kore `v0.1.15`（**final HEAD**，非固定 sha）· waf `v0.9.0`（`34e1099`）· site `v0.10.2`（`f324352`）；kore-plugins 按 RELEASE 不发插件 tag |
 | 额外发现 | `pkg/pluginapi` 导出面自 v0.4.0 起有新增，按 [RELEASE](../../docs/RELEASE.md) §4.1 需发版人裁决 SDK tag（建议 `v0.5.0`） |
 | 执行边界 | 未 push、未建 release、未打 tag、未 amend、未 `git add .`；waf/site 工作树 0 改动 |
-| commit | notes 两次提交：`9a50e82` + `77c98bc`；本报告自身见 §9（自引用不可写入） |
+| commit | notes 三次提交：`9a50e82` + `77c98bc` + `aaa0bfe`；本报告自身见 §10（自引用不可写入） |
 
 ## 1. 写域与 waf/site notes 的落点判定
 
@@ -219,6 +219,7 @@ git push origin main        # Gitea 权威源
 | --- | --- | --- |
 | notes 初版 | `9a50e8238bef9154acdc4a1a8980f852425392af` | `docs/RELEASE-NOTES-0.1.15.md`（114 行） |
 | notes 修正 | `77c98bc6fdede1278c331d7146bf970c27b9e30e` | B3 状态对齐 waf `tests/fault` 新增覆盖 |
+| notes 口径修正 | `aaa0bfe0e552180b6c117153d5e649e44f67c625` | 「已发布 dist」改为「仓库内 dist + 索引记录」，避免发布前措辞失真 |
 | 本报告 | 见 `git log -1 -- .agents/verify/release-prep-r8.md`（文件不能自包含自身 sha） | 本文件 |
 
 - 两次提交均用临时索引（`GIT_INDEX_FILE`）+ 精确路径，**未 `git add .`、未 amend、未 push**；
