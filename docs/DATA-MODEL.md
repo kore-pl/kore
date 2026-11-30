@@ -1,6 +1,6 @@
 # 数据模型（配置 · 状态 · 日志）
 
-> 状态: draft · 归属: architect · 更新: 2026-11-24 · 里程碑: M0
+> 状态: draft · 归属: architect · 更新: 2026-12-01 · 里程碑: M0
 
 kore 只有三类持久数据：**明文配置**、**单文件 bbolt 状态**、**文件日志**。不引入任何数据库服务进程。本文件是字段与落盘格式的唯一来源；协议字段见 [PLUGIN-PROTOCOL.md](./PLUGIN-PROTOCOL.md)，预算与度量见 [RESOURCE-MODEL.md](./RESOURCE-MODEL.md)。
 
@@ -178,6 +178,8 @@ cert_renew:                     # 迁移为 scheduler 内置任务，默认关�
 | `scheduler_runs` | `%020d-<task-id>-%06d`（unix 纳秒 + 序号），字典序 = 时间序 | `{task_id,started_at,finished_at,status:"ok"\|"failed"\|"timeout"\|"skipped"\|"missed",error,dur_ms}` | 保留最近 100 条（写入时裁剪） |
 | `alerts`（嵌套子桶 `events`） | `%020d-%06d`（unix 纳秒 + 序号，与 `audit` 同编码），字典序 = 时间序；键即对外 `id` | `{id,ts,severity:"critical"\|"warning"\|"info",source:"audit"\|"plugin"\|"resource"\|"slot",title,detail,seen,count}`——`id`/`ts` 由键派生不落库（与 `audit`「时间由键承载」同口径）；`count` 为同 `title+source` 5 分钟窗口内的合并次数（合并即删旧键按当前时刻重写，`seen` 归 false——新发生重新计未读）；校验方 `store.PutAlert`：severity/source 取值受控、title 1..200 字符、detail ≤512 字符（按 rune 计），非法拒绝写入不落库 | 保留最近 500 条（写入时裁剪）；同 `title+source` 5 分钟内去重合并 `count+1` |
 
+**`plugin_state.restarts` 口径（ADR-0071 §7.3 / task-81）**：这是内核持久化的「重启类事件累计水位」——`cmd/kored` 对账时取 `max(持久化值, supervisor.View.Restarts)`，并在观测到 `ready → failed` 崩溃时再 `+1`；**只增不减，不因启动成功清零，也不等于「连续启动失败次数」**。supervisor 层另以 `View.Crashes` 单独累计崩溃次数（`ready` 进程意外退出；主动 Stop / 启动失败不计），`View.Restarts` 只累计启动失败（显式启动失败 + 自动重试失败）。HTTP `GET /plugins` 响应保持只返回 `restarts`（不新增字段，API 兼容）；需要区分「启动失败」与「进程崩溃」时以审计 `plugin.crash` / `plugin.retry` 的 `crashes` / `restarts` detail 为准（§9）。
+
 **`granted_capabilities`（授予记录，`plugins` bucket 的内嵌对象）**：字段 `granted_by` / `granted_at` / `version` / `declaration_sha256` / `capabilities[]` / `added_capabilities[]`，回答「谁授的、什么时候、授了哪些」。写入时机：① 安装——按 `info.json` 声明自动授予（`granted_by=install:auto`）；② 升级——声明新增能力时自动扩展并记 `upgrade:auto` + `added_capabilities[]`（WARN + 审计 `capability.grant_extended`，**不阻断升级/启用**）；③ 启用——补齐缺失记录或确认新增项（`enable:<subject>`，审计 `capability.grant_confirmed`）。存量库无该字段的插件在启动时按已装声明回填（`legacy:backfill`）。**默认放行**：记录缺失或声明未变时按声明授予，24 个插件仓无需同窗口改动；收紧只通过显式声明完成，语义见 [SECURITY](./SECURITY.md) §5.1。
 
 **`triggers`（`info.json` 与 `plugins` bucket 同名字段）**：**`[]string`**，每项格式 **`<type>:<name>`**（**前缀即类型**；不是对象数组，也不是无前缀裸名）：
@@ -267,12 +269,14 @@ UI 与 API 不直接暴露 bbolt：`GET /plugins`、`GET /system/info` 由内核
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | `subject` | string | `admin`（管理动作，如 enable / disable）、`system`（自动事件，如 crash / restart、证书续期）或调用方 subject（`capability.denied`） |
-| `action` | string | `login.success` `login.failed` `plugin.install` `plugin.enable` `plugin.disable` `plugin.upgrade` `plugin.uninstall` `plugin.uninstall_purge` `plugin.crash` `plugin.retry` `plugin.retry_exhausted` `root.action` `capability.denied` `invoke.<plugin>.<method>` `invoke.burst` `security.session.revoke` `security.session.revoke_others` `config.reload` `upgrade.start` `upgrade.result` `backup`（`plugin.retry` = 失败后重新拉起，即提案四事件中的 restart；`plugin.retry_exhausted` = 3 次退避重试耗尽、停止自动拉起（ADR-0071）。薄壳门禁禁止 `restart` 整词进可执行代码，取语义等价词并留痕） |
+| `action` | string | `login.success` `login.failed` `plugin.install` `plugin.enable` `plugin.disable` `plugin.upgrade` `plugin.uninstall` `plugin.uninstall_purge` `plugin.crash` `plugin.retry` `plugin.retry_exhausted` `root.action` `capability.denied` `invoke.<plugin>.<method>` `invoke.burst` `security.session.revoke` `security.session.revoke_others` `config.reload` `upgrade.start` `upgrade.result` `backup`（`plugin.retry` = 失败后重新拉起，即提案四事件中的 restart；`plugin.retry_exhausted` = 3 次退避重试耗尽、停止自动拉起（ADR-0071）。薄壳门禁禁止 `restart` 整词进可执行代码，取语义等价词并留痕；**耗尽后的显式 enable** 另记一条 `admin` / `plugin.enable`（detail 带 `exhausted=true`），系统实际拉起仍记 `system` / `plugin.retry`，两者并存、按 subject+action 区分——ADR-0071 §7.2） |
 | `plugin` | string | 涉及插件时填写，否则空 |
 | `target` | string | 动作目标（如 `invoke` 时的 `<plugin>.<verb>`、状态值），否则空 |
 | `result` | string | `ok` / `denied`（权限/限流拒绝）/ `error` |
 | `capability` | string（`omitempty`，G-24 显式标量） | **触发拒绝的真实能力名**（6 项宿主特权 `system:` / `net:` / `proc:` 的 read/write/admin，或 `<plugin-id>:<action>` 语法）；目前只有 `capability.denied` 出口填值（invoke 路径的 `requirement.name`，如 `system:admin`、`net:write`，未知宿主动作填该未知名），经 `httpapi.CapabilityAuditor` 结构化透传到 `AuditRecord.Capability`，不再只塞 `detail.reason`。其余审计出口（supervisor/root.action/credential/self_update/cleanup/grant/restart/upgrade/uninstall/auditclean 等）**没有「以哪个能力授权」的判定来源，一律填空串、不落库——禁止编造能力名**。旧记录缺该字段 `json.Unmarshal` 缺省空串，向后兼容，不升 schema 版本 |
-| `detail` | `map[string]string`（**受控例外**：仅允许标量字符串值，禁止嵌套） | 附加信息（如 `{"from":"failed","restarts":"2"}`；`plugin.crash` 带 `attempts` / `next_delay`，`plugin.retry_exhausted` 带 `attempts=3` / `next_delay=0s` / `err`），≤ 1 KiB；**校验方：`store.PutAudit`**（写入前校验键 ≤32 字符、值 ≤256 字符、键数 ≤16、序列化 ≤1 KiB，长度按字符计；非法即记 WARN 并拒绝写入，不落库）。**`capability.denied` 合并记录的可选键**（2026-11-28，纯加法、不升 schema）：`reason`（原始拒绝原因，必有）、`count`（该合并记录代表的拒绝次数）、`window_ms`（窗口长度，1000）、`first_at` / `last_at`（窗口起止 RFC3339Nano，增强可追溯）；前 10 条仍逐条只带 `reason`。合并仍过原有受控校验，不放松任何上限 |
+| `detail` | `map[string]string`（**受控例外**：仅允许标量字符串值，禁止嵌套） | 附加信息（如 `{"from":"failed","restarts":"2","crashes":"1"}`；`plugin.crash` 带 `attempts` / `next_delay` / `crashes`，`plugin.retry` 成功带 `from` / `restarts` / `crashes`、失败再带 `err`，`plugin.retry_exhausted` 带 `attempts=3` / `next_delay=0s` / `err`），≤ 1 KiB；**校验方：`store.PutAudit`**（写入前校验键 ≤32 字符、值 ≤256 字符、键数 ≤16、序列化 ≤1 KiB，长度按字符计；非法即记 WARN 并拒绝写入，不落库）。**`capability.denied` 合并记录的可选键**（2026-11-28，纯加法、不升 schema）：`reason`（原始拒绝原因，必有）、`count`（该合并记录代表的拒绝次数）、`window_ms`（窗口长度，1000）、`first_at` / `last_at`（窗口起止 RFC3339Nano，增强可追溯）；前 10 条仍逐条只带 `reason`。合并仍过原有受控校验，不放松任何上限 |
+
+**`plugin.*` detail 计数口径（ADR-0071 §1.6、§7）**：`plugin.crash` 的 `crashes` 是崩溃累计次数（`ready` 进程意外退出即 +1；主动 Stop / 启动期失败不计）；`plugin.retry` 的 `restarts` 是启动失败累计次数（显式启动失败与自动重试失败都 +1，不因成功清零），`crashes` 是当时的崩溃累计值。失败的重试与失败启动同样带 `from` / `restarts` / `crashes` / `err`，单条事件即可自证是第几次失败，不再只留一条 `err`。耗尽后的显式 enable 会同时产生两条审计：`admin` / `plugin.enable`（`detail.exhausted=true`，表示用户意图）与 `system` / `plugin.retry`（系统拉起动作），两者用 `subject` + `action` 区分。注意 `restarts`（启动失败累计）与 `plugin_state.restarts`（daemon 合并后的重启水位，§2）不是同一个数，解释告警阈值时以后者为准。
 
 时间与顺序由**键**承载（`%020d-%06d`：unix 纳秒 + 同纳秒序号，时钟回拨沿用末键纳秒继续编序，保证字典序严格递增 = 时间序），故不设独立 `at` 字段；`req_id`（请求关联）不在当前写入面——五类事件没有请求上下文，HTTP 侧审计（`login` / `invoke` 等）接入时再追加该字段（向后兼容：旧记录缺字段读为空）。查询遇单条损坏记录只 WARN 跳过，不中断整个查询。
 

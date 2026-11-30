@@ -82,7 +82,18 @@ func trimDetail(value string) string {
 	return string(runes[:detailValueMax])
 }
 
-// stateDetail 返回状态类 detail 值；restarts 计数走 strconv.FormatInt。
-func restartDetail(from string, restarts int) map[string]string {
-	return detail("from", from, "restarts", strconv.Itoa(restarts))
+// restartDetail 返回重试 / 显式恢复事件的公共 detail（ADR-0071 §1.6、§7.3）：
+// from 是进入动作前的状态（恒为 failed），restarts 是启动失败累计次数，
+// crashes 是崩溃累计次数。两个计数分开记，避免把「启动失败」与「进程崩溃」
+// 混成一个数（DATA-MODEL §9）。
+func restartDetail(from string, view View) map[string]string {
+	return detail("from", from,
+		"restarts", strconv.Itoa(view.Restarts),
+		"crashes", strconv.Itoa(view.Crashes))
+}
+
+// putDetail 向已构造的受控 detail 追加一个键值；值同样走 trimDetail，
+// 避免失败分支的 err 绕过 256 字符上限（store.PutAudit 会拒收超长值）。
+func putDetail(base map[string]string, key, value string) {
+	base[key] = trimDetail(value)
 }

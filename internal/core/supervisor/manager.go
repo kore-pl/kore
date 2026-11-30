@@ -118,6 +118,9 @@ func (m *Manager) Demotion() Demotion { return m.demotion }
 //
 // M3-C：enable 动作在发生时直接落审计（plugin.enable），不等下次请求对账；
 // 从 failed 状态恢复的启动由 start() 记 plugin.retry，这里不重复记 enable。
+// task-81 P2-2：**耗尽后**的显式 enable 额外补一条 admin/plugin.enable
+// （detail.exhausted=true），与 system/plugin.retry 分开，审计可区分用户意图与
+// 系统自动重试（ADR-0071 §7.2）。
 func (m *Manager) Start(ctx context.Context, id string) error {
 	inst, err := m.instance(id)
 	if err != nil {
@@ -128,11 +131,21 @@ func (m *Manager) Start(ctx context.Context, id string) error {
 		return err
 	}
 	// 显式 enable 是新的用户意图：取消上一轮崩溃留下的退避重试并重新计数（ADR-0071）。
+	// exhausted 必须在 resetRetry 之前读取——它清零连续失败计数。
+	wasFailed := inst.currentState() == StateFailed
+	exhausted := wasFailed && inst.retryAttemptsValue() >= m.opts.RetryMax
 	inst.resetRetry()
 	if inst.isLazy() || inst.isOneshot() {
+		d := detail("lifecycle", string(inst.manifest.Lifecycle))
+		if wasFailed {
+			putDetail(d, "from", string(StateFailed))
+		}
+		if exhausted {
+			d["exhausted"] = "true"
+		}
 		m.record(ctx, AuditEvent{
 			Subject: AuditSubjectAdmin, Action: AuditEnable, Plugin: id,
-			Result: AuditResultOK, Detail: detail("lifecycle", string(inst.manifest.Lifecycle)),
+			Result: AuditResultOK, Detail: d,
 		})
 		return nil // lazy/oneshot：enable 不拉起进程，首次 invoke 才冷启
 	}
@@ -146,6 +159,22 @@ func (m *Manager) Start(ctx context.Context, id string) error {
 		if err != nil {
 			event.Result = AuditResultError
 			event.Detail = detail("err", err.Error())
+		}
+		m.record(ctx, event)
+		return err
+	}
+	if exhausted {
+		// 耗尽后的显式 enable 是新的用户意图：start() 已记 system/plugin.retry，
+		// 这里再记 admin/plugin.enable 作为「谁要求恢复」的凭据（ADR-0071 §7.2）。
+		event := AuditEvent{
+			Subject: AuditSubjectAdmin, Action: AuditEnable, Plugin: id,
+			Result: AuditResultOK,
+			Detail: restartDetail(string(StateFailed), inst.snapshot()),
+		}
+		event.Detail["exhausted"] = "true"
+		if err != nil {
+			event.Result = AuditResultError
+			putDetail(event.Detail, "err", err.Error())
 		}
 		m.record(ctx, event)
 		return err

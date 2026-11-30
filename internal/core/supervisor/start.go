@@ -36,14 +36,16 @@ func (m *Manager) startGuarded(ctx context.Context, inst *instance, guard func()
 	if !recovering {
 		return err
 	}
+	// 成功与失败的重试都带 from / restarts / crashes：失败事件不能再只剩一条
+	// err，否则单条审计无法自证是第几次尝试（task-81 P2-1，ADR-0071 §7.1）。
 	event := AuditEvent{
 		Subject: AuditSubjectSystem, Action: AuditRestart, Plugin: inst.manifest.ID,
 		Result: AuditResultOK,
-		Detail: restartDetail(string(StateFailed), inst.snapshot().Restarts),
+		Detail: restartDetail(string(StateFailed), inst.snapshot()),
 	}
 	if err != nil {
 		event.Result = AuditResultError
-		event.Detail = detail("err", err.Error())
+		putDetail(event.Detail, "err", err.Error())
 	}
 	m.record(ctx, event)
 	return err
@@ -237,8 +239,11 @@ func (m *Manager) reap(inst *instance, cmd *exec.Cmd, exited chan struct{}) {
 	}
 	inst.mu.Lock()
 	crashed := inst.state == StateReady
+	crashes := inst.crashes
 	if crashed {
 		inst.state = StateFailed
+		inst.crashes++
+		crashes = inst.crashes
 		inst.lastErr = "插件进程意外退出：" + errorText(waitErr)
 	}
 	inst.mu.Unlock()
@@ -261,7 +266,8 @@ func (m *Manager) reap(inst *instance, cmd *exec.Cmd, exited chan struct{}) {
 			Subject: AuditSubjectSystem, Action: AuditCrash, Plugin: inst.manifest.ID,
 			Result: AuditResultError,
 			Detail: detail("err", errorText(waitErr), "pid", strconv.Itoa(pid),
-				"attempts", strconv.Itoa(attempt), "next_delay", delay.String()),
+				"attempts", strconv.Itoa(attempt), "next_delay", delay.String(),
+				"crashes", strconv.Itoa(crashes)),
 		})
 	}
 	close(exited)

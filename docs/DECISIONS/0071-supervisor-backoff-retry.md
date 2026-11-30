@@ -147,3 +147,47 @@ GOCACHE=/tmp/gocache-b2 GOTMPDIR=/tmp/gotmp-b2 \
 4. **审计动作或 detail 键变更** → 同轮同步 `DATA-MODEL` §9 与 §1.6。
 5. **出现 3 次上限仍不足的崩溃风暴**（跨 kored 重启的重复崩溃循环）→ 评估持久化失败计数 / 冷却窗口；本轮明确不做，不得以「已有 3 次」为由宣称覆盖。
 6. **进程启动器 / 时钟注入点被移除或改名** → 本 ADR §1.7 与测试方式失效，须同轮更新。
+
+## 7. 追加（task-81 · 审计 detail 与 restarts/crashes 口径，2026-12-01）
+
+> 本节为 append，不改写 §1–§6 的历史记录；与 §1.6 冲突处，以本节为现行口径。
+
+### 7.1 P2-1：失败的重试事件补 `from` / `restarts`
+
+`plugin.retry` 失败分支此前用 `detail("err", …)` 整体替换 detail，单条事件只能看到错误、看不到是第几次尝试。现改为在基础 detail 上追加 `err`：
+
+- `plugin.retry`（ok）detail = `from=failed`、`restarts=<启动失败累计>`、`crashes=<崩溃累计>`；
+- `plugin.retry`（error）detail 在上述基础上追加 `err=<失败原文>`。
+
+启动失败次数由 `instance.restarts` 在 `markFailed` 时累加，因此失败事件里的 `restarts` 已包含本次失败（第 1/2/3 次分别为 `1`/`2`/`3`）。
+
+### 7.2 P2-2：耗尽后显式 enable 补 admin 审计
+
+耗尽（`plugin.retry_exhausted`）后用户显式 `enable` 是新的用户意图。除 `start()` 已记的 `system` / `plugin.retry` 外，`Manager.Start` 在本次恢复路径额外记一条 `admin` / `plugin.enable`：
+
+- result：拉起成功 `ok`、失败 `error`；
+- detail：`from=failed`、`restarts`、`crashes`、`exhausted=true`，失败时另带 `err`。
+
+`exhausted` 只在进入本次 enable 前连续失败次数已达 `RetryMax` 时出现；**未耗尽**的 failed 恢复仍只记 `system/plugin.retry`（不产生重复 admin 事件，保持既有四类事件口径）。区分方式：`subject=admin + action=plugin.enable` 是用户意图，`subject=system + action=plugin.retry` 是系统实际拉起。
+
+### 7.3 P2-3：`restarts` / `crashes` 口径
+
+| 计数 | 位置 | 语义 | 清零 |
+| --- | --- | --- | --- |
+| `View.Restarts` | supervisor | 启动失败累计次数（显式启动失败 + 自动重试失败；`markFailed` +1） | 不因成功清零 |
+| `View.Crashes` | supervisor（本卡新增） | 崩溃累计次数（`ready` 进程意外退出；`reap` +1） | 不清零 |
+| `retryAttempts` | supervisor 内部 | 连续启动失败次数（退避调度与 `retry_exhausted.attempts` 用） | `markReady` / 显式 enable\|invoke |
+| `plugin_state.restarts`（HTTP `restarts`） | `cmd/kored` 持久化 | 重启类事件累计水位 = `max(持久化, View.Restarts)` + 崩溃对账 +1 | 只增不减 |
+
+**为什么不把对外 `restarts` 改成「连续失败、成功清零」**：`plugin_state.restarts` 是持久化的单调水位，`/api/v1/plugins` 的 `restarts>3` 告警与 `GET /system/info` 的聚合按累计值解释；改成可清零会让持久语义回退，需要同轮改 `cmd/kored` 对账（`daemon.update` / `countCrashLocked`）、`httpapi` 类型与存量数据迁移，超出本卡写域。**连续失败口径**已由 `retryAttempts`（及 `plugin.retry_exhausted.attempts`）承担，两个口径在审计里同时可见，不需要把累计水位伪装成连续失败。
+
+**API 兼容**：HTTP 响应字段不变——`restarts` 保留原字段名与「只增不减」语义，本卡未新增 `crashes` 响应字段；supervisor `View.Crashes` 是 Go 层追加字段（按字段名构造，旧调用方无需改动），审计 detail 只新增键、不改既有键名与取值。`store.PutAudit` 的受控校验（≤16 键 / 键 ≤32 / 值 ≤256 / 序列化 ≤1 KiB）仍满足：crash 事件 5 键、retry 事件 ≤4 键、耗尽恢复 enable 事件 ≤5 键。
+
+**测试口径**：`backoff_test.go` 断言失败重试 detail 的 `from/restarts/crashes/err`、耗尽后显式 enable 的 admin 事件（`exhausted=true`）、以及 `View.Restarts`/`View.Crashes`；`audit_test.go` 断言 crash/retry 事件 detail，并断言「未耗尽恢复不产生重复 admin enable」。
+
+### 7.4 复审条件（追加）
+
+1. 若要把 `crashes` 加进 HTTP 响应 → 同轮改 `httpapi.PluginStatus` / 前端 / `DATA-MODEL`，保持 `restarts` 字段不删；属 API 追加而非破坏。
+2. 若要改变 `plugin_state.restarts` 的单调性 → 先评估存量告警阈值与迁移，再开新 ADR。
+3. 若新增审计事件 detail 键 → 同轮更新 `DATA-MODEL` §9 与本节清单。
+

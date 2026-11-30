@@ -49,6 +49,10 @@ func (r *recordingAuditor) hasAction(action string) bool {
 // Start→plugin.enable、SIGKILL 就绪进程→plugin.crash、failed 再启动→plugin.retry、
 // Stop→plugin.disable。全程无 HTTP 请求、无对账触发；nil Auditor 路径由其余生命周期
 // 测试（未注入）覆盖，不会 panic。
+//
+// task-81：四类事件的 detail 逐项断言（crash 的 attempts/next_delay/crashes、
+// retry 的 from/restarts/crashes、enable 的 state）；本路径未耗尽，因此不得出现
+// 额外的 admin/plugin.enable（P2-2 只在耗尽后的显式 enable 补记）。
 func TestAuditLifecycleEvents(t *testing.T) {
 	rec := &recordingAuditor{}
 	root := t.TempDir()
@@ -120,10 +124,18 @@ func TestAuditLifecycleEvents(t *testing.T) {
 			t.Errorf("第 %d 条 plugin=%q，期望 echo", i, ev.Plugin)
 		}
 	}
-	if events[1].Detail["pid"] == "" {
-		t.Errorf("crash 事件应带 pid detail，实际 %v", events[1].Detail)
+	if events[0].Detail["state"] != string(supervisor.StateReady) {
+		t.Errorf("首次 enable 事件 detail.state 应为 ready，实际 %v", events[0].Detail)
 	}
-	if events[2].Detail["from"] != string(supervisor.StateFailed) {
-		t.Errorf("restart 事件 detail.from 应为 failed，实际 %v", events[2].Detail)
+	if events[1].Detail["pid"] == "" || events[1].Detail["attempts"] != "1" ||
+		events[1].Detail["next_delay"] != "1s" || events[1].Detail["crashes"] != "1" {
+		t.Errorf("crash 事件 detail 应为 pid/attempts=1/next_delay=1s/crashes=1，实际 %v", events[1].Detail)
+	}
+	if events[2].Detail["from"] != string(supervisor.StateFailed) ||
+		events[2].Detail["restarts"] != "0" || events[2].Detail["crashes"] != "1" {
+		t.Errorf("restart 事件 detail 应为 from=failed/restarts=0/crashes=1，实际 %v", events[2].Detail)
+	}
+	if enables := filterAudit(events, supervisor.AuditEnable); len(enables) != 1 {
+		t.Errorf("未耗尽恢复不应重复 admin enable，实际 %d 条: %+v", len(enables), enables)
 	}
 }

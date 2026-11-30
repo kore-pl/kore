@@ -46,7 +46,11 @@ type instance struct {
 	account  platform.Account
 	conn     net.Conn
 	listener net.Listener
+	// restarts 是启动失败累计次数（显式启动与自动重试失败均经 markFailed）；
+	// crashes 是崩溃累计次数（ready 进程意外退出经 reap 计入）。两者口径不同、
+	// 不互相覆盖：启动失败没有「崩溃过的进程」，主动 Stop 也不是崩溃。
 	restarts int
+	crashes  int
 	lastErr  string
 	startAt  time.Time
 	exited   chan struct{}
@@ -215,7 +219,8 @@ func (i *instance) markReady(conn net.Conn) {
 	i.mu.Unlock()
 }
 
-// markFailed 记录启动失败并累计重启次数。
+// markFailed 记录启动失败并累计启动失败次数（不因后续成功清零；连续失败计数由
+// retryAttempts 承担，两者口径见 ADR-0071 §7.3）。
 func (i *instance) markFailed(cause error) {
 	i.mu.Lock()
 	i.state = StateFailed
@@ -244,6 +249,7 @@ func (i *instance) snapshot() View {
 		State:     i.state,
 		PID:       pid,
 		Restarts:  i.restarts,
+		Crashes:   i.crashes,
 		LastError: i.lastErr,
 		Socket:    i.socket,
 		StartedAt: i.startAt,

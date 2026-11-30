@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -130,6 +131,29 @@ func waitViewState(t *testing.T, m *supervisor.Manager, id string, want supervis
 	return supervisor.View{}
 }
 
+// assertRetryFailure 断言失败重试事件的 detail 完整（task-81 P2-1）：
+// from=failed、restarts=启动失败累计（含本次）、crashes=崩溃累计、err 非空。
+// 单条失败事件必须能自证是第几次启动失败，而不是只剩一条 err。
+func assertRetryFailure(t *testing.T, ev supervisor.AuditEvent, restarts, crashes int) {
+	t.Helper()
+	if ev.Result != supervisor.AuditResultError || ev.Subject != supervisor.AuditSubjectSystem {
+		t.Fatalf("失败重试应为 system/error，实际 %+v", ev)
+	}
+	want := map[string]string{
+		"from":     string(supervisor.StateFailed),
+		"restarts": strconv.Itoa(restarts),
+		"crashes":  strconv.Itoa(crashes),
+	}
+	for key, value := range want {
+		if ev.Detail[key] != value {
+			t.Fatalf("失败重试 detail[%s] 应为 %q，实际 %v", key, value, ev.Detail)
+		}
+	}
+	if ev.Detail["err"] == "" {
+		t.Fatalf("失败重试必须带 err detail，实际 %v", ev.Detail)
+	}
+}
+
 // killPlugin 用 SIGKILL 制造一次崩溃（主动 Stop 之外的进程退出）。
 func killPlugin(t *testing.T, pid int) {
 	t.Helper()
@@ -165,6 +189,9 @@ func TestCrashBackoffRetrySucceedsAndResets(t *testing.T) {
 	if crash.Detail["attempts"] != "1" || crash.Detail["next_delay"] != "1s" {
 		t.Fatalf("崩溃审计 detail 应为 attempts=1 next_delay=1s，实际 %v", crash.Detail)
 	}
+	if crash.Detail["crashes"] != "1" {
+		t.Fatalf("首次崩溃 detail.crashes 应为 1，实际 %v", crash.Detail)
+	}
 	waitViewState(t, env.manager, "echo", supervisor.StateFailed, time.Second)
 
 	timer := clock.takeTimer(t)
@@ -177,22 +204,36 @@ func TestCrashBackoffRetrySucceedsAndResets(t *testing.T) {
 	if view.PID <= 0 || view.PID == first {
 		t.Fatalf("重试应拉起新进程：%d → %d", first, view.PID)
 	}
+	if view.Restarts != 0 || view.Crashes != 1 {
+		t.Fatalf("单击溃重拉成功后 View 应为 restarts=0/crashes=1，实际 %+v", view)
+	}
 	retry := waitAuditCount(t, rec, supervisor.AuditRestart, 1, 3*time.Second)
 	if retry.Result != supervisor.AuditResultOK || retry.Subject != supervisor.AuditSubjectSystem {
 		t.Fatalf("重试成功应记 system/ok 的 plugin.retry，实际 %+v", retry)
 	}
+	if retry.Detail["from"] != string(supervisor.StateFailed) ||
+		retry.Detail["restarts"] != "0" || retry.Detail["crashes"] != "1" {
+		t.Fatalf("成功重试 detail 应为 from=failed/restarts=0/crashes=1，实际 %v", retry.Detail)
+	}
 
-	// 成功启动清零：再次崩溃仍从 1s 起算（而不是 2s）。
+	// 成功启动清零：再次崩溃仍从 1s 起算（而不是 2s）；crashes 继续累计。
 	second := readPID(t, pidFile)
 	killPlugin(t, second)
-	waitAuditCount(t, rec, supervisor.AuditCrash, 2, 3*time.Second)
+	crash2 := waitAuditCount(t, rec, supervisor.AuditCrash, 2, 3*time.Second)
+	if crash2.Detail["attempts"] != "1" || crash2.Detail["crashes"] != "2" {
+		t.Fatalf("第二次崩溃 detail 应为 attempts=1/crashes=2，实际 %v", crash2.Detail)
+	}
 	secondTimer := clock.takeTimer(t)
 	if secondTimer.delay != time.Second {
 		t.Fatalf("成功启动后计数应清零，第二次崩溃退避仍为 1s，实际 %s", secondTimer.delay)
 	}
 	secondTimer.fire()
-	if final := waitViewState(t, env.manager, "echo", supervisor.StateReady, 3*time.Second); final.PID == second {
+	final := waitViewState(t, env.manager, "echo", supervisor.StateReady, 3*time.Second)
+	if final.PID == second {
 		t.Fatalf("第二次重试应换新进程，仍为 %d", second)
+	}
+	if final.Restarts != 0 || final.Crashes != 2 {
+		t.Fatalf("第二次重拉成功后 View 应为 restarts=0/crashes=2，实际 %+v", final)
 	}
 }
 
@@ -233,9 +274,7 @@ func TestCrashBackoffExhaustsAfterThreeFailures(t *testing.T) {
 		timer.fire()
 		if i < len(delays)-1 {
 			ev := waitAuditCount(t, rec, supervisor.AuditRestart, i+1, 3*time.Second)
-			if ev.Result != supervisor.AuditResultError {
-				t.Fatalf("第 %d 次重试应失败并记 error，实际 %+v", i+1, ev)
-			}
+			assertRetryFailure(t, ev, i+1, 1)
 		}
 	}
 
@@ -246,7 +285,15 @@ func TestCrashBackoffExhaustsAfterThreeFailures(t *testing.T) {
 	if exhausted.Detail["attempts"] != "3" || exhausted.Detail["next_delay"] != "0s" {
 		t.Fatalf("耗尽审计 detail 应为 attempts=3 next_delay=0s，实际 %v", exhausted.Detail)
 	}
-	waitViewState(t, env.manager, "echo", supervisor.StateFailed, time.Second)
+	if exhausted.Detail["err"] == "" {
+		t.Fatalf("耗尽审计必须带最后错误 err，实际 %v", exhausted.Detail)
+	}
+	// 第 3 次失败同样必须带 from/restarts/crashes/err（P2-1 覆盖失败分支）。
+	assertRetryFailure(t, waitAuditCount(t, rec, supervisor.AuditRestart, 3, 3*time.Second), 3, 1)
+	failedView := waitViewState(t, env.manager, "echo", supervisor.StateFailed, time.Second)
+	if failedView.Restarts != 3 || failedView.Crashes != 1 {
+		t.Fatalf("耗尽后 View 应为 restarts=3/crashes=1，实际 %+v", failedView)
+	}
 
 	time.Sleep(50 * time.Millisecond)
 	if pending := clock.pendingTimers(); pending != 0 {
@@ -262,15 +309,45 @@ func TestCrashBackoffExhaustsAfterThreeFailures(t *testing.T) {
 	if err := env.manager.Start(ctx, "echo"); err != nil {
 		t.Fatalf("耗尽后显式 Start 应可重试成功: %v", err)
 	}
-	waitViewState(t, env.manager, "echo", supervisor.StateReady, 3*time.Second)
+	// P2-2：耗尽后的显式 enable 除 system/plugin.retry 外，必须另有一条
+	// admin/plugin.enable，detail.exhausted=true 标明是用户意图而非系统重试。
+	enables := filterAudit(rec.snapshot(), supervisor.AuditEnable)
+	if len(enables) != 2 {
+		t.Fatalf("耗尽后显式 enable 应产生 2 条 enable 审计（初次 + 恢复），实际 %d 条: %+v", len(enables), enables)
+	}
+	recoverEnable := enables[1]
+	if recoverEnable.Subject != supervisor.AuditSubjectAdmin || recoverEnable.Result != supervisor.AuditResultOK {
+		t.Fatalf("耗尽恢复 enable 应为 admin/ok，实际 %+v", recoverEnable)
+	}
+	if recoverEnable.Detail["from"] != string(supervisor.StateFailed) ||
+		recoverEnable.Detail["exhausted"] != "true" ||
+		recoverEnable.Detail["restarts"] != "3" || recoverEnable.Detail["crashes"] != "1" {
+		t.Fatalf("耗尽恢复 enable detail 应为 from=failed/exhausted=true/restarts=3/crashes=1，实际 %v", recoverEnable.Detail)
+	}
+	recoverRetry := waitAuditCount(t, rec, supervisor.AuditRestart, 4, 3*time.Second)
+	if recoverRetry.Result != supervisor.AuditResultOK || recoverRetry.Detail["restarts"] != "3" ||
+		recoverRetry.Detail["crashes"] != "1" {
+		t.Fatalf("显式恢复的系统重试应为 ok/from=failed/restarts=3/crashes=1，实际 %+v", recoverRetry)
+	}
+	readyView := waitViewState(t, env.manager, "echo", supervisor.StateReady, 3*time.Second)
+	if readyView.Restarts != 3 || readyView.Crashes != 1 {
+		t.Fatalf("成功恢复不改变累计口径：restarts 仍为 3、crashes 仍为 1，实际 %+v", readyView)
+	}
+
 	killPlugin(t, readPID(t, pidFile))
-	waitAuditCount(t, rec, supervisor.AuditCrash, 2, 3*time.Second)
+	crash := waitAuditCount(t, rec, supervisor.AuditCrash, 2, 3*time.Second)
+	if crash.Detail["crashes"] != "2" {
+		t.Fatalf("显式恢复后再次崩溃 detail.crashes 应为 2，实际 %v", crash.Detail)
+	}
 	resetTimer := clock.takeTimer(t)
 	if resetTimer.delay != time.Second {
 		t.Fatalf("显式恢复后再次崩溃应从 1s 重新计数，实际 %s", resetTimer.delay)
 	}
 	resetTimer.fire()
-	waitViewState(t, env.manager, "echo", supervisor.StateReady, 3*time.Second)
+	final := waitViewState(t, env.manager, "echo", supervisor.StateReady, 3*time.Second)
+	if final.Restarts != 3 || final.Crashes != 2 {
+		t.Fatalf("再次重拉成功后 View 应为 restarts=3/crashes=2，实际 %+v", final)
+	}
 }
 
 // TestActiveStopCancelsPendingRetry 证明主动 Stop 不触发自动重启：

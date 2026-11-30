@@ -27,8 +27,12 @@ type View struct {
 	State State
 	// PID 插件进程号；无进程时为 0。
 	PID int
-	// Restarts 启动失败累计次数（含退避重试失败；ADR-0071）。
+	// Restarts 启动失败累计次数（显式启动失败 + 自动重试失败；ADR-0071）。
+	// 不因后续启动成功清零——连续失败计数由内部 retryAttempts 承担（§7.3）。
 	Restarts int
+	// Crashes 崩溃累计次数：仅 ready 状态下的进程意外退出经 reap 计入；
+	// 主动 Stop、启动期失败均不计（与 Restarts 分开，ADR-0071 §7.3）。
+	Crashes int
 	// LastError 最近一次失败原文。
 	LastError string
 	// Socket 插件 UDS 路径。
