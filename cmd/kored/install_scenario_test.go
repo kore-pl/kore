@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/pengtang1024/kore/pkg/pluginapi"
 )
 
 // scenarioFixture 隔离测试目录：预设 + 离线包 + 索引各自独立。
@@ -370,6 +372,63 @@ func TestScenarioCycleFailsBeforeInstalling(t *testing.T) {
 	}
 	if !strings.Contains(errOut.String(), "循环依赖") {
 		t.Fatalf("成环未给出原因：%s", errOut.String())
+	}
+}
+
+// TestLoadScenarioIndexRejectsDuplicateIDVersion 验证索引重复 id@version 在解析期
+// fail-closed（不是 last-wins 静默覆盖），错误可读且带 E_INVALID。
+func TestLoadScenarioIndexRejectsDuplicateIDVersion(t *testing.T) {
+	indexDir := t.TempDir()
+	duplicated := []scenarioIndexItem{
+		{ID: "echo", Version: "0.1.0", SHA256: strings.Repeat("a", 64)},
+		{ID: "echo", Version: "0.1.0", SHA256: strings.Repeat("b", 64)},
+	}
+	data, err := json.Marshal(scenarioIndex{Plugins: duplicated})
+	if err != nil {
+		t.Fatalf("编码索引失败: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(indexDir, "plugins.json"), data, 0o600); err != nil {
+		t.Fatalf("写索引失败: %v", err)
+	}
+	_, loadErr := loadScenarioIndex(indexDir)
+	if loadErr == nil {
+		t.Fatal("重复 id@version 应在解析期失败，不允许 last-wins 静默覆盖")
+	}
+	for _, want := range []string{pluginapi.E_INVALID, "重复条目", "echo@0.1.0", "sha256 无法确定"} {
+		if !strings.Contains(loadErr.Error(), want) {
+			t.Fatalf("错误信息缺 %q：%v", want, loadErr)
+		}
+	}
+}
+
+// TestLoadScenarioIndexKeepsDistinctIDVersions 验证同 id 的不同版本是合法的，
+// 不因「重复检查」误伤（判据只拦同一 id@version）。
+func TestLoadScenarioIndexKeepsDistinctIDVersions(t *testing.T) {
+	indexDir := t.TempDir()
+	distinct := []scenarioIndexItem{
+		{ID: "echo", Version: "0.1.0", SHA256: strings.Repeat("a", 64)},
+		{ID: "echo", Version: "0.1.1", SHA256: strings.Repeat("b", 64)},
+		{ID: "site", Version: "0.1.0", SHA256: strings.Repeat("c", 64)},
+	}
+	data, err := json.Marshal(scenarioIndex{Plugins: distinct})
+	if err != nil {
+		t.Fatalf("编码索引失败: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(indexDir, "plugins.json"), data, 0o600); err != nil {
+		t.Fatalf("写索引失败: %v", err)
+	}
+	index, err := loadScenarioIndex(indexDir)
+	if err != nil {
+		t.Fatalf("不同 id@version 不应被拒: %v", err)
+	}
+	for key, want := range map[string]string{
+		"echo@0.1.0": strings.Repeat("a", 64),
+		"echo@0.1.1": strings.Repeat("b", 64),
+		"site@0.1.0": strings.Repeat("c", 64),
+	} {
+		if got := index.digests[key]; got != want {
+			t.Fatalf("digests[%s] = %q，期望 %q", key, got, want)
+		}
 	}
 }
 

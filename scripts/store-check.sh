@@ -3,6 +3,7 @@
 #
 # 用法: bash scripts/store-check.sh [repo-dir ...]
 #   无参数 = 扫描 ../kore-plugin-*；无兄弟仓时 [SKIP] 并 exit 0。
+#   --self-test = 只跑版本漂移检查的正反例（临时夹具，不读仓库文件）。
 #
 # 逐仓检查（判据来源 G-17 / G-27，不改判据、不为变绿放宽）：
 #   1) 三件套：info.json / Makefile 内含 dist 目标 / CHANGELOG.md
@@ -35,19 +36,26 @@
 #      「全部没检查」（dist/ 不入库，新检出必然全缺）。门禁的绿必须证明检查过。
 #      为什么缺件不 FAIL：dist/ 是构建产物、不入库，缺件是常态；本条只负责让
 #      「没检查」可见，硬判据仍是「已发布物与索引自洽」（归 validate-index.sh）。
-#   7) README 全文 dist/<id>-<ver>.tar.gz 版本 ↔ info.json.version（WARN 级，只读）
-#      2026-11-24 起从「只比发布产物行」扩到「README 全文所有 rev 引用」：
+#   7) README / CONTRIBUTING 全文 dist/<id>-<ver>.tar.gz 版本 ↔ info.json.version
+#      （WARN 级，只读）
+#      2026-11-24 起 README 从「只比发布产物行」扩到「全文所有 rev 引用」：
 #      代码块示例（`tar -tzf dist/app-deploy-0.3.1.tar.gz`）、`make dist` 说明行、
 #      `sha256sum dist/...` 与「发布产物」行同源，只查后者会漏掉前者
 #      （app-deploy README:98 就是这样裸奔到 bump 的）。
+#      2026-11-30 起同一正则、同一 WARN 口径扩展为 DOC_VERSION_DRIFT 并覆盖
+#      CONTRIBUTING.md：repo-audit-r2 P2-6 实测 CONTRIBUTING 漂移 22 仓却全程
+#      无告警——两份文档都手写 `dist/<id>-<ver>.tar.gz` 与 `打 tag v<ver>`，
+#      只扫 README 等于每轮漏一半。
 #      每条与 info.json.version 不一致的引用单独输出
-#      `README_VERSION_DRIFT <id> info=<ver> readme=<ver> (line N)`——带行号、
-#      多处漂移全部列出（不只报第一个），只 WARN 不 FAIL：
-#      README 是文档不是制品，漂移不改 dist sha，但它每轮都要人工追：
+#      `DOC_VERSION_DRIFT <id> info=<ver> doc=<ver> (file <file>:<line>)`——
+#      带 file:line、多处漂移全部列出（不只报第一个），只 WARN 不 FAIL：
+#      文档不是制品，漂移不改 dist sha，但它每轮都要人工追：
 #      container 在 cf50949 修过一次版本示例，bump 后再次漂移，故收进机制。
-#      解析必须可靠、不猜：README 内无 dist/<id>-<ver>.tar.gz 引用 → 该仓 [SKIP]
+#      解析必须可靠、不猜：某文档内无 dist/<id>-<ver>.tar.gz 引用 → 该文档 [SKIP]
 #      并说明原因；只比对 <id> == info.json.id 的引用——他插件产物示例不是本仓
 #      制品，拿本仓 info.json.version 去判它等于制造假 WARN。
+#      `--self-test` 用临时夹具跑正例（两文档一致 → 0 warn）与两条反例
+#      （CONTRIBUTING / README 各自漂移 → DOC_VERSION_DRIFT + file:line）。
 #
 # 失败逐条指名到「仓 + 文件 + 字段」，不做汇总掩盖。
 # 不联网、不调用 git、不修改任何文件。退出码: 0 全过；1 有 FAIL；2 参数错误。
@@ -63,10 +71,11 @@ export INDEX_FILE LOCK_FILE
 
 usage() {
   cat <<'USAGE'
-用法: bash scripts/store-check.sh [repo-dir ...]
+用法: bash scripts/store-check.sh [repo-dir ...] [--self-test]
 
   无参数    扫描 ../kore-plugin-*
   repo-dir  指定要校验的插件仓目录，可多个
+  --self-test 只跑版本漂移检查正反例（临时夹具，不读仓库文件）
   --help    打印本帮助
 
 环境变量: INDEX_FILE（签名索引正文，默认 ../kore-plugins/index/plugins.json）
@@ -78,13 +87,97 @@ USAGE
 }
 
 REPOS=()
+SELFTEST=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --help|-h) usage; exit 0 ;;
+    --self-test) SELFTEST=1; shift ;;
     --*) echo "[FAIL] 未知参数: $1" >&2; usage >&2; exit 2 ;;
     *) REPOS+=("$1"); shift ;;
   esac
 done
+
+# JSON 解析不做 grep 降级：字段级判据靠猜等于没判据。
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "[FAIL] 需要 python3 解析 info.json / manifest.json（门禁不降级为 grep 猜测）"
+  exit 1
+fi
+
+# --self-test：临时夹具跑 DOC_VERSION_DRIFT 正反例（正例 0 warn；反例必须带 file:line）。
+# 不进默认门禁路径，不读兄弟仓。
+if [ "$SELFTEST" -eq 1 ]; then
+  st_dir="$(mktemp -d)"
+  case "$st_dir" in
+    /tmp/*) trap 'rm -rf -- "$st_dir"' EXIT ;;
+    *) echo "[FAIL] self-test 临时目录不在 /tmp: $st_dir" >&2; exit 1 ;;
+  esac
+  st_repo="$st_dir/kore-plugin-selftest"
+  mkdir -p "$st_repo"
+  cat >"$st_repo/info.json" <<'JSON'
+{"id":"selftest","name":"自测插件","version":"0.1.2","protocol":"kore.plugin.v1","entry":"bin/selftest","capabilities":[],"resources":{},"requires_kore":">=0.1.0 <0.2.0","triggers":[],"depends_on":[],"conflicts":[],"scenario_tags":[],"size_bytes":1,"depth_level":"production"}
+JSON
+  printf 'dist:\n\t@true\n' >"$st_repo/Makefile"
+  printf '# 0.1.2\n' >"$st_repo/CHANGELOG.md"
+
+  # 两个文档各写一行 dist 引用；版本由参数控制（便于造 / 不造漂移）。
+  write_docs() { # $1=README 版本 $2=CONTRIBUTING 版本
+    printf 'make dist 产出 dist/selftest-%s.tar.gz\n' "$1" >"$st_repo/README.md"
+    printf 'make dist 产出 dist/selftest-%s.tar.gz\n' "$2" >"$st_repo/CONTRIBUTING.md"
+  }
+  st_out=""
+  st_rc=0
+  run_case() {
+    set +e
+    st_out="$(bash "$ROOT/scripts/store-check.sh" "$st_repo" 2>&1)"
+    st_rc=$?
+    set -e
+  }
+  st_fail=0
+  st_pass() { printf '[PASS] self-test %s\n' "$*"; }
+  st_failed() { printf '[FAIL] self-test %s\n' "$*"; st_fail=$((st_fail + 1)); }
+
+  # 正例：README / CONTRIBUTING 与 info.json.version 全部一致 → 无 DOC_VERSION_DRIFT。
+  write_docs 0.1.2 0.1.2
+  run_case
+  if [ "$st_rc" -ne 0 ]; then
+    st_failed "正例（两文档一致）应 exit 0，实际 exit=$st_rc"
+  elif grep -q 'DOC_VERSION_DRIFT selftest' <<<"$st_out"; then
+    st_failed "正例（两文档一致）不应报 DOC_VERSION_DRIFT：$st_out"
+  else
+    st_pass "正例：README + CONTRIBUTING 一致，无 DOC_VERSION_DRIFT"
+  fi
+
+  # 反例①：CONTRIBUTING 漂移 → WARN（不阻断）+ file:line。
+  write_docs 0.1.2 0.1.1
+  run_case
+  want='DOC_VERSION_DRIFT selftest info=0.1.2 doc=0.1.1 (file CONTRIBUTING.md:1)'
+  if [ "$st_rc" -ne 0 ]; then
+    st_failed "CONTRIBUTING 漂移是 WARN，应 exit 0，实际 exit=$st_rc"
+  elif ! grep -qF "$want" <<<"$st_out"; then
+    st_failed "CONTRIBUTING 漂移未输出期望行: $want"
+  else
+    st_pass "反例①：CONTRIBUTING 漂移 → DOC_VERSION_DRIFT + file:line"
+  fi
+
+  # 反例②：README 漂移沿用同一口径 → 同样 DOC_VERSION_DRIFT + file:line。
+  write_docs 0.1.1 0.1.2
+  run_case
+  want='DOC_VERSION_DRIFT selftest info=0.1.2 doc=0.1.1 (file README.md:1)'
+  if [ "$st_rc" -ne 0 ]; then
+    st_failed "README 漂移是 WARN，应 exit 0，实际 exit=$st_rc"
+  elif ! grep -qF "$want" <<<"$st_out"; then
+    st_failed "README 漂移未输出期望行: $want"
+  else
+    st_pass "反例②：README 漂移 → DOC_VERSION_DRIFT + file:line"
+  fi
+
+  if [ "$st_fail" -gt 0 ]; then
+    printf 'store-check self-test: %d FAIL\n' "$st_fail"
+    exit 1
+  fi
+  printf 'store-check self-test: 3 pass, 0 fail\n'
+  exit 0
+fi
 
 if [ "${#REPOS[@]}" -eq 0 ]; then
   shopt -s nullglob
@@ -96,12 +189,6 @@ if [ "${#REPOS[@]}" -eq 0 ]; then
     echo "[SKIP] 无兄弟插件仓（../kore-plugin-*），G-17 校验跳过"
     exit 0
   fi
-fi
-
-# JSON 解析不做 grep 降级：字段级判据靠猜等于没判据。
-if ! command -v python3 >/dev/null 2>&1; then
-  echo "[FAIL] 需要 python3 解析 info.json / manifest.json（门禁不降级为 grep 猜测）"
-  exit 1
 fi
 
 python3 - "${REPOS[@]}" <<'PY'
@@ -131,8 +218,9 @@ DESC_FIELDS = ("description", "title", "summary", "name")
 ID_RE = re.compile(r"^[a-z][a-z0-9-]*$")
 DIST_RE = re.compile(r"^dist\s*:", re.M)
 PREFIX = "kore-plugin-"
-# README 全文中 `dist/<id>-<semver>.tar.gz` 引用解析（代码块 / 正文同一形态）
-README_VER_RE = re.compile(
+# README / CONTRIBUTING 全文中 `dist/<id>-<semver>.tar.gz` 引用解析（代码块 / 正文同一形态）
+DOC_FILES = ("README.md", "CONTRIBUTING.md")
+DOC_VER_RE = re.compile(
     r"dist/(?P<pid>[a-z][a-z0-9-]*)-"
     r"(?P<ver>\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?(?:\+[0-9A-Za-z][0-9A-Za-z.-]*)?)"
     r"\.tar\.gz"
@@ -362,45 +450,51 @@ for raw in sys.argv[1:]:
             dist_missing += 1
             print(f"[SKIP] {pid_for_dist} {cur_ver}: 本地无 dist，未比对")
 
-    # 7) README 全文 dist/<id>-<ver>.tar.gz 版本 ↔ info.json.version
+    # 7) README / CONTRIBUTING 全文 dist/<id>-<ver>.tar.gz 版本 ↔ info.json.version
     #    （WARN 级，只读；见文件头第 7 条）
+    #    两文档同一正则、同一口径：都手写 dist/<id>-<ver>.tar.gz，漂移必须都能看见。
     #    全文逐行扫，不只「发布产物」行——代码块示例与正文同源、同会漂移。
     #    只比 <id> == info.json.id 的引用；解析不出引用就 [SKIP] 说明原因，
     #    不拿「行内任意版本号」硬猜。
-    readme_path = os.path.join(repo, "README.md")
-    if not isinstance(info, dict) or not isinstance(info.get("version"), str):
-        print(f"[SKIP] {name}: README 版本比对跳过——info.json.version 不可读")
-    elif not os.path.isfile(readme_path):
-        print(f"[SKIP] {name}: README 版本比对跳过——无 README.md")
+    doc_version = info.get("version") if isinstance(info, dict) else None
+    if not isinstance(doc_version, str):
+        print(f"[SKIP] {name}: README/CONTRIBUTING 版本比对跳过——info.json.version 不可读")
     else:
         own_pid = info.get("id") if isinstance(info.get("id"), str) else None
-        refs = []  # (lineno, pid, ver)，保留行号用于定位
-        with open(readme_path, encoding="utf-8", errors="replace") as fh:
-            for lineno, ln in enumerate(fh, 1):
-                for match in README_VER_RE.finditer(ln):
-                    refs.append((lineno, match.group("pid"), match.group("ver")))
-        own_refs = [r for r in refs if own_pid and r[1] == own_pid]
-        if not own_refs:
-            if refs:
-                skip_reason = (
-                    f"README 有 dist 引用但无本仓 <id>={own_pid} 的产物示例"
-                    f"（他插件示例不计）"
-                )
-            else:
-                skip_reason = "README 内未找到 dist/<id>-<ver>.tar.gz 引用"
-            print(f"[SKIP] {name}: README 版本比对跳过——{skip_reason}")
-        else:
-            # 同一行重复引用同一版本只报一次；不同行分别报——全部列出，不只报首个。
+        for doc_name in DOC_FILES:
+            doc_path = os.path.join(repo, doc_name)
+            if not os.path.isfile(doc_path):
+                print(f"[SKIP] {name}: {doc_name} 版本比对跳过——无 {doc_name}")
+                continue
+            refs = []  # (lineno, pid, ver)，保留行号用于定位
+            with open(doc_path, encoding="utf-8", errors="replace") as fh:
+                for lineno, ln in enumerate(fh, 1):
+                    for match in DOC_VER_RE.finditer(ln):
+                        refs.append((lineno, match.group("pid"), match.group("ver")))
+            own_refs = [r for r in refs if own_pid and r[1] == own_pid]
+            if not own_refs:
+                if refs:
+                    skip_reason = (
+                        f"{doc_name} 有 dist 引用但无本仓 <id>={own_pid} 的产物示例"
+                        f"（他插件示例不计）"
+                    )
+                else:
+                    skip_reason = f"{doc_name} 内未找到 dist/<id>-<ver>.tar.gz 引用"
+                print(f"[SKIP] {name}: {doc_name} 版本比对跳过——{skip_reason}")
+                continue
+            # 同一文档同一行重复引用同一版本只报一次；不同文档 / 行分别报——
+            # 全部列出，不只报首个。
             seen = set()
-            for lineno, _pid, readme_ver in own_refs:
-                if readme_ver == info["version"]:
+            for lineno, _pid, doc_ver in own_refs:
+                if doc_ver == doc_version:
                     continue
-                if (lineno, readme_ver) in seen:
+                key = (doc_name, lineno, doc_ver)
+                if key in seen:
                     continue
-                seen.add((lineno, readme_ver))
+                seen.add(key)
                 warnings.append(
-                    f"README_VERSION_DRIFT {own_pid} "
-                    f"info={info['version']} readme={readme_ver} (line {lineno})"
+                    f"DOC_VERSION_DRIFT {own_pid} info={doc_version} "
+                    f"doc={doc_ver} (file {doc_name}:{lineno})"
                 )
 
     for item in warnings:
@@ -425,8 +519,8 @@ if HAS_INDEX:
 print("检查范围: 三件套 + info.json 必填 14 字段(协议 §3.1 ∪ G-17 ∪ G-20) + "
       "描述类字段四选一(WARN) + id/目录一致(G-27) + info/manifest 版本一致 + "
       "go.mod replace 跨仓拦截 + 本地 dist sha ↔ 索引记录 sha(WARN, DIST_SHA_DIFF) + "
-      "README 全文 dist/<id>-<ver>.tar.gz 版本 ↔ info.json.version"
-      "(WARN, README_VERSION_DRIFT, 带行号)")
+      "README/CONTRIBUTING 全文 dist/<id>-<ver>.tar.gz 版本 ↔ info.json.version"
+      "(WARN, DOC_VERSION_DRIFT, 带 file:line)")
 print(f"store-check: {n_pass} pass, {n_fail} fail, {n_warn} warn")
 sys.exit(1 if n_fail else 0)
 PY

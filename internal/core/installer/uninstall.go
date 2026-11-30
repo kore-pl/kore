@@ -2,6 +2,7 @@ package installer
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -28,7 +29,8 @@ type UninstallResult struct {
 	ID string
 	// AlreadyAbsent 为 true 表示调用前该插件就不存在（幂等命中，未做任何变更）。
 	AlreadyAbsent bool
-	// Stopped 表示卸载前该插件进程处于运行态、已被优雅停止。
+	// Stopped 表示卸载前该插件处于运行态（plugin_state.actual = starting/ready/draining）
+	// 且本次已执行停止；卸载前已 stopped / failed 的插件为 false（没有"停了运行中进程"）。
 	Stopped bool
 	// Dir 是被删除的插件目录（<pluginRoot>/<id>）；AlreadyAbsent 时为空。
 	Dir string
@@ -66,7 +68,8 @@ func ValidatePluginID(id string) error {
 // 顺序与回滚口径（"不留半删状态"）：
 //  1. 校验 id（不匹配即拒绝，防路径穿越）；
 //  2. 判定存在性：store 无记录且目录不存在 → AlreadyAbsent，零变更返回；
-//  3. 停进程：失败即原样返回，目录与记录都不动（插件仍可继续运行）；
+//  3. 回读调用前运行态（plugin_state.actual），再停进程：失败即原样返回，目录与记录都不动
+//     （插件仍可继续运行）；只有回读为运行中且确实执行了停止，结果 Stopped 才为 true；
 //  4. 目录原子改名到隔离区（同文件系统 rename，失败即中止，未删任何东西）；
 //  5. 一个写事务里删除 plugins / plugin_state 两条记录（先快照原始字节）；
 //  6. 写审计；审计失败把记录与目录**全部还原**后返回 ErrAudit（fail-closed）；
@@ -86,8 +89,14 @@ func (in *Installer) Uninstall(ctx context.Context, id string) (*UninstallResult
 	if !exists {
 		return &UninstallResult{ID: id, AlreadyAbsent: true}, nil
 	}
-	stopped, err := in.stop(ctx, id)
+	// 先回读调用前的运行态，再停进程：只有"确实在运行"的插件被停掉才让 stopped=true。
+	// plugin_state.actual 是 supervisor 运行态在持久层的镜像（serve 的 daemon.update
+	// 每次从 manager.Snapshot 回写），已 stopped / failed 的插件不应报 stopped=true。
+	running, err := in.wasRunning(id)
 	if err != nil {
+		return nil, err
+	}
+	if err := in.stop(ctx, id); err != nil {
 		return nil, wrap(ErrStop, "停止插件进程失败，已保持原状：%v", err)
 	}
 	quarantine, err := quarantineDir(dir)
@@ -120,7 +129,7 @@ func (in *Installer) Uninstall(ctx context.Context, id string) (*UninstallResult
 		// 审计已成功、记录已删：目录残留隔离区不影响一致性，记 WARN 由运维清理。
 		in.logger.Warn("清理卸载隔离目录失败", "dir", quarantine, "err", err)
 	}
-	return &UninstallResult{ID: id, Stopped: stopped, Dir: dir}, nil
+	return &UninstallResult{ID: id, Stopped: running && in.stopPlugin != nil, Dir: dir}, nil
 }
 
 // exists 判定插件是否"已安装"：store 有记录或目录存在任一成立即视为存在。
@@ -148,15 +157,56 @@ func (in *Installer) exists(id, dir string) (bool, error) {
 	return dirExists || recorded, nil
 }
 
-// stop 调用注入的停止器；未注入视为"无需停进程"。返回是否真的发生了停止。
-func (in *Installer) stop(ctx context.Context, id string) (bool, error) {
+// stop 调用注入的停止器；未注入视为"无需停进程"（CLI 本地路径）。
+func (in *Installer) stop(ctx context.Context, id string) error {
 	if in.stopPlugin == nil {
-		return false, nil
+		return nil
 	}
-	if err := in.stopPlugin(ctx, id); err != nil {
-		return false, err
+	return in.stopPlugin(ctx, id)
+}
+
+// runningActualStates 是 plugin_state.actual 中「有活进程」的取值（supervisor 五态）。
+//
+// stopped（未运行）/ failed（进程已回收）不算运行中；只有命中这三态之一才可能让
+// UninstallResult.Stopped 为 true。degraded / idle 不是当前写入方会落的值，不纳入。
+var runningActualStates = map[string]bool{
+	"starting": true,
+	"ready":    true,
+	"draining": true,
+}
+
+// wasRunning 回读调用前 supervisor 的运行态（经 plugin_state.actual 镜像）。
+//
+// 为什么读持久层而不是 import supervisor：installer 是安装/卸载规则层，不依赖
+// supervisor；装配层每次运行态变化（Enable / Disable / Invoke / 状态查询）都会把
+// manager.Snapshot 的 State 回写进 plugin_state.actual，因此这里读到的是卸载入口
+// 之前最近一次已知运行态。记录缺失 / actual 为空视为未运行（如只有目录没有记录的
+// 半装态），不阻断卸载；记录读不懂只影响 stopped 可读性，记 WARN 后按未运行处理。
+func (in *Installer) wasRunning(id string) (bool, error) {
+	var actual string
+	err := in.store.View(func(tx *store.Tx) error {
+		raw, getErr := tx.Get(bucketPluginState, id)
+		if errors.Is(getErr, store.ErrNotFound) {
+			return nil
+		}
+		if getErr != nil {
+			return getErr
+		}
+		var record struct {
+			Actual string `json:"actual"`
+		}
+		if unmarshalErr := json.Unmarshal(raw, &record); unmarshalErr != nil {
+			in.logger.Warn("解析 plugin_state.actual 失败，stopped 按 false 处理",
+				"plugin_id", id, "err", unmarshalErr)
+			return nil
+		}
+		actual = record.Actual
+		return nil
+	})
+	if err != nil {
+		return false, wrap(ErrStore, "读取插件运行状态失败：%v", err)
 	}
-	return true, nil
+	return runningActualStates[actual], nil
 }
 
 // quarantineDir 把插件目录原子改名到同级的隔离路径并返回该路径。

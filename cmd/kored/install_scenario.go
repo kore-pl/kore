@@ -516,7 +516,13 @@ func loadScenarioIndex(indexDir string) (scenarioIndexData, error) {
 		}
 		out.deps[item.ID] = append([]string(nil), item.DependsOn...)
 		if item.Version != "" {
-			out.digests[item.ID+"@"+item.Version] = item.SHA256
+			key := item.ID + "@" + item.Version
+			// 重复 id@version 必须 fail-closed：摘要表后值覆盖前值会让实际安装的 sha256
+			// 取决于索引行序（静默 last-wins），与预设侧重复 id 显式拒绝的口径不一致。
+			if _, duplicated := out.digests[key]; duplicated {
+				return scenarioIndexData{}, fmt.Errorf("%s: 索引 plugins.json 含重复条目 %s（同一 id@version 出现多次，sha256 无法确定）。请删除重复条目后重试", pluginapi.E_INVALID, key)
+			}
+			out.digests[key] = item.SHA256
 		}
 	}
 	return out, nil

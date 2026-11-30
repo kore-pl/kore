@@ -104,6 +104,27 @@ func (e *uninstallEnv) recordExists(t *testing.T, bucket, id string) bool {
 	return found
 }
 
+// setActual 改写 plugin_state.actual，模拟「卸载调用前 supervisor 的运行态」。
+func (e *uninstallEnv) setActual(t *testing.T, actual string) {
+	t.Helper()
+	raw := []byte(`{"desired":"disabled","actual":"` + actual + `"}`)
+	if err := e.st.Update(func(tx *store.Tx) error {
+		return tx.Put("plugin_state", e.pluginID, raw)
+	}); err != nil {
+		t.Fatalf("改写 plugin_state.actual 失败: %v", err)
+	}
+}
+
+// hasEvent 判断事件序列里是否出现过某个动作。
+func (e *uninstallEnv) hasEvent(name string) bool {
+	for _, ev := range e.events {
+		if ev == name {
+			return true
+		}
+	}
+	return false
+}
+
 // TestUninstallHappyPath 验证正常卸载：目录消失、两条记录消失、审计有记录。
 func TestUninstallHappyPath(t *testing.T) {
 	env := newUninstallEnv(t, nil)
@@ -125,6 +146,46 @@ func TestUninstallHappyPath(t *testing.T) {
 	}
 	if len(env.events) != 2 || env.events[0] != "stop" || env.events[1] != "audit:plugin.uninstall" {
 		t.Fatalf("调用顺序 = %v，期望 [stop audit:plugin.uninstall]", env.events)
+	}
+}
+
+// TestUninstallStoppedTrueForRunningPlugin 验证调用前 actual=ready（运行中）时，
+// 确实执行了停止，结果 stopped=true。
+func TestUninstallStoppedTrueForRunningPlugin(t *testing.T) {
+	env := newUninstallEnv(t, nil) // 默认落 actual=ready，即卸载前处于运行态
+	result, err := env.inst.Uninstall(context.Background(), env.pluginID)
+	if err != nil {
+		t.Fatalf("卸载失败: %v", err)
+	}
+	if !result.Stopped {
+		t.Fatalf("调用前 actual=ready，期望 stopped=true，实际结果 %+v", result)
+	}
+	if !env.hasEvent("stop") {
+		t.Fatalf("运行中插件卸载必须调用停止器，实际事件 %v", env.events)
+	}
+}
+
+// TestUninstallStoppedFalseForAlreadyStoppedPlugin 验证调用前 actual=stopped（已停止）时，
+// 即使幂等地再调一次停止器，stopped 也必须为 false——没有"停了运行中进程"。
+func TestUninstallStoppedFalseForAlreadyStoppedPlugin(t *testing.T) {
+	env := newUninstallEnv(t, nil)
+	env.setActual(t, "stopped")
+	result, err := env.inst.Uninstall(context.Background(), env.pluginID)
+	if err != nil {
+		t.Fatalf("卸载失败: %v", err)
+	}
+	if result.Stopped {
+		t.Fatalf("调用前 actual=stopped，期望 stopped=false，实际结果 %+v", result)
+	}
+	// 幂等停止仍应执行（清残留 socket / 记审计），但它不是"停了运行中进程"。
+	if !env.hasEvent("stop") {
+		t.Fatalf("卸载仍应先走一次幂等停止器，实际事件 %v", env.events)
+	}
+	if _, statErr := os.Stat(filepath.Join(env.pluginRoot(), env.pluginID)); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("卸载结果不应受 stopped 语义影响，目录应已删除，Stat=%v", statErr)
+	}
+	if env.recordExists(t, "plugins", env.pluginID) || env.recordExists(t, "plugin_state", env.pluginID) {
+		t.Fatal("卸载结果不应受 stopped 语义影响，两条记录都应删除")
 	}
 }
 
