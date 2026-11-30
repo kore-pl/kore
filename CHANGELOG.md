@@ -3,6 +3,53 @@
 本项目的所有重要变更都记录在这里。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.15] - 2026-11-30
+
+> 本次是 **R4 批次（task-49/52/55）**：内核侧交付 ADR-0068 WAF P1-K1/K2——三个受控写类目、
+> 三个内容策略与三个校验器 + `nginx.vhost.v2` 委托，为 site 0.10.0（`requires_kore >=0.1.15`）
+> 与 waf P1 提供协议前置；同窗口收口机制/门禁债（case-check prune、scenario 空版本查重、
+> uninstall stopped 回读、store-check 2–3 段 semver 与 CONTRIBUTING 漂移）。均为**非破坏性扩展**，
+> 0.1.15 < 0.2.0 仍落在 24 仓 `requires_kore` 上界内（G-14）；只 commit 不 push / 不打 tag。
+
+### Added
+
+- **ADR-0068 P1-K1 · 三个受控写类目**：`nginx.waf.p1.d`（`.conf`、策略 `nginx.waf.v2`、32 KiB）、
+  `nginx.waf.server.d`（`.inc`、策略 `nginx.waf.server.v1`、8 KiB）、`nginx.site.v2.conf.d`
+  （`.conf`、策略 `nginx.vhost.v2`、256 KiB），均落在已批准的 `/etc/nginx/conf.d/`、
+  `0644 root:root`、`PluginNamePrefix=true`（waf 只写 `kore-waf-*`、site 只写 `kore-site-*`）；
+  `AllowedPrefixes` 从类目派生、白名单不扩，无新 root 命令形状。
+- **三个内容策略 + 三个校验器**：`nginx.waf.v2`（受限 `map`：源变量白名单
+  `$http_user_agent` / `$http_referer` / `$request_uri`，目标 `kore_waf_*`，`default 0;` 首条，
+  只允许 `~*<pattern> 1;`，4 map / 128 条 / 128 B / 线性子集 K-RE）；`nginx.waf.server.v1`
+  （`valid_referers` 0..1 条 + 裸变量 `if` 1..8 个，`return` 只允许 `403` / `444`，
+  禁 `rewrite` / `set` / `return <URL>`）；`nginx.vhost.v2`（v1 + 唯一固定 include）。
+  三者统一接入 `ValidateFileWriteContent` 分派，未知策略仍 fail-closed；22 个测试函数 /
+  268 条用例 + 3 个 fuzz 目标（各 10s，0 crash）。实现 `c37f319`。
+- **P1-K2 · `nginx.vhost.v2` 委托**：固定 include 必须是 `server` 块直接子级、深度 1、恰好一次、
+  三个 token 逐字等于 `include` / `/etc/nginx/conf.d/kore-waf-*.inc` / `;`；提取后替换为空行再
+  委托 `ValidateNginxVHostFragment`（v1 仍是其余规则唯一真源），`TestNginxVHostV2DelegatesToV1`
+  断言两边错误串逐字一致（含行号）。实现 `c37f319`。
+- **WAF CC 限流前端（waf.l7.*）**：WAF 面板新增 CC 限流状态卡、表单与错误映射（`web/waf.js`），
+  并修复三条 P2（幂等关闭 / 确认快照 / 错误提示）。实现 `58508b6` / `b94f174`。
+
+### Changed
+
+- **门禁/机制改进**：`case-check` 抽出 `case_collisions` 并对 `.git` / 验证缓存 / `.tmp*` 显式
+  prune（真实工作区 251.01s → 54.51s / 44.87s，判决计数不变），新增 `--self-test` 7 例；
+  `store-check` 的 `DOC_VERSION_DRIFT` 覆盖 `CONTRIBUTING.md` 并带 `file:line`，版本正则支持
+  2–3 段 semver，`--self-test` 3→6 例；`oss-check` 对缓存目录显式 prune 并新增 10 例自测；
+  `install_scenario` 的重复 `id@version` 判据覆盖空版本（`E_INVALID`，空版本仍不进摘要表）；
+  `uninstall` 的 `stopped` 改为回读调用前 `plugin_state.actual`（仅 `starting` / `ready` /
+  `draining` 算运行中，已 stopped / failed 不再谎报 true）；`ui-shot` 登录补 username +
+  分区深链断言 + 移动端目标面板滚动。实现 `78c4042` / `c0720c6` / `bece1d0`。
+- **文档同步**：`docs/PLUGIN-PROTOCOL.md` §3.1.3.2 增三个类目 + 三段策略说明；ADR-0028 §11
+  append-only 修订记录；`798dbd6` 同步 `DOC_VERSION_DRIFT` 判据名与 `--scenario` 事实。
+
+### 版本元数据
+
+- `Makefile` / `cmd/kored/main.go` 同步 `0.1.14→0.1.15`（G-14 断言①：`go run` 与 `make build`
+  必须报同一版本）；`README.md` / `docs/CORE.md` 当前版本串同步。
+
 ## [0.1.14] - 2026-11-30
 
 > 本次是 **R2 批次（task-32）**：内核新增 WAF L7 受控写协议类目（ADR-0062）与 `--scenario`
