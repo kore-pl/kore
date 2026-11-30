@@ -1,5 +1,5 @@
-> 状态: proposed · 归属: architect（task-42）· 更新: 2026-11-30 · 里程碑: M5（P1；P0 = ADR-0062，M4）
-> ADR 状态: **proposed**——推荐 A 依赖三项跨仓/协议前提（site vhost 策略 v2、site 固定 include、内核新增三个类目），须 lead 裁决后才可转 accepted。本 ADR **只设计不实现**：不改代码、不改类目表、不改 site、不碰运行态。
+> 状态: accepted · 归属: architect（task-42；2026-11-30 lead 裁决接受，task-45 scribe 落账）· 更新: 2026-11-30 · 里程碑: M5（P1；P0 = ADR-0062，M4）
+> ADR 状态: **accepted**（2026-11-30 lead 裁决接受方案 A，见 §13「lead 裁决（2026-11-30）」；§0–§12 设计正文保留、不重写）——推荐 A 依赖三项跨仓/协议前提（site vhost 策略 v2、site 固定 include、内核新增三个类目）。本 ADR **只设计不实现**：不改代码、不改类目表、不改 site、不碰运行态。
 > 关联: [0062-nginx-waf-conf-d-category](./0062-nginx-waf-conf-d-category.md)（P0 类目 / `nginx.waf.v1` / 三道门）、[0028-controlled-file-write](./0028-controlled-file-write.md)（§7#1 新类目须新 ADR、§4 审计只存哈希）、[0052-nginx-vhost-controlled-write](./0052-nginx-vhost-controlled-write.md)（§7#2 禁止直接放开 site allowlist；§3.3 `-t` 不是安全门）、[0060-sshd-dropin-controlled-write](./0060-sshd-dropin-controlled-write.md)（drop-in 先例）、[0023-zero-intrusion](./0023-zero-intrusion.md)（§3.5 豁免 #3）、[PLUGIN-PROTOCOL](../PLUGIN-PROTOCOL.md) §3.1.3.2、`kore-plugin-waf/docs/DESIGN-L7-CC.md` §4.2、`kore-plugin-site/render.go:9-41`
 > 纪律: 所有 nginx 语义结论均有 2026-11-30 一次性 `nginx:alpine`（1.31.9）容器实测证据（§9），不靠记忆；`file:line` 相对 `kore` 仓根；不新增宿主路径、不新增 root 命令形状、不改 P0 的 `nginx.waf.v1`。
 
@@ -542,3 +542,64 @@ K-RE 的匹配复杂度：字面扫描/锚定前缀 + 至多一个 `.*`，**没�
 | C1 用「新子目录 + glob」 | 改为 `.inc` 同目录 | 内核 `filewrite` 无 mkdir；新目录需扩写原语 |
 | C4「site 渲染规则」 | 仍否决，但补了「固定 include」这个中间形态 | 固定 include 让 WAF 拥有规则内容，责任边界清晰 |
 | P1 成本「取决于契约裁决」 | 明确为 3 个类目 + 3 个策略 + 2 个仓改动 + 1 个 E2E 卡 | 本次实测与代码核查后的真实成本 |
+
+## 13. lead 裁决（2026-11-30）
+
+> 本节为 **append-only** 追加：§0–§12 的设计正文（含 §2 选项对比、§6 被否项、§7 复审条件、§9 实测证据）一字未改；仅文首两行元信息把 `proposed` 更新为 `accepted` 并在本节记录裁决。原文中「待 lead 裁决」「本 ADR 不转 accepted」等状态性表述，自本节起以本节为准。
+
+### 13.1 裁决
+
+- **接受方案 A**：`nginx.waf.v2`（http 声明面，只允许受限 `map`）+ `nginx.waf.server.v1`（server 执行面，`valid_referers` + `if ($布尔) { return 403|444; }`）+ `nginx.vhost.v2`（site vhost：`v1` + 唯一固定 include）。
+- **固定 include 契约**：site 在每个 `server {}` 内固定输出 `include /etc/nginx/conf.d/kore-waf-*.inc;`；位置在 `listen` / `server_name` / TLS 之后、`root` 之前，且**必须早于该 server 内任何 `return` / `rewrite`**；每个 vhost 文件恰好一次，无变量 / 引号 / 其它路径，glob 零匹配合法。
+- **site 升级**：site 0.10.0 切到 `nginx.site.v2.conf.d` / `nginx.vhost.v2` 后**必须重渲染全部已管理 vhost**（旧 vhost 是 v1 内容、没有 include；只重渲染一部分会留下 P1 覆盖缺口）；重渲染后以 `nginx -t` + `nginx -T` 复核。
+- **失败回退到 v1**：升级 / 重渲染任一步失败（类目或策略缺失、`nginx -t` 失败、覆盖度不足、写入失败），site **不得停留半升级态**——回退到 `nginx.conf.d` / `nginx.vhost.v1` 旧类目与旧内容；回退后 `nginx -t` 通过才 reload，仍失败则保持旧配置、不 reload、结构化报错。P1 不生效，P0 CC 与既有站点行为不变。
+- **实施顺序（硬约束）**：**P1-K1/K2（kore：三个类目 + 三个策略 + 委托实现）→ P1-S1（kore-plugin-site：固定 include + 切类目 + 重渲染全部 vhost）→ P1-W1（kore-plugin-waf：两文件事务 + 四道门）→ P1-V1（独立 verifier E2E）**。顺序颠倒会得到「类目不存在」的 `E_INVALID` 或「策略不存在」的 fail-closed——不静默，但不可交付。
+- **生效前提**：本裁决只解除设计闸门，**不等于 P1 已交付**。四张实施卡全部验收通过前，对外仍按「P0 CC + nft」表述，P1 的 UA / 目录扫描 / 防盗链能力不得宣称可用。
+
+### 13.2 代价（接受 A 的已知成本，不掩盖）
+
+| 代价 | 说明 | 原文落点 |
+| --- | --- | --- |
+| 三项协议前提同批 | 2 个 WAF 类目 + 1 个 site 类目必须同批落地；只落一半是 fail-closed 的不可用态 | §3.1 / §3.2、§8 发布顺序 |
+| 两文件事务非原子 | 声明面 + 执行面靠「先声明后执行 + 备份回滚」保证一致；崩溃窗口需 status 收敛 | §3.10 |
+| server 级 `if` 长期守卫 | 必须长期保证「只测裸布尔 + 只 return 403/444」；任何放宽须新 ADR | §3.4 / §4.2 / §7#2 |
+| 覆盖不完整 | 只覆盖 site 渲染的 `server`；手写 vhost、非 site 管理 server、`nginx.conf` 自带 default server 不在内 | §4.6 |
+| ACME 无法按路径豁免 | server 级 `return` 先于 location；默认规则集不得含 ACME 路径，UI 须警告 | §4.6 |
+| 全站语义 | 一个站点的设置影响所有 site vhost，不支持按站点差异化 | §4.6 |
+| 有界但非零性能成本 | 满配 ≤128 pattern、无锚定 ≤8；最坏约 64 KiB 字节扫描/请求，不宣称零成本 | §3.8 / §4.5 |
+| UA 无空白限制 | 只支持无空白特征 token，带空格的整段 UA 前缀不支持（已披露，非缺陷） | §3.5 |
+| 两插件联动 | waf 前端须写全覆盖范围与误伤警告；site 升级须提示「重渲染全部 vhost」 | §3.2 / P1-W1 |
+
+### 13.3 回退与降级
+
+1. **P1 关闭回退**（正常运行期）：按 §3.10 逆序——先删执行面 `.inc`（停止拦截）→ 再删声明面 `.conf` → `nginx -t` + `-T` 复核两 marker 归零 → reload。glob 零匹配合法（§9 T4），故 site v2 的 include 行保留也不会报错或改变流量。
+2. **site 升级失败回退到 v1**：停止切类目，按内核写前备份恢复 `nginx.vhost.v1` 内容与 `nginx.conf.d` 写盘；对全部 vhost 重渲染为 v1 形态；`nginx -t` 通过后才 reload。回退结果用 `reverted` / `config_valid` / `verified` 三字段分别报告，不以单一 `rolled_back` 混表。
+3. **整个 P1 不交付的降级路径**：若 K1/K2 无法落地、site 拒绝 v2 或任一复审条件触发，回退到 §2 选项 C 的降级状态——只保留 P0 CC + nft，P1 能力缺口如实登记，不在 UI / 文档宣称已防护。
+4. **内核增量不回收**：新增类目 / 策略版本一旦发布即保留（未被 site / waf 引用时是惰性的）；删除已发布类目或策略属破坏性协议变更，须新 ADR，不在本裁决授权范围。
+5. **禁改写历史**：本 ADR 不 amend 已有提交；后续订正一律 append（在 §13 之后追加小节）。
+
+### 13.4 被否项（沿用 §2 / §6，裁决时再次确认）
+
+- **B：扩 `nginx.waf.v1`**——`if` / `valid_referers` 在 http 上下文非法（§9 T2/T3），B 仍要 server include；且会重开 P0 已 accepted 的接受面（§2）。否决。
+- **C：只做 nft / 不做**——nft 看不到 UA / Referer / URI（§2）。作为主案否决，仅保留 §13.3 第 3 条降级路径。
+- **新目录 `/etc/nginx/kore-waf.d/`**——内核 `filewrite` 无 mkdir、父目录必须已存在（§2 A2）。否决。
+- **改 `nginx.vhost.v1` 允许固定 include**——原地放宽已 accepted 策略（§2 A3）。否决。
+- **site 渲染规则（C4）**——职责颠倒、规则变更要重渲染 vhost、两插件共享配置面（§2 A4）。否决。
+- **`if` 内联正则 / `if` 体内 `rewrite` / `return <URL>` / `geo` / `allow`/`deny` 旁路**——§3.7 / §4.2 / §6 已逐条否决，本次裁决不放宽。
+
+### 13.5 复审条件
+
+§7 的 7 条全部继续有效，并补充：
+
+1. **site 拒绝 `nginx.vhost.v2` 或重渲染失败** → 按 §13.3 第 2 条回退 v1，P1 暂停；不得以「部分 vhost 有 include」交付。
+2. **覆盖度门 / 唯一性门在真机不可用**（`nginx -T` 不可达、site vhost `server {` 计数不可靠）→ P1-W1 不得上线，回到设计复审。
+3. **新增任何指令、放宽 K-RE / 上限 / `if` 形态、允许 `location` / `geo` / `rewrite` / `include`（v2 / server.v1 内）** → 新 ADR，不得由实现者自选（§7#2）。
+4. **P1 造成可复现业务误伤**（ACME / 健康检查 / 合法 UA）→ 先评估 per-server include（新 ADR），不得在 v2 里加 `location` 绕过（§7#7）。
+5. **实现与设计差一**（红队 / fuzz / 差分测试命中）→ 立即 fail-closed 收紧并重审（§7#4）。
+
+### 13.6 裁决证据
+
+- **设计依据**：§9 的 2026-11-30 `nginx:alpine` 1.31.9 容器 16 项实测（T1 正向组合生效、T2/T3 http 上下文非法、T4 glob 零匹配合法、T12 重复 `map` 覆盖、T15 `.inc` 布局）。
+- **设计验收报告**：[`.agents/verify/waf-l7-p1-design.md`](../../.agents/verify/waf-l7-p1-design.md)（task-42 / `waf-p1-design`）。
+- **本裁决落账**：`.agents/LOG/DECISIONS.md` 2026-11-30 条；`.agents/verify/adr-0068-accept.md`（docs-check / copy-consistency-check 退出码、commit）。
+- **影响面**：本 ADR 本次只改文档元信息与追加本节；P1 代码、site、waf、运行态均未改动。
