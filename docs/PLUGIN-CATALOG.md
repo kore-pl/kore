@@ -47,7 +47,7 @@
 | id | 名称 | 等级 | lifecycle | 预估 RSS | capabilities | 依赖 | 冲突 | pids | 对标 | 里程碑 | 仓库 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `firewall` | 防火墙与端口 | 生产级 | lazy | 6 MiB | `system:admin` | — | 只改 `kore:` 注释段 | 32 | 防火墙/端口放行 | M3 | `kore-plugin-firewall` |
-| `waf` | WAF | 基础级 | lazy | 8 MiB | `net:read` `net:write` `waf:read` | `site`(可选前置) | 与 `site` 内建反代二选一 | 64 | WAF/拦截日志 | M4 | `kore-plugin-waf` |
+| `waf` | WAF | 基础级 | lazy | 8 MiB | `net:read` `net:write` `waf:read` | `site`(可选前置) | 与 `site` 内建反代二选一 | 64 | WAF/拦截日志 + L7 CC 限流 | M4 | `kore-plugin-waf` |
 | `ssh-guard` | SSH 加固 | 基础级 | oneshot | 峰值 10 MiB | `system:admin` `system:read` | `firewall`(可选) | — | 32 | 失败封禁/配置审计 | M3 | `kore-plugin-ssh-guard` |
 | `integrity` | 文件完整性 | 基础级 | oneshot | 峰值 12 MiB | `integrity:read` `system:read` | — | — | 32 | 关键文件哈希基线 | M3 | `kore-plugin-integrity` |
 
