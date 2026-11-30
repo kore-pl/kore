@@ -65,7 +65,7 @@ IDLE_CPU_MS_MAX ?= 60
 GOROUTINES_MAX  ?= 20
 FD_MAX          ?= 64
 
-.PHONY: help build cross cross-build cross-vet compat-info vet test race race-full pluginapi-race web-dist frontend mem idle budget-check docs-check secret-check repo-check canonical-check log-check wt-check oss-check case-check store-check presets-check version-check check clean fmt
+.PHONY: help build cross cross-build cross-vet compat-info vet test test-real-faults race race-full pluginapi-race web-dist frontend mem idle budget-check docs-check secret-check repo-check canonical-check log-check wt-check oss-check case-check store-check presets-check version-check check clean fmt
 
 help: ## 显示本帮助（默认目标）
 	@echo "$(APP) $(VERSION) — 极简内核驱动 · 插件定义能力 · 资源零侵占"
@@ -190,6 +190,15 @@ test: web-dist ## 运行单元测试（根 module + 嵌套 module pkg/pluginapi�
 	$(GO) test -timeout 200s ./...; \
 	if [ -f pkg/pluginapi/go.mod ]; then echo "[..] 嵌套 module pkg/pluginapi（根 ./... 不遍历）：cd pkg/pluginapi && go test ./..."; ( cd pkg/pluginapi && GOWORK=off $(GO) test -timeout 200s ./... ) || exit 1; fi; \
 	echo "[OK] go test 通过（根 module + 嵌套 module pkg/pluginapi）"
+
+# 真实故障集成测试（task-90/91）：默认**不进** make test / make check。
+# 门控 = 环境变量 KORE_REAL_FAULT=1（不是 build tag integration）：默认 go test 仍会
+# 编译该文件并打印 skip 原文，只有本目标显式开启真跑。ENOSPC 需 unshare -Ur -m + tmpfs，
+# cgroup 需 systemd --user（systemd-run --scope）；环境缺失由用例自身 SKIP 并打印原文。
+test-real-faults: ## 真实故障集成测试（ENOSPC tmpfs + 64M scope 插件崩溃退避；KORE_REAL_FAULT=1 门控）
+	@echo "[RUN ] test-real-faults: KORE_REAL_FAULT=1 $(GO) test -count=1 -v -timeout 300s -run '^TestRealFault' ./internal/core/filewrite/"
+	@KORE_REAL_FAULT=1 $(GO) test -count=1 -v -timeout 300s -run '^TestRealFault' ./internal/core/filewrite/
+	@echo "[OK] test-real-faults 通过（真实用例 PASS；环境缺失项以 SKIP 原文出现，不影响默认门禁）"
 
 # race 门禁（本仓，第 18 段口径）：只对 ./tests/boundary/ 加 -race。并发断言集中在那里；
 # 跨仓接线 + 真跑见 scripts/race-gate-check.sh（make check 第 18 段）。
