@@ -195,7 +195,7 @@ kore-plugin-waf/             boundary=Y fault=Y
 
 - 本报告随 kore 主提交入库；该提交 sha 由随后的 `[agent:round-closeout]` 补记提交写入（不 amend、不改历史）：
   - kore 主提交：`a34e8a93c5ef0a6366e83441873b1a3644b34bce`
-  - kore 补记提交：``git log -1 --format=%H -- .agents/verify/round-closeout-docs.md`（本条补记提交）`
+  - kore 补记提交：`git log -1 --format=%H -- .agents/verify/round-closeout-docs.md`（本条补记提交）
 - 提交前 `/home/pt/Work/GolandProjects/kore-pl/kore` 的 `git status --short` 对上述路径逐条核对，只含本卡改动；未 `git add .`、未 push、未 amend。
 
 ## 4. 未改项与原因
