@@ -1,4 +1,4 @@
-> 状态: active · 归属: lead · 更新: 2026-11-30 · 里程碑: M5（版本 v0.1.13；v1.0 gate 未开考）
+> 状态: active · 归属: lead · 更新: 2026-12-01 · 里程碑: M5（版本 v0.1.13；v1.0 gate 未开考）
 
 # PARITY-GAP — 现状 vs 目标：对标宝塔 / 1Panel 专业版的差距账
 
@@ -37,7 +37,7 @@
 | 系统监控与告警 | monitor 0.6.0 | 生产级 | 已交付：采样 / 进程 / 磁盘 / 温度 + 阈值 + 5 条通知通道；30 天留存不做（G12） | `../kore-plugin-monitor/methods.go:82` |
 | 防火墙 / 端口 | firewall 0.3.2 | 生产级 | 已交付：规则 / 端口 / IP 黑白名单 / 防爆破；只管理 `kore:` 注释段 | `../kore-plugin-firewall/internal/fwop/call.go:13` |
 | WAF | waf 0.9.0 | 生产级 | 已交付：规则引擎 / 拦截日志 / 封禁 + L7 CC 限流（后端 `l7.enable/disable/status` + 前端面板 `58508b6`）+ P1 流量层规则（UA / 恶意 Referer / 目录扫描；`nginx.waf.v2` 声明面 + `nginx.waf.server.v1` 执行面 + `nginx.vhost.v2` 固定 include）；真机 E2E `92b6db1`（CC）/ `85ba5a9`（P1）。剩余非阻断：多 IP / TLS / 生产负载未测、ModSecurity 不做（G02 已闭环；产品分级 2026-12-01 按 [ADR-0070](./DECISIONS/0070-waf-product-grade-18-2.md) 升生产级，附 B1–B3 技术债） | `../kore-plugin-waf/internal/wafop/call.go:99`；`.agents/verify/waf-l7-e2e.md`、`.agents/verify/waf-l7-p1-e2e.md` |
-| SSH 加固 | ssh-guard 0.5.3 | 基础级 | 部分交付：审计 / 失败封禁 / apply-hardening / rollback；真写宿主 sshd + reload 待授权（G14） | `../kore-plugin-ssh-guard/methods.go:84` |
+| SSH 加固 | ssh-guard 0.6.0 | 基础级 | 部分交付：审计 / 失败封禁 / apply-hardening / rollback；真写宿主 sshd + reload 待授权（G14） | `../kore-plugin-ssh-guard/methods.go:84` |
 | 木马 / 文件完整性 | integrity 0.6.1 | 基础级 | 已交付：哈希基线 / 校验 / 恢复 / 周期检查；不做病毒特征库 | `../kore-plugin-integrity/methods.go:54` |
 | 备份（本地） | backup 0.6.0 | 生产级 | 已交付：创建 / 恢复 / 校验 / 保留 / 下载 / 入站上传 / 任务 / 定时；S3 与异地不做（G-11） | `../kore-plugin-backup/internal/backupop/call.go:60` |
 | 日志查看分析 | logs 0.5.5 | 生产级 | 已交付：来源 / tail / 检索 / 统计 / 跟随 / 轮转 / 聚合 / 清理 | `../kore-plugin-logs/methods.go:545` |
