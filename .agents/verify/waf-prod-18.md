@@ -141,8 +141,8 @@ EXIT=0
 
 ## 6. 提交
 
-- 主提交：`[agent:waf-prod-18] docs(decisions): WAF 产品分级 17/3→18/2（ADR-0070，附 B1–B3 技术债）` — sha 见紧随的 `docs(verify): 回填主提交 sha` 提交（按 ADR-0064 同款做法，不用 `--amend` 改写历史）。
-- 本报告与主提交同批落盘；回填提交只改本节 sha，不动其它文件。
+- 主提交：**`2289f983f09cfe0f35864a7f7444306ad45f0df1`** — `[agent:waf-prod-18] docs(decisions): WAF 产品分级 17/3→18/2（ADR-0070，附 B1–B3 技术债）`（13 files changed, 425 insertions(+), 56 deletions(-)）。
+- 本报告与主提交同批落盘；紧随的 `[agent:waf-prod-18] docs(verify): 回填主提交 sha` 只回填本节 sha，不动其它文件（按 ADR-0064 同款做法，不用 `--amend` 改写历史）。
 - 未 push、未 amend、未 `git add .`；提交用临时索引（`GIT_INDEX_FILE`）只含本卡声明文件，未夹带工作区其它未跟踪产物（`dist/`、其它 `.agents/verify/*.md`、`data/` 等）。
 
 ## 7. 边界与未做
