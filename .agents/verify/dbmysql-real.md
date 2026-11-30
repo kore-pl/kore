@@ -4,7 +4,7 @@
 > 写域：`kore-plugin-db-mysql/tests/fault/**`、`kore/scripts/fault-synthetic-pending.txt`（仅 db-mysql 行）、本文件。
 > 取证现场：db-mysql `develop` 提交 `851d2c5`（父 `6566658`）；kore `main` 提交前 HEAD `1cd0932`。
 > 纪律：**未改生产代码**（`internal/mysqlop/**` 零改动）、未改门禁脚本、未放宽任何断言、未 push、未 amend、未 `git add .`。
-> 判据：`docs/PLUGIN-CATALOG.md:90`「kill -9 / 超时 / 磁盘满 / cgroup 超限四类各 1 次」；执行口径 [ADR-0072](docs/DECISIONS/0072-fault-gate-b.md) §1.1（四类硬检查 + 合成登记 + 实跑）。
+> 判据：`docs/PLUGIN-CATALOG.md:90`「kill -9 / 超时 / 磁盘满 / cgroup 超限四类各 1 次」；执行口径 [ADR-0072](../../docs/DECISIONS/0072-fault-gate-b.md) §1.1（四类硬检查 + 合成登记 + 实跑）。
 
 ## 0. 结论先行
 
