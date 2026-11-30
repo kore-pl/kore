@@ -70,8 +70,9 @@ After（终态，`57d5e42`）：
 
 - 首笔（三类时点）：`52298a65836bac9cd2ff6611d535f93a68e70678`（`52298a6`）。
 - 四类终态：`57d5e42ce6373e56bf52d2d1034b96c6f0563788`（`57d5e42`）。
-- 报告首落库：`cf90e6d48852939b959754850583bdf81c40c9d7`（`cf90e6d`）；本次四类更新后的报告提交见 `git log -- .agents/verify/b1-doc-fix.md`。
-- 三次提交均只含写域文件；不 push / 不 amend / 不 `git add .`。
+- 报告首落库：`cf90e6d48852939b959754850583bdf81c40c9d7`（`cf90e6d`）。
+- 报告四类口径更新：`f8b9b9b4373f74eff7e01fc724a52c64ae19bd0d`（`f8b9b9b`）；本条 sha 补记提交见 `git log -- .agents/verify/b1-doc-fix.md`。
+- 以上提交均只含写域文件；不 push / 不 amend / 不 `git add .`。
 
 ## 7. 剩余风险
 
