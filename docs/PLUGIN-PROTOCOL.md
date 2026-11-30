@@ -69,7 +69,7 @@
 | size_bytes | int | 是* | `0` | 由 `make dist` 打包时回填；仓库内可为 `0`；安装后为实际占用字节数（商店展示与磁盘预检），须 ≥ 0 |
 | depth_level | string | 是 | — | G-20：插件深度等级，枚举 `production` \| `basic`；`basic` 不得被预设标为「开箱可用」、商店 UI 必须展示；`production` 必须过 `tests/fault/` 故障注入 |
 | requires_root | bool | 否 | `false` | ADR-0018：插件是否需要宿主 root 权限；只影响降级提示与 `root_actions` 合法性，内核不据此判断业务语义 |
-| root_actions | object[] | 否 | `[]` | 固定 argv 的提权动作清单（见 §3.1.3）；非空时必须同时 `requires_root:true`；上限 16 条 |
+| root_actions | object[] | 否 | `[]` | 固定 argv 的提权动作清单（见 §3.1.3）；非空时必须同时 `requires_root:true`；**上限 20 条**（ADR-0068 §14 由 16 抬高：waf P1 在既有 16 条之上新增 2 条 `file_write` + 2 条 `file_delete`；单插件 >20 或出现 >16 条实际使用需重评） |
 | store_visibility | string | 否 | `public` | `public` \| `hidden`（内部依赖插件不出现在商店列表） |
 | protocol_minor | int | 否 | 0 | 见 §13 |
 | post_upgrade | string | 否 | 无 | **升级后置动作**：完整方法名 `<id>.<action>`，域必须等于本插件 id；内核在安装/升级重载成功后调用一次。`desired=enabled` 立即执行；`desired=disabled` 的升级只登记新版本、不拉起进程，但记「待补跑」标记（`plugin_state.post_upgrade_pending`），用户随后 `Enable` 成功时补跑一次并清空（见 §12 第 6 步）。内核只校验形态与归属，不校验动作是否实现、不维护动词表（G-01）；失败不阻断安装但必须可见（WARN + 告警）。离线 CLI 升级（不经热重载）由安装器写同一「待补跑」标记，下次 serve 启动或启用时补跑 |
@@ -158,6 +158,8 @@
 ### 3.1.3 root_actions（提权动作清单，ADR-0018 / ADR-0022）
 
 需要宿主 root 的动作**不在插件进程里执行**：插件只声明固定 argv，由内核经 systemd transient unit 代理执行；插件自身永不获得 root，也不得自行 exec sudo / setuid / 直接写 `/etc`。
+
+**条目上限 20**（ADR-0068 §14 由 16 抬高）：waf P1 在既有 16 条动作之上新增 2 条 `file_write`（声明面 / 执行面）+ 2 条 `file_delete`（回滚清理），恰好 20；这是为已裁决 P1 服务的一次性额度，不是普遍放开。**复审条件**：单插件 >20 条，或出现 >16 条实际使用（首个即 P1-W1）→ 重评复合动作 / 文件语义，不得由实现者自行再抬限。16 条以内的既有清单逐字合法，故不升协议主版本；旧内核仍拒绝 17–20 条，首个使用 >16 条的插件必须在 `requires_kore` 下界声明含本变更的内核版本。
 
 | 字段 | 类型 | 必填 | 约束 |
 | --- | --- | --- | --- |

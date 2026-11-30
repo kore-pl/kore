@@ -31,7 +31,16 @@ const (
 	// maxMethodCapabilities 是方法级能力覆盖条数上限（防清单膨胀）。
 	maxMethodCapabilities = 64
 	// maxRootActions 是单个插件 root_actions 条目上限（协议常量）。
-	maxRootActions = 16
+	//
+	// 16→20（2026-11-30，ADR-0068 §14 append）：ADR-0068 P1 的 waf 在既有 16 条
+	// 动作之上新增 2 条 file_write（声明面 / 执行面）+ 2 条 file_delete（回滚清理），
+	// 恰好 20 条。不抬限只剩两条歪路：把四个动作压进一个复合动作（降低 confirm /
+	// 回滚粒度与审计可读性），或放宽文件写语义（扩大授权面）——都更贵。
+	// 复审条件：单插件 >20 条，或出现 >16 条实际使用（首个即 P1-W1）→ 重评，
+	// 不得由实现者自行再抬限。抬限是放宽、非破坏性协议变更：16 条以内既有清单
+	// 逐字合法；旧内核仍拒绝 17–20 条，故首个使用 >16 条的插件必须在
+	// requires_kore 下界声明含本变更的内核版本。
+	maxRootActions = 20
 )
 
 var (

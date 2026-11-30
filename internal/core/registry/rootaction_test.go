@@ -1,6 +1,7 @@
 package registry_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -64,10 +65,10 @@ func TestParseRootActionsRejects(t *testing.T) {
 			m["requires_root"] = true
 			m["root_actions"] = []any{action}
 		}},
-		{"超过 16 条", func(m map[string]any) {
-			actions := make([]any, 0, 17)
-			for i := 0; i < 17; i++ {
-				actions = append(actions, rootAction("action-"+string(rune('a'+i))))
+		{"超过 20 条（21 条拒绝）", func(m map[string]any) {
+			actions := make([]any, 0, 21)
+			for i := 0; i < 21; i++ {
+				actions = append(actions, rootAction(fmt.Sprintf("action-%d", i)))
 			}
 			m["requires_root"] = true
 			m["root_actions"] = actions
@@ -85,5 +86,20 @@ func TestParseRootActionsRejects(t *testing.T) {
 				t.Fatalf("应 E_INVALID，实际 %s: %v", code, err)
 			}
 		})
+	}
+}
+
+// TestParseRootActionsAtCap 校验抬高后的上限边界：恰好 20 条通过（ADR-0068 §14）。
+func TestParseRootActionsAtCap(t *testing.T) {
+	manifest := baseManifest()
+	manifest["requires_root"] = true
+	actions := make([]any, 0, 20)
+	for i := 0; i < 20; i++ {
+		actions = append(actions, rootAction(fmt.Sprintf("action-%d", i)))
+	}
+	manifest["root_actions"] = actions
+	got := parse(t, manifest)
+	if len(got.RootActions) != 20 {
+		t.Fatalf("20 条 root_actions 应全部解析，实际 %d 条", len(got.RootActions))
 	}
 }

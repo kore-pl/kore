@@ -603,3 +603,39 @@ K-RE 的匹配复杂度：字面扫描/锚定前缀 + 至多一个 `.*`，**没�
 - **设计验收报告**：[`.agents/verify/waf-l7-p1-design.md`](../../.agents/verify/waf-l7-p1-design.md)（task-42 / `waf-p1-design`）。
 - **本裁决落账**：`.agents/LOG/DECISIONS.md` 2026-11-30 条；`.agents/verify/adr-0068-accept.md`（docs-check / copy-consistency-check 退出码、commit）。
 - **影响面**：本 ADR 本次只改文档元信息与追加本节；P1 代码、site、waf、运行态均未改动。
+
+## 14. 实施前提补充：`root_actions` 上限 16→20（2026-11-30，append）
+
+> 本节为 §13 之后的 append-only 追加，§0–§13 原文未改；本节只登记 P1 实施所需的协议额度调整，不改变 §13 的裁决与实施顺序。
+
+### 14.1 裁决
+
+- `info.json.root_actions` 条目上限由 **16** 提高到 **20**。
+- 三处实现同改（同一提交）：内核 `internal/core/registry/validate.go` 的 `maxRootActions`、公开 SDK `pkg/pluginapi/pluginapitest/infocheck.go` 的 `MaxRootActions`、协议 [PLUGIN-PROTOCOL §3.1 / §3.1.3](../PLUGIN-PROTOCOL.md)。活文档 `docs/PLUGIN-SDK.md` / `docs/RELEASE.md` 的引用同步为 20；历史 ADR 与 `.agents/verify/` 冻结证据保留原文，不改写。
+
+### 14.2 理由
+
+§8 的 P1-W1（waf）在既有 16 条 `root_actions`（0.7.2 实测 16/16）之上新增 **2 条 `file_write`（声明面 / 执行面）+ 2 条 `file_delete`（回滚清理）**，合计恰好 20。维持 16 只有两条歪路：
+
+1. 把四个动作压进一个复合动作——confirm / 回滚粒度变粗，审计无法区分四个文件操作，与 ADR-0052「一个动作一种文件语义」冲突；
+2. 放宽 `file_write` 让一个动作写多个文件——扩大授权面，且需重开 ADR-0052。
+
+抬 4 个名额只服务已裁决的 P1，且保留复审条件，比上述两条更可控。
+
+### 14.3 兼容性与版本
+
+- **不是破坏性协议变更，不升主版本**：抬限是放宽校验，16 条以内的既有清单逐字仍合法；没有「原本合法、现在非法」的输入。
+- **旧内核仍拒绝 17–20 条**：首个使用 >16 条的插件（P1-W1）必须在 `requires_kore` 下界声明包含本变更的内核版本；不得只依赖插件侧 `pluginapitest` 自检。
+- `kore` 版本号与 `pkg/pluginapi` tag 的 bump 不属于本卡写域：本卡只改上限与文档，发布时由发版卡统一处理（残余风险登记在 `.agents/verify/rootcap-20.md`）。
+
+### 14.4 复审条件（触发即重评，不得由实现者自行再抬限）
+
+1. 单插件 `root_actions` 需要 **>20** 条；
+2. 出现任何 **>16 条实际使用**（首个即 P1-W1）——复核「复合动作 / 批处理 / 文件语义」是否才是正解，而不是把 20 当成新的默认额度；
+3. 三处实现任一未同步、或活文档仍写 16（历史 ADR 与 `.agents/verify/` 冻结证据除外）。
+
+### 14.5 落账与证据
+
+- `.agents/LOG/DECISIONS.md` 2026-11-30 行（G-23）；
+- 验收报告 [`.agents/verify/rootcap-20.md`](../../.agents/verify/rootcap-20.md)：20 允许 / 21 拒绝用例、命令与退出码、commit sha、残余风险；
+- 提交 `[agent:rootcap-20]`，不 push / 不 amend / 不 `git add .`。

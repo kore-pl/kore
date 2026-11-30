@@ -44,7 +44,7 @@ func TestValidateInfoJSON(t *testing.T) {
 		tooManyCapabilities = append(tooManyCapabilities, fmt.Sprintf("p:cap%d", i))
 	}
 
-	// 17 条 root_actions（上限 16）。
+	// 21 条 root_actions（上限 20，ADR-0068 §14）。
 	var tooManyActions strings.Builder
 	tooManyActions.WriteString(`{"id":"p","capabilities":["system:read"],"root_actions":[`)
 	for i := 0; i <= pluginapitest.MaxRootActions; i++ {
@@ -54,6 +54,17 @@ func TestValidateInfoJSON(t *testing.T) {
 		fmt.Fprintf(&tooManyActions, `{"id":"a%d","argv":["ufw","status"],"timeout_s":10}`, i)
 	}
 	tooManyActions.WriteString(`],"requires_root":true}`)
+
+	// 恰好 20 条 root_actions（上限边界，ADR-0068 §14）。
+	var fullActions strings.Builder
+	fullActions.WriteString(`{"id":"p","capabilities":["system:read"],"root_actions":[`)
+	for i := 0; i < pluginapitest.MaxRootActions; i++ {
+		if i > 0 {
+			fullActions.WriteString(",")
+		}
+		fmt.Fprintf(&fullActions, `{"id":"a%d","argv":["ufw","status"],"timeout_s":10}`, i)
+	}
+	fullActions.WriteString(`],"requires_root":true}`)
 
 	manifestWith := func(mutation string) string {
 		return `{"id":"p","capabilities":["system:read"],"method_capabilities":{` + mutation + `}}`
@@ -151,7 +162,8 @@ func TestValidateInfoJSON(t *testing.T) {
 			`"root_actions":[{"id":"status","argv":["ufw","status"],"timeout_s":10},` +
 			`{"id":"status","argv":["nginx","-t"],"timeout_s":10}]}`,
 			wantErr: "重复"},
-		{name: "root_actions 超过 16 条", json: tooManyActions.String(), wantErr: "最多 16 条"},
+		{name: "root_actions 恰好 20 条通过", json: fullActions.String()},
+		{name: "root_actions 超过 20 条（21 条拒绝）", json: tooManyActions.String(), wantErr: "最多 20 条"},
 		{name: "root_action id 非法", json: `{"id":"p","capabilities":["system:read"],"requires_root":true,` +
 			`"root_actions":[{"id":"Bad_ID","argv":["ufw","status"],"timeout_s":10}]}`,
 			wantErr: "必须匹配"},
@@ -250,8 +262,8 @@ func TestValidateInfoJSONProtocolConstants(t *testing.T) {
 	if pluginapitest.MaxMethodCapabilities != 64 {
 		t.Errorf("MaxMethodCapabilities = %d，want 64", pluginapitest.MaxMethodCapabilities)
 	}
-	if pluginapitest.MaxRootActions != 16 {
-		t.Errorf("MaxRootActions = %d，want 16", pluginapitest.MaxRootActions)
+	if pluginapitest.MaxRootActions != 20 {
+		t.Errorf("MaxRootActions = %d，want 20", pluginapitest.MaxRootActions)
 	}
 }
 

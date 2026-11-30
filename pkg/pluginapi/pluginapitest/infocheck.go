@@ -10,7 +10,7 @@
 // 校验范围是协议里**由公开 SDK 定义**的三块声明，不重复内核安装期的全量清单校验
 // （必填字段、resources 区间、triggers 语法等仍由内核 registry.Parse 负责）：
 //
-//  1. root_actions：条目数 ≤16、id 唯一、requires_root 与 root_actions 一致、
+//  1. root_actions：条目数 ≤20（ADR-0068 §14）、id 唯一、requires_root 与 root_actions 一致、
 //     每条通过 pluginapi.ValidateRootAction（ADR-0018 schema + ADR-0022 命令形状）；
 //  2. method_capabilities：≤64 条、键域必须是插件自身 id、动作段语法、值必须是
 //     6 项特权能力之一、且**不得强于**插件级 capabilities 的声明（方法级只收窄、不放大：
@@ -43,7 +43,12 @@ const (
 	// MaxMethodCapabilities 是方法级能力覆盖条数上限。
 	MaxMethodCapabilities = 64
 	// MaxRootActions 是 root_actions 条目上限。
-	MaxRootActions = 16
+	//
+	// 16→20（ADR-0068 §14）：P1 的 waf 在既有 16 条之上新增 2 条 file_write +
+	// 2 条 file_delete，恰好 20。复审条件：单插件 >20 条，或出现 >16 条实际
+	// 使用（首个即 P1-W1）→ 重评。抬限是放宽、非破坏性协议变更；旧内核仍拒绝
+	// 17–20 条，首个使用 >16 条的插件必须在 requires_kore 中声明含本变更的版本。
+	MaxRootActions = 20
 )
 
 var (

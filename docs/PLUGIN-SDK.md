@@ -145,7 +145,7 @@ for {
 func TestInfoJSON(t *testing.T) { pluginapitest.CheckInfoJSON(t, "info.json") }
 ```
 
-它一次性校验：`capabilities`（1–16 项、语法、域）、`method_capabilities`（≤64、键域必须是自身 id、值域 6 项特权能力、只收窄不放大）、`root_actions`（≤16 条、id 唯一、每条过 `pluginapi.ValidateRootAction`，含 ADR-0022 受控命令形状）。只补形状时可单独调用 `pluginapi.ValidateRootArgv` / `ValidateRootAppendedArgv`。schema 与**受控命令形状**口径见 [PLUGIN-PROTOCOL.md](./PLUGIN-PROTOCOL.md) §3.1.3（白名单单位是「命令 + 子命令 + 参数形状」，见 [ADR-0022](./DECISIONS/0022-root-command-shapes.md)）。
+它一次性校验：`capabilities`（1–16 项、语法、域）、`method_capabilities`（≤64、键域必须是自身 id、值域 6 项特权能力、只收窄不放大）、`root_actions`（≤20 条（ADR-0068 §14）、id 唯一、每条过 `pluginapi.ValidateRootAction`，含 ADR-0022 受控命令形状）。只补形状时可单独调用 `pluginapi.ValidateRootArgv` / `ValidateRootAppendedArgv`。schema 与**受控命令形状**口径见 [PLUGIN-PROTOCOL.md](./PLUGIN-PROTOCOL.md) §3.1.3（白名单单位是「命令 + 子命令 + 参数形状」，见 [ADR-0022](./DECISIONS/0022-root-command-shapes.md)）。
 
 ## 4. 包格式与 dist
 
