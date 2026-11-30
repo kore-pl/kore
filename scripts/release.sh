@@ -175,18 +175,23 @@ for t in "${SELECTED[@]}"; do
   d="$(repo_of "$t")"
   dirty="$(git -C "$d" status --porcelain --untracked-files=no)"
   if [ -n "$dirty" ]; then
-    printf '%s\n' "$dirty" | head -n3 >&2
-    die "$t 工作树有未提交的 tracked 改动（发布窗口必须冻结）"
+    if [ "$REAL" -eq 1 ]; then
+      printf '%s\n' "$dirty" | head -n3 >&2
+      die "$t 工作树有未提交的 tracked 改动（发布窗口必须冻结）"
+    fi
+    warn "$t tracked 改动 $(printf '%s\n' "$dirty" | wc -l) 项：dry-run 继续（--yes 会拒绝），$(printf '%s' "$dirty" | head -n2 | tr '\n' ' ')"
   fi
   untracked="$(git -C "$d" status --porcelain --untracked-files=normal | grep -c '^??' || true)"
   HEAD_SHA[$t]="$(git -C "$d" rev-parse HEAD)"
   BRANCH[$t]="$(git -C "$d" branch --show-current)"
   [ -n "${BRANCH[$t]}" ] || die "$t 处于 detached HEAD，拒绝发布"
-  ok "$t HEAD=${HEAD_SHA[$t]:0:8} branch=${BRANCH[$t]} tracked=clean untracked=${untracked}"
+  tstate="clean"
+  [ -n "$dirty" ] && tstate="dirty($(printf '%s\n' "$dirty" | wc -l))"
+  ok "$t HEAD=${HEAD_SHA[$t]:0:8} branch=${BRANCH[$t]} tracked=$tstate untracked=${untracked}"
 done
 
 section "预检 3/7 · 索引验签（kore-plugins/scripts/validate-index.sh）"
-[ -x "$IDX/scripts/validate-index.sh" ] || die "缺少 $IDX/scripts/validate-index.sh"
+[ -f "$IDX/scripts/validate-index.sh" ] || die "缺少 $IDX/scripts/validate-index.sh"
 if ! out="$(cd "$IDX" && bash scripts/validate-index.sh 2>&1)"; then
   printf '%s\n' "$out" | tail -n 8 >&2
   die "validate-index.sh 失败（schema/账本/签名/market 任一不通过）"
@@ -293,7 +298,13 @@ if [[ " ${SELECTED[*]} " != *" index "* ]]; then
 else
   idx_head="$(git -C "$IDX" rev-parse HEAD)"
   idx_dirty="$(git -C "$IDX" status --porcelain --untracked-files=no)"
-  [ -z "$idx_dirty" ] || die "kore-plugins 有未提交 tracked 改动: $(printf '%s' "$idx_dirty" | head -n3 | tr '\n' ' ')"
+  if [ -n "$idx_dirty" ]; then
+    if [ "$REAL" -eq 1 ]; then
+      printf '%s\n' "$idx_dirty" | head -n3 >&2
+      die "kore-plugins 有未提交 tracked 改动（发布窗口必须冻结）"
+    fi
+    warn "kore-plugins tracked 改动 $(printf '%s\n' "$idx_dirty" | wc -l) 项：dry-run 继续（--yes 会拒绝）"
+  fi
   set +e
   out="$(timeout 30 git -C "$IDX" ls-remote origin refs/heads/main 2>&1)"
   rc=$?

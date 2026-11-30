@@ -210,7 +210,7 @@ bash scripts/release.sh --yes --version=0.1.15,0.9.0,0.10.2   # 真实执行（�
 ### 6.2 dry-run 预检（7 段）
 
 1. 工具链与仓目录（git / python3 / sha256sum / tar；真实执行另需 gh）；
-2. 各仓 **tracked 干净树**（untracked 发布产物与证据不算脏，仅计数打印）、HEAD 与分支记录；detached HEAD 拒绝；
+2. 各仓 **tracked 干净树**（untracked 发布产物与证据不算脏，仅计数打印；dry-run 遇到 tracked 改动只 WARN，`--yes` 直接拒绝）、HEAD 与分支记录；detached HEAD 拒绝；
 3. 索引验签：`kore-plugins/scripts/validate-index.sh` 必须 exit 0（schema / 账本 / 签名 / market 一致性）；
 4. 版本 / dist / 索引一致性：插件仓 `dist/<id>-<ver>.tar.gz` 的 sha256、size 与索引条目**逐字一致**，sidecar 与包体一致，`download_url` 形状为 `.../download/v<ver>/<id>-<ver>.tar.gz`；kore 包缺失时标记为「真实执行时构建」，已在包则校 sidecar；
 5. 目标 tag 不存在 + push target URL 预检：**9 个 URL = kore / waf / site × 三端**（kore 权威 `gitea`、其余 `origin`，镜像 `github` / `gitee`），逐个 `git ls-remote` 只读探测可达性、目标 tag 不存在、远端分支是本地 `HEAD` 祖先（分叉拒绝，禁止 force）；
