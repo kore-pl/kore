@@ -2,7 +2,7 @@
 
 - 仓库：`kore-plugin-echo`（独立 git 仓库）｜任务卡：task-10｜角色：implementer + RCA
 - 环境：`go1.26.8 linux/amd64`｜隔离构建：`GOWORK=off GOCACHE=<workspace>/.verify-gocache-echo GOTMPDIR=/tmp/gotmp-echo`
-- 提交：`kore-plugin-echo` `4789e238fefc083189ca2c470f368117f63f7ae7`（本报告所在 kore 仓提交 sha 见末尾）
+- 提交：`kore-plugin-echo` `4789e238fefc083189ca2c470f368117f63f7ae7`；本报告首版提交 `22a431a`（kore 仓）
 - 结论：**测试侧环境假设错误**（非插件缺陷、非数据竞争）。已在 `tests/boundary/` 修复，未改实现、未 bump 版本、未重打 dist。
 
 ## 1. 失败原文（修复前，确定性复现）
