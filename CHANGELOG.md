@@ -3,6 +3,26 @@
 本项目的所有重要变更都记录在这里。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.12] - 2026-11-30
+
+> 本次是 **feat**（D2 卡1，task-453）：内核新增**通用账本回滚 root-action**，以非破坏性协议扩展
+> 支撑 ssh-guard 改调用。实现 `b832978` + 独立验收 `44d1f98` PASS（十项全绿）。0.1.12 <
+> 0.2.0 仍落在 24 仓 `requires_kore` 上界内（G-14 非破坏性扩展，patch 不递增主版本）。
+
+### Added
+
+- **通用账本回滚 root-action**：新增 `ledger-rollback-query`（查询可回滚条目）与
+  `ledger-rollback-execute`（执行回滚）两个 root-action。不带业务域名词，沿用既有
+  `system:` 特权能力与通用 `<plugin-id>:<action>` 语法（G-01）；账本读取与 purge 校验、
+  `file.restore` / `file.remove` 全部在内核 root 侧复用 `changes.go` / `filewrite.Restore`
+  既有出口，不新开端点、不新增对外写路径（G-31）。`plugin_id` 由 bearer 身份推导，
+  请求显式不符即 `E_UNAUTHORIZED`；对外 schema 全部 typed，无 `any` / `object`（G-24）。
+  query 需 `system:read`，**回滚执行需 `system:admin` + 既有 confirm 令牌**；幂等由
+  条目 `Reversible=false` + tombstone 抑制二次回滚，审计追加 `root.action` 与
+  `changes.jsonl`。cmd/kored + privilege + httpapi 三层单测 + 独立验收十项全绿。
+- **非破坏性扩展**：既有插件 `requires_kore` 上界（< 0.2.0）继续覆盖 0.1.12，**旧插件不受
+  影响**，无需改动或重发；未新增协议主版本、未改 ADR。
+
 ## [0.1.11] - 2026-11-30
 
 > 本次是 **fix**（task-407）：CLI 重置管理员口令成功后必须消费一次性管理员凭据文件，
