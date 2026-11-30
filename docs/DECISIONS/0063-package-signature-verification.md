@@ -300,3 +300,7 @@ grep -rn "signature.absent\|signature.reject" internal/ cmd/         # 零命中
   2. **`--scenario` 离线批量**：`--scenario` 已实现（`cae416b`），`cmd/kored/install_scenario.go:89` 的 `scenarioSingleInstall = runPackageInstall` 逐条复用单装链路，`:152-156` 只传 `config` / `stateDir` / `packagePath`，因此仍以空 `ExpectedSHA256` 依赖包旁 `.sha256`；`cmd/kored/install.go:108-111` 注释明写「`--sha256` 由 CLI `--package` 入口强制校验非空；`--scenario` 离线批量复用本函数时保持旧行为（不要求摘要），两者语义差异只在调用方」。该路径是管理员显式指定的本地预设 / 包目录、需停服，[SECURITY](../SECURITY.md) §12.1 已披露为既有边界，本次不改其参数契约。
 - **§2.4 中「`--scenario` 直接返回 `E_UNSUPPORTED`」已过时**：实现见 `cae416b`；当前行为是规划期 fail-closed（未提供预设 / 包目录时退出码 2 报可操作原因），不是 `E_UNSUPPORTED`。
 - **不变项**：§2.4 对「旁路 `.sha256` 与包体同源、可被同时替换」的判断对 `--scenario` 批量路径仍然成立，R4（本地同权限用户）威胁结论不变；B1 只关闭了 `--package` 单包路径的未认证摘要缺口。
+
+## 14. 后续订正（append-only，2026-11-30）
+
+- **`--scenario` 的未认证摘要缺口已由 [ADR-0067](./0067-scenario-offline-package-digest.md) 收口**：批量逐条按「索引 `id@version` → 包旁 `<pkg>.sha256` / `<pkg 去 .tar.gz>.sha256` → 两者都缺即该条失败」解析期望摘要，缺失 / 非法 / 不符都不再跳过或静默放行。§13 第 2 条中「仍以空 `ExpectedSHA256` 依赖包旁 `.sha256`」「本次不改其参数契约」与 `install.go:108-111` 的旧行为描述自 ADR-0067 落地起不再适用（原文保留可追溯）；§13 对「旁路 `.sha256` 与包体同源、可被同时替换」的判断与 R4 威胁结论不变。

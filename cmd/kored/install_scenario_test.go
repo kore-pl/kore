@@ -1,10 +1,13 @@
 package main
 
-// M9 自测：--scenario 离线批量的解析 / 依赖序 / 部分失败汇总 / 停服提示。
-// 全部走注入的假单条安装，不执行真实 install / serve / upgrade，不联网。
+// M9 自测：--scenario 离线批量的解析 / 依赖序 / 摘要 fail-closed / 部分失败汇总 / 停服提示。
+// 摘要用例在 t.TempDir() 里走真实 runPackageInstall（隔离 state.db），其余走注入的假单条安装；
+// 不执行 serve / upgrade，不联网，不碰共享运行态（G-29）。
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"os"
@@ -13,7 +16,7 @@ import (
 	"testing"
 )
 
-// scenarioFixture 隔离测试目录：预设 + 离线包 + 索引各自独立，不碰运行态资产（G-29）。
+// scenarioFixture 隔离测试目录：预设 + 离线包 + 索引各自独立。
 type scenarioFixture struct {
 	root        string
 	presetsDir  string
@@ -21,7 +24,34 @@ type scenarioFixture struct {
 	indexDir    string
 }
 
+// newScenarioFixture 隔离测试目录：预设 + 离线包 + 索引各自独立，不碰运行态资产（G-29）。
 func newScenarioFixture(t *testing.T, preset scenarioPreset, deps map[string][]string, packages map[string][]string) scenarioFixture {
+	t.Helper()
+	items := make([]scenarioIndexItem, 0, len(deps))
+	for id, dependsOn := range deps {
+		items = append(items, scenarioIndexItem{ID: id, DependsOn: dependsOn})
+	}
+	fixture := newScenarioIndexFixture(t, preset, items)
+	payload := []byte("fake-package")
+	sum := sha256.Sum256(payload)
+	digest := hex.EncodeToString(sum[:])
+	for id, versions := range packages {
+		for _, version := range versions {
+			path := filepath.Join(fixture.packagesDir, id+"-"+version+".tar.gz")
+			if err := os.WriteFile(path, payload, 0o600); err != nil {
+				t.Fatalf("写包失败: %v", err)
+			}
+			// 老用例聚焦依赖序 / 汇总，不测摘要；这里给假包配一份内容真实的 sidecar，
+			// 让它们在新 fail-closed 契约下仍然走到单条安装，而不是被缺摘要提前拦下。
+			writeScenarioSidecar(t, path+".sha256", digest)
+		}
+	}
+	return fixture
+}
+
+// newScenarioIndexFixture 建目录并写预设 / 索引，不写包；摘要用例随后用
+// writeCLITestPackage 生成真实最小包，保证索引 / 旁路摘要与包实算值一致。
+func newScenarioIndexFixture(t *testing.T, preset scenarioPreset, items []scenarioIndexItem) scenarioFixture {
 	t.Helper()
 	fixture := scenarioFixture{
 		root:        t.TempDir(),
@@ -41,26 +71,23 @@ func newScenarioFixture(t *testing.T, preset scenarioPreset, deps map[string][]s
 	if err := os.WriteFile(filepath.Join(fixture.presetsDir, preset.ID+".json"), data, 0o600); err != nil {
 		t.Fatalf("写预设失败: %v", err)
 	}
-	for id, versions := range packages {
-		for _, version := range versions {
-			path := filepath.Join(fixture.packagesDir, id+"-"+version+".tar.gz")
-			if err := os.WriteFile(path, []byte("fake-package"), 0o600); err != nil {
-				t.Fatalf("写包失败: %v", err)
-			}
-		}
+	writeScenarioIndex(t, fixture, items)
+	return fixture
+}
+
+// writeScenarioIndex 覆盖写 fixture 索引（摘要用例需要先写包、再按实算值写条目）。
+func writeScenarioIndex(t *testing.T, fixture scenarioFixture, items []scenarioIndexItem) {
+	t.Helper()
+	if items == nil {
+		items = make([]scenarioIndexItem, 0)
 	}
-	index := scenarioIndex{Plugins: make([]scenarioIndexItem, 0, len(deps))}
-	for id, dependsOn := range deps {
-		index.Plugins = append(index.Plugins, scenarioIndexItem{ID: id, DependsOn: dependsOn})
-	}
-	indexData, err := json.Marshal(index)
+	indexData, err := json.Marshal(scenarioIndex{Plugins: items})
 	if err != nil {
 		t.Fatalf("编码索引失败: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(fixture.indexDir, "plugins.json"), indexData, 0o600); err != nil {
 		t.Fatalf("写索引失败: %v", err)
 	}
-	return fixture
 }
 
 // scenarioOptions 把 fixture 目录塞进 installOptions，并把停服提示所需路径对齐到临时目录。
@@ -71,6 +98,35 @@ func (f scenarioFixture) scenarioOptions(id string) installOptions {
 		packagesDir: f.packagesDir,
 		indexDir:    f.indexDir,
 	}
+}
+
+// installOptions 在 scenarioOptions 上补 --config / --state-dir，供真实 runPackageInstall
+// 走完整安装链路；全部落在 fixture.root 的临时目录，不碰共享运行态（G-29）。
+func (f scenarioFixture) installOptions(t *testing.T, id string) installOptions {
+	t.Helper()
+	opts := f.scenarioOptions(id)
+	stateDir := filepath.Join(f.root, "state")
+	opts.config = writeCLIConfig(t, filepath.Join(f.root, "cfg"), stateDir, "127.0.0.1:1")
+	opts.stateDir = stateDir
+	return opts
+}
+
+// writeScenarioSidecar 写 sha256sum 格式的包旁摘要（首字段 + 文件名）。
+func writeScenarioSidecar(t *testing.T, path, sum string) {
+	t.Helper()
+	body := sum + "  " + filepath.Base(path) + "\n"
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatalf("写摘要文件 %s 失败: %v", path, err)
+	}
+}
+
+// scenarioWrongDigest 返回一个合法但不等于 actual 的 64 位小写 hex。
+func scenarioWrongDigest(actual string) string {
+	wrong := strings.Repeat("0", 64)
+	if wrong == actual {
+		wrong = strings.Repeat("1", 64)
+	}
+	return wrong
 }
 
 // stubScenarioInstall 替换单条安装：记录调用顺序与返回码，绝不落盘。
@@ -344,5 +400,281 @@ func TestRunInstallScenarioRouting(t *testing.T) {
 	}
 	if !strings.Contains(errOut.String(), "需先停止 Kore 服务") {
 		t.Fatalf("runInstall 未走离线批量（缺停服提示）：%s", errOut.String())
+	}
+}
+
+// TestScenarioResolveDigest 直接覆盖 ADR-0067 的三档优先级与索引条目形态校验。
+func TestScenarioResolveDigest(t *testing.T) {
+	pkg := filepath.Join(t.TempDir(), "echo-0.1.0.tar.gz")
+	if err := os.WriteFile(pkg, []byte("payload"), 0o600); err != nil {
+		t.Fatalf("写包失败: %v", err)
+	}
+	indexSum := strings.Repeat("a", 64)
+	index := scenarioIndexData{digests: map[string]string{"echo@0.1.0": indexSum}}
+	got, source, err := resolveScenarioDigest(index, "/srv/index", pkg, "echo", "0.1.0")
+	if err != nil || got != indexSum || source != "索引" {
+		t.Fatalf("索引命中应返回索引摘要：got=%q source=%q err=%v", got, source, err)
+	}
+
+	malformed := scenarioIndexData{digests: map[string]string{"echo@0.1.0": strings.Repeat("A", 64)}}
+	if _, _, err := resolveScenarioDigest(malformed, "/srv/index", pkg, "echo", "0.1.0"); err == nil ||
+		!strings.Contains(err.Error(), "不是 64 位小写 hex") {
+		t.Fatalf("索引条目形态非法应 fail-closed，实际 err=%v", err)
+	}
+
+	sidecarSum := strings.Repeat("b", 64)
+	writeScenarioSidecar(t, strings.TrimSuffix(pkg, ".tar.gz")+".sha256", sidecarSum)
+	empty := scenarioIndexData{digests: map[string]string{}}
+	got, source, err = resolveScenarioDigest(empty, "/srv/index", pkg, "echo", "0.1.0")
+	if err != nil || got != sidecarSum || source != "包旁 .sha256" {
+		t.Fatalf("sidecar 命中应返回包旁摘要：got=%q source=%q err=%v", got, source, err)
+	}
+
+	if err := os.Remove(strings.TrimSuffix(pkg, ".tar.gz") + ".sha256"); err != nil {
+		t.Fatalf("删摘要文件失败: %v", err)
+	}
+	if _, _, err := resolveScenarioDigest(empty, "/srv/index", pkg, "echo", "0.1.0"); err == nil ||
+		!strings.Contains(err.Error(), "缺少摘要") || !strings.Contains(err.Error(), "不会跳过校验") {
+		t.Fatalf("两者都缺应返回可操作 fail-closed 错误，实际 err=%v", err)
+	}
+}
+
+// TestScenarioDigestFromIndexTakesPriority 覆盖优先级 ①：索引命中时用索引 sha256，
+// 即使包旁放着另一份合法摘要也不得回退（回退会让本地 sidecar 覆盖索引信任根）。
+func TestScenarioDigestFromIndexTakesPriority(t *testing.T) {
+	preset := scenarioPreset{
+		SchemaVersion: 1, ID: "digest-index",
+		Plugins: []scenarioPresetItem{{ID: "echo", Version: "0.1.0"}},
+	}
+	fixture := newScenarioIndexFixture(t, preset, nil)
+	pkg, sum := writeCLITestPackage(t, fixture.packagesDir, "echo", "0.1.0")
+	writeScenarioIndex(t, fixture, []scenarioIndexItem{{ID: "echo", Version: "0.1.0", SHA256: sum}})
+	// 故意放一份不同的合法 sidecar：若实现错误地优先 sidecar，安装会因摘要不符失败。
+	writeScenarioSidecar(t, pkg+".sha256", scenarioWrongDigest(sum))
+
+	var out, errOut bytes.Buffer
+	code := runScenarioBatch(fixture.installOptions(t, preset.ID), &out, &errOut)
+	if code != exitOK {
+		t.Fatalf("索引命中应安装成功，code=%d stdout=%s stderr=%s", code, out.String(), errOut.String())
+	}
+	if !strings.Contains(out.String(), "installed echo 0.1.0") {
+		t.Fatalf("缺少安装成功输出：%s", out.String())
+	}
+	if !strings.Contains(out.String(), "摘要来源: 索引") {
+		t.Fatalf("应标明摘要来源为索引：%s", out.String())
+	}
+	if _, err := os.Stat(filepath.Join(fixture.root, "state", "plugins", "echo", "0.1.0")); err != nil {
+		t.Fatalf("索引摘要通过后应真实落位：%v", err)
+	}
+}
+
+// TestScenarioDigestFromSidecar 覆盖优先级 ②：索引无同 id@version 条目时，
+// 两种包旁命名（<pkg>.sha256 / <pkg 去 .tar.gz>.sha256）都必须被接受。
+func TestScenarioDigestFromSidecar(t *testing.T) {
+	preset := scenarioPreset{
+		SchemaVersion: 1, ID: "digest-sidecar",
+		Plugins: []scenarioPresetItem{{ID: "echo", Version: "0.1.0"}},
+	}
+	cases := []struct {
+		name    string
+		sidecar func(string) string
+	}{
+		{"包名全称", func(pkg string) string { return pkg + ".sha256" }},
+		{"去arch后缀", func(pkg string) string { return strings.TrimSuffix(pkg, ".tar.gz") + ".sha256" }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fixture := newScenarioIndexFixture(t, preset, nil)
+			pkg, sum := writeCLITestPackage(t, fixture.packagesDir, "echo", "0.1.0")
+			writeScenarioSidecar(t, tc.sidecar(pkg), sum)
+
+			var out, errOut bytes.Buffer
+			code := runScenarioBatch(fixture.installOptions(t, preset.ID), &out, &errOut)
+			if code != exitOK {
+				t.Fatalf("sidecar 命中应安装成功，code=%d stdout=%s stderr=%s", code, out.String(), errOut.String())
+			}
+			if !strings.Contains(out.String(), "installed echo 0.1.0") ||
+				!strings.Contains(out.String(), "摘要来源: 包旁 .sha256") {
+				t.Fatalf("sidecar 命中输出不完整：%s", out.String())
+			}
+		})
+	}
+}
+
+// TestScenarioDigestMissingFailsClosed 覆盖优先级 ③：索引无条目且包旁无摘要时
+// 该条失败、不得调用安装，并给出「缺什么 / 怎么补 / 为什么不接受」的可操作文案。
+func TestScenarioDigestMissingFailsClosed(t *testing.T) {
+	preset := scenarioPreset{
+		SchemaVersion: 1, ID: "digest-missing",
+		Plugins: []scenarioPresetItem{{ID: "echo", Version: "0.1.0"}},
+	}
+	fixture := newScenarioIndexFixture(t, preset, nil)
+	writeCLITestPackage(t, fixture.packagesDir, "echo", "0.1.0")
+
+	var out, errOut bytes.Buffer
+	code := runScenarioBatch(fixture.installOptions(t, preset.ID), &out, &errOut)
+	if code != exitConfig {
+		t.Fatalf("缺摘要退出码 = %d，期望 %d；stderr=%s", code, exitConfig, errOut.String())
+	}
+	text := errOut.String()
+	for _, want := range []string{
+		"缺少摘要", "echo-0.1.0.tar.gz.sha256", "echo-0.1.0.sha256",
+		"--index-dir", "不接受无摘要安装", "无法判断包是否被替换", "不会跳过校验",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺摘要错误缺少 %q：\n%s", want, text)
+		}
+	}
+	if strings.Contains(out.String(), "installed ") {
+		t.Fatalf("缺摘要不得进入安装：stdout=%s", out.String())
+	}
+	if !strings.Contains(out.String(), "成功 0 项，失败 1 项") {
+		t.Fatalf("缺摘要必须计入失败汇总：%s", out.String())
+	}
+	if _, err := os.Stat(filepath.Join(fixture.root, "state")); !os.IsNotExist(err) {
+		t.Fatalf("缺摘要不应打开 / 创建状态目录，stat err=%v", err)
+	}
+
+	for _, tc := range []struct {
+		name string
+		body string
+		want string
+	}{
+		{"空摘要文件", "", "为空"},
+		{"大写摘要", strings.Repeat("A", 64) + "\n", "不是 64 位小写 hex"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			local := newScenarioIndexFixture(t, preset, nil)
+			localPkg, _ := writeCLITestPackage(t, local.packagesDir, "echo", "0.1.0")
+			if err := os.WriteFile(localPkg+".sha256", []byte(tc.body), 0o600); err != nil {
+				t.Fatalf("写非法摘要失败: %v", err)
+			}
+			var localOut, localErr bytes.Buffer
+			if code := runScenarioBatch(local.installOptions(t, preset.ID), &localOut, &localErr); code != exitConfig {
+				t.Fatalf("非法 sidecar 退出码 = %d，期望 %d；stderr=%s", code, exitConfig, localErr.String())
+			}
+			if !strings.Contains(localErr.String(), tc.want) || strings.Contains(localOut.String(), "installed ") {
+				t.Fatalf("非法 sidecar 未 fail-closed：stdout=%s stderr=%s", localOut.String(), localErr.String())
+			}
+		})
+	}
+}
+
+// TestScenarioDigestMismatchRejected 覆盖摘要不符：索引给错摘要时由真实 installer
+// 返回 ErrChecksum（exitConfig），不得落位、不得吞错、必须计入汇总。
+func TestScenarioDigestMismatchRejected(t *testing.T) {
+	preset := scenarioPreset{
+		SchemaVersion: 1, ID: "digest-mismatch",
+		Plugins: []scenarioPresetItem{{ID: "echo", Version: "0.1.0"}},
+	}
+	fixture := newScenarioIndexFixture(t, preset, nil)
+	_, actual := writeCLITestPackage(t, fixture.packagesDir, "echo", "0.1.0")
+	wrong := scenarioWrongDigest(actual)
+	writeScenarioIndex(t, fixture, []scenarioIndexItem{{ID: "echo", Version: "0.1.0", SHA256: wrong}})
+
+	var out, errOut bytes.Buffer
+	code := runScenarioBatch(fixture.installOptions(t, preset.ID), &out, &errOut)
+	if code != exitConfig {
+		t.Fatalf("摘要不符退出码 = %d，期望 %d；stderr=%s", code, exitConfig, errOut.String())
+	}
+	text := errOut.String()
+	for _, want := range []string{"包 sha256 不符", wrong, actual} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("摘要不符错误缺少 %q：\n%s", want, text)
+		}
+	}
+	if strings.Contains(out.String(), "installed ") {
+		t.Fatalf("摘要不符不得宣告安装成功：stdout=%s", out.String())
+	}
+	if !strings.Contains(out.String(), "成功 0 项，失败 1 项") {
+		t.Fatalf("摘要不符必须计入汇总：%s", out.String())
+	}
+	if _, err := os.Stat(filepath.Join(fixture.root, "state", "plugins", "echo", "0.1.0")); !os.IsNotExist(err) {
+		t.Fatalf("摘要不符不得落位，stat err=%v", err)
+	}
+}
+
+// TestScenarioDigestPartialFailureSummary 覆盖多包部分失败：缺摘要与摘要不符各失败一条，
+// 其余包继续安装并成功；汇总计数与退出码如实，已成功项不回滚。
+func TestScenarioDigestPartialFailureSummary(t *testing.T) {
+	preset := scenarioPreset{
+		SchemaVersion: 1, ID: "digest-partial",
+		Plugins: []scenarioPresetItem{
+			{ID: "echo", Version: "0.1.0"},
+			{ID: "file", Version: "0.1.0"},
+			{ID: "site", Version: "0.2.0"},
+		},
+	}
+	fixture := newScenarioIndexFixture(t, preset, nil)
+	_, echoSum := writeCLITestPackage(t, fixture.packagesDir, "echo", "0.1.0")
+	writeCLITestPackage(t, fixture.packagesDir, "file", "0.1.0") // 无索引条目、无 sidecar
+	_, siteSum := writeCLITestPackage(t, fixture.packagesDir, "site", "0.2.0")
+	writeScenarioIndex(t, fixture, []scenarioIndexItem{
+		{ID: "echo", Version: "0.1.0", SHA256: echoSum},
+		{ID: "site", Version: "0.2.0", SHA256: scenarioWrongDigest(siteSum)},
+	})
+
+	var out, errOut bytes.Buffer
+	code := runScenarioBatch(fixture.installOptions(t, preset.ID), &out, &errOut)
+	if code != exitConfig {
+		t.Fatalf("部分失败退出码 = %d，期望 %d；stderr=%s", code, exitConfig, errOut.String())
+	}
+	summary := out.String()
+	for _, want := range []string{"共 3 项，成功 1 项，失败 2 项", "installed echo 0.1.0"} {
+		if !strings.Contains(summary, want) {
+			t.Fatalf("汇总缺 %q：%s", want, summary)
+		}
+	}
+	if strings.Contains(summary, "installed file ") || strings.Contains(summary, "installed site ") {
+		t.Fatalf("失败项不得宣告安装成功：%s", summary)
+	}
+	text := errOut.String()
+	for _, want := range []string{"缺少摘要", "包 sha256 不符", "成功项不会被回滚"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("部分失败分诊缺 %q：\n%s", want, text)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(fixture.root, "state", "plugins", "echo", "0.1.0")); err != nil {
+		t.Fatalf("已成功项不应被后续失败回滚：%v", err)
+	}
+}
+
+// TestScenarioDigestDefaultIndexFromConfig 覆盖「未给 --index-dir 时回退配置 paths.index_dir」：
+// 索引命中后应正常安装，证明默认索引分支与显式 --index-dir 同语义。
+func TestScenarioDigestDefaultIndexFromConfig(t *testing.T) {
+	t.Setenv(envScenarioIndexDir, "")
+	t.Setenv("KORE_CONFIG", "")
+	preset := scenarioPreset{
+		SchemaVersion: 1, ID: "digest-default-index",
+		Plugins: []scenarioPresetItem{{ID: "echo", Version: "0.1.0"}},
+	}
+	fixture := newScenarioIndexFixture(t, preset, nil)
+	_, sum := writeCLITestPackage(t, fixture.packagesDir, "echo", "0.1.0")
+	writeScenarioIndex(t, fixture, []scenarioIndexItem{{ID: "echo", Version: "0.1.0", SHA256: sum}})
+
+	stateDir := filepath.Join(fixture.root, "state")
+	cfgPath := filepath.Join(fixture.root, "cfg-default", "config.yaml")
+	if err := os.MkdirAll(filepath.Dir(cfgPath), 0o700); err != nil {
+		t.Fatalf("建配置目录失败: %v", err)
+	}
+	body := "server:\n  addr: \"127.0.0.1:1\"\npaths:\n  state_dir: " + stateDir +
+		"\n  index_dir: " + fixture.indexDir + "\n"
+	if err := os.WriteFile(cfgPath, []byte(body), 0o600); err != nil {
+		t.Fatalf("写配置失败: %v", err)
+	}
+	opts := installOptions{
+		scenario:    preset.ID,
+		presetsDir:  fixture.presetsDir,
+		packagesDir: fixture.packagesDir,
+		config:      cfgPath,
+		stateDir:    stateDir,
+	}
+	var out, errOut bytes.Buffer
+	code := runScenarioBatch(opts, &out, &errOut)
+	if code != exitOK {
+		t.Fatalf("默认索引命中应安装成功，code=%d stdout=%s stderr=%s", code, out.String(), errOut.String())
+	}
+	if !strings.Contains(out.String(), "摘要来源: 索引") || !strings.Contains(out.String(), "installed echo 0.1.0") {
+		t.Fatalf("默认索引分支输出不完整：%s", out.String())
 	}
 }

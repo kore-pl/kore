@@ -33,7 +33,8 @@ type Options struct {
 	KoreVersion string
 	// ExpectedSHA256 是调用方给出的包 sha256；空表示回退包旁 .sha256（若有）。
 	// 旁路文件与包同源、可被同时替换，不构成认证：商店路径恒传索引声明值，
-	// CLI --package 恒传显式 --sha256，仅 --scenario 离线批量复用空值行为。
+	// CLI --package 恒传显式 --sha256，--scenario 也恒传规划期解析值（ADR-0067）；
+	// 空值兜底只保留给安装器自身的直接调用方，三条 CLI / 商店入口都不会走到。
 	ExpectedSHA256 string
 	// Limits 是包与解包上限；零值字段取协议默认值。
 	Limits Limits

@@ -80,6 +80,7 @@ sha256sum site-0.1.0.tar.gz                   # 取 64 位小写摘要
 systemctl --user start kored-local           # 装完再启动
 curl -s localhost:8787/api/v1/system/info | grep -o '"version":"[^"]*"'   # 复核服务已起
 ```
+**离线批量（`--scenario`）的摘要要求**（ADR-0067）：每条包先解析期望摘要再交安装器比对——① 索引（`--index-dir` / `KORE_INDEX_DIR` / 配置 `paths.index_dir`）有同 `id@version` → 用索引 `sha256`；② 否则包旁 `<pkg>.sha256` 或 `<pkg 去 .tar.gz>.sha256` 首字段必须为 64 位小写 hex；③ 两者都无 → **该条拒绝安装并计入失败汇总**，不跳过校验。索引命中时不回退 sidecar，索引条目 `sha256` 非法同样拒绝；无索引条目时用 `sha256sum packages/site-0.1.0.tar.gz > packages/site-0.1.0.tar.gz.sha256` 补 sidecar，批量命令形如 `kored install --config <cfg> --scenario web --presets-dir ./presets --packages-dir ./packages --index-dir ../kore-plugins/index`（省略 `--index-dir` 时取配置 `paths.index_dir`）。判据：缺摘要 / 摘要不符只失败该条（退出码 2），其余项继续、已成功项不回滚；不得出现「无摘要仍 installed」或「摘要不符仍落位」。`--package` 单包行为不变（仍强制 `--sha256`、不回退包旁摘要）。
 
 **不要**为了绕锁去改 `--state-dir` 指向主实例的另一个路径——那只会在别处新建一个空状态库，装出来的插件主实例看不见。装插件只有两条路：停服务走 CLI（离线包），或服务在跑时走商店页面 / API（在线安装）。
 

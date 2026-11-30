@@ -37,7 +37,8 @@ type installOptions struct {
 	stateDir string
 	// packagePath 是本地包路径（--package）。
 	packagePath string
-	// sha256 是本地包摘要（--sha256，64 位小写 hex）；--package 路径必填。
+	// sha256 是本地包摘要（--sha256，64 位小写 hex）；--package 必填。
+	// --scenario 复用该字段传规划期解析出的期望摘要（ADR-0067），不要求用户显式给。
 	sha256 string
 	// scenario 是场景预设 id（--scenario）：离线批量预设安装（需停服，不进静默主链）。
 	scenario string
@@ -45,7 +46,8 @@ type installOptions struct {
 	presetsDir string
 	// packagesDir 是离线包目录（--packages-dir，缺省取 KORE_PACKAGES_DIR）。
 	packagesDir string
-	// indexDir 是索引目录（--index-dir，缺省取 KORE_INDEX_DIR）；依赖序取自其中的 plugins.json。
+	// indexDir 是索引目录（--index-dir，缺省取 KORE_INDEX_DIR / 配置 paths.index_dir）；
+	// 依赖序与摘要首选都取自其中的 plugins.json（ADR-0067）。
 	indexDir string
 }
 
@@ -58,10 +60,10 @@ func parseInstallFlags(args []string, stderr io.Writer) (installOptions, error) 
 	fs.StringVar(&opts.stateDir, "state-dir", "", "状态目录（默认取 KORE_STATE_DIR / 配置文件）")
 	fs.StringVar(&opts.packagePath, "package", "", "插件包路径 <id>-<version>.tar.gz")
 	fs.StringVar(&opts.sha256, "sha256", "", "本地包 sha256（64 位小写 hex；--package 必填）")
-	fs.StringVar(&opts.scenario, "scenario", "", "场景预设 id（离线批量安装预设插件，需先停服；单包请用 --package）")
+	fs.StringVar(&opts.scenario, "scenario", "", "场景预设 id（离线批量安装预设插件，需先停服；摘要取自索引或包旁 .sha256，缺失即拒绝）")
 	fs.StringVar(&opts.presetsDir, "presets-dir", "", "预设目录（缺省取 KORE_PRESETS_DIR）")
 	fs.StringVar(&opts.packagesDir, "packages-dir", "", "离线包目录（缺省取 KORE_PACKAGES_DIR，包文件名 <id>-<version>.tar.gz）")
-	fs.StringVar(&opts.indexDir, "index-dir", "", "索引目录（缺省取 KORE_INDEX_DIR，读 plugins.json 的 depends_on 排依赖序）")
+	fs.StringVar(&opts.indexDir, "index-dir", "", "索引目录（缺省取 KORE_INDEX_DIR / 配置 paths.index_dir；读 depends_on 排依赖序、读 sha256 作摘要首选）")
 	fs.Usage = func() { printInstallUsage(stderr) }
 	if err := fs.Parse(args); err != nil {
 		return installOptions{}, err
@@ -107,8 +109,9 @@ func runScenarioInstall(opts installOptions, stdout, stderr io.Writer) int {
 
 // runPackageInstall 先做无副作用的包前置校验，再打开状态库并原子安装单个包。
 //
-// sha256 由 CLI --package 入口（runInstall）强制校验非空；--scenario 离线批量
-// 复用本函数时保持旧行为（不要求摘要），两者语义差异只在调用方。
+// sha256 由调用方先解析为非空：--package 强制 --sha256（runInstall），--scenario
+// 按 ADR-0067 从索引 id@version 或包旁 .sha256 解析（缺失即该条失败、不进入本函数），
+// 因此 installer.Options.ExpectedSHA256 恒非空，不会落到「两者都缺就跳过」。
 // 顺序刻意把「包不存在/包名非法」挡在状态目录之前：只读或错误路径不该先撞权限。
 // 统一前置：先解析并对齐「配置文件 + 状态目录」并打印，配置文件缺失且没给 --config 时 fail-closed。
 func runPackageInstall(opts installOptions, stdout, stderr io.Writer) int {
@@ -219,7 +222,7 @@ func printInstallUsage(w io.Writer) {
 	fmt.Fprintln(w, "用法: kored install --package <tar.gz> --sha256 <64位小写hex>   |   kored install --scenario <预设id>（离线批量，需先停服）")
 	fmt.Fprintln(w, "  --package  安装本地插件包 <id>-<version>.tar.gz")
 	fmt.Fprintln(w, "  --sha256   本地包 sha256（--package 必填；用 sha256sum <包> 取得 64 位小写摘要）")
-	fmt.Fprintln(w, "  --scenario 场景预设离线批量安装：读 presets/<id>.json，按依赖序安装；需先停服（CLI 独占 state.db）")
+	fmt.Fprintln(w, "  --scenario 场景预设离线批量安装：读 presets/<id>.json，按依赖序安装；摘要优先取索引 id@version，其次包旁 .sha256，缺失即拒绝；需先停服（CLI 独占 state.db）")
 	fmt.Fprintln(w, "  --config    配置文件路径（缺省按 profile 解析）")
 	fmt.Fprintln(w, "  --state-dir 状态目录（覆盖配置）")
 	fmt.Fprintln(w, "注意: install 与 serve 独占同一 state.db，serve 运行时请用 POST /api/v1/store/install 安装；CLI install 仅离线使用（在线运行会撞锁 exit 3）")

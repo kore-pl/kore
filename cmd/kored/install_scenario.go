@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -20,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 
+	coreconfig "github.com/pengtang1024/kore/internal/core/config"
 	"github.com/pengtang1024/kore/pkg/pluginapi"
 )
 
@@ -55,15 +57,24 @@ type scenarioPresetItem struct {
 	Desired string `json:"desired"`
 }
 
-// scenarioIndex 是 index/plugins.json 中本命令唯一需要的字段（依赖序输入）。
+// scenarioIndex 是 index/plugins.json 中本命令需要的字段：依赖序 + 摘要（ADR-0067）。
 type scenarioIndex struct {
 	Plugins []scenarioIndexItem `json:"plugins"`
 }
 
-// scenarioIndexItem 是索引里的一条依赖声明。
+// scenarioIndexItem 是索引里的一条插件声明；Version/SHA256 用于摘要优先级 ①。
 type scenarioIndexItem struct {
 	ID        string   `json:"id"`
+	Version   string   `json:"version"`
+	SHA256    string   `json:"sha256"`
 	DependsOn []string `json:"depends_on"`
+}
+
+// scenarioIndexData 是索引解析结果：依赖图 + id@version → sha256。
+// 索引命中是摘要的第一优先级（已验签索引是信任根）；没有命中的包才回退包旁 .sha256。
+type scenarioIndexData struct {
+	deps    map[string][]string
+	digests map[string]string
 }
 
 // scenarioVersionConstraint 是版本区间的解析结果（下界/上界均为三段数字版本）。
@@ -104,8 +115,6 @@ func runScenarioBatch(opts installOptions, stdout, stderr io.Writer) int {
 	if err != nil {
 		return scenarioPlanError(stderr, err)
 	}
-	indexDir := scenarioIndexDir(opts)
-
 	preset, err := loadScenarioPreset(presetsDir, opts.scenario)
 	if err != nil {
 		return scenarioPlanError(stderr, err)
@@ -115,14 +124,18 @@ func runScenarioBatch(opts installOptions, stdout, stderr io.Writer) int {
 		return exitOK
 	}
 
-	deps, err := loadScenarioDependencies(indexDir)
+	indexDir, err := scenarioIndexDir(opts)
 	if err != nil {
 		return scenarioPlanError(stderr, err)
 	}
-	if len(deps) == 0 {
+	index, err := loadScenarioIndex(indexDir)
+	if err != nil {
+		return scenarioPlanError(stderr, err)
+	}
+	if len(index.deps) == 0 {
 		fmt.Fprintln(stderr, "提示: 未读到索引 depends_on（可用 --index-dir / KORE_INDEX_DIR 指定），按预设文件顺序安装")
 	}
-	ordered, err := orderScenarioPlugins(preset.Plugins, deps)
+	ordered, err := orderScenarioPlugins(preset.Plugins, index.deps)
 	if err != nil {
 		return scenarioPlanError(stderr, err)
 	}
@@ -130,14 +143,29 @@ func runScenarioBatch(opts installOptions, stdout, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "场景预设 %q 离线批量安装：共 %d 项（按依赖序）\n", preset.ID, len(ordered))
 	items := make([]scenarioResolvedItem, 0, len(ordered))
 	for _, item := range ordered {
-		items = append(items, resolveScenarioItem(packagesDir, item))
+		resolved := resolveScenarioItem(packagesDir, item)
+		// ADR-0067：摘要必须在单装之前解析成功；缺摘要禁止进入 installer 的空值兜底。
+		if resolved.ResolveErr == nil {
+			digest, source, digestErr := resolveScenarioDigest(index, indexDir, resolved.PackagePath, resolved.ID, resolved.Version)
+			if digestErr != nil {
+				resolved.ResolveErr = digestErr
+			} else {
+				resolved.SHA256 = digest
+				resolved.DigestSource = source
+			}
+		}
+		items = append(items, resolved)
 	}
 
 	succeeded := 0
 	failures := make([]scenarioFailure, 0)
 	worst := exitConfig
 	for index, item := range items {
-		label := fmt.Sprintf("[%d/%d] %s %s", index+1, len(items), item.ID, item.Version)
+		source := ""
+		if item.DigestSource != "" {
+			source = "（摘要来源: " + item.DigestSource + "）"
+		}
+		label := fmt.Sprintf("[%d/%d] %s %s%s", index+1, len(items), item.ID, item.Version, source)
 		if item.ResolveErr != nil {
 			failure := scenarioFailure{ID: item.ID, Version: item.Version, ExitCode: exitConfig, Reason: item.ResolveErr.Error()}
 			failures = append(failures, failure)
@@ -153,6 +181,7 @@ func runScenarioBatch(opts installOptions, stdout, stderr io.Writer) int {
 			config:      opts.config,
 			stateDir:    opts.stateDir,
 			packagePath: item.PackagePath,
+			sha256:      item.SHA256,
 		}, &itemOut, &itemErr)
 		fmt.Fprintf(stdout, "%s\n%s", label, indentScenarioLines(itemOut.String(), "    "))
 		fmt.Fprint(stderr, indentScenarioLines(itemErr.String(), "    "))
@@ -187,7 +216,11 @@ type scenarioResolvedItem struct {
 	ID          string
 	Version     string
 	PackagePath string
-	ResolveErr  error
+	// SHA256 是规划期解析出的期望摘要（索引或包旁 .sha256）；非空才会调用单装。
+	SHA256 string
+	// DigestSource 是摘要来源（「索引」/「包旁 .sha256」），用于逐条输出与排障。
+	DigestSource string
+	ResolveErr   error
 }
 
 // resolveScenarioItem 在离线包目录里按区间挑出最高满足版本；不满足则为该条记失败。
@@ -456,30 +489,81 @@ func loadScenarioPreset(presetsDir, id string) (scenarioPreset, error) {
 	return preset, nil
 }
 
-// loadScenarioDependencies 只读 plugins.json 的 id/depends_on；缺失索引时返回空图（按预设顺序）。
-func loadScenarioDependencies(indexDir string) (map[string][]string, error) {
-	deps := make(map[string][]string)
+// loadScenarioIndex 只读 plugins.json 的 id/version/sha256/depends_on；
+// 索引文件缺失时返回空结果（按预设顺序、摘要回退包旁 .sha256），不视为错误。
+func loadScenarioIndex(indexDir string) (scenarioIndexData, error) {
+	out := scenarioIndexData{
+		deps:    make(map[string][]string),
+		digests: make(map[string]string),
+	}
 	if strings.TrimSpace(indexDir) == "" {
-		return deps, nil
+		return out, nil
 	}
 	data, err := os.ReadFile(filepath.Join(indexDir, "plugins.json"))
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return deps, nil
+			return out, nil
 		}
-		return nil, fmt.Errorf("读取索引 plugins.json 失败: %v", err)
+		return scenarioIndexData{}, fmt.Errorf("读取索引 plugins.json 失败: %v", err)
 	}
 	var index scenarioIndex
 	if err := json.Unmarshal(data, &index); err != nil {
-		return nil, fmt.Errorf("%s: 索引 plugins.json 非法: %v", pluginapi.E_INVALID, err)
+		return scenarioIndexData{}, fmt.Errorf("%s: 索引 plugins.json 非法: %v", pluginapi.E_INVALID, err)
 	}
 	for _, item := range index.Plugins {
 		if !scenarioIDPattern.MatchString(item.ID) {
-			return nil, fmt.Errorf("%s: 索引中的插件 id=%q 非法", pluginapi.E_INVALID, item.ID)
+			return scenarioIndexData{}, fmt.Errorf("%s: 索引中的插件 id=%q 非法", pluginapi.E_INVALID, item.ID)
 		}
-		deps[item.ID] = append([]string(nil), item.DependsOn...)
+		out.deps[item.ID] = append([]string(nil), item.DependsOn...)
+		if item.Version != "" {
+			out.digests[item.ID+"@"+item.Version] = item.SHA256
+		}
 	}
-	return deps, nil
+	return out, nil
+}
+
+// resolveScenarioDigest 按 ADR-0067 的三档优先级解析单包摘要：
+//
+//  1. 索引中有同 id@version → 用索引 sha256（必须 64 位小写 hex；索引命中不回退 sidecar）；
+//  2. 否则包旁 <pkg>.sha256 或 <pkg 去 .tar.gz>.sha256 必须存在，首字段 64 位小写 hex；
+//  3. 两者都无 → 返回可操作错误，调用方记该条失败，绝不调用空摘要安装。
+//
+// 返回值第二项是来源标签（「索引」/「包旁 .sha256」），用于逐条输出与证据核对。
+func resolveScenarioDigest(index scenarioIndexData, indexDir, packagePath, id, version string) (string, string, error) {
+	key := id + "@" + version
+	if declared, hit := index.digests[key]; hit {
+		if !cliSHA256Pattern.MatchString(declared) {
+			return "", "", fmt.Errorf("索引条目 %s 的 sha256=%q 缺失或不是 64 位小写 hex：已验签索引是摘要信任根，索引命中时不回退包旁 .sha256；请修正索引条目（用 sha256sum 重新生成）或改用 --index-dir 指向正确索引后重试", key, declared)
+		}
+		return declared, "索引", nil
+	}
+
+	candidates := []string{packagePath + ".sha256", strings.TrimSuffix(packagePath, ".tar.gz") + ".sha256"}
+	for _, candidate := range candidates {
+		data, err := os.ReadFile(candidate)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return "", "", fmt.Errorf("读取摘要文件 %s 失败: %v，请检查文件权限后重试", candidate, err)
+		}
+		fields := strings.Fields(string(data))
+		if len(fields) == 0 {
+			return "", "", fmt.Errorf("摘要文件 %s 为空：请执行 sha256sum <包> > %s 重新生成（首字段必须是 64 位小写 hex）", candidate, candidate)
+		}
+		sum := fields[0]
+		if !cliSHA256Pattern.MatchString(sum) {
+			return "", "", fmt.Errorf("摘要文件 %s 的首字段 %q 不是 64 位小写 hex：请用 sha256sum <包> 重新生成，不要手写大写或截断值；缺合法摘要不接受安装", candidate, sum)
+		}
+		return sum, "包旁 .sha256", nil
+	}
+
+	return "", "", fmt.Errorf("包 %s 缺少摘要：索引（%s）中没有 %s 的条目，包旁也没有 %s 或 %s。"+
+		"请任选一种补齐：① 把 %s@%s 及其 sha256 收录进已验签索引，并用 --index-dir / %s 指向该索引；"+
+		"② 在包旁生成 64 位小写十六进制摘要文件：sha256sum %s > %s。"+
+		"不接受无摘要安装——没有摘要就无法判断包是否被替换，缺摘要会直接拒绝，不会跳过校验。",
+		filepath.Base(packagePath), indexDir, key, candidates[0], candidates[1],
+		id, version, envScenarioIndexDir, filepath.Base(packagePath), candidates[0])
 }
 
 func scenarioPresetsDir(opts installOptions) (string, error) {
@@ -504,12 +588,28 @@ func scenarioPackagesDir(opts installOptions) (string, error) {
 	return dir, nil
 }
 
-func scenarioIndexDir(opts installOptions) string {
+// scenarioIndexDir 解析索引目录：--index-dir > KORE_INDEX_DIR > 配置 paths.index_dir（默认索引）。
+//
+// 默认索引与 serve 使用的是同一路径；serve 在加载期做 ed25519 验签，本命令只读取
+// 其中的 id/version/sha256（不另建第二条信任链）。显式 --index-dir 允许离线演练用
+// 独立索引快照，管理员自行保证该目录的来源。
+func scenarioIndexDir(opts installOptions) (string, error) {
 	dir := strings.TrimSpace(opts.indexDir)
 	if dir == "" {
 		dir = strings.TrimSpace(os.Getenv(envScenarioIndexDir))
 	}
-	return dir
+	if dir != "" {
+		return dir, nil
+	}
+	snapshot, _, err := coreconfig.Load(coreconfig.Options{
+		FlagPath: opts.config,
+		StateDir: opts.stateDir,
+		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
+	if err != nil {
+		return "", fmt.Errorf("未指定 --index-dir，且读取默认索引目录失败: %v；请用 --index-dir 指向已验签索引目录后重试", err)
+	}
+	return snapshot.Paths.IndexDir, nil
 }
 
 // scenarioPlanError 规划期失败：不安装任何一条，返回 exitConfig。

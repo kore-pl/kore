@@ -43,6 +43,8 @@ func parseSHA256Hex(raw string) (string, bool) {
 // declaredSHA256 取调用方期望值；为空时回退到包旁同名 .sha256 文件（校验 step 2）。
 //
 // 两种旁路命名都接受：<包>.sha256 与 <包去 .tar.gz>.sha256；取首字段作哈希。
+// CLI --package / --scenario 都在调用前把摘要解析为显式值（ADR-0063 B1 / ADR-0067），
+// 因此本回退只服务安装器的直接调用方，不会让两条 CLI 入口落到「无声明就跳过」。
 func declaredSHA256(path, expected string) (string, error) {
 	if strings.TrimSpace(expected) != "" {
 		sum, ok := parseSHA256Hex(expected)
