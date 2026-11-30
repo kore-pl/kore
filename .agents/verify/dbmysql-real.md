@@ -121,7 +121,7 @@ exit=1
 | 仓 | 提交 | 内容 |
 | --- | --- | --- |
 | `kore-plugin-db-mysql` | `851d2c5` | `[agent:dbmysql-real] test(db-mysql): 补真实故障注入（SIGKILL/ENOSPC/容器停机）`，4 文件 +635 行 |
-| `kore` | 见本文件所在提交 | `scripts/fault-synthetic-pending.txt`（db-mysql 行）+ 本文件 |
+| `kore` | `2141fd9` | `[agent:dbmysql-real] docs(verify): db-mysql 故障转真（kill/disk 真实 + pending 理由更新）`：`scripts/fault-synthetic-pending.txt`（db-mysql 行）+ 本文件 |
 
 均未 push、未 amend、未 `git add .`；db-mysql 仓按 `AGENTS.md` 用 `git commit -s` 签 DCO。
 
