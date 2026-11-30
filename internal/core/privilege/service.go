@@ -41,6 +41,10 @@ type Options struct {
 	MaxOutput int64
 	// ConfirmTTL 是不可回滚动作令牌有效期；<=0 用 5 分钟。
 	ConfirmTTL time.Duration
+	// LedgerRunner 是通用账本回滚执行面（ledger-rollback-* 动作走这里）；
+	// nil 时账本回滚动作一律 E_UNSUPPORTED（fail-closed）。由装配层注入，
+	// 复用 changes.jsonl 既有出口，不新增安装目录外写路径（G-31）。
+	LedgerRunner LedgerRunner
 	// Logger 可空，默认 slog.Default()。
 	Logger *slog.Logger
 }
@@ -81,6 +85,12 @@ func (s *Service) Confirm() *ConfirmStore { return s.confirm }
 //  5. 直接 exec 执行（不经 shell），超时 kill 整棵进程树，输出各截断 1 MiB；
 //  6. 执行后补一条 end 审计（带**真实** exit_code / dur_ms）。
 func (s *Service) Execute(ctx context.Context, req Request) (Result, error) {
+	// 内核内建通用账本回滚动作在 root 侧走独立分支：账本读取 / purge_op 校验 /
+	// file.restore / file.remove 全复用既有出口，不解释任何业务词（G-01）。
+	// 必须在 FileWrite / FileDelete / argv 分派之前判断——内建动作没有这些声明。
+	if IsLedgerAction(req.Action.ID) {
+		return s.executeLedger(ctx, req)
+	}
 	// 两条互斥执行语义：file_write 声明 → 受控写（不 exec）；否则 → 固定 argv 执行。
 	// 互斥性由协议层 ValidateRootAction 保证（声明了 file_write 还带 argv 直接拒绝），
 	// 这里只按声明分派，不再二次推断。

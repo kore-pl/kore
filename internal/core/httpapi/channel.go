@@ -45,7 +45,8 @@ func channelPluginID(r *http.Request) (string, bool) {
 //  1. 插件 bearer：token 必须有效且 token 所属 id == 路径里的插件 id；
 //  2. SO_PEERCRED：对端 uid 必须等于该插件的 kore-<id> uid、pid 必须等于
 //     supervisor 记录的子进程 pid（防同组其它插件 / 本地进程借组权限冒用）；
-//  3. 能力：该插件必须已获 system:admin。
+//  3. 能力：该插件至少已获 system:admin 或 system:read（精确按 op 的能力校验在
+//     handleRootAction 里完成：账本回滚 query 只需 system:read，其余仍需 system:admin）。
 //
 // 通过后把插件身份注入 context 并复用 handleRootAction（schema/confirm/审计不变）。
 // 管理会话 cookie 在通道上**完全无效**：这里不读 session、不做 CSRF 回退。
@@ -67,8 +68,11 @@ func (s *Server) channelHandler() http.Handler {
 			s.denyChannel(w, pluginID, "bearer 无效或与目标插件不一致")
 			return
 		}
-		if !hasCapability(grants, "system:admin") {
-			s.denyChannel(w, pluginID, "插件未获 system:admin 能力")
+		// 通道按 op 分流的最小准入：插件须具备 system:admin 或 system:read 之一，
+		// 精确能力校验（query→system:read / execute→system:admin）在 handleRootAction
+		// 里按请求 op 完成；这里只挡住两者都没有的插件，三重校验顺序不变。
+		if !hasCapability(grants, "system:admin") && !hasCapability(grants, "system:read") {
+			s.denyChannel(w, pluginID, "插件未获 system:admin 或 system:read 能力")
 			return
 		}
 		conn, _ := r.Context().Value(channelConnKey{}).(net.Conn)

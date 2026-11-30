@@ -27,6 +27,7 @@ var rootActionIDPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 // rootActionBody 是 POST /api/v1/plugins/{id}/root-action 的请求体。
 type rootActionBody struct {
 	// ActionID 是插件声明的动作 id（唯一入口；argv 由清单固定）。
+	// 内核内建通用账本回滚动作为 ledger-rollback-query / ledger-rollback-execute。
 	ActionID string `json:"action_id"`
 	// Args 是追加参数（不能替换 argv[0]）；file_write 动作只用 args[0]（单层文件名）。
 	Args []string `json:"args,omitempty"`
@@ -34,6 +35,15 @@ type rootActionBody struct {
 	Content string `json:"content,omitempty"`
 	// Confirm 是不可回滚动作的一次性令牌。
 	Confirm string `json:"confirm,omitempty"`
+	// Op 是账本回滚动作的操作类型（query / execute），须与 action_id 后缀一致；
+	// 非账本回滚动作忽略该字段。
+	Op string `json:"op,omitempty"`
+	// TargetPrefix 是账本回滚的目标路径前缀（可选，规范化绝对路径非根）；
+	// 非账本回滚动作忽略该字段。
+	TargetPrefix string `json:"target_prefix,omitempty"`
+	// PluginID 是账本回滚请求的调用方声明；若出现必须与路径 id / bearer 身份一致，
+	// 否则 E_UNAUTHORIZED 且不读账本。
+	PluginID string `json:"plugin_id,omitempty"`
 }
 
 // confirmTokenBody 是 confirm-token 端点的响应体。
@@ -53,10 +63,6 @@ type confirmTokenBody struct {
 // 执行器（schema 复核、confirm 核销、审计 fail-closed、systemd-run）。
 func (s *Server) handleRootAction(w http.ResponseWriter, r *http.Request) {
 	pluginID := r.PathValue("id")
-	actor, ok := s.authorizeRootAction(w, r, pluginID)
-	if !ok {
-		return
-	}
 	if s.privilege == nil {
 		writeError(w, http.StatusNotImplemented, pluginapi.E_UNSUPPORTED, "提权执行器未装配", "")
 		return
@@ -64,6 +70,23 @@ func (s *Server) handleRootAction(w http.ResponseWriter, r *http.Request) {
 	body, perr := readRootActionBody(w, r)
 	if perr != nil {
 		writeFailure(w, perr)
+		return
+	}
+	// 通用账本回滚的只读 query 只需 system:read（既有 6 能力之一）；
+	// execute 与其余 root-action 一律 system:admin。不新增能力名（G-01）。
+	needCap := "system:admin"
+	if body.Op == privilege.LedgerOpQuery && body.ActionID == privilege.LedgerActionQuery {
+		needCap = "system:read"
+	}
+	actor, ok := s.authorizeRootAction(w, r, pluginID, needCap)
+	if !ok {
+		return
+	}
+	// 账本回滚的 plugin_id 由 bearer 身份推导：请求显式带了且不符就直接拒绝，
+	// 在读账本之前拦下（不泄露任何账本信息）。路径 id 已由授权校验 == 插件身份。
+	if privilege.IsLedgerAction(body.ActionID) && body.PluginID != "" && body.PluginID != pluginID {
+		writeFailure(w, privilege.ProtocolError(pluginapi.E_UNAUTHORIZED,
+			"plugin_id 与调用方身份不符", "请确认请求针对自己的插件，不要指定其它插件"))
 		return
 	}
 	action, perr := s.lookupRootAction(r.Context(), pluginID, body.ActionID)
@@ -80,6 +103,7 @@ func (s *Server) handleRootAction(w http.ResponseWriter, r *http.Request) {
 	result, err := s.privilege.Execute(r.Context(), privilege.Request{
 		Actor: actor, PluginID: pluginID, Action: action,
 		Args: body.Args, Content: body.Content, Confirm: body.Confirm,
+		LedgerOp: body.Op, TargetPrefix: body.TargetPrefix,
 	})
 	if err != nil {
 		writeFailure(w, err)
@@ -98,7 +122,8 @@ func (s *Server) handleConfirmToken(w http.ResponseWriter, r *http.Request) {
 			"confirm 令牌只能由管理员签发", "")
 		return
 	}
-	if _, ok := s.authorizeRootAction(w, r, pluginID); !ok {
+	// 签发不可回滚动作的令牌始终是管理员操作，需要 system:admin。
+	if _, ok := s.authorizeRootAction(w, r, pluginID, "system:admin"); !ok {
 		return
 	}
 	if s.privilege == nil {
@@ -147,8 +172,35 @@ func readRootActionBody(w http.ResponseWriter, r *http.Request) (rootActionBody,
 	return body, nil
 }
 
+// builtinLedgerAction 返回内核内建通用账本回滚动作的声明。
+//
+// 这类动作不带 argv（执行参数全部结构化在请求体里），因此不经过插件清单与
+// ValidateRootAction 的 exec argv 校验；execute 声明 Irreversible=true 以复用既有
+// confirm 令牌机制（必须管理员签发一次性令牌）。动作 id 不含任何业务词（G-01）。
+func builtinLedgerAction(actionID string) (pluginapi.RootAction, bool) {
+	switch actionID {
+	case privilege.LedgerActionQuery:
+		return pluginapi.RootAction{
+			ID:          privilege.LedgerActionQuery,
+			Description: "查询最近一条可回滚的账本变更",
+		}, true
+	case privilege.LedgerActionExecute:
+		return pluginapi.RootAction{
+			ID:           privilege.LedgerActionExecute,
+			Description:  "执行最近一条可回滚变更的回滚",
+			Irreversible: true, // 复用既有 confirm 令牌（管理员签发，绑定 plugin+action）
+		}, true
+	default:
+		return pluginapi.RootAction{}, false
+	}
+}
+
 // lookupRootAction 从装配层查询动作声明；未实现查询或动作不存在都显式失败。
 func (s *Server) lookupRootAction(ctx context.Context, pluginID, actionID string) (pluginapi.RootAction, *pluginapi.Error) {
+	// 内核内建通用账本回滚动作：不依赖插件清单声明（execute 需 confirm）。
+	if action, builtin := builtinLedgerAction(actionID); builtin {
+		return action, nil
+	}
 	provider, ok := s.opts.Backend.(RootActionLookup)
 	if !ok {
 		return pluginapi.RootAction{}, &pluginapi.Error{

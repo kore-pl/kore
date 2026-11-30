@@ -139,6 +139,7 @@ func buildService(cfg config, app *platform.Platform, db *store.Store) (*service
 			ChangeRecorder: newRootChangeRecorder(cfg.StateDir),
 			FileWrite:      newFileWriteOptions(cfg.StateDir),
 			FileDelete:     newFileDeleteOptions(cfg.StateDir),
+			LedgerRunner:   newLedgerRollbackRunner(cfg.StateDir),
 		}),
 		credential:    credentialSvc,
 		pluginRootDir: root,

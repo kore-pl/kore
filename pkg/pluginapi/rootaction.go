@@ -67,6 +67,21 @@ const (
 	PurgeKindFileRestore = "file.restore"
 )
 
+// ValidatePurgeOp 校验结构化回滚操作：kind 白名单 + 参数个数 + 绝对路径（非根、无 ..）。
+//
+// 导出供内核 root 侧账本回滚执行器复用（通用能力，不含业务语义）；校验口径与
+// root_actions 清单里的 purge_op 完全一致，避免两处规则漂移。
+func ValidatePurgeOp(op *PurgeOp) error {
+	return validatePurgeOp(op)
+}
+
+// ValidatePurgePath 校验单个回滚路径：拒绝空路径 / 相对路径 / 根目录 / 含 .. 的路径。
+//
+// 导出供内核 root 侧账本回滚的目标前缀校验复用（与 PurgeOp 参数同口径）。
+func ValidatePurgePath(path string) error {
+	return validatePurgePath(path)
+}
+
 // validatePurgeOp 校验结构化回滚操作：kind 白名单 + 参数个数 + 绝对路径（非根、无 ..）。
 func validatePurgeOp(op *PurgeOp) error {
 	if op == nil {

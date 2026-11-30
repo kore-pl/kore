@@ -26,6 +26,11 @@ type Request struct {
 	Content string
 	// Confirm 是不可回滚动作的一次性令牌。
 	Confirm string
+	// LedgerOp 是账本回滚动作的操作类型（query / execute）；仅账本回滚动作使用，
+	// 必须与 Action.ID 的后缀一致（在 HTTP 层校验）。
+	LedgerOp string
+	// TargetPrefix 是账本回滚的目标路径前缀（可选，规范化绝对路径非根）。
+	TargetPrefix string
 }
 
 // Result 是一次执行的观测结果；字段名即 HTTP 响应契约。
@@ -49,6 +54,32 @@ type Result struct {
 	HostChangeRecorded bool `json:"host_change_recorded,omitempty"`
 	// FileWrite 是受控写的观测结果（仅 file_write 动作非 nil）。
 	FileWrite *FileWriteResult `json:"file_write,omitempty"`
+	// Ledger 是账本回滚的结构化观测结果（仅 ledger-rollback-* 动作非 nil）。
+	// 全部为具名字段，不使用无类型容器（G-24），不泄露账本原文。
+	Ledger *LedgerResult `json:"ledger,omitempty"`
+}
+
+// LedgerResult 是通用账本回滚查询/执行的结构化观测结果。
+//
+// 设计口径：只披露状态与人话摘要，不返回账本原文、备份绝对路径或 purge_op.args 原值
+// （最小披露）；target 是已脱敏的规范化绝对路径（仅目标，不含备份源）。
+type LedgerResult struct {
+	// Found 表示是否找到匹配的 Reversible 账本条目。
+	Found bool `json:"found"`
+	// EntryCount 是扫描过的账本条目数（不泄露内容）。
+	EntryCount int `json:"entry_count"`
+	// TS 是命中条目的 RFC3339 时间戳；未命中为空。
+	TS string `json:"ts,omitempty"`
+	// Summary 是人话摘要。
+	Summary string `json:"summary"`
+	// Target 是命中条目的规范化绝对路径（仅目标，已脱敏）。
+	Target string `json:"target,omitempty"`
+	// PurgeKind 是回滚操作类型（file.remove / file.restore / 空）。
+	PurgeKind string `json:"purge_kind,omitempty"`
+	// Outcome 是结果枚举：not_found / rejected_unsafe / applied / already_absent / failed。
+	Outcome string `json:"outcome"`
+	// Hint 是面向用户的中文下一步（无内部术语）。
+	Hint string `json:"hint,omitempty"`
 }
 
 // FileWriteResult 是一次受控写的观测结果（不记全文，只记哈希与元数据）。

@@ -294,17 +294,19 @@ func managementAction(path string) string {
 	return ""
 }
 
-// authorizeRootAction 校验提权端点的调用方：管理会话（system:admin）或目标插件自身
-// 的 bearer 身份（且该插件已获 system:admin）。失败时直接写 401 并返回 ok=false。
-func (s *Server) authorizeRootAction(w http.ResponseWriter, r *http.Request, target string) (string, bool) {
+// authorizeRootAction 校验提权端点的调用方：管理会话或目标插件自身的 bearer 身份。
+// needCap 是所需特权能力——普通 root-action 一律 system:admin；通用账本回滚的
+// 只读 query 只需 system:read，execute 仍需 system:admin（能力名不新增，G-01）。
+// 失败时直接写 401 并返回 ok=false。
+func (s *Server) authorizeRootAction(w http.ResponseWriter, r *http.Request, target, needCap string) (string, bool) {
 	if actor, ok := r.Context().Value(pluginActorKey{}).(*pluginActor); ok {
 		if actor.id != target {
 			writeError(w, http.StatusUnauthorized, pluginapi.E_UNAUTHORIZED, "插件只能调用自己的 root-action", "")
 			return "", false
 		}
-		if !hasCapability(actor.grants, "system:admin") {
-			s.auditDenied(actor.id, target, "", "", "插件未获 system:admin 能力")
-			writeError(w, http.StatusUnauthorized, pluginapi.E_UNAUTHORIZED, "越权：插件需要 system:admin 能力", "system:admin")
+		if !hasCapability(actor.grants, needCap) {
+			s.auditDenied(actor.id, target, "", "", "插件未获 "+needCap+" 能力")
+			writeError(w, http.StatusUnauthorized, pluginapi.E_UNAUTHORIZED, "越权：插件需要 "+needCap+" 能力", needCap)
 			return "", false
 		}
 		return actor.id, true
@@ -317,9 +319,9 @@ func (s *Server) authorizeRootAction(w http.ResponseWriter, r *http.Request, tar
 		writeError(w, http.StatusUnauthorized, pluginapi.E_UNAUTHORIZED, "未授权", "")
 		return "", false
 	}
-	if !hasCapability(granted, "system:admin") {
-		s.auditDenied(subject, target, "", "", "缺少 system:admin 特权能力")
-		writeError(w, http.StatusUnauthorized, pluginapi.E_UNAUTHORIZED, "越权：管理端点需要 system:admin 能力", "system:admin")
+	if !hasCapability(granted, needCap) {
+		s.auditDenied(subject, target, "", "", "缺少 "+needCap+" 特权能力")
+		writeError(w, http.StatusUnauthorized, pluginapi.E_UNAUTHORIZED, "越权：管理端点需要 "+needCap+" 能力", needCap)
 		return "", false
 	}
 	return subject, true
