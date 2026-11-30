@@ -220,3 +220,9 @@ git status --short
 - **口径变更**：判据② 从「目录存在」升级为「四类硬检查（kill -9 / 超时 / 磁盘满 / cgroup，缺类 FAIL）+ 合成检测（登记 `scripts/fault-synthetic-pending.txt`，v1.1 期限；未登记 FAIL）+ `go test ./tests/fault/...` 实跑（红/超时 FAIL）」。本 ADR §0–§8 中「判据② 满足」的表述，自本注记起按 ADR-0072 口径解释；不得再把「有目录/有测试」写成「故障注入已通过」。
 - **不变**：产品分级 **18 生产级 / 2 基础级 = 20 个产品插件**与 `depth_level` **23 production / 1 basic** 两轴计数均不变；§1–§8 的裁决过程、被否方案与复审条件继续有效。`waf` 的 B1（合成）在 ADR-0070 §3.1 继续登记，并同步出现在 `scripts/fault-synthetic-pending.txt`。
 - **下游**：`QUALITY-GATES`、`AGENTS.md`、`scripts/presets-check.sh`、ADR-0070 §9 已同轮更新；明细见 `.agents/verify/fault-gate.md`。
+
+## 10. 追加注记（2026-12-01，append-only：B1 状态更新）
+
+> 本节只追加，不改 §0–§9 原文。
+
+- `waf` 的 B1 已按 [ADR-0070](./0070-waf-product-grade-18-2.md) §10 更新：kill -9 / `ENOSPC` / cgroup 三类已有真实故障用例（`kore-plugin-waf` `d06998b`，`KORE_REAL_FAULT=1` 门控），timeout 与四方法合成矩阵仍为合成并保持 v1.1 登记；§8 / §9 中「B1（合成）」的表述按此注记解释。

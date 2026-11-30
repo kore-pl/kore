@@ -211,3 +211,12 @@ grep -rnE "17 ?(项|个)? ?生产级|3 ?(项|个)? ?基础级|17/3|19/3" \
 - **waf 的 ② 仍按 §2.4 双口径披露**：四类文件齐 + 实跑 PASS 成立（39 RUN / 0 FAIL），但四类共用 `wafop.NewFaultError(kind)`（§3.1 B1），已登记 `scripts/fault-synthetic-pending.txt`（2026-12-01 / v1.1 / 理由同 B1）；门禁输出为 `[WARN]`，不得写成「真实故障注入已通过」。
 - **不变**：§1–§8 的 18/2 裁决、B1–B3 技术债与复审条件；补齐真实注入后按 §8 #1 复审，并从合成登记清单删除 waf。
 - **同步**：`QUALITY-GATES`、`AGENTS.md`、ADR-0064 §9 已同轮更新；明细见 `.agents/verify/fault-gate.md`。
+
+## 10. 追加注记（2026-12-01，append-only：B1 状态更新——kill / ENOSPC / cgroup 已转真实用例）
+
+> 本节只追加，不改 §0–§9 原文。
+
+- **触发**：`kore-plugin-waf` `d06998b`（`[agent:waf-real-faults]`，task-103）新增 `tests/fault/real_kill_test.go` / `real_disk_test.go` / `real_cgroup_test.go` / `real_fault_helper_test.go`（4 文件 / +712 行）：真实 SIGKILL 终止 nginx 替身子进程、真实 `/dev/full` 写入返回 `ENOSPC`、真实 cgroup（`systemd-run --user --scope -p MemoryMax=32M`）OOM；三类均由 `KORE_REAL_FAULT=1` 门控，默认 `go test` skip 并打印原因，有环境时真跑。
+- **B1 现状（更新 §3.1 的时点口径）**：kill -9 / `ENOSPC` / cgroup 三类**已从合成标签转为真实故障用例**（仍断言 `E_UPSTREAM` / `E_INTERNAL`、两文件回滚、不 reload，并额外取证真实 PID / errno / `memory.max`）；**timeout 与四方法（status / rules / logs / toggle）合成矩阵仍是合成**（`tests/fault/timeout_test.go` 仍走 `wafop.FaultTimeout`，`tests/fault/helper_test.go:39` 的 `NewFaultError(kind)` 仍覆盖四方法契约）。故 B1 由「四类全合成」降为「部分真实」，字面口径仍未全满足，保持 v1.1 非阻断登记；`scripts/fault-synthetic-pending.txt` 的 waf 行归 task-109（waf-timeout-real）维护，本卡只读核对（截至本节落笔，该行内容与本节一致：三类真实 + timeout/四方法合成），不抢改。
+- **复审口径**：ADR-0072 §7 #1 的完整复审条件（四类真实 + 逐仓移出合成清单）**尚未满足**，本次仅做 B1 状态更新；待 timeout 真实注入落地并改造四方法合成矩阵后，再按 §8 #1 把 ② 升为字面口径，并从合成登记清单移除 waf。
+- **不变**：§1–§9 的 18/2 裁决、§2.4 双口径、§3.2 B2、§3.3 B3 与 §8 复审条件均不变；`docs/RELEASE-NOTES-0.1.15.md:102` 已同轮改写。明细见 `.agents/verify/b1-doc-fix.md`。
