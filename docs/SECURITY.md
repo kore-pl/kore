@@ -20,7 +20,7 @@
 
 ### 1.2 攻击面
 
-网络面：UDS `/run/kore/kore.sock`（默认唯一）；可选 HTTP `127.0.0.1:8787`。本地面：插件进程、`/etc/kore`、`/var/lib/kore`、`/var/log/kore`。供应链面：插件包（未签名期）、npm 依赖（仅构建期）。人因面：安装来路不明插件、把 HTTP 监听到 `0.0.0.0`。
+网络面：UDS `/run/kore/kore.sock`（默认唯一）；可选 HTTP `127.0.0.1:8787`。本地面：插件进程、`/etc/kore`、`/var/lib/kore`、`/var/log/kore`。供应链面：插件包（篡改检测 = 已验签索引声明的 sha256（商店）或显式 `--sha256`（CLI）；包级签名已退役，见 ADR-0063）、npm 依赖（仅构建期）。人因面：安装来路不明插件、把 HTTP 监听到 `0.0.0.0`。
 
 ### 1.3 威胁表
 
@@ -31,8 +31,8 @@
 | CSRF | 恶意页面诱导已登录浏览器发写请求 | 停机、卸载插件 | `SameSite=Strict` + 双提交 token（两方，非会话绑定）+ `X-Kore-CSRF` + Origin 校验 | 同源 XSS 可绕过全部三层（纯双提交无会话绑定兜底，见 §4） |
 | 会话劫持 | XSS 读 cookie，或同机读取浏览器数据 | 会话盗用 | `HttpOnly`、默认 168h（7 天）滑动 TTL（阈值 `min(24h, ttl/2)`，绝对上限 30 天）、登出即删 | 同机 root 可读浏览器进程内存；**无 UA/IP 指纹绑定**，被盗 cookie 可在其它浏览器重放 |
 | 插件越权调用 | 低权插件请求 `system:admin` 方法 | 宿主被改写 | capabilities 三处校验（安装/授予/调用）+ 审计 | 用户安装时授予过宽能力 |
-| 恶意插件包 | 安装来路不明的包 | 以 `kore-<id>` 执行任意代码 | M4 起 ed25519 强制签名；独立 uid + cgroup | M0–M3 未签名期无法证明来源 |
-| 索引仓库被篡改 | 索引指向恶意包，或把 sha256 换成攻击者的值 | 用户安装到恶意插件 | 索引只是**发现渠道，不是信任源**：kore 只信安装时计算并记录的 `plugins.package_sha256`，M4 起以 ed25519 验包 | 首次安装前索引与包同时被篡改且用户未核对来源时，sha256 自洽但包仍恶意（M4 签名后消失） |
+| 恶意插件包 | 安装来路不明的包 | 以 `kore-<id>` 执行任意代码 | 包 sha256 必须与已 ed25519 验签的索引声明一致（商店）或由 CLI 显式 `--sha256` 给出；独立 uid + cgroup | 包级签名已按 [ADR-0063](./DECISIONS/0063-package-signature-verification.md) 退役（仅 §8 条件触发才重开 A 案）；索引发布者或本地操作者被攻陷时摘要链无能为力 |
+| 索引仓库被篡改 | 索引指向恶意包，或把 sha256 换成攻击者的值 | 用户安装到恶意插件 | 索引是**发现渠道 + 签名锚点**：索引本体 ed25519 验签（M2 已交付），包 sha256 必须与验签后的索引声明一致，不一致以 `ErrChecksum` 拒绝；包级签名已退役（ADR-0063） | 索引签名私钥泄漏时攻击者可重签索引指向恶意包（ADR-0063 §3.1 R3）；包级签名仅 §8 条件触发时才重开 |
 | 路径穿越 | 插件 id 或资产路径含 `../` | 读宿主任意文件 | id 正则白名单 + `filepath.Clean` 前缀校验 + `Lstat` 拒 symlink | 需逐处校验，遗漏一处即失效 |
 | 解压攻击 | zip-slip、symlink 条目、解压炸弹 | 覆盖宿主文件、撑爆磁盘 | 逐条目目标前缀校验、拒非 regular/dir、包与解压总量上限 | 高压缩率正常包可能被误拒 |
 | 资源耗尽 | 插件吃满内存/CPU/PID | 主壳与宿主不可用 | cgroup v2 `memory.max`/`cpu.max`/`pids.max` | 同机其他服务仍受低强度 thrash 影响 |
@@ -302,7 +302,7 @@ Tier A 与 Tier B 的隔离能力**不是同一量级**，必须在文档与 UI 
 
 ## 10. 升级链安全
 
-- **来源与校验链（ADR-0063 后的事实）**：包由 `kore-plugin-<id>` 仓库的 release 提供（`<id>-<version>.tar.gz` + 同名 `.sha256`）→ 安装时 kore 自行计算包 sha256 并记录 `plugins.package_sha256`（不采信包内 `SHA256SUMS` 作为来源凭据）→ **商店两条安装路径**（下载安装 / 本地包安装）要求该摘要与**已 ed25519 验签的索引**声明一致，不一致以 `ErrChecksum` 拒绝、返回 `E_UPSTREAM`；**CLI 单包安装** `kored install --package` 必须显式提供 `--sha256 <64位小写hex>`，缺失或非法直接退出码 2，摘要不符同样拒绝 → `info.json.requires_kore` 与当前内核版本不兼容直接拒绝（`E_UNSUPPORTED`）。`kore-plugins` 索引只做格式校验与发现，不代管包、不审核；索引本身的 ed25519 验签才是商店路径的信任根（见 §12.1）。
+- **来源与校验链（ADR-0063 后的事实）**：包由 `kore-plugin-<id>` 仓库的 release 提供（`<id>-<version>.tar.gz` + 同名 `.sha256`）→ 安装时 kore 自行计算包 sha256 并记录 `plugins.package_sha256`（不采信包内 `SHA256SUMS` 作为来源凭据）→ **商店两条安装路径**（下载安装 / 本地包安装）要求该摘要与**已 ed25519 验签的索引**声明一致，不一致以 `ErrChecksum` 拒绝——**下载安装返回 `E_UPSTREAM`**（`internal/core/market/download.go:89`），**本地包安装返回 `E_INVALID`**（`internal/core/market/download.go:92-93`、`internal/core/httpapi/handlers_store.go:217`），拒绝语义（`ErrChecksum`）不变；**CLI 单包安装** `kored install --package` 必须显式提供 `--sha256 <64位小写hex>`，缺失或非法直接退出码 2，摘要不符同样拒绝 → `info.json.requires_kore` 与当前内核版本不兼容直接拒绝（`E_UNSUPPORTED`）。`kore-plugins` 索引只做格式校验与发现，不代管包、不审核；索引本身的 ed25519 验签才是商店路径的信任根（见 §12.1）。
 - **包级签名已退役（ADR-0063）**：包内 `signature` 从未被读取验签（`signature.go` 的 `ReadSignature` 零调用方，24 个插件仓 `make dist` 也不产出 `signature`），本 ADR 裁决退役该机制并删除死代码；`plugins` 记录的 `signed` 字段同步删除（旧 state JSON 的该字段由 `encoding/json` 忽略，无需迁移）。`plugins.allow_unsigned` 一并退役：旧配置里的该键仍可被解析器识别，但只发 WARN「已退役、不生效」，不进入配置结构、不热更、不导出。
 - **插件前端资产不 embed**：插件前端在 `kore-plugin-<id>` 仓库内用任意栈构建，产物以 `web/` 进包，安装时落到 `/var/lib/kore/plugins/<id>/<version>/web/`；`/plugin-assets/<id>/*` 由 kore 从该目录读取并托管。**kore 的 `go:embed` 只含主壳前端，不含任何插件资产**；kore 对该目录只读（安装/卸载与升级清理除外）。
 - **校验顺序**：包名 / 存在性 / 大小 → 包级 sha256（与调用方声明比对）→ 安全解包到受限临时目录 → 包内 `SHA256SUMS` 一致性 → `info.json` 必填字段 → `requires_kore` → id/version 与包名、`bin/<id>` 一致性 → 原子 `rename` 落位 → 写状态库。任一步失败清理 staging，不留半装态。
@@ -394,9 +394,9 @@ Tier A 与 Tier B 的隔离能力**不是同一量级**，必须在文档与 UI 
 
 ## 14. 加固路线
 
-**M3**：插件 egress 策略（nftables 按 cgroup 匹配）、`SO_PEERCRED` 全链路校验、限速状态持久化、审计导出为 JSONL、签名校验预研与试运行（不强制）、内存压力下的降级路径。
+**M3**：插件 egress 策略（nftables 按 cgroup 匹配）、`SO_PEERCRED` 全链路校验、限速状态持久化、审计导出为 JSONL、内存压力下的降级路径。包级签名已按 [ADR-0063](./DECISIONS/0063-package-signature-verification.md) 退役，不再安排「签名校验预研」；索引级 ed25519 验签已在 M2 交付。
 
-**M4**：ed25519 强制签名 + 公钥轮换流程、主密钥信封加密 `/var/lib/kore/secrets/*.json`、可选 seccomp 配置文件（opt-in，加载失败降级为不启用并告警）、SBOM 生成、依赖 CVE 扫描进 CI。
+**M4**：主密钥信封加密 `/var/lib/kore/secrets/*.json`、可选 seccomp 配置文件（opt-in，加载失败降级为不启用并告警）、SBOM 生成、依赖 CVE 扫描进 CI。包级 ed25519 签名已按 [ADR-0063](./DECISIONS/0063-package-signature-verification.md) 退役（索引级 ed25519 验签已在 M2 交付，索引公钥轮换见 [SIGNING-KEY-SOP](./SIGNING-KEY-SOP.md)）；仅 ADR-0063 §8 条件触发时重开 A 案。
 
 两条不变式贯穿所有阶段：主壳是唯一裁决点；任何"方便"的改动不得让插件获得跨信任边界的能力。
 

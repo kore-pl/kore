@@ -290,3 +290,13 @@ grep -rn "signature.absent\|signature.reject" internal/ cmd/         # 零命中
 - **复审条件**：A 案留待 **M5 第三方生态复审**——§8 任一条件触发时重开本 ADR，尤其条件 1（第三方发布落地）、条件 2（多发布者 / 多密钥）、条件 5（合规或用户要求脱离索引独立验证）。
 - **落地范围**：B1 `kored install --package` 强制 `--sha256 <64位小写hex>` 并传入 `installer.Options.ExpectedSHA256`；B2 修订 SECURITY / CORE / DATA-MODEL / ROADMAP / PARITY-GAP / RUNBOOK-INSTALL；B3 删除 `signature.go`（`ReadSignature` / `hasSignature`）、删除 `plugins` 记录的 `signed` 字段、`plugins.allow_unsigned` 退役（解析器识别旧键但只发 WARN、不生效、不再热更/导出）。
 - **证据**：实现与验收命令、退出码、残余风险见 `.agents/verify/sig-retire.md`；判断留痕见 `.agents/LOG/DECISIONS.md` 2026-11-30 条。
+
+## 13. 实施后订正（append-only，2026-11-30）
+
+> 本节为落地后的追加订正，**不改 §2.4 原句与证据**（原句保留可追溯）；凡本节与 §2.4 措辞冲突，以本节为准。
+
+- **§2.4「空值兜底路径唯一可达调用方是 CLI 单包安装」应表述为两条本地输入路径**：
+  1. **CLI `--package`**：B1 落地后已强制显式 `--sha256 <64位小写hex>`（`cmd/kored/install.go:155` 传入 `installer.Options.ExpectedSHA256`），缺失 / 非法在打开状态库前以退出码 2 拒绝，**不再回退包旁 `.sha256`**。
+  2. **`--scenario` 离线批量**：`--scenario` 已实现（`cae416b`），`cmd/kored/install_scenario.go:89` 的 `scenarioSingleInstall = runPackageInstall` 逐条复用单装链路，`:152-156` 只传 `config` / `stateDir` / `packagePath`，因此仍以空 `ExpectedSHA256` 依赖包旁 `.sha256`；`cmd/kored/install.go:108-111` 注释明写「`--sha256` 由 CLI `--package` 入口强制校验非空；`--scenario` 离线批量复用本函数时保持旧行为（不要求摘要），两者语义差异只在调用方」。该路径是管理员显式指定的本地预设 / 包目录、需停服，[SECURITY](../SECURITY.md) §12.1 已披露为既有边界，本次不改其参数契约。
+- **§2.4 中「`--scenario` 直接返回 `E_UNSUPPORTED`」已过时**：实现见 `cae416b`；当前行为是规划期 fail-closed（未提供预设 / 包目录时退出码 2 报可操作原因），不是 `E_UNSUPPORTED`。
+- **不变项**：§2.4 对「旁路 `.sha256` 与包体同源、可被同时替换」的判断对 `--scenario` 批量路径仍然成立，R4（本地同权限用户）威胁结论不变；B1 只关闭了 `--package` 单包路径的未认证摘要缺口。

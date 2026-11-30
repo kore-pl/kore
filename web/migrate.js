@@ -13,7 +13,7 @@
          paths{state_dir,log_dir,run_dir,plugin_dir,index_dir},
          log{level,max_size_mb(int),max_backups(int)},
          resources{memory_mb(int),cpu_quota,pids_max(int),enforce(bool),resident_max(int)},
-         plugins{allow_unsigned(bool),autostart:string[]},
+         plugins{autostart:string[]},
          store{allow_unsigned(bool)},
          security{attempts(int),window_seconds(int),lock_seconds(int)},
          audit{invoke_all(bool),retention_seconds(int),clean_enabled(bool),

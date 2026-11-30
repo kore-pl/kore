@@ -51,7 +51,7 @@ module 路径以 `docs/DECISIONS/0008-multi-repo-topology.md` 与 `docs/REPOS.md
 | M2 | 插件框架与商店 | installer + preset 引擎 + store 模块 + 3 核心插件 + 商店 UI + 8 场景预设 | `kore`：registry、能力校验、SSE、installer、preset 引擎、store 模块、商店 UI（分类/搜索/依赖提示）；`kore-plugin-site` / `-ssl` / `-backup` 三仓库；`kore-plugins`：索引条目 + 8 个预设置；`kore`（macOS）：darwin 平台实现 | 8 个预设一键安装可复现；3 插件独立 `make dist`；install/uninstall/rollback 可验；索引 sha256 一致；macOS 12+ 跑通 install→hello→invoke→uninstall；空载进程数 ≤1、同时常驻 ≤3、空闲 CPU ≤0.1% | 单插件 ≤12 MiB；合计 ≤24 MiB；同时常驻 ≤3；oneshot 0；首屏 ≤300 KiB gzip | 40–55 | 预设与版本区间耦合；商店离线部署；macOS 限额仅观测 |
 | M3 | 对标第一批 | web 补齐（runtime-php/node/python）+ data（db-mysql/db-postgres/redis）+ ops（file/cron/logs/monitor/container） | 11 个插件仓库（各自 `info.json` / `Makefile` / `CHANGELOG.md` / CI）；`kore-plugins` 索引与索引条目；商店分类与搜索可用 | 11 插件全部经商店安装/卸载/回滚；同时常驻 ≤3、常驻合计 ≤24 MiB（其余 lazy/oneshot）；空载进程数 ≤1、空闲 CPU ≤0.1%；依赖提示与冲突检测可验 | 单插件 ≤12 MiB；合计 ≤24 MiB；同时常驻 ≤3 | 65–85 | 11 仓库并行写域；插件间依赖/冲突；合计内存逼近上限 |
 | M4 | 对标第二批 = **v1.0** | sec（firewall/waf/ssh-guard/integrity）+ app（app-deploy/dns）+ 对象存储备份 + 故障注入 + 三平台 | 6 个插件仓库；备份到对象存储；故障注入套件；`internal/platform` 的 windows 实现（AF_UNIX/SCM/Job Objects/HMAC）；`kore` 的 cgroup 隔离/热升级/日志轮转/systemd；三平台分发脚本 | **v1.0 gate 全满足**：20 产品插件 + echo 可装可卸、12 生产级过故障注入、Linux 全矩阵 smoke、三处文案一致、资源达标；打 `v1.0.0` | 同上；新增 cgroup 硬上限与三平台限额降级明示 | 70–95 | 三平台与 6 插件同时收口；Windows 隔离弱；对象存储凭据 |
-| M5 | 生态开放 | 签名、静态市场页、第三方 SDK、文档站 | `kore`：ed25519 校验 + 三平台分发（notarization/Authenticode/安装器）；`kore-plugins` 静态市场页；Go/Rust/Starlark SDK；文档站与示例插件 | 商店路径下包 sha256 必须与已 ed25519 验签的索引声明一致，不一致拒装；CLI 单包安装必须显式 `--sha256`；第三方按 SDK 30 分钟跑通 hello；市场页断网可开；M0–M4 门禁回归 | 主壳预算不变；新增公钥与文档站体积 | 30–40 | 密钥管理；SDK 与协议漂移；签名矩阵爆炸 |
+| M5 | 生态开放 | 静态市场页、第三方 SDK、文档站；包级签名已退役（ADR-0063，仅 §8 条件触发才重开 A 案） | `kore`：ed25519 索引验签（M2 已交付，M5 不新增包级签名）+ 三平台分发（notarization/Authenticode/安装器）；`kore-plugins` 静态市场页；Go/Rust/Starlark SDK；文档站与示例插件 | 商店路径下包 sha256 必须与已 ed25519 验签的索引声明一致，不一致拒装；CLI 单包安装必须显式 `--sha256`；第三方按 SDK 30 分钟跑通 hello；市场页断网可开；M0–M4 门禁回归 | 主壳预算不变；文档站体积 | 30–40 | 密钥管理；SDK 与协议漂移；三平台分发矩阵 |
 
 ## 4. 依赖图（仓库与里程碑关系）
 
@@ -78,7 +78,7 @@ M4 对标第二批 + 三平台 = v1.0  ▲ 可与 M3 后半程并行的只有平
    sec: firewall / waf / ssh-guard / integrity
    app: app-deploy / dns（+ 对象存储备份 / 故障注入 / macOS+Windows runner）
    ▼
-M5 生态开放（签名 / 市场页 / SDK / 文档站）
+M5 生态开放（市场页 / SDK / 文档站；包级签名已退役，ADR-0063 §8 触发才重开）
 
 恒定方向：插件仓库 → kore/pkg/pluginapi；索引只读插件 release，不被任何仓库依赖；
 kore 仓库内部：cmd/kored → internal/core/* → internal/platform/*；core 禁止 import 插件仓库（G-13）。
@@ -105,7 +105,7 @@ kore 仓库内部：cmd/kored → internal/core/* → internal/platform/*；core
 - **基础级 8 个**：`runtime-node`、`runtime-python`、`db-postgres`、`waf`、`ssh-guard`、`integrity`、`dns`、`container`。基础级的边界用例延 v1.1。
 - **验证件 `echo`**：独立仓库，不计入商店评级、不属于 12/8 任何一档，G-20 对它不适用。
 
-分布：M1 1 个（echo）；M2 3 个产品插件；M3 +11；M4 +6；M5 不减不增（只做签名与分发、基础级升生产级）。22 项能力域由 20 个产品插件覆盖（runtime / db 族各覆盖多个域），另有 6 项明确不做（§14）。每个插件仓库自带 `info.json`（`depends_on` / `conflicts` / `scenario_tags` / `size_bytes` / `requires_kore`）、`Makefile` 的 `dist`、`CHANGELOG.md`、独立 CI（G-17）。对标矩阵（`docs/FEATURE-PARITY.md`）的每一行必须映射到上表某个插件，或明确写"不做 + 理由"。
+分布：M1 1 个（echo）；M2 3 个产品插件；M3 +11；M4 +6；M5 不减不增（只做三平台分发、基础级升生产级；包级签名已退役，ADR-0063 §8 触发才重开）。22 项能力域由 20 个产品插件覆盖（runtime / db 族各覆盖多个域），另有 6 项明确不做（§14）。每个插件仓库自带 `info.json`（`depends_on` / `conflicts` / `scenario_tags` / `size_bytes` / `requires_kore`）、`Makefile` 的 `dist`、`CHANGELOG.md`、独立 CI（G-17）。对标矩阵（`docs/FEATURE-PARITY.md`）的每一行必须映射到上表某个插件，或明确写"不做 + 理由"。
 
 ## 6. 工程量现实（按红队重算）
 
@@ -164,13 +164,13 @@ kore 仓库内部：cmd/kored → internal/core/* → internal/platform/*；core
 - **目标**：补齐 sec / app 两族与对象存储备份、故障注入、三平台，满足 v1.0 gate 并打 `v1.0.0`。
 - **交付物**：`firewall`、`waf`、`ssh-guard`、`integrity`、`app-deploy`、`dns` 六个插件仓库；备份到对象存储；`tests/fault`（kill -9 插件 / 主壳重启 / 磁盘满）；`internal/platform` windows 实现（AF_UNIX / SCM / Job Objects / HMAC）；cgroup 隔离、热升级、日志轮转、systemd unit；三平台分发脚本。
 - **退出条件**：**v1.0 gate 逐条取证**：20 个产品插件仓库（12 生产级 + 8 基础级）+ 1 个验证件仓库均可装可卸、**12 个生产级全部通过故障注入**、Linux 全矩阵 smoke（10 发行版 + arm64）、三处文案口径一致、同时常驻 ≤3 + 合计 ≤24 MiB、空载进程数 ≤1 + 空闲 CPU ≤0.1%、cgroup 超限只杀插件、SELinux/AppArmor 启动通过；macOS/Windows 只要求 preview（交叉编译 + 基础链路，**不计入 gate**）；全部满足后打 `v1.0.0`。
-- **明确不做**：签名、市场页、SDK（留 M5）。
+- **明确不做**：包级签名（ADR-0063 已退役）、市场页、SDK（市场页 / SDK 留 M5）。
 - **风险与缓解**：6 插件与三平台同时收口 → 平台层提前在 M3 后半程并行；Windows 隔离弱 → capability report 明示，不假装等价。
 
 ### 7.6 M5 生态开放 = v1.1
 
-- **目标**：把 8 个基础级插件升为生产级、macOS/Windows 转 GA，并让第三方能安全地"写插件、发插件、信任插件"：签名、静态市场页、SDK、文档站。
-- **交付物**：8 个基础级插件的生产级改造（边界用例 + 故障注入）；macOS/Windows GA（全链路 + 分发）；`kore` 的 ed25519 校验与三平台分发（notarization / Authenticode / 安装器）；`kore-plugins` 静态市场页（由索引生成，无后端/无账号）；Go / Rust / Starlark SDK；文档站与示例插件。
+- **目标**：把 8 个基础级插件升为生产级、macOS/Windows 转 GA，并让第三方能安全地"写插件、发插件、信任插件"：静态市场页、SDK、文档站；包级签名已按 ADR-0063 退役，仅 §8 条件触发时重开 A 案。
+- **交付物**：8 个基础级插件的生产级改造（边界用例 + 故障注入）；macOS/Windows GA（全链路 + 分发）；`kore` 的 ed25519 索引验签（M2 已交付，M5 不新增包级签名）与三平台分发（notarization / Authenticode / 安装器）；`kore-plugins` 静态市场页（由索引生成，无后端/无账号）；Go / Rust / Starlark SDK；文档站与示例插件。
 - **退出条件**：**商店路径篡改包被拒装**——包 sha256 必须与已 ed25519 验签的索引声明一致，不一致拒装（ADR-0063）；**CLI 单包安装必须显式 `--sha256`**，缺失/非法退出码 2、摘要不符拒绝；第三方按 SDK 30 分钟跑通 hello 与业务方法；市场页断网可开、无外部请求；三平台分发各跑通"下载 → 校验签名 → 安装 → 启动"；macOS/Windows 全链路 GA；8 基础级插件全部过故障注入；空载进程数 ≤1、同时常驻 ≤3、空闲 CPU ≤0.1%；M0–M4 门禁回归；打 `v1.1.0`。
 - **明确不做**：在线市场后端、审核流程、账号体系、多租户 SaaS。
 - **风险与缓解**：密钥管理 → 公钥进配置、私钥不入库不入镜像；SDK 与协议漂移 → 版本与 `kore.plugin.v1` 联动校验。
@@ -356,4 +356,4 @@ README 首段、商店首屏、安装器欢迎页必须使用同一句口径："
 
 ### 14.3 v1.1 提升路径
 
-8 个基础级插件补边界用例与故障注入 → 升生产级（G-20 要求 `tests/fault/`）→ macOS/Windows 全链路 GA → 签名 / 市场页 / SDK。**升生产级前，商店与对标矩阵不得标"生产级"**；升级进度按轮次跟踪（M5 14–18 轮）。
+8 个基础级插件补边界用例与故障注入 → 升生产级（G-20 要求 `tests/fault/`）→ macOS/Windows 全链路 GA → 市场页 / SDK（包级签名已退役，ADR-0063 §8 触发才重开）。**升生产级前，商店与对标矩阵不得标"生产级"**；升级进度按轮次跟踪（M5 14–18 轮）。
