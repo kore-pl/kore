@@ -6,11 +6,28 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"regexp"
 
 	coreconfig "github.com/pengtang1024/kore/internal/core/config"
 	"github.com/pengtang1024/kore/internal/core/installer"
 	"github.com/pengtang1024/kore/internal/core/store"
 )
+
+// cliSHA256Pattern 是 CLI 接受的包摘要形态：64 位小写十六进制（ADR-0063 B1）。
+// 刻意不复用 installer 内部的归一化：大写 / 空白输入在 CLI 入口就拒绝，
+// 保证「--sha256 的形态」与文档、脚本、错误提示只有一种口径。
+var cliSHA256Pattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// parsePackageSHA256 校验 --sha256：缺失与非法都返回可操作的中文原因。
+func parsePackageSHA256(raw string) (string, error) {
+	if raw == "" {
+		return "", errors.New("必须提供 --sha256 <64位小写hex>，用于校验本地包摘要（取得：sha256sum <包>）")
+	}
+	if !cliSHA256Pattern.MatchString(raw) {
+		return "", fmt.Errorf("--sha256 非法：%q 不是 64 位小写 hex（0-9a-f），请提供 sha256sum 输出的 64 字符小写摘要", raw)
+	}
+	return raw, nil
+}
 
 // installOptions 是 install 子命令解析后的参数。
 type installOptions struct {
@@ -20,6 +37,8 @@ type installOptions struct {
 	stateDir string
 	// packagePath 是本地包路径（--package）。
 	packagePath string
+	// sha256 是本地包摘要（--sha256，64 位小写 hex）；--package 路径必填。
+	sha256 string
 	// scenario 是场景预设 id（--scenario）：离线批量预设安装（需停服，不进静默主链）。
 	scenario string
 	// presetsDir 是预设目录（--presets-dir，缺省取 KORE_PRESETS_DIR）。
@@ -38,6 +57,7 @@ func parseInstallFlags(args []string, stderr io.Writer) (installOptions, error) 
 	fs.StringVar(&opts.config, "config", "", "配置文件路径（默认取 KORE_CONFIG）")
 	fs.StringVar(&opts.stateDir, "state-dir", "", "状态目录（默认取 KORE_STATE_DIR / 配置文件）")
 	fs.StringVar(&opts.packagePath, "package", "", "插件包路径 <id>-<version>.tar.gz")
+	fs.StringVar(&opts.sha256, "sha256", "", "本地包 sha256（64 位小写 hex；--package 必填）")
 	fs.StringVar(&opts.scenario, "scenario", "", "场景预设 id（离线批量安装预设插件，需先停服；单包请用 --package）")
 	fs.StringVar(&opts.presetsDir, "presets-dir", "", "预设目录（缺省取 KORE_PRESETS_DIR）")
 	fs.StringVar(&opts.packagesDir, "packages-dir", "", "离线包目录（缺省取 KORE_PACKAGES_DIR，包文件名 <id>-<version>.tar.gz）")
@@ -63,6 +83,15 @@ func runInstall(args []string, stdout, stderr io.Writer) int {
 		printInstallUsage(stderr)
 		return exitConfig
 	default:
+		// ADR-0063 B1：CLI 单包安装是唯一没有认证摘要来源的安装路径，必须显式给摘要。
+		// 校验放在这里而不是 runPackageInstall：--scenario 复用后者，行为保持不要求 --sha256。
+		sum, err := parsePackageSHA256(opts.sha256)
+		if err != nil {
+			fmt.Fprintf(stderr, "install: %v\n", err)
+			printInstallUsage(stderr)
+			return exitConfig
+		}
+		opts.sha256 = sum
 		return runPackageInstall(opts, stdout, stderr)
 	}
 }
@@ -78,6 +107,8 @@ func runScenarioInstall(opts installOptions, stdout, stderr io.Writer) int {
 
 // runPackageInstall 先做无副作用的包前置校验，再打开状态库并原子安装单个包。
 //
+// sha256 由 CLI --package 入口（runInstall）强制校验非空；--scenario 离线批量
+// 复用本函数时保持旧行为（不要求摘要），两者语义差异只在调用方。
 // 顺序刻意把「包不存在/包名非法」挡在状态目录之前：只读或错误路径不该先撞权限。
 // 统一前置：先解析并对齐「配置文件 + 状态目录」并打印，配置文件缺失且没给 --config 时 fail-closed。
 func runPackageInstall(opts installOptions, stdout, stderr io.Writer) int {
@@ -116,11 +147,12 @@ func runPackageInstall(opts installOptions, stdout, stderr io.Writer) int {
 		}
 	}()
 	inst, err := installer.New(installer.Options{
-		StateDir:    snapshot.Paths.StateDir,
-		PluginDir:   snapshot.Paths.PluginDir,
-		KoreVersion: version,
-		Logger:      slog.Default(),
-		Store:       state,
+		StateDir:       snapshot.Paths.StateDir,
+		PluginDir:      snapshot.Paths.PluginDir,
+		KoreVersion:    version,
+		Logger:         slog.Default(),
+		Store:          state,
+		ExpectedSHA256: opts.sha256,
 	})
 	if err != nil {
 		reportInstallError(stderr, err)
@@ -184,8 +216,9 @@ func storeExitCode(err error) int {
 
 // printInstallUsage 打印 install 参数说明。
 func printInstallUsage(w io.Writer) {
-	fmt.Fprintln(w, "用法: kored install --package <tar.gz>   |   kored install --scenario <预设id>（离线批量，需先停服）")
+	fmt.Fprintln(w, "用法: kored install --package <tar.gz> --sha256 <64位小写hex>   |   kored install --scenario <预设id>（离线批量，需先停服）")
 	fmt.Fprintln(w, "  --package  安装本地插件包 <id>-<version>.tar.gz")
+	fmt.Fprintln(w, "  --sha256   本地包 sha256（--package 必填；用 sha256sum <包> 取得 64 位小写摘要）")
 	fmt.Fprintln(w, "  --scenario 场景预设离线批量安装：读 presets/<id>.json，按依赖序安装；需先停服（CLI 独占 state.db）")
 	fmt.Fprintln(w, "  --config    配置文件路径（缺省按 profile 解析）")
 	fmt.Fprintln(w, "  --state-dir 状态目录（覆盖配置）")

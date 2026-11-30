@@ -86,17 +86,18 @@ type Resources struct {
 }
 
 // Plugins 是插件安装与启动配置。
+//
+// plugins.allow_unsigned 已随 ADR-0063 退役：解析器仍识别该键（旧配置不会被当成
+// 未知字段），但只发 WARN「已退役、不生效」；配置结构不再保留该字段，安装链路也不读取。
 type Plugins struct {
-	// AllowUnsigned 表示是否允许无签名包（插件包签名，M4）。
-	AllowUnsigned bool
 	// Autostart 是启动时按序拉起的插件 id。
 	Autostart []string
 }
 
 // Store 是软件商店（market）配置。
 //
-// 与 Plugins.AllowUnsigned 语义不同：本字段管索引级 ed25519 签名（M2），
-// 默认零值 false；禁止在 Default() 中显式放行，须显式配置并写 WARN 审计。
+// 与已退役的 `plugins.allow_unsigned`（插件包签名，ADR-0063）语义不同：本字段管索引级
+// ed25519 签名（M2），默认零值 false；禁止在 Default() 中显式放行，须显式配置并写 WARN 审计。
 type Store struct {
 	// AllowUnsigned 为 true 时允许未签名/验签失败的索引（仅显式配置）。
 	AllowUnsigned bool
@@ -215,7 +216,7 @@ func defaultsFor(profile string) *Snapshot {
 		Paths:     paths,
 		Log:       Log{Level: "info", Rotate: Rotate{MaxSizeMB: 10, MaxBackups: 5}},
 		Resources: Resources{Defaults: Defaults{MemoryMB: 12, CPUQuota: "50%", PidsMax: 128}, Enforce: true, ResidentMax: 2},
-		Plugins:   Plugins{AllowUnsigned: true, Autostart: []string{}},
+		Plugins:   Plugins{Autostart: []string{}},
 		Backup:    Backup{KeepCount: defaultBackupKeepCount, MaxDiskBytes: defaultBackupMaxDiskBytes},
 		Security:  Security{LoginRateLimit: RateLimit{Attempts: 1, Window: 60 * time.Second, Lock: 300 * time.Second}},
 		Audit: Audit{

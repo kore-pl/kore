@@ -16,7 +16,7 @@
 //	      paths{state_dir,log_dir,run_dir,plugin_dir,index_dir},
 //	      log{level,max_size_mb(int),max_backups(int)},
 //	      resources{memory_mb(int),cpu_quota,pids_max(int),enforce(bool),resident_max(int)},
-//	      plugins{allow_unsigned(bool),autostart([]string)},
+//	      plugins{autostart([]string)},   // allow_unsigned 已退役（ADR-0063），不再导出
 //	      store{allow_unsigned(bool)},
 //	      security{attempts(int),window_seconds(int64),lock_seconds(int64)},
 //	      audit{invoke_all(bool),retention_seconds(int64),clean_enabled(bool),
@@ -90,8 +90,7 @@ type migrateResources struct {
 }
 
 type migratePluginConfig struct {
-	AllowUnsigned bool     `json:"allow_unsigned"`
-	Autostart     []string `json:"autostart"`
+	Autostart []string `json:"autostart"`
 }
 
 type migrateStoreConfig struct {
@@ -250,7 +249,7 @@ func configToMigrate(cfg *config.Snapshot) migrateConfig {
 		CPUQuota: cfg.Resources.Defaults.CPUQuota, PidsMax: cfg.Resources.Defaults.PidsMax,
 		Enforce: cfg.Resources.Enforce, ResidentMax: cfg.Resources.ResidentMax}
 	autostart := append([]string{}, cfg.Plugins.Autostart...)
-	out.Plugins = migratePluginConfig{AllowUnsigned: cfg.Plugins.AllowUnsigned, Autostart: autostart}
+	out.Plugins = migratePluginConfig{Autostart: autostart}
 	out.Store = migrateStoreConfig{AllowUnsigned: cfg.Store.AllowUnsigned}
 	out.Security = migrateSecurity{Attempts: cfg.Security.LoginRateLimit.Attempts,
 		WindowSeconds: int64(cfg.Security.LoginRateLimit.Window / 1e9),

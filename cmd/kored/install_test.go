@@ -1,14 +1,21 @@
 package main
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	coreconfig "github.com/pengtang1024/kore/internal/core/config"
 	"github.com/pengtang1024/kore/internal/core/store"
+	"github.com/pengtang1024/kore/pkg/pluginapi"
 )
 
 // TestReportInstallErrorLockedHint 验证占用错误保留原始 pid 且追加可操作命令（P0-3）。
@@ -76,6 +83,160 @@ func TestInstallLockedStateExitsThreeWithHint(t *testing.T) {
 	if !strings.Contains(text, "商店页面安装") {
 		t.Fatalf("应说明商店页面安装无需停服务：%s", text)
 	}
+}
+
+// TestInstallPackageRequiresSHA256 覆盖 ADR-0063 B1 的四条入口路径中的
+// 缺失 / 非法两条：都必须在打开状态库之前以 exitConfig 拒绝，并给可操作文案。
+func TestInstallPackageRequiresSHA256(t *testing.T) {
+	pkg := filepath.Join(t.TempDir(), "site-0.1.0.tar.gz")
+	if err := os.WriteFile(pkg, []byte("x"), 0o600); err != nil {
+		t.Fatalf("写假包失败: %v", err)
+	}
+	cases := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{
+			name: "缺失",
+			args: []string{"--package", pkg},
+			want: "必须提供 --sha256 <64位小写hex>，用于校验本地包摘要",
+		},
+		{
+			name: "长度不足",
+			args: []string{"--package", pkg, "--sha256", "abc"},
+			want: "不是 64 位小写 hex",
+		},
+		{
+			name: "大写 hex",
+			args: []string{"--package", pkg, "--sha256", strings.Repeat("A", 64)},
+			want: "不是 64 位小写 hex",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var out, errOut bytes.Buffer
+			code := runInstall(tc.args, &out, &errOut)
+			if code != exitConfig {
+				t.Fatalf("退出码 = %d，期望 exitConfig=%d；stderr=%s", code, exitConfig, errOut.String())
+			}
+			if !strings.Contains(errOut.String(), tc.want) {
+				t.Fatalf("stderr 缺少 %q：\n%s", tc.want, errOut.String())
+			}
+			if strings.Contains(out.String(), "installed ") {
+				t.Fatalf("参数非法不应进入安装：stdout=%s", out.String())
+			}
+		})
+	}
+}
+
+// TestInstallPackageSHA256MatchInstalls 覆盖合法且匹配：--sha256 传入
+// installer.Options.ExpectedSHA256 后包正常落位，CLI 输出 installed。
+func TestInstallPackageSHA256MatchInstalls(t *testing.T) {
+	root := t.TempDir()
+	cfg := writeCLIConfig(t, filepath.Join(root, "cfg"), filepath.Join(root, "state"), "127.0.0.1:1")
+	pkg, sum := writeCLITestPackage(t, filepath.Join(root, "pkg"), "site", "0.1.0")
+	var out, errOut bytes.Buffer
+	code := runInstall([]string{"--config", cfg, "--package", pkg, "--sha256", sum}, &out, &errOut)
+	if code != exitOK {
+		t.Fatalf("退出码 = %d，期望 0；stdout=%s stderr=%s", code, out.String(), errOut.String())
+	}
+	if !strings.Contains(out.String(), "installed site 0.1.0") {
+		t.Fatalf("缺少安装成功输出：\n%s", out.String())
+	}
+}
+
+// TestInstallPackageSHA256MismatchRejected 覆盖合法但不匹配：installer 必须
+// 返回 ErrChecksum（exitConfig），不得吞掉错误、不得进入解包与落位。
+func TestInstallPackageSHA256MismatchRejected(t *testing.T) {
+	root := t.TempDir()
+	cfg := writeCLIConfig(t, filepath.Join(root, "cfg"), filepath.Join(root, "state"), "127.0.0.1:1")
+	pkg, sum := writeCLITestPackage(t, filepath.Join(root, "pkg"), "site", "0.1.0")
+	wrong := strings.Repeat("0", 64)
+	if wrong == sum {
+		wrong = strings.Repeat("1", 64)
+	}
+	var out, errOut bytes.Buffer
+	code := runInstall([]string{"--config", cfg, "--package", pkg, "--sha256", wrong}, &out, &errOut)
+	if code != exitConfig {
+		t.Fatalf("退出码 = %d，期望 exitConfig=%d；stderr=%s", code, exitConfig, errOut.String())
+	}
+	text := errOut.String()
+	if !strings.Contains(text, "包 sha256 不符") {
+		t.Fatalf("摘要不符必须被 ErrChecksum 拒绝并保留原文：\n%s", text)
+	}
+	if !strings.Contains(text, wrong) || !strings.Contains(text, sum) {
+		t.Fatalf("错误应同时给出声明值与实际值：\n%s", text)
+	}
+	if strings.Contains(out.String(), "installed ") {
+		t.Fatalf("摘要不符不得宣告安装成功：stdout=%s", out.String())
+	}
+}
+
+// writeCLITestPackage 在 dir 下构造一份最小可安装插件包（info.json + 可执行），
+// 返回包路径与自算 sha256；字段口径与 installer 测试夹具一致，不写真实运行态。
+func writeCLITestPackage(t *testing.T, dir, id, version string) (string, string) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatalf("建包目录失败: %v", err)
+	}
+	path := filepath.Join(dir, id+"-"+version+".tar.gz")
+	file, err := os.Create(path)
+	if err != nil {
+		t.Fatalf("建包文件失败: %v", err)
+	}
+	manifest, err := json.MarshalIndent(map[string]any{
+		"id":            id,
+		"name":          "测试插件",
+		"version":       version,
+		"protocol":      pluginapi.Protocol,
+		"lifecycle":     "resident",
+		"entry":         "bin/" + id,
+		"capabilities":  []string{id + ":read"},
+		"triggers":      []string{"event:cert.renew_due"},
+		"resources":     map[string]any{"memory_mb": 8, "cpu_quota": "50%", "pids_max": 128},
+		"requires_kore": ">=0.1.0 <0.2.0",
+	}, "", "  ")
+	if err != nil {
+		t.Fatalf("序列化清单失败: %v", err)
+	}
+	gz := gzip.NewWriter(file)
+	writer := tar.NewWriter(gz)
+	entries := []struct {
+		name string
+		body []byte
+		mode int64
+	}{
+		{name: "info.json", body: manifest, mode: 0o644},
+		{name: "bin/" + id, body: []byte("#!/bin/sh\nexit 0\n"), mode: 0o755},
+	}
+	for _, entry := range entries {
+		header := &tar.Header{
+			Name: entry.name, Mode: entry.mode, Typeflag: tar.TypeReg,
+			Size: int64(len(entry.body)), ModTime: time.Now(),
+		}
+		if err := writer.WriteHeader(header); err != nil {
+			t.Fatalf("写 tar 头失败: %v", err)
+		}
+		if _, err := writer.Write(entry.body); err != nil {
+			t.Fatalf("写 tar 体失败: %v", err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatalf("关闭 tar 失败: %v", err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatalf("关闭 gzip 失败: %v", err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatalf("关闭包文件失败: %v", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("读取包失败: %v", err)
+	}
+	sum := sha256.Sum256(data)
+	return path, hex.EncodeToString(sum[:])
 }
 
 // writeCLIConfig 在临时目录写一份最小配置，显式钉住 state_dir。

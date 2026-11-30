@@ -6,9 +6,11 @@ import "log/slog"
 //
 // 解析或校验失败时返回错误且不修改旧快照，调用方必须继续使用旧快照。
 // 白名单：log.*、resources.*（resident_max 除外，需重启）、security.login_rate_limit.*、
-// audit.invoke_all、plugins.allow_unsigned、cert_renew.*、auth.session_ttl、
-// auth.admin_password_hash、auth.must_change_password；其余（含 auth.admin_username 账号标识符、
-// paths.*、store.allow_unsigned 信任边界开关）需重启内核。
+// audit.invoke_all、cert_renew.*、auth.session_ttl、auth.admin_password_hash、
+// auth.must_change_password；其余（含 auth.admin_username 账号标识符、paths.*、
+// store.allow_unsigned 信任边界开关）需重启内核。
+//
+// plugins.allow_unsigned 已随 ADR-0063 退役：不再是可热更字段，解析时只发退役 WARN。
 func (old *Snapshot) Reload(opts Options) (*Snapshot, []Warning, error) {
 	next, warnings, err := load(opts)
 	if err != nil {
@@ -142,10 +144,6 @@ func mergeResources(dst, src *Snapshot) []string {
 // mergeMisc 合并其余可热更开关。
 func mergeMisc(dst, src *Snapshot) []string {
 	var applied []string
-	if dst.Plugins.AllowUnsigned != src.Plugins.AllowUnsigned {
-		dst.Plugins.AllowUnsigned = src.Plugins.AllowUnsigned
-		applied = append(applied, "plugins.allow_unsigned")
-	}
 	if dst.CertRenew.Enabled != src.CertRenew.Enabled {
 		dst.CertRenew.Enabled = src.CertRenew.Enabled
 		applied = append(applied, "cert_renew.enabled")

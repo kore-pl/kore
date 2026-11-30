@@ -24,6 +24,10 @@ const (
 )
 
 // pluginRecord 是 plugins bucket 的值（字段集见 DATA-MODEL §5）。
+//
+// 兼容性：旧 state JSON 可能带 "signed" 字段——它是 ADR-0063 退役的
+// 「包内 signature 文件存在性」标记，从未表示已验签。encoding/json 对未声明字段
+// 直接忽略，反序列化不报错、不丢其它字段，因此删除该字段无需迁移脚本。
 type pluginRecord struct {
 	// ID 插件 id。
 	ID string `json:"id"`
@@ -50,8 +54,6 @@ type pluginRecord struct {
 	InstalledAt string `json:"installed_at"`
 	// PackageSHA256 安装时自算的包哈希（不采信包内声明）。
 	PackageSHA256 string `json:"package_sha256"`
-	// Signed 是否带签名文件；M1 只记录存在性，不验签。
-	Signed bool `json:"signed"`
 	// Source 安装来源：store / local / embedded / manual。
 	Source string `json:"source"`
 	// ScenarioID 首次安装来源预设；手动安装为空。
@@ -121,7 +123,6 @@ func (in *Installer) record(manifest *registry.Manifest, sum string) (string, er
 		Resources:           manifest.Resources,
 		InstalledAt:         now,
 		PackageSHA256:       sum,
-		Signed:              hasSignature(manifest.Dir),
 		Source:              sourceManual,
 		DependsOn:           manifest.DependsOn,
 		SizeBytes:           manifest.SizeBytes,

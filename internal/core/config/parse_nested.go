@@ -91,15 +91,22 @@ func (p *parser) decodeDefaults(n *yaml.Node, out *Defaults) error {
 }
 
 // decodePlugins 解析 plugins.*。
+//
+// plugins.allow_unsigned 已随 ADR-0063 退役（包级签名退役，B1 收紧 CLI --sha256）。
+// 该键仍保留在合法键集里，只为让旧配置不落「未知字段」；它不写入配置结构、不生效，
+// 每次加载都发一条显式 WARN，避免再被当成可用开关。
 func (p *parser) decodePlugins(n *yaml.Node, out *Plugins) error {
 	m, err := p.mapping(n, "plugins", pluginsKeys)
 	if err != nil {
 		return err
 	}
 	if v := m["allow_unsigned"]; v != nil {
-		if out.AllowUnsigned, err = p.boolean(v, "plugins.allow_unsigned"); err != nil {
-			return err
-		}
+		p.warnings = append(p.warnings, Warning{
+			Source:  p.source,
+			Line:    p.lines["plugins.allow_unsigned"],
+			Key:     "plugins.allow_unsigned",
+			Message: "已退役（ADR-0063），不生效；请删除该键。包级签名已退役，篡改检测见已验签索引 sha256（商店）与显式 --sha256（CLI）",
+		})
 	}
 	if v := m["autostart"]; v != nil {
 		if out.Autostart, err = p.strings(v, "plugins.autostart"); err != nil {
