@@ -17,6 +17,13 @@ import (
 const (
 	// maxInvokeBody 是 /invoke 的请求体上限（8 MiB，与协议单帧上限一致）。
 	maxInvokeBody = 8 << 20
+	// codeLimit 是 /invoke 在途字节预算耗尽时的拒绝码（HTTP 413）。
+	// 协议错误码表在 pkg/pluginapi（不在本卡写域），故先在本包落常量并登记
+	// docs/CORE.md §2.4；待协议层收录后迁移，响应语义不变。
+	codeLimit = "E_LIMIT"
+	// invokeRetryAfter 是 413 的 Retry-After 秒数：预算随在途请求结束释放，
+	// 1s 足够让客户端退避一轮重新竞争，不需要长退避。
+	invokeRetryAfter = "1"
 	// reservedMethodPrefix 是协议保留方法前缀，业务入口禁止调用。
 	reservedMethodPrefix = "kore."
 )
@@ -45,6 +52,14 @@ func (s *Server) handleInvoke(w http.ResponseWriter, r *http.Request) {
 		writeFailure(w, err)
 		return
 	}
+	// 在途字节预算准入必须在读 body 之前：budget 的作用是让 64 MiB cgroup 下的
+	// 第二个大请求在分配内存前就被拒绝，而不是读完之后再统计。
+	charge, ok := s.admitInvoke(w, r)
+	if !ok {
+		return
+	}
+	// 请求结束（含 invoke 转发、响应写出、panic 内 recover）统一释放。
+	defer s.invokeBudget.release(charge)
 	params, err := readParams(w, r)
 	if err != nil {
 		writeFailure(w, err)
@@ -65,6 +80,42 @@ func (s *Server) handleInvoke(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(result)
+}
+
+// admitInvoke 在读取请求体前做在途字节预算准入，返回需在请求结束归还的计价字节。
+//
+// 口径：
+//   - 有 Content-Length：按 invokeCharge(Content-Length) 预留；预算不足立即 413
+//     E_LIMIT + Retry-After: 1（不排队、不读 body，并断开连接避免服务端代为丢弃
+//     7 MiB 级残留 body）；
+//   - 缺 Content-Length（chunked）：411 E_INVALID。理由：预算保护的前提是"读之前
+//     知道要预留多少"，chunked 只能边读边知，先读再申请等于峰值已经发生；
+//   - Content-Length 超 8 MiB 协议上限：413 E_INVALID（与 docs/CORE.md §3 的
+//     body_limit 口径一致，比读满后再由 MaxBytesReader 拒绝更早）。
+func (s *Server) admitInvoke(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	size := r.ContentLength
+	if size < 0 {
+		w.Header().Set("Connection", "close")
+		writeError(w, http.StatusLengthRequired, pluginapi.E_INVALID,
+			"请求必须带 Content-Length：内核要先按声明长度预留在途内存预算，再读取请求体；请改用带 Content-Length 的请求（如 curl --data-binary @body.json，或让客户端发送 string body）重试", "")
+		return 0, false
+	}
+	if size > maxInvokeBody {
+		w.Header().Set("Connection", "close")
+		writeError(w, http.StatusRequestEntityTooLarge, pluginapi.E_INVALID,
+			fmt.Sprintf("请求体 %d 字节超过 %d 字节上限；请拆分为多次调用，或改用插件声明的大文件分片/下载方法", size, maxInvokeBody), "")
+		return 0, false
+	}
+	charge := invokeCharge(size)
+	if !s.invokeBudget.acquire(charge) {
+		w.Header().Set("Retry-After", invokeRetryAfter)
+		w.Header().Set("Connection", "close")
+		writeError(w, http.StatusRequestEntityTooLarge, codeLimit,
+			fmt.Sprintf("在途请求体预算已用尽（上限 %s，本次需 %s）；请降低并发或减小请求体后按 Retry-After 重试，也可调大 %s（≤ 64 MiB）或提高部署内存限额",
+				formatBudget(s.invokeBudget.limitBytes()), formatBudget(charge), invokeBudgetEnv), "")
+		return 0, false
+	}
+	return charge, true
 }
 
 // validateMethod 校验方法名语法与保留前缀；点分方法的域必须等于路径里的插件 id。

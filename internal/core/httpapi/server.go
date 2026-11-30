@@ -354,6 +354,9 @@ type Server struct {
 	auditRecorder    AuditRecorder
 	// auditInvokeAll 用 atomic 承载，SIGHUP 热更与请求路径并发读写不产生数据竞争。
 	auditInvokeAll atomic.Bool
+	// invokeBudget 是 /invoke 读 body 前预留的在途字节预算（task-89，64 MiB OOM P1）：
+	// 纯内存、无后台 goroutine，预算耗尽立即 413，不排队。
+	invokeBudget *invokeBudget
 	// burstMu / bursts / burstCalls 是 invoke 突发合并状态（纯内存，零后台 goroutine）。
 	burstMu    sync.Mutex
 	bursts     map[string]*invokeBurstState
@@ -421,6 +424,9 @@ func New(opts Options, transport platform.Transport) *Server {
 		webhooks:                     opts.Webhooks,
 		selfUpdateCapabilityResolver: opts.SelfUpdateCapabilityResolver,
 		selfUpdateAuditRecorder:      opts.SelfUpdateAuditRecorder,
+		// 在途 invoke 预算是纯内存准入器：启动即解析 env / cgroup 并打一条
+		// effective budget + 来源日志，之后只做加锁加减，不引入后台任务。
+		invokeBudget: newInvokeBudget(),
 	}
 	if server.captchas == nil {
 		server.captchas = auth.NewCaptchaStore()
