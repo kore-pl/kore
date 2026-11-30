@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/pengtang1024/kore/internal/core/scheduler"
 	"github.com/pengtang1024/kore/internal/core/store"
@@ -27,13 +28,23 @@ func (i *schedulerInvoker) Invoke(context.Context, string, string, json.RawMessa
 // newSchedulerServer 装配一个只含调度器后端的 httpapi 实例（鉴权未装配，走 admin 口径）。
 func newSchedulerServer(t *testing.T) (*Server, *schedulerInvoker) {
 	t.Helper()
+	return newSchedulerServerWithNow(t, time.Now)
+}
+
+// newSchedulerServerWithNow 用指定时钟装配调度器。
+//
+// 需要断言 next_run_at 的用例必须注入固定 now：真实时间在每天 03:55–04:00
+// 会让 "*/5 * * * *" 与 "0 4 * * *" 的下次执行同为 04:00，此时"改表达式后
+// next_run_at 必须变化"是假不变量，断言会假失败（task-95）。
+func newSchedulerServerWithNow(t *testing.T, now func() time.Time) (*Server, *schedulerInvoker) {
+	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	db, err := store.Open(t.TempDir(), logger)
 	if err != nil {
 		t.Fatalf("打开状态库失败: %v", err)
 	}
 	invoker := &schedulerInvoker{}
-	service, err := scheduler.New(scheduler.Options{Store: db, Invoker: invoker, Logger: logger})
+	service, err := scheduler.New(scheduler.Options{Store: db, Invoker: invoker, Logger: logger, Now: now})
 	if err != nil {
 		t.Fatalf("构造调度器失败: %v", err)
 	}
@@ -124,7 +135,10 @@ func TestSchedulerCreateRejectsBuiltinPlugin(t *testing.T) {
 // TestSchedulerUpdateInPlace 覆盖 PATCH 语义的就地改计划：
 // 改表达式 / 只改启停 / 两个计划字段同时给被拒 / 未知任务 404 / 非法表达式 400。
 func TestSchedulerUpdateInPlace(t *testing.T) {
-	server, _ := newSchedulerServer(t)
+	// 固定 now 在 03:55–04:00 窗口之外，期望值可按字面计算；真实时间会把
+	// "改表达式后 next_run_at 必须变化"变成每天 5 分钟的假失败（task-95）。
+	fixedNow := time.Date(2026, 11, 23, 10, 0, 0, 0, time.Local)
+	server, _ := newSchedulerServerWithNow(t, func() time.Time { return fixedNow })
 	body := map[string]any{
 		"name": "ping", "plugin": "echo", "method": "echo.ping", "schedule": "*/5 * * * *",
 	}
@@ -137,6 +151,9 @@ func TestSchedulerUpdateInPlace(t *testing.T) {
 		t.Fatalf("创建响应不可解析: %v / %s", err, data)
 	}
 	firstNext := created.NextRunAt
+	if want := time.Date(2026, 11, 23, 10, 5, 0, 0, time.Local); !firstNext.Equal(want) {
+		t.Fatalf("*/5 * * * * 的下次执行应为 %s，实际 %s", want, firstNext)
+	}
 
 	code, data = doScheduler(t, server, http.MethodPut, schedulerTasksPath+"/"+created.ID,
 		map[string]any{"schedule": "0 4 * * *"})
@@ -152,6 +169,9 @@ func TestSchedulerUpdateInPlace(t *testing.T) {
 	}
 	if updated.ID != created.ID || updated.CreatedAt != created.CreatedAt {
 		t.Fatalf("就地修改必须保留 id 与创建时刻: %+v", updated)
+	}
+	if want := time.Date(2026, 11, 24, 4, 0, 0, 0, time.Local); !updated.NextRunAt.Equal(want) {
+		t.Fatalf("改表达式后 next_run_at 应为 %s，实际 %s", want, updated.NextRunAt)
 	}
 	if updated.NextRunAt.Equal(firstNext) {
 		t.Fatalf("改表达式后下次执行时间应重算，实际仍为 %s", updated.NextRunAt)
@@ -187,6 +207,48 @@ func TestSchedulerUpdateInPlace(t *testing.T) {
 	}
 	if list.Tasks[0].Schedule != "0 4 * * *" || list.Tasks[0].Enabled {
 		t.Fatalf("就地修改未持久化: %+v", list.Tasks[0])
+	}
+}
+
+// TestSchedulerUpdateNextRunWindow 钉死 task-95 的假失败窗口：固定 now=03:57 时，
+// "*/5 * * * *" 与 "0 4 * * *" 的下次执行都是当天 04:00，两者相等是正确语义。
+// 旧用例把"改表达式后 next_run_at 必须变化"当不变量，每天 03:55–04:00 必然假失败；
+// 这里用固定时钟把窗口行为写成可回归的期望，避免再拿真实时间赌运气。
+func TestSchedulerUpdateNextRunWindow(t *testing.T) {
+	windowNow := time.Date(2026, 11, 23, 3, 57, 0, 0, time.Local)
+	server, _ := newSchedulerServerWithNow(t, func() time.Time { return windowNow })
+	body := map[string]any{
+		"name": "ping", "plugin": "echo", "method": "echo.ping", "schedule": "*/5 * * * *",
+	}
+	code, data := doScheduler(t, server, http.MethodPost, schedulerTasksPath, body)
+	if code != http.StatusOK {
+		t.Fatalf("创建应回 200，实际 %d: %s", code, data)
+	}
+	var created scheduler.Task
+	if err := json.Unmarshal(data, &created); err != nil || created.ID == "" {
+		t.Fatalf("创建响应不可解析: %v / %s", err, data)
+	}
+	want := time.Date(2026, 11, 23, 4, 0, 0, 0, time.Local)
+	if !created.NextRunAt.Equal(want) {
+		t.Fatalf("03:57 时 */5 的下次执行应为 %s，实际 %s", want, created.NextRunAt)
+	}
+
+	code, data = doScheduler(t, server, http.MethodPut, schedulerTasksPath+"/"+created.ID,
+		map[string]any{"schedule": "0 4 * * *"})
+	if code != http.StatusOK {
+		t.Fatalf("就地改表达式应回 200，实际 %d: %s", code, data)
+	}
+	var updated scheduler.Task
+	if err := json.Unmarshal(data, &updated); err != nil {
+		t.Fatalf("更新响应不可解析: %v / %s", err, data)
+	}
+	if !updated.NextRunAt.Equal(want) {
+		t.Fatalf("03:57 时 0 4 的下次执行应为 %s，实际 %s", want, updated.NextRunAt)
+	}
+	// 窗口内两者相等是语义正确：旧断言"必须变化"在这里不成立，不能再写回去。
+	if !updated.NextRunAt.Equal(created.NextRunAt) {
+		t.Fatalf("03:55–04:00 窗口内两个表达式的下次执行应同为 %s，实际 %s / %s",
+			want, created.NextRunAt, updated.NextRunAt)
 	}
 }
 
