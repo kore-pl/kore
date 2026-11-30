@@ -148,7 +148,7 @@ redis 仍为 WARN（合成登记，不是放行），判据② 实跑 PASS；四
 
 - 未 push、未 amend、未 reset/rebase、未 `git add .`；提交用精确 pathspec。
 - `kore-plugin-redis` 生产代码零改动；既有合成用例与 `helper_test.go` 零改动。
-- `git status --short` 复核：redis 仓提交后干净；kore 仓只新增/修改本卡写域两文件，未暂存/提交其它既有未跟踪验证文件。
+- `git status --short` 复核：redis 仓提交后干净；kore 仓本卡提交只含写域两文件。工作区另有并发 agent 在途的 `docs/RELEASE.md` 修改与既有未跟踪验证文件（均非本卡改动，未暂存/未提交）。
 
 ## 7. 残余与边界
 
