@@ -45,7 +45,7 @@ type PluginStatus struct {
 	State string `json:"state"`
 	// Desired 持久化期望状态。
 	Desired string `json:"desired"`
-	// Restarts 重启计数（启动失败累计，只增不减；语义见 ADR-0071 §7.3）。
+	// Restarts 重启计数（历史累计水位，只增不减；与 crashes 分开，口径见 ADR-0071 §7.3）。
 	Restarts int `json:"restarts"`
 	// Crashes 崩溃累计次数：仅 ready 状态下的进程意外退出计入；主动 Stop、
 	// 启动期失败均不计（与 Restarts 分开，ADR-0071 §7.3）。由装配层从

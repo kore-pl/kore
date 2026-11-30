@@ -1,7 +1,7 @@
 # 插件视图 `crashes` 字段 + 前端「崩溃 N 次」· 实现与自验报告（task-84）
 
 > 状态: implemented（implementer 自验；G-09 独立 verifier 由 lead 另派）· 归属: crashes-panel（implementer，task-84）· 更新: 2026-12-01 · 里程碑: M5
-> 代码提交: `4c110eb` `[agent:crashes-panel] feat(core/httpapi): 插件视图新增 crashes 字段并从 supervisor 运行视图填充`
+> 代码提交: `4c110eb` `[agent:crashes-panel] feat(core/httpapi): 插件视图新增 crashes 字段并从 supervisor 运行视图填充`；`restarts` 口径注释修正随本报告同提交（纯注释，无行为变化）
 > 本报告单独提交（文件内不写自身 sha，避免 amend）；报告提交 sha 见本轮回报。
 
 ## 1. 字段契约
@@ -12,7 +12,7 @@
 | Go 类型 | `httpapi.PluginStatus.Crashes int`（`internal/core/httpapi/types.go`，紧随 `Restarts`） |
 | 数据源 | `supervisor.View.Crashes`（`internal/core/supervisor/view.go:33-35`；`instance.snapshot()` 透传 `i.crashes`） |
 | 填充点 | `cmd/kored/serve_daemon.go` 的 `daemon.status()`：`Crashes: runtimeCrashes(runtimeView, hasRuntime)`；`hasRuntime=false` 时为 0 |
-| 语义 | 仅 **ready 态进程意外退出**经 reap 计入；主动 `Stop`、启动期失败均不计（ADR-0071 §7.3）；与 `restarts`（启动失败累计、持久化水位）**分开** |
+| 语义 | 仅 **ready 态进程意外退出**经 reap 计入；主动 `Stop`、启动期失败均不计（ADR-0071 §7.3）；与 `restarts`（重启类事件累计水位，只增不减）**分开** |
 | 生命周期 | supervisor 内存计数：本次 `kored` 会话内累计，**内核重启后归零**；持久审计见 `plugin.crash` / `plugin.retry` 事件 detail 的 `crashes` 键 |
 | 端点 | `GET /api/v1/plugins`（列表）与 `GET /api/v1/plugins/{id}`（详情）；启停响应回读同一视图，故也会带上该字段 |
 
@@ -24,7 +24,7 @@
 
 ## 2. 兼容性（JSON 只增不改）
 
-1. **纯追加字段**：`restarts` 字段名、类型、「启动失败累计 / 只增不减」语义与取值路径完全未动（`Restarts: state.Restarts` 原样保留）；旧客户端按名取字段，忽略未知字段即可。
+1. **纯追加字段**：`restarts` 字段名、类型、「重启类事件累计 / 只增不减」语义与取值路径完全未动（`Restarts: state.Restarts` 原样保留）；旧客户端按名取字段，忽略未知字段即可。
 2. **恒出现**：无 `omitempty`，`crashes: 0` 也会出现在 JSON 里，前端可稳定按数字渲染；handler 测试显式断言「字段缺失即失败」。
 3. **旧内核 × 新前端**：前端 `crashCount()` 对 `crashes` 缺失/非数字回落 0 → 不渲染徽标，不报错、不产生伪告警。
 4. **新内核 × 旧前端**：多出的 `crashes` 键被忽略；`restarts` 展示与告警阈值逻辑（`web/health.js`、`web/alerts.js`、`web/app.js`）零改动。
@@ -104,8 +104,8 @@
 2. **G-28 视觉验收未做**：本卡改的是已有行内状态格 + 详情行文案，未新增页面；但按 G-28 严格口径「UI 交付需 PC/手机双截图」仍缺证据。未做原因：任务卡验收只要求 `node --check` + `make frontend`；要复现「崩溃≥1」需在隔离实例里真杀插件进程（G-29 不允许动主实例 8787），且截图产物路径不在写域。建议 lead 若要求 G-28 证据，另派隔离实例 + `scripts/ui-shot.sh` 场景卡。
 3. **未跑 `cmd/kored/...` 包测试**：该包以进程级 E2E 为主、耗时且依赖插件夹具，本卡只改了 `status()` 的字段拷贝（`go build ./...` 已覆盖编译）；语义面由 httpapi 契约测试与 supervisor 崩溃退避测试双向覆盖。
 4. **`crashes` 不持久化**：内核重启归零，属本卡设计口径（任务卡只要求从 `View.Crashes` 填充）。若产品要求跨重启累计，需要另立 ADR 把它写进 `plugin_state`（会改 DATA-MODEL，不在本卡）。
-5. 本报告只对本地 HEAD `4c110eb` 负责；未 push、未 amend、未 `git add .`。
+5. 本报告对本地 `main` 的 `4c110eb`（crashes 主实现）及其后随报告同提交的 `restarts` 口径注释修正负责；未 push、未 amend、未 `git add .`。
 
 ## 8. 一句话结论
 
-`crashes` 以纯追加字段进入插件列表/详情并从 `supervisor.View.Crashes` 逐请求透传，前端在 ≥1 时以状态格徽标 + 详情行展示「崩溃 N 次」且不新增列、不破响应式、不占首屏预算；`go build` / `go test ./internal/core/httpapi/...` / `node --check` / `make frontend` 全 exit 0，落地提交 `4c110eb`——唯一需要 lead 裁决的是「填充点在 `cmd/kored/serve_daemon.go`，超出原写域 1 个文件」。
+`crashes` 以纯追加字段进入插件列表/详情并从 `supervisor.View.Crashes` 逐请求透传，前端在 ≥1 时以状态格徽标 + 详情行展示「崩溃 N 次」且不新增列、不破响应式、不占首屏预算；`go build` / `go test ./internal/core/httpapi/...` / `node --check` / `make frontend` 全 exit 0，主实现提交 `4c110eb`——唯一需要 lead 裁决的是「填充点在 `cmd/kored/serve_daemon.go`，超出原写域 1 个文件」。
