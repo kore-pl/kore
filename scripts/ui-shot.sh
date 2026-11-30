@@ -9,7 +9,7 @@
 # 退出码：0 成功 / 2 用法或依赖 / 3 构建 / 4 实例启动 / 5 登录 / 6 渲染 / 7 截图或宽高不符
 set -euo pipefail
 
-SCENE="" ROUTE="dashboard" OUT_DIR="" PORT="" BIN="" MOCK="" EXPECT_TEXT=""
+SCENE="" ROUTE="dashboard" OUT_DIR="" PORT="" BIN="" MOCK="" EXPECT_TEXT="" SCROLL_TO=""
 SHOOT_DESKTOP=0 SHOOT_MOBILE=0 SETTLE=1200 KEEP=0
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 
@@ -31,6 +31,9 @@ usage() {
   --binary <path>      指定 kored 二进制（跳过构建）
   --mock <file.json>   桩数据：[[{"url":"**/api/v1/x","status":200,"body":{...}}]]
   --expect-text <s>    截图前断言页面包含该文本（防截到登录页/空壳）
+  --scroll-to <sel>    截图前把该选择器的元素滚入视口。
+                       移动端（390x844 视口）目标面板在首屏之下时用它；只给
+                       --expect-text 时脚本会自动滚到「包含该文本的 section.panel」。
   --settle <ms>        路由渲染后额外等待，默认 1200
   --keep               保留 /tmp 临时目录（排障用）
   -h, --help           显示本帮助
@@ -55,6 +58,7 @@ while [ $# -gt 0 ]; do
     --binary) BIN=${2:-}; shift 2 ;;
     --mock) MOCK=${2:-}; shift 2 ;;
     --expect-text) EXPECT_TEXT=${2:-}; shift 2 ;;
+    --scroll-to) SCROLL_TO=${2:-}; shift 2 ;;
     --settle) SETTLE=${2:-}; shift 2 ;;
     --keep) KEEP=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -164,6 +168,7 @@ write_config() {
 server:
   addr: "127.0.0.1:$1"
 auth:
+  admin_username: "${ADMIN_USERNAME:-admin}"
   admin_password_hash: "${PW_HASH:-pbkdf2-sha256\$1000\$c2FsdA\$aGFzaA}"
   session_ttl: "2h"
   cookie_secure: "auto"
@@ -195,6 +200,11 @@ printf '%s\n' "$PASSWORD" | "$BIN" admin-password --set --stdin --config "$TMP/s
   { echo "[FAIL] step=login 写入管理员口令失败" >&2; tail -n 5 "$TMP/admin-password.log" >&2; exit 5; }
 PW_HASH=$(sed -n 's/^[[:space:]]*admin_password_hash:[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' "$TMP/seed.yaml" | head -1)
 [ -n "$PW_HASH" ] || { echo "[FAIL] step=login 未能从配置读回口令哈希" >&2; exit 5; }
+# 账号标识符（ADR-0057 §3.1/§3.4.1）：登录体必须带 username；账号存隔离 config 的
+# auth.admin_username（admin-password 首启写回该键，§3.3.1 缺失时解析层归一为 admin）。
+# 优先读回写盘的隔离配置，读不到才回退 admin——不在脚本里写死账号。
+ADMIN_USERNAME=$(sed -n 's/^[[:space:]]*admin_username:[[:space:]]*"\{0,1\}\([^"[:space:]]*\)"\{0,1\}[[:space:]]*$/\1/p' "$TMP/seed.yaml" | head -1)
+[ -n "$ADMIN_USERNAME" ] || ADMIN_USERNAME=admin
 LISTEN_PORT=""
 for attempt in 1 2 3 4 5; do
   if [ -n "$PORT" ] && [ "$attempt" -eq 1 ]; then
@@ -222,8 +232,9 @@ done
 echo "[INFO] 隔离实例: pid=$KORED_PID port=$LISTEN_PORT"
 
 # ── 3. 登录：写入已知口令 → API 登录拿 cookie（HttpOnly session + 可读 CSRF）──
+# 登录体字段以 ADR-0057 §3.4.1 为准：{username,password}，缺 username 直接 400。
 LOGIN_JSON=$(curl -fsS -c "$TMP/cookies.txt" -X POST "http://127.0.0.1:$LISTEN_PORT/api/v1/auth/login" \
-  -H 'Content-Type: application/json' --data "{\"password\":\"$PASSWORD\"}") ||
+  -H 'Content-Type: application/json' --data "{\"username\":\"$ADMIN_USERNAME\",\"password\":\"$PASSWORD\"}") ||
   { echo "[FAIL] step=login 登录接口失败（实例是否进入登录门？）" >&2; exit 5; }
 case "$LOGIN_JSON" in
   *'"authenticated":true'*) ;;
@@ -284,17 +295,56 @@ try {
   await page.waitForSelector('#kore-password, .kore-nav-item', { timeout: 20000 })
     .catch(() => fail('render', '登录门或主壳都未出现（页面白屏/JS 报错）'));
   if (await page.$('#kore-password')) fail('login', '落到登录页：cookie 未被接受（不截图、不产出黑图）');
+  // 路由断言按 split('?')[0] 比较：'security/network?section=waf' 的一级+二级路由键是
+  // 'security/network'，KoreShell.current() 不含查询串（shell.js 的 normalize/subOf 均先剥 '?'），
+  // 深链的分区由 ?section= 交给 sectionView 激活。
+  const wantRoute = String(cfg.route || '').split('?')[0];
+  const sectionMatch = /[?&]section=([a-z][a-z0-9-]*)/.exec(String(cfg.route || ''));
+  const wantSection = sectionMatch ? sectionMatch[1] : '';
   await page.waitForFunction(
     r => window.KoreShell && typeof window.KoreShell.current === 'function' && window.KoreShell.current() === r,
-    cfg.route, { timeout: 15000 }
+    wantRoute, { timeout: 15000 }
   ).catch(async () => {
     const cur = await page.evaluate(() => (window.KoreShell && window.KoreShell.current ? window.KoreShell.current() : null));
     fail('route', `路由 "${cfg.route}" 不存在或未渲染，当前回落到 "${cur}"`);
   });
+  if (wantSection) {
+    // 等目标分区 tab 激活 + 分区 body 真的渲染出子节点：视图模块是懒加载的，
+    // 只等 current() 会早于目标面板出现。
+    await page.waitForFunction(s => {
+      const tab = document.querySelector('.kore-section-tabs [data-sub="' + s + '"]');
+      return !!tab && tab.getAttribute('aria-selected') === 'true';
+    }, wantSection, { timeout: 15000 }).catch(() => {
+      fail('route', `路由 "${wantRoute}" 的分区 "${wantSection}" 未激活`);
+    });
+    await page.waitForFunction(() => {
+      const body = document.querySelector('.kore-sections .kore-hub-body');
+      return !!body && body.children.length > 0;
+    }, null, { timeout: 15000 }).catch(() => {
+      fail('render', `分区 "${wantSection}" 面板未渲染`);
+    });
+  }
   if (cfg.expectText) {
     await page.waitForFunction(
       t => document.body.innerText.includes(t), cfg.expectText, { timeout: 15000 }
     ).catch(() => fail('render', `页面未出现期望文本「${cfg.expectText}」`));
+  }
+  // 滚动目标：显式 --scroll-to 优先；移动端（非 fullPage）只给 --expect-text 时，
+  // 自动滚到「包含该文本的 section.panel」顶部，保证 390x844 视口截到目标面板而非页首。
+  const scrollSel = cfg.scrollTo || '';
+  if (scrollSel) {
+    await page.waitForSelector(scrollSel, { timeout: 15000 })
+      .catch(() => fail('render', `滚动目标未出现: ${scrollSel}`));
+    await page.evaluate(s => {
+      const n = document.querySelector(s);
+      if (n) n.scrollIntoView({ block: 'start', inline: 'nearest' });
+    }, scrollSel);
+  } else if (!cfg.fullPage && cfg.expectText) {
+    await page.evaluate(t => {
+      const panels = Array.from(document.querySelectorAll('section.panel'));
+      const hit = panels.find(p => (p.innerText || '').indexOf(t) >= 0);
+      if (hit) hit.scrollIntoView({ block: 'start', inline: 'nearest' });
+    }, cfg.expectText);
   }
   await page.waitForTimeout(cfg.settle);
   const view = await page.evaluate(() => {
@@ -318,6 +368,7 @@ shot_one() {
   local cfg="$TMP/shot-$kind.json" pw="" ok=0
   local route_json; route_json=$(printf '%s' "$ROUTE" | sed 's/\\/\\\\/g; s/"/\\"/g')
   local expect_json="null"; [ -n "$EXPECT_TEXT" ] && expect_json=$(printf '%s' "$EXPECT_TEXT" | sed 's/\\/\\\\/g; s/"/\\"/g; s/^/"/; s/$/"/')
+  local scroll_json="null"; [ -n "$SCROLL_TO" ] && scroll_json=$(printf '%s' "$SCROLL_TO" | sed 's/\\/\\\\/g; s/"/\\"/g; s/^/"/; s/$/"/')
   local mocks_json="null"
   if [ -n "$MOCK" ]; then
     python3 - "$MOCK" "$cfg" <<'PY'
@@ -333,7 +384,7 @@ PY
   for pw in "${PW_DIRS[@]}"; do
     [ -d "$pw/playwright" ] || continue
     cat >"$cfg" <<EOF
-{"url":"http://127.0.0.1:$LISTEN_PORT/#/$route_json","out":"$out","width":$width,"height":$height,"fullPage":$full,"route":"$route_json","expectText":$expect_json,"settle":$SETTLE,"cookieJar":"$TMP/cookies.txt","pwDir":"$pw","mocks":$mocks_json}
+{"url":"http://127.0.0.1:$LISTEN_PORT/#/$route_json","out":"$out","width":$width,"height":$height,"fullPage":$full,"route":"$route_json","expectText":$expect_json,"scrollTo":$scroll_json,"settle":$SETTLE,"cookieJar":"$TMP/cookies.txt","pwDir":"$pw","mocks":$mocks_json}
 EOF
     if NODE_PATH="$pw" node "$TMP/shot.mjs" "$cfg" 2>"$TMP/shot-$kind.err"; then ok=1; break; fi
     if grep -qiE "Executable doesn't exist|please run|Cannot find module" "$TMP/shot-$kind.err"; then
