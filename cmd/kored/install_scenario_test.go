@@ -432,6 +432,69 @@ func TestLoadScenarioIndexKeepsDistinctIDVersions(t *testing.T) {
 	}
 }
 
+// TestLoadScenarioIndexRejectsDuplicateEmptyVersion 验证空版本同样参与重复查重：
+// 两条同 id + version:"" 的条目必须在解析期 fail-closed，不得静默通过。
+// 空版本条目本就不进摘要表（resolveScenarioDigest 的 key 由非空解析版本拼出），
+// 但重复条目本身是索引损坏；不查重就会留下同 id 空版本的 last-wins 歧义
+// （两条带不同 sha256 时无从判权威），与有版本条目同一判据（round3 验收 P2-3）。
+func TestLoadScenarioIndexRejectsDuplicateEmptyVersion(t *testing.T) {
+	indexDir := t.TempDir()
+	duplicated := []scenarioIndexItem{
+		{ID: "echo", DependsOn: []string{"site"}},
+		{ID: "echo", DependsOn: []string{"file"}},
+	}
+	data, err := json.Marshal(scenarioIndex{Plugins: duplicated})
+	if err != nil {
+		t.Fatalf("编码索引失败: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(indexDir, "plugins.json"), data, 0o600); err != nil {
+		t.Fatalf("写索引失败: %v", err)
+	}
+	_, loadErr := loadScenarioIndex(indexDir)
+	if loadErr == nil {
+		t.Fatal("重复 id + 空版本应在解析期失败，不允许静默通过")
+	}
+	for _, want := range []string{pluginapi.E_INVALID, "重复条目", "echo@（空版本）", "sha256 无法确定"} {
+		if !strings.Contains(loadErr.Error(), want) {
+			t.Fatalf("错误信息缺 %q：%v", want, loadErr)
+		}
+	}
+}
+
+// TestLoadScenarioIndexAllowsSingleEmptyVersion 验证单条空版本条目仍被接受
+// （保持既有索引形态兼容：无版本条目只是不参与摘要解析），并证明判据只拦重复，
+// 不误伤「同 id 的空版本 + 非空版本」这种不同身份共存。
+func TestLoadScenarioIndexAllowsSingleEmptyVersion(t *testing.T) {
+	indexDir := t.TempDir()
+	items := []scenarioIndexItem{
+		{ID: "echo"}, // 空版本：无摘要可解析，但不是重复
+		{ID: "echo", Version: "0.1.0", SHA256: strings.Repeat("a", 64)},
+		{ID: "site", Version: "0.1.0", SHA256: strings.Repeat("c", 64)},
+	}
+	data, err := json.Marshal(scenarioIndex{Plugins: items})
+	if err != nil {
+		t.Fatalf("编码索引失败: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(indexDir, "plugins.json"), data, 0o600); err != nil {
+		t.Fatalf("写索引失败: %v", err)
+	}
+	index, err := loadScenarioIndex(indexDir)
+	if err != nil {
+		t.Fatalf("单条空版本条目不应被拒: %v", err)
+	}
+	if _, hit := index.digests["echo@"]; hit {
+		t.Fatal("空版本条目不应写入摘要表（key 由非空解析版本拼出，永不可达）")
+	}
+	for key, want := range map[string]string{
+		"echo@0.1.0": strings.Repeat("a", 64),
+		"site@0.1.0": strings.Repeat("c", 64),
+	} {
+		if got := index.digests[key]; got != want {
+			t.Fatalf("digests[%s] = %q，期望 %q", key, got, want)
+		}
+	}
+}
+
 // TestScenarioRejectsPathTraversal 验证 id 带路径穿越被拒，且不读越界文件。
 func TestScenarioRejectsPathTraversal(t *testing.T) {
 	fixture := newScenarioFixture(t, scenarioPreset{SchemaVersion: 1, ID: "safe"}, map[string][]string{}, map[string][]string{})

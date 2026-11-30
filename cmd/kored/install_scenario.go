@@ -510,18 +510,28 @@ func loadScenarioIndex(indexDir string) (scenarioIndexData, error) {
 	if err := json.Unmarshal(data, &index); err != nil {
 		return scenarioIndexData{}, fmt.Errorf("%s: 索引 plugins.json 非法: %v", pluginapi.E_INVALID, err)
 	}
+	seen := make(map[string]struct{}, len(index.Plugins))
 	for _, item := range index.Plugins {
 		if !scenarioIDPattern.MatchString(item.ID) {
 			return scenarioIndexData{}, fmt.Errorf("%s: 索引中的插件 id=%q 非法", pluginapi.E_INVALID, item.ID)
 		}
+		// 重复 id@version 必须 fail-closed，且空版本同样参与查重：
+		// 摘要表后值覆盖前值会让实际安装的 sha256 取决于索引行序（静默 last-wins），
+		// 与预设侧重复 id 显式拒绝的口径不一致。空版本条目虽不参与摘要解析
+		// （resolveScenarioDigest 的 key 由非空解析版本拼出，永远查不到 id@""），
+		// 但同一 id+空版本出现两次同样是索引损坏；不查重会留下又一个 last-wins 歧义
+		// （两条带不同 sha256 时空版本条目无从判权威），故按同一身份规则拒绝。
+		key := item.ID + "@" + item.Version
+		if _, duplicated := seen[key]; duplicated {
+			display := key
+			if item.Version == "" {
+				display = item.ID + "@（空版本）"
+			}
+			return scenarioIndexData{}, fmt.Errorf("%s: 索引 plugins.json 含重复条目 %s（同一 id@version 出现多次，sha256 无法确定）。请删除重复条目后重试", pluginapi.E_INVALID, display)
+		}
+		seen[key] = struct{}{}
 		out.deps[item.ID] = append([]string(nil), item.DependsOn...)
 		if item.Version != "" {
-			key := item.ID + "@" + item.Version
-			// 重复 id@version 必须 fail-closed：摘要表后值覆盖前值会让实际安装的 sha256
-			// 取决于索引行序（静默 last-wins），与预设侧重复 id 显式拒绝的口径不一致。
-			if _, duplicated := out.digests[key]; duplicated {
-				return scenarioIndexData{}, fmt.Errorf("%s: 索引 plugins.json 含重复条目 %s（同一 id@version 出现多次，sha256 无法确定）。请删除重复条目后重试", pluginapi.E_INVALID, key)
-			}
 			out.digests[key] = item.SHA256
 		}
 	}

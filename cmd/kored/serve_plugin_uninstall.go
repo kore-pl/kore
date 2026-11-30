@@ -7,6 +7,7 @@ import (
 	"github.com/pengtang1024/kore/internal/core/httpapi"
 	"github.com/pengtang1024/kore/internal/core/installer"
 	"github.com/pengtang1024/kore/internal/core/store"
+	"github.com/pengtang1024/kore/internal/core/supervisor"
 	"github.com/pengtang1024/kore/pkg/pluginapi"
 )
 
@@ -38,8 +39,20 @@ func (s *service) uninstallPlugin(ctx context.Context, cfg config, id string) (h
 		Logger:      slog.Default(),
 		Store:       s.db,
 		// 运行中卸载先优雅停止：失败时 installer 直接返回，不删任何东西。
-		Stop: func(stopCtx context.Context, pluginID string) error {
-			return s.manager.Stop(stopCtx, pluginID)
+		// 返回值是「是否真的停掉了运行中实例」的确认：Manager.Stop 对未登记实例
+		// 直接返回 nil，单看 error 无法区分「停了」与「实例早已不存在（持久层镜像
+		// 过期）」。因此先用 Snapshot 判实例存在且处于活态，再 Stop（Stop 幂等，
+		// 已 stopped/failed 的实例仍需执行——它清残留 socket / 记审计，但那不属于
+		// 「停了运行中进程」，确认值为 false）。
+		Stop: func(stopCtx context.Context, pluginID string) (bool, error) {
+			live := false
+			if view, ok := s.manager.Snapshot(pluginID); ok {
+				live = view.State != supervisor.StateStopped && view.State != supervisor.StateFailed
+			}
+			if err := s.manager.Stop(stopCtx, pluginID); err != nil {
+				return false, err
+			}
+			return live, nil
 		},
 		// fail-closed：PutAudit 报错时 installer 整体还原并返回 ErrAudit。
 		Audit: func(_ context.Context, rec store.AuditRecord) error {

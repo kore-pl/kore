@@ -54,8 +54,9 @@
 #      解析必须可靠、不猜：某文档内无 dist/<id>-<ver>.tar.gz 引用 → 该文档 [SKIP]
 #      并说明原因；只比对 <id> == info.json.id 的引用——他插件产物示例不是本仓
 #      制品，拿本仓 info.json.version 去判它等于制造假 WARN。
-#      `--self-test` 用临时夹具跑正例（两文档一致 → 0 warn）与两条反例
-#      （CONTRIBUTING / README 各自漂移 → DOC_VERSION_DRIFT + file:line）。
+#      `--self-test` 用临时夹具跑正例（两文档一致 → 0 warn）与多条反例
+#      （CONTRIBUTING / README 各自漂移 → DOC_VERSION_DRIFT + file:line；
+#        2 段 semver `1.2` 的文档漂移同样必须命中，不能因「只匹配三段」漏检）。
 #
 # 失败逐条指名到「仓 + 文件 + 字段」，不做汇总掩盖。
 # 不联网、不调用 git、不修改任何文件。退出码: 0 全过；1 有 FAIL；2 参数错误。
@@ -113,9 +114,13 @@ if [ "$SELFTEST" -eq 1 ]; then
   esac
   st_repo="$st_dir/kore-plugin-selftest"
   mkdir -p "$st_repo"
-  cat >"$st_repo/info.json" <<'JSON'
-{"id":"selftest","name":"自测插件","version":"0.1.2","protocol":"kore.plugin.v1","entry":"bin/selftest","capabilities":[],"resources":{},"requires_kore":">=0.1.0 <0.2.0","triggers":[],"depends_on":[],"conflicts":[],"scenario_tags":[],"size_bytes":1,"depth_level":"production"}
+  # info.json.version 由参数控制：2 段 semver 正反例也要能改真源版本再比对。
+  write_info() { # $1=info.json.version
+    cat >"$st_repo/info.json" <<JSON
+{"id":"selftest","name":"自测插件","version":"$1","protocol":"kore.plugin.v1","entry":"bin/selftest","capabilities":[],"resources":{},"requires_kore":">=0.1.0 <0.2.0","triggers":[],"depends_on":[],"conflicts":[],"scenario_tags":[],"size_bytes":1,"depth_level":"production"}
 JSON
+  }
+  write_info 0.1.2
   printf 'dist:\n\t@true\n' >"$st_repo/Makefile"
   printf '# 0.1.2\n' >"$st_repo/CHANGELOG.md"
 
@@ -133,7 +138,8 @@ JSON
     set -e
   }
   st_fail=0
-  st_pass() { printf '[PASS] self-test %s\n' "$*"; }
+  st_pass_n=0
+  st_pass() { printf '[PASS] self-test %s\n' "$*"; st_pass_n=$((st_pass_n + 1)); }
   st_failed() { printf '[FAIL] self-test %s\n' "$*"; st_fail=$((st_fail + 1)); }
 
   # 正例：README / CONTRIBUTING 与 info.json.version 全部一致 → 无 DOC_VERSION_DRIFT。
@@ -171,11 +177,50 @@ JSON
     st_pass "反例②：README 漂移 → DOC_VERSION_DRIFT + file:line"
   fi
 
+  # 反例③：文档写 2 段 semver（0.1）而 info 是 0.1.2 → 仍必须报漂移，
+  # 不能被「只匹配三段」漏掉（round3 验收 P2-4 的直接回归锁）。
+  write_docs 0.1 0.1.2
+  run_case
+  want='DOC_VERSION_DRIFT selftest info=0.1.2 doc=0.1 (file README.md:1)'
+  if [ "$st_rc" -ne 0 ]; then
+    st_failed "2 段 semver 漂移是 WARN，应 exit 0，实际 exit=$st_rc"
+  elif ! grep -qF "$want" <<<"$st_out"; then
+    st_failed "2 段 semver（0.1 vs 0.1.2）漂移未输出期望行: $want"
+  else
+    st_pass "反例③：2 段 semver 文档漂移（0.1 vs 0.1.2）→ DOC_VERSION_DRIFT + file:line"
+  fi
+
+  # 正例②：info 真源本身是 2 段版本（1.2）且两文档一致 →
+  # 证明 2 段引用被识别并逐字判等（不是「匹配了但从不相等」）。
+  write_info 1.2
+  write_docs 1.2 1.2
+  run_case
+  if [ "$st_rc" -ne 0 ]; then
+    st_failed "正例（info=1.2 两文档一致）应 exit 0，实际 exit=$st_rc"
+  elif grep -q 'DOC_VERSION_DRIFT selftest' <<<"$st_out"; then
+    st_failed "正例（info=1.2 两文档一致）不应报 DOC_VERSION_DRIFT：$st_out"
+  else
+    st_pass "正例②：2 段 semver 真源（1.2）与文档一致，无 DOC_VERSION_DRIFT"
+  fi
+
+  # 反例④：info=1.2、README 写 1.2.0 → 字符串不一致即漂移；
+  # 版本比较是逐字的，2 段与 3 段是不同文档事实，不归一化、不猜。
+  write_docs 1.2.0 1.2
+  run_case
+  want='DOC_VERSION_DRIFT selftest info=1.2 doc=1.2.0 (file README.md:1)'
+  if [ "$st_rc" -ne 0 ]; then
+    st_failed "1.2.0 vs 1.2 漂移是 WARN，应 exit 0，实际 exit=$st_rc"
+  elif ! grep -qF "$want" <<<"$st_out"; then
+    st_failed "1.2.0 vs 1.2 漂移未输出期望行: $want"
+  else
+    st_pass "反例④：3 段文档（1.2.0）vs 2 段真源（1.2）→ DOC_VERSION_DRIFT + file:line"
+  fi
+
   if [ "$st_fail" -gt 0 ]; then
     printf 'store-check self-test: %d FAIL\n' "$st_fail"
     exit 1
   fi
-  printf 'store-check self-test: 3 pass, 0 fail\n'
+  printf 'store-check self-test: %d pass, 0 fail\n' "$st_pass_n"
   exit 0
 fi
 
@@ -219,10 +264,13 @@ ID_RE = re.compile(r"^[a-z][a-z0-9-]*$")
 DIST_RE = re.compile(r"^dist\s*:", re.M)
 PREFIX = "kore-plugin-"
 # README / CONTRIBUTING 全文中 `dist/<id>-<semver>.tar.gz` 引用解析（代码块 / 正文同一形态）
+# semver 段数 = 2–3：文档里既可能写 `dist/<id>-1.2.tar.gz` 也可能写 3 段；
+# 只认三段会让 2 段写法的漂移整段隐形（round3 验收 P2-4）。正则只服务于文档版本串，
+# 不用于判 dist 文件名合法性（那是 dist 检查与索引账本的判据）。
 DOC_FILES = ("README.md", "CONTRIBUTING.md")
 DOC_VER_RE = re.compile(
     r"dist/(?P<pid>[a-z][a-z0-9-]*)-"
-    r"(?P<ver>\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?(?:\+[0-9A-Za-z][0-9A-Za-z.-]*)?)"
+    r"(?P<ver>\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?(?:\+[0-9A-Za-z][0-9A-Za-z.-]*)?)"
     r"\.tar\.gz"
 )
 

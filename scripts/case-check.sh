@@ -14,8 +14,13 @@
 #   4/5 插件 id：`../kore-plugin-*/info.json` 的 id 必须匹配 ^[a-z][a-z0-9-]*$     → FAIL
 #   5/5 文档 URL：所有 *.md 里 github.com/<owner> 的 owner 段必须全小写           → WARN
 #
-# 用法: bash scripts/case-check.sh
-# 退出码: 存在 FAIL → 1；只有 WARN → 0（告警不阻断日常提交）
+# 用法: bash scripts/case-check.sh [--self-test]
+# 退出码: 存在 FAIL → 1；只有 WARN → 0（告警不阻断日常提交）；--self-test 另有 1 表示自测红
+#
+# 扫描面（prune）：本仓源码树，显式排除 .git 与 gitignored 的 Go 构建缓存 / 临时目录
+#   （.verify-gocache-* / .verify-modcache-* / .tmp-gotmp / .tmp*）——它们不属于本仓
+#   源码、干净 clone 不存在，扫进来只会让门禁耗时依赖本机缓存（round3 终验实测
+#   工作区 .tmp 1.2G / 约 1.8 万文件，第 9 段是 make check 最慢段之一）。
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -31,6 +36,113 @@ failed()  { FAIL=$((FAIL + 1)); printf '[FAIL] %s\n' "$*"; }
 detail()  { printf '       %s\n' "$*"; }
 section() { printf '\n-- %s --\n' "$*"; }
 lower()   { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+
+# ---------------------------------------------------------------- 扫描面 prune
+# 与 scripts/oss-check.sh 同一口径：只扫本仓源码树。prune 名单逐项显式列出，
+# 任何一项缺失都会让对应缓存目录被当成源码扫描（.tmp* 已覆盖 .tmp-gotmp，
+# 仍显式写出，避免「以为被覆盖」的隐含依赖）。
+# case_collisions <root>：输出「同一目录内仅大小写不同」的冲突组（文件 + 目录）。
+# 自测复用本函数，保证测的就是门禁用同一条 find。
+case_collisions() {
+  local root="$1"
+  (
+    cd "$root" || exit 1
+    find . \
+      \( -name .git -o -name '.verify-gocache-*' -o -name '.verify-modcache-*' \
+         -o -name '.tmp-gotmp' -o -name '.tmp*' \) -prune -o \
+      \( -type f -o -type d \) -print0 2>/dev/null |
+      while IFS= read -r -d '' p; do
+        [ "$p" = "." ] && continue
+        printf '%s/%s\t%s\n' "$(lower "$(dirname "$p")")" "$(lower "$(basename "$p")")" "$p"
+      done |
+      sort |
+      awk -F'\t' '
+        {
+          key = $1
+          if (key != prev) {
+            if (cnt > 1) printf "%s ->%s\n", prev, buf
+            prev = key; buf = " " $2; cnt = 1
+          } else {
+            buf = buf " " $2; cnt++
+          }
+        }
+        END { if (cnt > 1) printf "%s ->%s\n", prev, buf }
+      ' |
+      sort
+  )
+}
+
+# ---------------------------------------------------------------- 参数
+SELFTEST=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --self-test) SELFTEST=1; shift ;;
+    --help|-h)
+      printf '用法: bash scripts/case-check.sh [--self-test]\n'
+      exit 0
+      ;;
+    *)
+      printf '[FAIL] 未知参数: %s\n' "$1" >&2
+      exit 2
+      ;;
+  esac
+done
+
+# ---------------------------------------------------------------- --self-test
+# 在 /tmp 造夹具验证 prune 真的生效：各缓存/临时目录内的「大小写冲突」不得误报，
+# 同时真实冲突仍必须被抓到（不是把 scan 关掉），且命中组数恰为 1 组。
+if [ "$SELFTEST" -eq 1 ]; then
+  st_dir="$(mktemp -d)"
+  case "$st_dir" in
+    /tmp/*) trap 'rm -rf -- "$st_dir"' EXIT ;;
+    *)
+      printf '[FAIL] self-test 临时目录不在 /tmp: %s\n' "$st_dir" >&2
+      exit 1
+      ;;
+  esac
+  st_fail=0
+  st_pass_n=0
+  st_pass()   { printf '[PASS] case-check self-test %s\n' "$*"; st_pass_n=$((st_pass_n + 1)); }
+  st_failed() { printf '[FAIL] case-check self-test %s\n' "$*"; st_fail=$((st_fail + 1)); }
+  st_collide() { # 在目录内造一对仅大小写不同的文件（不 prune 就必然误报）
+    : >"$1/Case.go"
+    : >"$1/case.go"
+  }
+  mkdir -p "$st_dir"/.git "$st_dir"/.verify-gocache-selftest \
+    "$st_dir"/.verify-modcache-selftest "$st_dir"/.tmp-gotmp "$st_dir"/.tmp-scratch "$st_dir"/src
+  for d in .git .verify-gocache-selftest .verify-modcache-selftest .tmp-gotmp .tmp-scratch; do
+    st_collide "$st_dir/$d"
+  done
+  : >"$st_dir/src/Real.go"
+  : >"$st_dir/src/real.go"
+
+  st_out="$(case_collisions "$st_dir")"
+  if ! grep -q './src/Real.go' <<<"$st_out" || ! grep -q './src/real.go' <<<"$st_out"; then
+    st_failed "真实冲突未被抓到（门禁失效）：$st_out"
+  else
+    st_pass "真实冲突 src/Real.go + src/real.go 被抓到"
+  fi
+  for pruned in '.git/Case.go' '.verify-gocache-selftest/Case.go' \
+    '.verify-modcache-selftest/Case.go' '.tmp-gotmp/Case.go' '.tmp-scratch/Case.go'; do
+    if grep -qF "$pruned" <<<"$st_out"; then
+      st_failed "prune 未生效，缓存目录内冲突被误报: $pruned"
+    else
+      st_pass "prune 生效：$pruned 未进入扫描面"
+    fi
+  done
+  st_groups="$(printf '%s\n' "$st_out" | grep -c ' ->' || true)"
+  if [ "$st_groups" -eq 1 ]; then
+    st_pass "命中组数 = 1（5 个缓存目录均被 prune，只有真实冲突组）"
+  else
+    st_failed "命中组数 = $st_groups，期望 1：$st_out"
+  fi
+  if [ "$st_fail" -gt 0 ]; then
+    printf 'case-check self-test: %d FAIL\n' "$st_fail"
+    exit 1
+  fi
+  printf 'case-check self-test: %d pass, 0 fail\n' "$st_pass_n"
+  exit 0
+fi
 
 # ---------------------------------------------------------------- 1/5 module 路径
 section "1/5 module 路径（go list -m 全小写，无 '!' 转义）"
@@ -69,29 +181,9 @@ fi
 
 # ---------------------------------------------------------------- 2/5 同目录大小写冲突
 section "2/5 同一目录内大小写冲突（文件 + 目录；Windows/macOS 会静默覆盖）"
-COLLISIONS="$(
-  find . -path ./.git -prune -o \( -type f -o -type d \) -print0 2>/dev/null |
-    while IFS= read -r -d '' p; do
-      [ "$p" = "." ] && continue
-      printf '%s/%s\t%s\n' "$(lower "$(dirname "$p")")" "$(lower "$(basename "$p")")" "$p"
-    done |
-    sort |
-    awk -F'\t' '
-      {
-        key = $1
-        if (key != prev) {
-          if (cnt > 1) printf "%s ->%s\n", prev, buf
-          prev = key; buf = " " $2; cnt = 1
-        } else {
-          buf = buf " " $2; cnt++
-        }
-      }
-      END { if (cnt > 1) printf "%s ->%s\n", prev, buf }
-    ' |
-    sort
-)"
+COLLISIONS="$(case_collisions .)"
 if [ -z "$COLLISIONS" ]; then
-  pass "无同目录大小写冲突（文件与目录均已扫描，已排除 .git）"
+  pass "无同目录大小写冲突（文件与目录均已扫描；已 prune .git 与 .verify-gocache-* / .verify-modcache-* / .tmp-gotmp / .tmp*）"
 else
   COLLIDE_N="$(printf '%s\n' "$COLLISIONS" | grep -c . || true)"
   failed "发现 ${COLLIDE_N} 组同目录大小写冲突（大小写不敏感文件系统上会互相覆盖）"
@@ -106,7 +198,10 @@ section "3/5 旧仓库名残留（大写 K + 大写 P 的连字符写法）"
 OLD_NAME='Kore'-'Project'
 # 豁免：ADR 必须能点名「被否决的选项」，台账必须能记录「当时探测到的组织」——记录类文件不参与本规则。
 EXEMPT_RE='^\./(docs/DECISIONS|\.agents/LOG)/'
-RAW_HITS="$(grep -rnI -F "$OLD_NAME" . --exclude-dir=.git 2>/dev/null || true)"
+# 扫描面与第 2/5 段同一 prune 口径：gitignored 的缓存/临时目录不是本仓内容。
+RAW_HITS="$(grep -rnI -F "$OLD_NAME" . --exclude-dir=.git \
+  --exclude-dir='.verify-gocache-*' --exclude-dir='.verify-modcache-*' \
+  --exclude-dir='.tmp-gotmp' --exclude-dir='.tmp*' 2>/dev/null || true)"
 EXEMPT_HITS="$(printf '%s\n' "$RAW_HITS" | grep -E -- "$EXEMPT_RE" || true)"
 HITS="$(printf '%s\n' "$RAW_HITS" | grep -vE -- "$EXEMPT_RE" || true)"
 EXEMPT_N="$(printf '%s\n' "$EXEMPT_HITS" | grep -c . || true)"
@@ -156,8 +251,12 @@ URLS="$(
       grep -zvE '^(docs/DECISIONS/|\.agents/LOG/|\.agents/verify/)' |
       xargs -0 -r grep -hoI 'github\.com/[A-Za-z0-9._/-]*' 2>/dev/null
   else
-    # 非 git 环境（打包源码 / git archive 解压目录）退回文件系统扫描，但同样排除第三方产物与冻结证据。
-    find . -type f -name '*.md' -not -path './.git/*' -not -path '*/node_modules/*' \
+    # 非 git 环境（打包源码 / git archive 解压目录）退回文件系统扫描，但同样排除第三方产物与冻结证据；
+    # prune 口径与第 2/5 段一致（缓存/临时目录不是本仓受控文档）。
+    find . \
+      \( -name .git -o -name '.verify-gocache-*' -o -name '.verify-modcache-*' \
+         -o -name '.tmp-gotmp' -o -name '.tmp*' \) -prune -o \
+      -type f -name '*.md' -not -path '*/node_modules/*' \
       -not -path './docs/DECISIONS/*' -not -path './.agents/LOG/*' -not -path './.agents/verify/*' \
       -print0 2>/dev/null | xargs -0 -r grep -hoI 'github\.com/[A-Za-z0-9._/-]*' 2>/dev/null
   fi | sort -u || true
