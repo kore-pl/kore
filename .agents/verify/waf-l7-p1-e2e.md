@@ -364,3 +364,193 @@ open /tmp/e2e/state/backups/waf/20261130T154719Z/kore-waf-p1-maps.conf: file exi
 ---
 
 **一句话结论**：P1 的 nginx 规则语义在真机上成立（sqlmap/nikto→403、evil referer→403、good/none→200、目录扫描→444），site 0.10.0 的固定 include 也成立；但 HEAD 0.1.15 上 `p1Enable`/`p1Disable` 被内核 `.inc` 扩展名校验直接拒绝（P0-1），且覆盖度门把 `nginx -T` 的单文件段数当 include 次数导致多 server 必然误判（P0-2），P1-V1 判 **BLOCKED / 不通过**。
+
+---
+
+## §10 修复后复跑（2026-12-01，task-61 R2）
+
+> 本节为修复后复跑，覆盖 §0–§9 的 BLOCKED 结论；§0–§9 原文保留，作为修复前证据。
+> 被测：`kore` 当前 HEAD `bf881fb`（代码与 `850b913` 相同，唯一 diff 是 `.agents/verify/kfix-inc.md` 一行）+ `kored 0.1.15`；`site 0.10.1`；`waf 0.8.1`。
+> 执行契约：全新 debian:12 容器、真 nginx、真 HTTP API；宿主 8787 与主配置零改动；只提交本文件，不 push、不 amend、不 `git add .`。
+
+### §10.1 新制品与拓扑
+
+| 项 | 值 |
+| --- | --- |
+| kore 代码提交 | `850b913`（修复提交）；当前 HEAD `bf881fb`，`git diff --stat 850b913 HEAD` 仅 `.agents/verify/kfix-inc.md` 一行 |
+| kored | HEAD `bf881fb` 构建；`kored 0.1.15 / 协议 kore.plugin.v1`；sha256 `8b77203479c303a9a195aa548759d66a9bbd410a698d2f83661f390db5386338` |
+| site 包 | `site-0.10.1.tar.gz` sha256 `aa594e9a8af8841851affbb85e6d31fe6066d660c22b5ef0f90d686e33958217`（与 sidecar 一致），size 2969481；包内 `info.json` version 0.10.1、`size_bytes` 2969481 |
+| waf 包 | `waf-0.8.1.tar.gz` sha256 `d7daad67b90831cb0d6011b4342e2704d9c73066a41e30dd7fcde908ca1617bb`（与 sidecar 一致），size 3001674；包内 `info.json` version 0.8.1、20 条 root_actions、`size_bytes` 3001674 |
+| 容器 | `kore-waf-p1-r2`，ID `91587f6c7f14…`；`debian:12` digest `sha256:1d04200c2ece…`；`nginx/1.22.1` |
+| 端口 | kored `127.0.0.1:18995`；nginx 默认 `:80` + 站点 `:8080` / `:8081`；**无 `-p` 映射** |
+| 隔离 | state/run/log 均在容器 `/tmp/e2e`；宿主只构建到 `/tmp/kore-p1e2e-r2`，验收后删除 |
+
+关键命令与退出码：
+
+| 阶段 | 命令（容器内除注明外） | 退出码 / HTTP |
+| --- | --- | --- |
+| 宿主构建 | `CGO_ENABLED=0 GOAMD64=v1 go build -trimpath -buildvcs=false -ldflags="-s -w -X main.version=0.1.15" -o /tmp/kore-p1e2e-r2/kored ./cmd/kored` | 0 |
+| 建容器 | `docker run -d --name kore-waf-p1-r2 … debian:12 sleep infinity` | 0 |
+| 装依赖 | `apt-get install -y nginx curl passwd procps jq ca-certificates` | 0 |
+| 装插件 | `kored install --package site-0.10.1.tar.gz --sha256 aa594e…`；`--package waf-0.8.1.tar.gz --sha256 d7daad…` | 0 / 0 |
+| 起服务 | `nginx`；`kored serve --config /tmp/e2e/config.yaml`；`/-/healthz` | 0；`kore ready pid=3353 version=0.1.15`；200 |
+| 登录 | `POST /api/v1/auth/login`（口令从 `<state>/initial-admin-credential` 读取，值不落本报告） | 200 |
+| 启用插件 | `POST /api/v1/plugins/site/enable`；`waf/enable` | 200 / 200 |
+
+### §10.2 两站点 v2 渲染（含 P1-1 默认根修复验证）
+
+两个站点均**不传 `root`**，直接验证默认根：
+
+```json
+{"domain":"p1e2e.test","port":8080}
+{"domain":"p1e2e2.test","port":8081}
+```
+
+响应均为 HTTP 200、`applied=true,test_passed=true,reloaded=true`，实际根：
+
+```text
+p1e2e.test  → root=/var/www/p1e2e.test  vhost=/etc/nginx/conf.d/kore-site-p1e2e.test.conf
+p1e2e2.test → root=/var/www/p1e2e2.test vhost=/etc/nginx/conf.d/kore-site-p1e2e2.test.conf
+```
+
+逐文件计数：两个 vhost 均 `include=1` / `server=1`；`nginx -T` exit 0，dump 中固定 include 共 2 行：
+
+```text
+190:    include /etc/nginx/conf.d/kore-waf-*.inc;
+204:    include /etc/nginx/conf.d/kore-waf-*.inc;
+```
+
+结论：**P1-1 关闭**——默认根回归 `/var/www/<domain>`，默认建站不再触发 `root 不在允许前缀内`。
+
+### §10.3 四道门负例（全部真返回，非只读推断）
+
+| 门 / 夹具 | HTTP + code | 结果字段 | 残留 / reload |
+| --- | --- | --- | --- |
+| gate1 非法 pattern `(a+)+` | **400 `E_INVALID`** | 未碰宿主 | 0 文件；0 reload；changes 账本不变 |
+| gate2 坏 conf.d：http 上下文 `include /etc/nginx/conf.d/kore-waf-*.inc;` | **502 `E_UPSTREAM`** | `reverted=true`、`config_valid=true`、`verified=false` | 0 文件；0 reload；rollback `-t` exit 0 |
+| gate3 重复 map（P1 未启用） | **409 `E_CONFLICT`** | `reverted=true`、`config_valid=true`、`verified=false` | 0 文件；0 reload |
+| gate3 覆盖度 2/1（P1 未启用） | **501 `E_UNSUPPORTED`** | `reverted=true`、`config_valid=true`、`verified=false`、coverage `{2,1,1,false}` | 0 文件；0 reload |
+| gate4 reload 失败（wrapper 只让 `-s reload` exit 1） | **502 `E_UPSTREAM`** | `reverted=true`、`config_valid=true`、`verified=false` | 0 文件；**恰好 1 次 reload 尝试**；worker PID 不变 |
+| gate3 重复 map（P1 已启用） | **409 `E_CONFLICT`** | `reverted=true`、`config_valid=true`、`verified=false`、`pair=both` | 两文件 sha 与失败前逐字相同；0 reload |
+| gate3 覆盖度 2/1（P1 已启用） | **501 `E_UNSUPPORTED`** | `reverted=true`、`config_valid=true`、`verified=false`、`pair=both`、coverage `{2,1,1,false}` | 两文件 sha 不变；0 reload |
+
+gate2 夹具说明（避免误读）：坏 conf.d 不是“永久坏指令”，而是把 P1 执行面的 glob include 放进 **http 上下文**——`.inc` 不存在时零匹配合法，写入后 `valid_referers` 在 http 非法，`nginx -t` 失败；回滚删除 `.inc` 后 `-t` 自然恢复。因此本项同时满足“E_UPSTREAM + 无残留 + 回滚后 `-t` 通过”。若注入的是永久坏指令，宿主在操作前就坏，回滚后 `config_valid=false` 才是正确语义（不作为本项判据）。
+
+gate4 wrapper 证据（`/tmp/e2e/nginx-wrapper.log`）：
+
+```text
+-t
+-t
+-T
+-s reload
+RELOAD_BLOCKED
+-t
+```
+
+`reload_calls=1`，无第二次 reload；`WORKERS_BEFORE == WORKERS_AFTER`（3470…3495）；移除 wrapper 后 `command -v nginx` 回到 `/usr/sbin/nginx`，`nginx -t` exit 0。
+
+### §10.4 正向 `p1Enable`（HTTP 200，P0-1 / P0-2 关闭）
+
+请求（与任务卡一致）：
+
+```json
+{"uaPatterns":["sqlmap","nikto"],"blockScanners":["/.git/","/.svn/"],
+ "refererAllow":["good.example.com"],"confirm":true}
+```
+
+响应：**HTTP 200**
+
+```json
+{"applied":true,"enabled":true,"verified":true,"reverted":false,
+ "config_valid":true,"pair":"both",
+ "coverage":{"expected":2,"actual":2,"inc_sections":1,"matched":true},
+ "steps":[
+   {"action":"waf-p1-maps-write","ok":true},
+   {"action":"waf-p1-server-write","ok":true},
+   {"action":"nginx-test","ok":true},
+   {"action":"nginx-dump","ok":true},
+   {"action":"nginx-reload","ok":true}]}
+```
+
+落盘两文件：`kore-waf-p1-maps.conf` 264 B、`kore-waf-p1-server.inc` 281 B，均 root:root 0644。`p1Status`：
+
+```json
+{"pair":"both","enabled":true,"marker":{"maps":true,"server":true},
+ "coverage":{"expected":2,"actual":2,"inc_sections":1,"matched":true},
+ "config_valid":true,"summary":"P1 已生效：声明面 + 执行面均在位，覆盖 2 个 server 块"}
+```
+
+`nginx -T` 复核：maps marker 1 次、server marker 1 次、固定 include 2 行、`.inc` 文件段 1 段（辅助字段 `inc_sections=1`）；map 定义各 1 次：
+
+```text
+227:map $http_user_agent $kore_waf_ua_block {
+232:map $request_uri $kore_waf_scan_block {
+```
+
+结论：**P0-1 关闭**（`.inc` 写入/删除均成功）；**P0-2 关闭**（覆盖度 actual 已按 include 行数计为 2/2，`.inc` 段数只作 `inc_sections` 辅助）。gate3 负例 `coverage={2,1,1,false}` 同时证明覆盖度 2/1 会被正确拒绝。
+
+### §10.5 真流量矩阵（两个 server 都测）
+
+启用前基线：normal 200、sqlmap 200、`/.git/config` 404（未启用不误伤）；8081 首个 normal 探针遇 reload 排空窗口一次 000，随后稳定 200。
+
+启用后：
+
+| 场景 | 8080 | 8081 |
+| --- | --- | --- |
+| 正常 UA `Mozilla/5.0` | 200 | 200 |
+| `-A sqlmap/1.7` | **403** | **403** |
+| `-A Nikto/2.5` | **403** | **403** |
+| 恶意 Referer `evil.example.net` | **403** | **403** |
+| 白名单 Referer `good.example.com` | 200 | 200 |
+| 无 Referer | 200 | 200 |
+| `server_names` Referer `p1e2e.test` | 200 | — |
+| `GET /.git/config` | **444**（curl exit 52 / HTTP 000） | **444**（curl exit 52） |
+| `GET /.svn/entries` | **444**（curl exit 52） | **444**（curl exit 52） |
+| `GET /index.html` | 200 | 200 |
+
+### §10.6 `p1Disable` 清理与幂等
+
+请求 `{"confirm":true}` → **HTTP 200**：
+
+```json
+{"applied":true,"enabled":false,"verified":true,"reverted":false,
+ "config_valid":true,"pair":"none",
+ "coverage":{"expected":2,"actual":2,"inc_sections":0,"matched":true},
+ "steps":[
+   {"action":"waf-p1-server-delete","ok":true},
+   {"action":"waf-p1-maps-delete","ok":true},
+   {"action":"nginx-test","ok":true},
+   {"action":"nginx-dump","ok":true},
+   {"action":"nginx-reload","ok":true}]}
+```
+
+| 检查 | 结果 |
+| --- | --- |
+| 两文件 | `ls /etc/nginx/conf.d/kore-waf-p1-*` → 0 个 |
+| `nginx -T` | exit 0；maps marker 0、server marker 0、`.inc` 段 0；两 vhost 的 include 行仍在（glob 零匹配） |
+| 请求恢复 | 8080/8081 normal 200、sqlmap 200、`/.git/config` 404 |
+| 幂等二次调用 | HTTP 200，`already_disabled=true`、`verified=true`、`applied=false`、步骤仅 `p1-disable`“两份片段都不存在” |
+| `p1Status` | `pair=none`、`enabled=false`、`marker` 均 false、`config_valid=true`；`coverage={2,2,0,true}` 是“include 行仍在、执行面段 0”的辅助读数，不表示仍启用 |
+
+worker PID：disable reload 由 3702…3726 变为 3845…3869（预期）；幂等二次调用 PID 不变。
+
+### §10.7 P0 / P1 修复结论
+
+| 旧问题 | 复跑验证 | 结论 |
+| --- | --- | --- |
+| **P0-1** 内核 `.inc` 被硬编码 `.conf` 拒绝 | `waf-p1-server-write` 成功写 281 B；`p1Enable` HTTP 200；`p1Disable` 成功删除；源码 `internal/core/filewrite/declared.go:109` 已把 `class.Suffix` 注入，`filewrite.go:190-197` 按 `wantSuffix` 校验并生成提示 | **关闭** |
+| **P0-2** 覆盖度把 `.inc` 文件段当 include 次数 | `coverage={2,2,inc_sections:1,matched:true}`；gate3 覆盖度 2/1 真返回 `E_UNSUPPORTED`；源码 `p1dump.go` 已改为数 site vhost 段内 include 行 | **关闭** |
+| **P1-1** site 默认根落在 `/var/www` 外 | 两个 `site.create` 不传 `root`，实际根 `/var/www/p1e2e.test` / `/var/www/p1e2e2.test`，HTTP 200/applied | **关闭** |
+| **P1-2** 备份目录秒级时间戳碰撞 | 备份目录实际为 `20261130T163303Z-804928093-15`、`…-810913728-16`、`…-831814689-17` 等（秒+纳秒+序号）；同秒内启用→失败→回滚两次写 maps，`reverted=true`、`config_valid=true`、两文件 sha 与失败前逐字相同 | **关闭** |
+
+P2：本轮以 P0/P1 复跑为主；gate2 已返回 `E_UPSTREAM`，gate3 失败 detail 三字段齐全，`.inc` 成功写入后 P2-2 的 `.conf` 误提示不再触发；P2-1、P2-3 的 `p1Status` 只读分支、P2-4 未逐条独立复跑，保留为不阻断的观察项。
+
+### §10.8 收尾与 G-29
+
+- **宿主运行态零改动**：8787 仍返回 401；宿主无 18995 监听；`.kore-local.yaml` mtime 仍为 `2026-11-25 20:15:44 +08`；容器无 `-p` 映射。
+- 容器 `kore-waf-p1-r2` 已 `docker rm -f`（exit 0），`docker ps -a` 无残留；宿主 `/tmp/kore-p1e2e-r2` 证据快照验收后删除。
+- 提交：仅追加本报告文件，首行 `[agent:waf-p1-e2e]`；不 push、不 amend、不 `git add .`。具体追加提交 sha 见本轮回报 / `git log -- .agents/verify/waf-l7-p1-e2e.md`。
+
+---
+
+**§10 一句话结论**：修复后复跑 **PASS**——`p1Enable` HTTP 200 / coverage 2/2（`inc_sections=1` 辅助）、两个 server 的 UA/Referer/扫描矩阵全部符合预期、四道门负例均真返回 `E_INVALID` / `E_UPSTREAM` / `E_CONFLICT` / `E_UNSUPPORTED` 且无残留、`p1Disable` 删除两文件并恢复 200、幂等成立；P0-1/P0-2/P1-1/P1-2 全部关闭，无剩余 P0/P1。
