@@ -95,7 +95,7 @@ P1 把「http 级算布尔、server 级短路返回」拆成三个内容策略�
 
 - **B1 · 故障注入是合成错误标签**：waf fault 四类共用 `NewFaultError(kind)`，只验证 `classify()` 的映射，没有真实 SIGKILL / 真实超时 / `ENOSPC` / cgroup 写入。v1.1 前非阻断，下游文案不得写成「真实故障注入已通过」。
 - **B2 · 崩溃行为**：内核侧已由 ADR-0071 实现并经真机 `kill -9` E2E 验证；waf fault 套件仍缺重启 / 退避 / `failed` 断言，故 B2 只算**部分闭环**，不能据此把②升为字面口径。
-- **B3 · 新能力面不在四类套件内**：`waf.l7.*` 与 `waf.l7.p1*` 的失败路径由单测与真机 E2E 覆盖，未进入 `tests/boundary/` / `tests/fault/` 的四类判据；升级依据的「新能力」没有被四类套件直接压住。
+- **B3 · 新能力面覆盖不完整**：P1 / L7 的故障语义已补进 `waf` 的 `tests/fault/`（回滚、通道断开、`nginx -t` / `-T` 失败、reload 失败等，测试不改变 dist），但 `tests/boundary/` 的四类判据仍未覆盖 L7 / P1，升级依据的「新能力」尚未被四类套件完整压住，B3 按部分闭环登记。
 - **G02 残余**：多 IP / TLS / 生产负载未测；ModSecurity 不做；P1 只覆盖 site 管理的 vhost，手写 vhost 的 include 不计入 coverage。
 - **`root_actions` 无余额**：waf 20/20 顶格，新增动作须先复审，不能默认继续抬限。
 - **平台承诺**：v1.0 仅 Linux GA；macOS 12+ / Windows 10 1809+ 为 Tier B preview（无安装器、无签名、无全链路）。
