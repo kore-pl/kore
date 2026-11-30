@@ -1,8 +1,8 @@
-> 状态: borrador (草稿) · 归属: wave1 · 更新: 2026-11-25 · 里程碑: M5
+> 状态: borrador (草稿) · 归属: wave1 · 更新: 2026-11-30 · 里程碑: M5
 
 # Kore
 
-Kore es un núcleo delgado que solo programa: define las reglas de ciclo de vida, verificación de permisos, enrutamiento de mensajes y aislamiento de recursos; 18–22 repositorios de plugins independientes aportan las funciones reales. No hay cuentas, verificación en línea ni telemetría; la configuración es texto plano. La primera versión publicada es la 0.1.1 (la 0.1.0 nunca se publicó).
+Kore es un núcleo delgado que solo programa: define las reglas de ciclo de vida, verificación de permisos, enrutamiento de mensajes y aislamiento de recursos; 24 repositorios de plugins independientes aportan las funciones reales. No hay cuentas, verificación en línea ni telemetría; la configuración es texto plano. La primera versión publicada es la 0.1.1 (la 0.1.0 nunca se publicó).
 
 Idioma: [简体中文](DETAIL.md) · [English](DETAIL.en.md) · [Español](DETAIL.es.md) · [Français](DETAIL.fr.md) · [Deutsch](DETAIL.de.md) · [Русский](DETAIL.ru.md) · [Português](DETAIL.pt.md)
 

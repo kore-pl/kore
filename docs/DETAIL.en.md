@@ -1,8 +1,8 @@
-> 状态: draft (草稿) · 归属: wave1 · 更新: 2026-11-25 · 里程碑: M5
+> 状态: draft (草稿) · 归属: wave1 · 更新: 2026-11-30 · 里程碑: M5
 
 # Kore
 
-Kore is a thin kernel that only schedules: it defines the rules for plugin lifecycle, permission checks, message routing and resource isolation, while 18–22 independent plugin repositories provide the actual operations features. There is no account, online verification or telemetry by default, and configuration is plain text. The first released version is 0.1.1 (0.1.0 was never released).
+Kore is a thin kernel that only schedules: it defines the rules for plugin lifecycle, permission checks, message routing and resource isolation, while 24 independent plugin repositories provide the actual operations features. There is no account, online verification or telemetry by default, and configuration is plain text. The first released version is 0.1.1 (0.1.0 was never released).
 
 Language: [简体中文](DETAIL.md) · [English](DETAIL.en.md) · [Español](DETAIL.es.md) · [Français](DETAIL.fr.md) · [Deutsch](DETAIL.de.md) · [Русский](DETAIL.ru.md) · [Português](DETAIL.pt.md)
 

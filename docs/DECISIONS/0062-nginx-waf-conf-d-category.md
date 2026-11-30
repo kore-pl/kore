@@ -55,7 +55,7 @@ waf 插件当前只有 L3/L4 数据面（nft），**没有任何 L7 能力**：C
 | 必需 | 至少 1 条 `limit_req`（否则片段无意义） |
 | `limit_req_zone` | 恰好 **3** 个参数（`<key>` / `zone=` / `rate=`；缺 `rate` 报 `invalid number of arguments`，不是“2–3 个”）：`<key> zone=<名>:<size> rate=<n>r/s`（或 `r/m`）；`<key>` 只允许 `$binary_remote_addr`；`<名>` 必须 `kore_waf_` 前缀；`<size>` ≤ `16m`（且必须是合法 size 写法）；`rate` 1..1000 |
 | `limit_conn_zone` | `<key> zone=<名>:<size>`，约束同上 |
-| `limit_req` | `zone=<名>` + 可选 `burst=<1..1000>` + 可选 `nodelay`；`<名>` 必须**已在本片段定义**（自包含：先定义后引用） |
+| `limit_req` | `zone=<名>` + 可选 `burst=<1..1000>` + 可选 `nodelay`；`<名>` 必须**已在本片段定义**（只校验片段内存在同名 zone，不要求定义在前（§8.2 R-DIR-03 / §9.4；nginx 允许前向引用）） |
 | `limit_conn` | **`<名> <1..10000>`**（注意：nginx 语法是 `limit_conn <zone名> <数量>`，**不是** `zone=<名>`，见 §7 的实测更正） |
 | `limit_req_status` / `limit_conn_status` | 只允许 429 / 503（默认 503）。**注**：nginx 本身接受 400–599（`limit_req_status 200` 报 `value must be between 400 and 599`），429/503 是本策略的收窄 |
 | 显式拒绝（带理由） | `map` / `geo` / `if` / `server` / `location` / `upstream` / `proxy_*` / `root` / `alias` / `access_log` / `error_log` / `ssl_*` / `include` / `load_module` / Lua / njs / WebDAV 族（沿用 `DeniedNginxDirectives` 全集 + `deniedNginxPatterns` 的前缀族） |

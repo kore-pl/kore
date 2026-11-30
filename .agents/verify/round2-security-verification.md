@@ -5,7 +5,7 @@
 > **验收时间**：2026-11-30 18:29–18:50（Asia/Shanghai）
 > **验收基线**：起始 HEAD `aa4722f`；期间其他 agent 追加 `d1da4cf` / `a4bd8c2`（均只新增 `.agents/verify/*.md`），被验路径 `git status` 干净（§6.9）
 > **纪律**：只读被验代码；对抗用例自写自跑；不修改被验代码/测试；不 push / 不 amend / 不 `git add .`；本文件是唯一提交物。
-> **总评**：**PASS（有条件）**——实现符合 [ADR-0062](../DECISIONS/0062-nginx-waf-conf-d-category.md) / [ADR-0067](../DECISIONS/0067-scenario-offline-package-digest.md) 的权威口径，未发现 P0；1 项任务卡与 ADR 的规格冲突（P1-1）待 lead 裁决，2 项文档/加固观察（P2）。
+> **总评**：**PASS（有条件）**——实现符合 [ADR-0062](../../docs/DECISIONS/0062-nginx-waf-conf-d-category.md) / [ADR-0067](../../docs/DECISIONS/0067-scenario-offline-package-digest.md) 的权威口径，未发现 P0；1 项任务卡与 ADR 的规格冲突（P1-1）待 lead 裁决，2 项文档/加固观察（P2）。
 
 ## 1. 判据总表
 
@@ -191,7 +191,7 @@ BASE="$BIN install --scenario adv --presets-dir $PRES --config $CFG"
 
 ### 4.1 `filewrite.go` 类目字段 vs ADR-0062 §3.1
 
-来源：[pkg/pluginapi/filewrite.go](../../pkg/pluginapi/filewrite.go#L107-L116) 的 `FileWritePrefixClasses["nginx.waf.conf.d"]`；判据来自 [ADR-0062 §3.1](../DECISIONS/0062-nginx-waf-conf-d-category.md#31-类目数据驱动零新路径校验代码)。
+来源：[pkg/pluginapi/filewrite.go](../../pkg/pluginapi/filewrite.go#L107-L116) 的 `FileWritePrefixClasses["nginx.waf.conf.d"]`；判据来自 [ADR-0062 §3.1](../../docs/DECISIONS/0062-nginx-waf-conf-d-category.md#31-类目数据驱动零新路径校验代码)。
 
 | 字段 | ADR-0062 §3.1 | 实测值 | 一致 |
 | --- | --- | --- | --- |

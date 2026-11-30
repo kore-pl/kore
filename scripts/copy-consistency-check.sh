@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# copy-consistency-check — G08「三处文案口径一致」可执行门禁（README / 商店首屏 / 安装器）
+# copy-consistency-check — G08「三处文案口径一致」可执行门禁（README / 商店首屏 / 安装器 / 活文档）
 #
 # 规则C1：真源解析 fail-closed —— 只读解析四份真源，任一份解析不出即 FAIL 并点名文档，
 #         禁止静默回退硬编码；EXPECT 常量只用于与解析结果交叉断言（口径变更须同步本脚本）。
@@ -8,16 +8,28 @@
 #           · ../kore-plugins/presets/*.json（8 类场景预设，须为合法 JSON 且有 id）
 #           · ../kore-plugin-* 仓目录数（24 个插件仓库）
 # 规则C2：表述断言 —— 扫描目标中「N 项能力域 / N 项生产级 / N 项基础级 / N 个产品插件 /
-#         N 类场景预设 / N–M 个插件仓库」必须等于真源；命中旧口径
-#         （12 生产级 / 8 基础级 / 18–22 个插件仓库 / 22 项能力域——12 等）即 FAIL，逐条给 file:line。
-# 规则C3：目标缺失 —— README / store / plugins-view / market / install*.sh 缺失记 SKIP 并计数，
-#         不 FAIL，但必须打印缺失路径（避免「扫了个寂寞」还全绿）。
+#         N 类场景预设 / N 个插件仓库」必须等于真源；仓库名词覆盖 7 种形态：
+#         中文「N 个插件仓库 / N 个插件仓 / N 个独立插件仓 / N 个插件里」+ DETAIL 六语种
+#         （de/eigenständige Plugin-Repositories、en/independent plugin repositories、
+#         es/repositorios de plugins independientes、fr/dépôts de plugins indépendants、
+#         pt/repositorios de plugins independentes、ru/независимых репозитория плагинов），
+#         区间写法（18–22 / 18 à 22）端点必须都等于真源。命中旧口径
+#         （12 生产级 / 8 基础级 / 18–22 个插件仓库 / 22 项能力域——12 / 23 产品）即 FAIL，逐条给 file:line。
+# 规则C3：目标缺失 —— README / AGENTS / DETAIL / RESOURCE-MODEL / settings / store / plugins-view /
+#         market / install*.sh 缺失记 SKIP 并计数，不 FAIL，但必须打印缺失路径（避免「扫了个寂寞」还全绿）。
 # 规则C4：--self-test —— 临时目录复制真源与目标：干净副本断言 exit 0；逐项注入漂移
 #         （12 项生产级 / 8 项基础级 / 18–22 个插件仓库 / 22 项能力域——12 / 23 个产品插件 /
-#         9 类场景预设 / store.js 内漂移）断言 exit 非 0；真源缺失断言非 0；目标缺失断言 SKIP 且 exit 0。
+#         9 类场景预设 / store.js 内漂移 / AGENTS 区间 / DETAIL 译文 / RESOURCE-MODEL 个插件里 /
+#         settings.js 产品数）断言 exit 非 0；真源缺失断言非 0；目标缺失断言 SKIP 且 exit 0；
+#         历史文档（MILESTONE-* / PLAN / ADR）注入旧口径断言仍 exit 0（显式排除回写）。
 #         自测通过=0，自测失败=1。
-# 范围：README.md / web/store.js / web/plugins-view.js / ../kore-plugins/market/index.html /
-#       scripts/install*.sh。真源只读：CATALOG / FEATURE-PARITY / presets / 插件仓目录均不修改。
+# 范围：README.md / AGENTS.md / docs/DETAIL*.md / docs/RESOURCE-MODEL.md / web/store.js /
+#       web/plugins-view.js / web/settings.js / ../kore-plugins/market/index.html /
+#       scripts/install*.sh。
+# 显式排除（历史文档不回写，G-06 口径）：docs/MILESTONE-*.md（里程碑时点验收快照）、
+#       docs/PLAN.md（历史规划快照）、docs/DECISIONS/*.md（ADR 只追加不重写，旧值/旧备选允许保留）；
+#       这些文件里的旧口径按「历史文档不改」留痕，不纳入扫描目标。
+# 真源只读：CATALOG / FEATURE-PARITY / presets / 插件仓目录均不修改。
 # 退出码：0 无 FAIL（可有 WARN / SKIP）；1 有 FAIL（含真源解析失败）；2 参数错误。
 set -euo pipefail
 
@@ -241,38 +253,72 @@ def parse_repos(root):
 # ---------------- 目标扫描 ----------------
 
 NUM = r"(?<![\d.])(\d+)(?![\d.])"
-RANGE_RE = re.compile(r"(?<![\d.])(\d+)\s*[–—~～－至-]\s*(\d+)(?![\d.])\s*个插件仓库")
+# 插件仓库名词的 7 种形态：中文（含「独立」形容词 / 「插件仓」简称 / 「N 个插件里」）+
+# DETAIL 六语种——旧口径「18–22」就藏在这些译文的数字里，只扫中文会漏。
+REPO_NOUN = (
+    r"(?:个\s*(?:独立\s*)?插件仓(?:库)?"
+    r"|个\s*插件里"
+    r"|independent\s+plugin\s+repositories"
+    r"|eigenständige\s+Plugin-Repositories"
+    r"|repositorios\s+de\s+plugins\s+(?:independientes|independentes)"
+    r"|dépôts\s+de\s+plugins\s+indépendants"
+    r"|независимых\s+репозитори[а-яё]*\s+плагинов)"
+)
+# 区间形态（18–22 / 18 à 22）单独判，端点必须都等于真源；区间内的单值不再重复判。
+REPO_RANGE_RE = re.compile(
+    r"(?<![\d.])(\d+)\s*(?:[–—~～－至-]|à|to)\s*(\d+)(?![\d.])\s*" + REPO_NOUN
+)
+REPO_RE = re.compile(r"(?<![\d.])(\d+)\s*" + REPO_NOUN)
 LINE_CHECKS = [
     (re.compile(NUM + r"\s*(?:项|个)?\s*能力域"), "domains", "能力域"),
     (re.compile(NUM + r"\s*(?:项|个)?\s*生产级"), "prod", "生产级"),
     (re.compile(NUM + r"\s*(?:项|个)?\s*基础级"), "basic", "基础级"),
-    (re.compile(NUM + r"\s*个\s*产品插件"), "product", "产品插件"),
+    (re.compile(NUM + r"\s*个?\s*产品(?:插件)?"), "product", "产品插件"),
     (re.compile(NUM + r"\s*(?:类|个)\s*场景预设"), "presets", "场景预设"),
-    (re.compile(NUM + r"\s*个插件仓库"), "repos", "插件仓库"),
-    (re.compile(NUM + r"\s*个插件仓(?!库)"), "repos", "插件仓库（简称）"),
 ]
+
+
+# 显式排除（历史文档不回写）：MILESTONE-* 是里程碑时点验收快照、PLAN 是历史规划快照、
+# DECISIONS/*.md 是 ADR（只追加不重写，旧值与旧备选允许保留）。它们不参与本轮口径扫描，
+# 避免把「当时正确、现在过时」的历史记录当漂移；若未来 target 列表误加，这里直接剥离。
+EXCLUDED_RE = re.compile(r"^docs/(?:MILESTONE-[^/]+\.md|PLAN\.md|DECISIONS/.+\.md)$")
+EXCLUDED_NOTE = (
+    "[INFO] 显式排除历史文档（不回写旧口径）：docs/MILESTONE-*.md / docs/PLAN.md / "
+    "docs/DECISIONS/*.md（ADR 只追加不重写）"
+)
 
 
 def collect_targets(root):
     targets = [
         ("README.md", os.path.join(root, "README.md")),
+        ("AGENTS.md", os.path.join(root, "AGENTS.md")),
+        ("docs/RESOURCE-MODEL.md", os.path.join(root, "docs", "RESOURCE-MODEL.md")),
         ("web/store.js", os.path.join(root, "web", "store.js")),
         ("web/plugins-view.js", os.path.join(root, "web", "plugins-view.js")),
+        ("web/settings.js", os.path.join(root, "web", "settings.js")),
         (
             "../kore-plugins/market/index.html",
             os.path.join(root, "..", "kore-plugins", "market", "index.html"),
         ),
     ]
+    for path in sorted(glob.glob(os.path.join(root, "docs", "DETAIL*.md"))):
+        targets.append(("docs/" + os.path.basename(path), path))
     for path in sorted(glob.glob(os.path.join(root, "scripts", "install*.sh"))):
         targets.append(("scripts/" + os.path.basename(path), path))
-    return targets
+    kept = []
+    for display, path in targets:
+        if EXCLUDED_RE.match(display):
+            skip("历史文档显式排除（不判定漂移）：%s" % display)
+            continue
+        kept.append((display, path))
+    return kept
 
 
 def check_line(display, lineno, line, truth):
     findings = []
     matched = set()
     range_spans = []
-    for match in RANGE_RE.finditer(line):
+    for match in REPO_RANGE_RE.finditer(line):
         range_spans.append(match.span())
         matched.add("repos")
         low, high = int(match.group(1)), int(match.group(2))
@@ -280,6 +326,16 @@ def check_line(display, lineno, line, truth):
             findings.append(
                 "%s:%d 「%s」区间端点必须都等于真源 %d（插件仓库）"
                 % (display, lineno, match.group(0), truth["repos"])
+            )
+    for match in REPO_RE.finditer(line):
+        if any(start <= match.start() < end for start, end in range_spans):
+            continue
+        matched.add("repos")
+        value = int(match.group(1))
+        if value != truth["repos"]:
+            findings.append(
+                "%s:%d 「%s」= %d != 真源 %d（插件仓库）"
+                % (display, lineno, match.group(0), value, truth["repos"])
             )
     for pattern, key, label in LINE_CHECKS:
         for match in pattern.finditer(line):
@@ -298,6 +354,7 @@ def check_line(display, lineno, line, truth):
 def run_check(root):
     root = os.path.abspath(root)
     print("copy-consistency-check root: %s" % root)
+    print(EXCLUDED_NOTE)
 
     truth = {}
     parse_errors = []
@@ -405,13 +462,22 @@ def _make_fixture(real_root, base):
         "docs/PLUGIN-CATALOG.md",
         "docs/FEATURE-PARITY.md",
         "README.md",
+        "AGENTS.md",
+        "docs/RESOURCE-MODEL.md",
         "web/store.js",
         "web/plugins-view.js",
+        "web/settings.js",
     ):
         src = os.path.join(real_root, rel)
         if not os.path.isfile(src):
             raise RuntimeError("无法构造自测夹具：真实目标/真源缺失 %s" % rel)
         shutil.copy2(src, os.path.join(kore, rel))
+
+    detail_docs = sorted(glob.glob(os.path.join(real_root, "docs", "DETAIL*.md")))
+    if not detail_docs:
+        raise RuntimeError("无法构造自测夹具：真实 docs/DETAIL*.md 不存在")
+    for src in detail_docs:
+        shutil.copy2(src, os.path.join(kore, "docs", os.path.basename(src)))
 
     installs = glob.glob(os.path.join(real_root, "scripts", "install*.sh"))
     if not installs:
@@ -446,6 +512,25 @@ def _run_checker(root):
 def _append(path, text):
     with open(path, "a", encoding="utf-8") as fh:
         fh.write(text)
+
+
+def _write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+
+
+def _write_history_drift(root):
+    """在夹具里给 MILESTONE / PLAN / ADR 写入旧口径：它们被显式排除，必须仍 exit 0。"""
+    for rel in (
+        "docs/MILESTONE-M1.md",
+        "docs/PLAN.md",
+        "docs/DECISIONS/0013-demo.md",
+    ):
+        _write(
+            os.path.join(root, rel),
+            "历史快照（显式排除，不回写）：18–22 个插件仓库。\n",
+        )
 
 
 def selftest():
@@ -501,6 +586,46 @@ def selftest():
             ["web/store.js", "12 项生产级"],
         ),
         (
+            "drift-agents-repos",
+            lambda root: _append(
+                os.path.join(root, "AGENTS.md"), "\n自测漂移：18–22 个插件仓库。\n"
+            ),
+            False,
+            ["AGENTS.md", "18–22 个插件仓库", "24"],
+        ),
+        (
+            "drift-detail-lang",
+            lambda root: _append(
+                os.path.join(root, "docs", "DETAIL.en.md"),
+                "\n自测漂移：18–22 independent plugin repositories.\n",
+            ),
+            False,
+            ["DETAIL.en.md", "18–22 independent plugin repositories", "24"],
+        ),
+        (
+            "drift-resource-model",
+            lambda root: _append(
+                os.path.join(root, "docs", "RESOURCE-MODEL.md"),
+                "\n自测漂移：22 个插件里大多数不应常驻。\n",
+            ),
+            False,
+            ["RESOURCE-MODEL.md", "22 个插件里", "24"],
+        ),
+        (
+            "drift-settings-product",
+            lambda root: _append(
+                os.path.join(root, "web", "settings.js"), "\n// 自测漂移：23 产品 + echo\n"
+            ),
+            False,
+            ["web/settings.js", "23 产品", "20"],
+        ),
+        (
+            "excluded-history",
+            _write_history_drift,
+            True,
+            ["[INFO] 显式排除", "MILESTONE"],
+        ),
+        (
             "parse-fail",
             lambda root: os.remove(os.path.join(root, "docs", "FEATURE-PARITY.md")),
             False,
@@ -541,7 +666,8 @@ def selftest():
             print("[FAIL] self-test 未通过：%d 项失败" % failed)
             return 1
         print(
-            "[OK] self-test 全部通过：干净副本 exit 0；漂移 / 真源缺失均非 0；目标缺失 SKIP 不阻断"
+            "[OK] self-test 全部通过：干净副本 exit 0；漂移 / 真源缺失均非 0；"
+            "目标缺失 SKIP 不阻断；历史文档（MILESTONE/PLAN/ADR）显式排除仍 exit 0"
         )
         return 0
     finally:

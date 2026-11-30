@@ -1,6 +1,6 @@
 # 资源模型（预算 · 隔离 · 度量）
 
-> 状态: draft · 归属: architect · 更新: 2026-11-23 · 里程碑: M0
+> 状态: draft · 归属: architect · 更新: 2026-11-30 · 里程碑: M0
 
 kore 的资源预算是**门禁**，不是建议值：超了等于没做完。本文件定义每个组件的预算、cgroup v2 落地方式、度量口径与 CI 判定。协议侧字段与错误语义见 [PLUGIN-PROTOCOL.md](./PLUGIN-PROTOCOL.md)，状态落盘与日志落盘见 [DATA-MODEL.md](./DATA-MODEL.md)。
 
@@ -89,7 +89,7 @@ M1 观测（GC 缺陷修复后，commit `02d0154`）：主壳 VmRSS 中位 **768
 | lazy（默认） | 按需拉起，空闲 `idle_timeout_s`（默认 60s，见 PLUGIN-PROTOCOL.md §3.1 口径说明）退出 | 进程不存在，RSS=0 | 活跃时 硬红线 24 / 目标 12 MiB | p95 ≤ 300ms |
 | oneshot | 每次调用拉起、执行完退出 | 进程不存在 | 活跃时 硬红线 24 / 目标 12 MiB | p95 ≤ 300ms |
 
-`lazy` 是默认：18–22 个插件里大多数不应常驻；`resident` 只在确需持续订阅/长连接时声明；`oneshot` 用于批处理。
+`lazy` 是默认：24 个插件里大多数不应常驻；`resident` 只在确需持续订阅/长连接时声明；`oneshot` 用于批处理。
 
 ### 2.4 空闲行为门禁（空载 60s）
 

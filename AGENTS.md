@@ -1,7 +1,7 @@
 # kore · Agent 协作入口
 
 kore 是一个**多仓库项目**：内核 + 插件中心 + 每插件一仓。内核是极简调度的薄壳（插件生命周期 / 权限校验 / 消息路由 / 资源隔离），不内置任何运维功能；插件在自己的仓库里定义能力，资源零侵占、完全归属使用者。
-**v1 定位**：覆盖 **22 项能力域：17 项生产级 / 3 项基础级（能力边界延 v1.1：`waf` L7 / `ssh-guard` 宿主授权 / `integrity` 病毒库，见 [ADR-0064](docs/DECISIONS/0064-product-grading-17-3.md)）/ 6 项明确不做**。**v1.0 = Linux GA，macOS / Windows 为 preview**；能力由 **18–22 个插件仓库**提供，内核只做调度与商店 / 预设机制。
+**v1 定位**：覆盖 **22 项能力域：17 项生产级 / 3 项基础级（能力边界延 v1.1：`waf` L7 / `ssh-guard` 宿主授权 / `integrity` 病毒库，见 [ADR-0064](docs/DECISIONS/0064-product-grading-17-3.md)）/ 6 项明确不做**。**v1.0 = Linux GA，macOS / Windows 为 preview**；能力由 **24 个插件仓库**提供（**20 个产品插件** + `echo` 验证件 + `terminal` / `process` / `discover` 3 个通用能力插件），内核只做调度与商店 / 预设机制。
 当前里程碑 **M0 · 文档与骨架**（只交付 `kore` 仓库：纯文档 + 空骨架，零业务代码）｜MVP 版本 0.1.0｜`kore-plugins` 与 `kore-plugin-echo` 归 M1，`site` / `backup` 归 M2。
 
 - `kore`（module `github.com/pengtang1024/kore`，仓库地址 `github.com/kore-pl/kore`）：内核 + `pkg/pluginapi` 公开 SDK + 主壳前端 + `docs/` + `.agents/`（**唯一协作中枢**）。

@@ -1,8 +1,8 @@
-> 状态: brouillon (草稿) · 归属: wave1 · 更新: 2026-11-25 · 里程碑: M5
+> 状态: brouillon (草稿) · 归属: wave1 · 更新: 2026-11-30 · 里程碑: M5
 
 # Kore
 
-Kore est un noyau minimal qui ne fait qu’ordonnancer : il définit les règles de cycle de vie des plugins, de vérification des permissions, de routage des messages et d’isolement des ressources, tandis que 18 à 22 dépôts de plugins indépendants fournissent les fonctions réelles. Pas de compte, de vérification en ligne ni de télémétrie ; la configuration est en texte brut. La première version publiée est la 0.1.1 (la 0.1.0 n’a jamais été publiée).
+Kore est un noyau minimal qui ne fait qu’ordonnancer : il définit les règles de cycle de vie des plugins, de vérification des permissions, de routage des messages et d’isolement des ressources, tandis que 24 dépôts de plugins indépendants fournissent les fonctions réelles. Pas de compte, de vérification en ligne ni de télémétrie ; la configuration est en texte brut. La première version publiée est la 0.1.1 (la 0.1.0 n’a jamais été publiée).
 
 Langue : [简体中文](DETAIL.md) · [English](DETAIL.en.md) · [Español](DETAIL.es.md) · [Français](DETAIL.fr.md) · [Deutsch](DETAIL.de.md) · [Русский](DETAIL.ru.md) · [Português](DETAIL.pt.md)
 

@@ -40,7 +40,7 @@
   var ABOUT = {
     protocol: 'kore.plugin.v1', license: 'MIT',
     repo: 'https://github.com/pengtang1024/kore',
-    plugins: '24 个插件仓库（23 产品 + echo 验证件，按需安装）',
+    plugins: '24 个插件仓库（20 产品 + echo 验证件 + terminal/process/discover 3 个通用能力插件，按需安装）',
     presets: '8 个场景预设'
   };
   // 视图缓存：先按缓存出骨架再拉真值重绘；单块读取失败只降级该块。

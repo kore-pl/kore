@@ -1,4 +1,4 @@
-> 状态: draft · 归属: architect · 更新: 2026-11-21 · 里程碑: M0
+> 状态: draft · 归属: architect · 更新: 2026-11-30 · 里程碑: M0
 
 # COMPATIBILITY — 三平台兼容基线（Linux / Windows / macOS）
 
@@ -71,15 +71,15 @@ macOS 产物需 `codesign`（M2 落地，ad-hoc 签名起步）；Windows 不签
 
 | 发行版 | 最低版本 | 典型内核 | cgroup 默认 | init | 验证状态 |
 | --- | --- | --- | --- | --- | --- |
-| Ubuntu | 20.04 LTS | 5.4 | v1（v2 需参数） | systemd 245 | M1 待验 |
-| Ubuntu | 22.04 LTS | 5.15 | hybrid | systemd 249 | M1 待验 |
-| Ubuntu | 24.04 LTS | 6.8 | v2 唯一 | systemd 255 | M1 待验 |
-| Debian | 11 / 12 | 5.10 / 6.1 | hybrid / v2 | systemd 247 / 252 | M1 待验 |
-| RHEL / Rocky / Alma | 8.x | 4.18 | v1 默认 | systemd 239 | M1 待验 |
-| RHEL / Rocky / Alma | 9.x | 5.14 | v2 默认 | systemd 252 | M1 待验 |
-| Fedora | 38+ | ≥ 6.2 | v2 唯一 | systemd 253+ | M1 待验 |
-| openSUSE Leap | 15.5+ | 5.14 | hybrid | systemd 249 | M1 待验 |
-| Alpine | 3.19+ | 6.6 | 视配置 | OpenRC | M1 待验（容器冒烟与 `shadow` 前置见 §4.1） |
+| Ubuntu | 20.04 LTS | 5.4 | v1（v2 需参数） | systemd 245 | 已验证（容器冒烟，非真机） |
+| Ubuntu | 22.04 LTS | 5.15 | hybrid | systemd 249 | 已验证（容器冒烟，非真机） |
+| Ubuntu | 24.04 LTS | 6.8 | v2 唯一 | systemd 255 | 已验证（容器冒烟，非真机） |
+| Debian | 11 / 12 | 5.10 / 6.1 | hybrid / v2 | systemd 247 / 252 | 已验证（容器冒烟，非真机） |
+| RHEL / Rocky / Alma | 8.x | 4.18 | v1 默认 | systemd 239 | 已验证（容器冒烟：`almalinux:8` 代表，非真机） |
+| RHEL / Rocky / Alma | 9.x | 5.14 | v2 默认 | systemd 252 | 已验证（容器冒烟：`rockylinux:9` 代表，非真机） |
+| Fedora | 38+ | ≥ 6.2 | v2 唯一 | systemd 253+ | 已验证（容器冒烟，非真机） |
+| openSUSE Leap | 15.5+ | 5.14 | hybrid | systemd 249 | 已验证（容器冒烟，非真机） |
+| Alpine | 3.19+ | 6.6 | 视配置 | OpenRC | 已验证（容器冒烟，需 `shadow` 前置，非真机） |
 
 Tier B 平台矩阵（Windows/macOS 不按发行版分，按 OS 版本分）：
 
@@ -88,16 +88,33 @@ Tier B 平台矩阵（Windows/macOS 不按发行版分，按 OS 版本分）：
 | Windows | 10 1809（17763）/ Server 2019+ | M1 交叉编译；M3 runner 实测 | 仅 amd64 |
 | macOS | 12.0（Monterey） | M1 交叉编译；M2 实机/runner | arm64 + amd64 |
 
-状态口径只有三种：**待验 / 已验证 / 不支持**。表里不允许出现"可能支持"。
+状态口径只有三种：**待验 / 已验证 / 不支持**。表里不允许出现"可能支持"。**`已验证（容器冒烟，非真机）` 是「已验证」的范围限定，不是第四种状态**：只表示该行至少一个发行版镜像的容器冒烟（`kored version` + `serve + healthz` 200）PASS；真机、systemd、cgroup 硬限额、SELinux 仍未验证，不得外推。
 
 ### 4.1 矩阵验证进度与 Alpine 运行前置（2026-11-30 容器冒烟）
 
-- **已取证**：amd64 静态二进制在 **4/10** 发行版完成容器冒烟——`alpine:3.19` / `debian:12` / `ubuntu:24.04` / `rockylinux:9`；其中 `debian:12` / `ubuntu:24.04` / `rockylinux:9` 的 `kored version` 与 `serve + healthz` 全 PASS（200，200–220 ms）。
-- **未测**：RHEL / Alma 8.x、Ubuntu 20.04 / 22.04、Debian 11、Fedora 38+、openSUSE Leap 15.5+ 未跑；**arm64 未测**（无 arm64 runner / qemu）。上表其余行仍是 `M1 待验`。
-- **容器 ≠ 真机**：4 个容器共享宿主内核、容器内无 systemd；**systemd 集成 / 开机自启 / cgroup 硬限额 / 真机 SELinux（enforcing）均未验证**，不能拿容器结果外推真机。
+- **已取证（10/10 行）**：amd64 静态二进制在矩阵 **10 行**全部完成至少一次容器冒烟（R1 4 行 + R2 6 行，无重复、无遗漏）；10 行 `kored version` 全 exit 0（`kored 0.1.13`）；`serve + GET /-/healthz` 全 200（200–210 ms；Alpine 行是 `shadow` 前置后的结果，默认镜像 `serve` 为 exit 6，见下）；arm64 仿真另计。
+- **逐行绑定产物（10 行跨两个二进制，不是同一产物）**：
+
+| 矩阵行 | 轮次 | 冒烟镜像 | 绑定 amd64 sha256（前 8 位） | 大小 | 判定 |
+| --- | --- | --- | --- | --- | --- |
+| Ubuntu 20.04 LTS | R2 | `ubuntu:20.04` | `7c63b70a…` | 13,525,154 B | PASS |
+| Ubuntu 22.04 LTS | R2 | `ubuntu:22.04` | `7c63b70a…` | 13,525,154 B | PASS |
+| Ubuntu 24.04 LTS | R1 | `ubuntu:24.04` | `751207ad…` | 13,521,058 B | PASS |
+| Debian 11 | R2 | `debian:11` | `7c63b70a…` | 13,525,154 B | PASS |
+| Debian 12 | R1 | `debian:12` | `751207ad…` | 13,521,058 B | PASS |
+| RHEL / Rocky / Alma 8.x | R2 | `almalinux:8`（8.x 代表） | `7c63b70a…` | 13,525,154 B | PASS |
+| RHEL / Rocky / Alma 9.x | R1 | `rockylinux:9`（9.x 代表） | `751207ad…` | 13,521,058 B | PASS |
+| Fedora 38+ | R2 | `fedora:41` | `7c63b70a…` | 13,525,154 B | PASS |
+| openSUSE Leap 15.5+ | R2 | `opensuse/leap:15.6` | `7c63b70a…` | 13,525,154 B | PASS |
+| Alpine 3.19+ | R1 | `alpine:3.19` | `751207ad…` | 13,521,058 B | version PASS；`serve` exit 6 → `shadow` 前置后 PASS |
+| arm64（QEMU 仿真，非真机） | R2 | `debian:12` `linux/arm64` | `ebdc8f4c…` | 12,714,146 B | PASS（非真机） |
+
+- **完整 sha256 与时间**：R1 amd64 = `751207ada37765c19c0e7170ae31d80581f9efcd07c140c1a6baf818ca01b7c8`（13,521,058 B，mtime 2026-11-30 13:28:55）；R2 amd64 = `7c63b70aa1a9481622082b429f18e1d67d70f53c7aece9ff5f4aa11c8b416cb1`（13,525,154 B，mtime 17:47:55）；R2 arm64 = `ebdc8f4cc71abbf5043bf6a61b17aa7484e6c18e0926787def68f9e6358478f0`（12,714,146 B，mtime 17:47:55）。**R1 4 行绑定旧产物、R2 6 行绑定当前产物**；口径只能写「10/10 行均有容器冒烟证据」，不得写成「同一二进制的 10/10」。
+- **arm64（QEMU 用户态仿真，非真机）**：`bin/kored-linux-arm64` 在 `debian:12` 的 `linux/arm64` 平台下 `version` exit 0、`serve + healthz` **200**（1410 ms / 6 次探测）；`ARCH=aarch64` 来自 qemu-aarch64 指令翻译，**不是 arm64 硬件**，1410 ms 不代表真机性能；宿主 binfmt 测试后已还原（负对照 `exec format error` / exit 255）。**arm64 真机未验**。
+- **容器 ≠ 真机**：10 个容器共享宿主内核 `7.0.0-44-generic`、容器内无 systemd；**systemd 集成 / 开机自启 / cgroup v2 硬限额 / 真机 SELinux（enforcing）·AppArmor / 真实发行版内核行为均未验证**，不能拿容器结果外推真机；**本轮为手动容器冒烟，未接 CI**（act_runner 服务端前置未验证）。
 - **Alpine 运行前置（root 身份）**：最小镜像默认不含 `shadow-utils`，启动时 `EnsureGroup("kore")` 找不到 `groupadd` → **exit 6**（fail-closed，非静默降级），`healthz` 不可达；ERROR 原文 `创建插件通道共享组失败（root-action 通道不可用）`，`err=系统组 kore 不存在，且未找到 groupadd（shadow-utils）`。先 `apk add --no-cache shadow`（`groupadd` 落在 `/usr/sbin/groupadd`），同一配置下 `serve` + `healthz` 即 **200**（210 ms）。
 - **裁决边界**：缺 `groupadd` 时改为「WARN 继续启动」属能力降级，**留 architect 裁决**；本文只记录当前 fail-closed 行为与前置要求。
-- 证据：[.agents/verify/compat-matrix-smoke.md](../.agents/verify/compat-matrix-smoke.md)（commit `3441c8c`）。
+- **证据链（两份实测 + 一份独立验收）**：[compat-matrix-smoke.md](../.agents/verify/compat-matrix-smoke.md)（R1，commit `3441c8c`，4 行）；[compat-matrix-smoke-r2.md](../.agents/verify/compat-matrix-smoke-r2.md)（R2，commit `aa4722f`，6 行 + arm64 仿真）；[round2-gates-verification.md](../.agents/verify/round2-gates-verification.md)（G-09 独立验收，commit `a4bd8c2`：两个产物 sha256、9 枚 digest、arm64 child manifest、binfmt 还原逐项复核）。
 
 ## 5. 能力探测清单
 
