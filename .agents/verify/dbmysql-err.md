@@ -97,6 +97,7 @@ sha256sum dist/db-mysql-0.6.2.tar.gz: c7966d3ecaed278e3f060e15a473b26206cea4682a
 | 2 | `KORE_REAL_FAULT=1 go test -count=1 -v ./tests/fault/...` | **0** | 真实 SIGKILL / ENOSPC / 容器停机全 PASS（容器 13.93s）；详见下方原文 |
 | 3 | `go vet ./...` | **0** | 无输出 |
 | 4 | `gofmt -l .` | 0 | 无输出 |
+| 5 | `bash scripts/presets-check.sh`（kore，收尾复核 pending 行可解析） | **0** | `presets-check: 8 pass, 20 warn, 0 fail`；db-mysql 仍为 `[WARN]`（理由已更新为「…且合成与真实断言已统一到新契约（0.6.2：信号号 N / ENOSPC→E_INTERNAL「磁盘空间不足」+ 操作提示）」）；`判据② 实跑: 23 个仓 → go test PASS 23 / 不通过 0` |
 
 真实故障原文（2026-12-01 06:52–06:55 +08:00，本机）：
 
@@ -138,5 +139,5 @@ db-mysql 提交文件清单（全部落在写域）：`CHANGELOG.md`、`info.jso
 3. **四方法级注入仍是合成**：`tests/fault/{kill,disk,timeout,cgroup}_test.go` 的 13 方法面 `FaultKind → 错误码` 覆盖继续用 `faultExecutor`；真实用例覆盖执行路径，两者互补不替代。
 4. **ENOSPC 归因面变宽（有意为之）**：`stderr` 匹配对 `run` / `runStdin` 同样生效——若 MySQL **服务端**数据目录满（`ERROR 3 … Errcode: 28`），也归 `E_INTERNAL` 而不是 `E_UPSTREAM`。这是任务契约「stderr 命中 ENOSPC → E_INTERNAL」的直接结果；磁盘满属环境问题、重试无意义（`E_INTERNAL` 语义为不重试），提示文案已同时点名服务端数据目录，不误导排查方向。若协议侧后续要求区分「宿主盘满 / 服务端盘满」，需要新增结构化字段（协议变更），本轮不做。
 5. **信号名依赖平台字符串**：`signalTerminationMessage` 用 `syscall.Signal(n).String()` 取 `killed` 等名称；Linux/amd64 为本项目唯一构建目标（G-16 Tier A），非 Linux 平台名可能不同，测试断言以 linux 为准。
-6. **`make check` 未整跑**：本轮按任务卡只跑指定三条命令 + gofmt；`make check` 含 race 与跨仓门禁，属收尾批次口径。
+6. **`make check` 未整跑**：本轮按任务卡跑指定三条命令 + gofmt，另单跑 `scripts/presets-check.sh` 复核 pending 行与判据②实跑（exit 0）；`make check` 的其余段（race / 跨仓九件套等）属收尾批次口径。
 7. **门禁 WARN 未变化**：db-mysql 仍因合成注入登记为 WARN（行保留是事实，不是洗白）；门禁脚本未改。
