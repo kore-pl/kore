@@ -1,4 +1,4 @@
-> 状态: draft · 归属: architect · 更新: 2026-11-23 · 里程碑: M2
+> 状态: draft · 归属: architect · 更新: 2026-11-30 · 里程碑: M2
 
 # PLUGIN-CATALOG — 插件目录与生命周期配额
 
@@ -85,7 +85,7 @@
 | **生产级** | 12 | `site` `ssl` `runtime-php` `db-mysql` `file` `backup` `cron` `logs` `monitor` `firewall` `redis` `app-deploy` | 边界用例 + 故障注入 + 完整错误处理；`tests/fault/` 必须存在 | 商店标「生产级」 |
 | **基础级** | 8 | `runtime-node` `runtime-python` `db-postgres` `waf` `ssh-guard` `integrity` `dns` `container` | 核心路径可用；边界用例与高级配置延到 v1.1 | 商店标「基础级 · 边界能力 v1.1」 |
 
-> 口径澄清：索引中 echo 的 depth_level=basic 仅为 schema 两值约束下的占位，验证件不参与 12 生产级 / 8 基础级评级；12/8 统计只数 20 个产品插件。
+> 口径澄清：索引中 `echo` 的 depth_level 为 `production`（0.1.7，与仓库 `info.json` 一致），但它是 M1 验证件、不参与 12 生产级 / 8 基础级评级；12/8 统计只数 20 个产品插件。
 
 **升级判据**（基础级 → 生产级，两条都要满足）：① 边界用例覆盖（异常输入、并发、权限不足、资源耗尽各 ≥1 例并进 CI）；② 故障注入通过（`kill -9`、超时、磁盘满、cgroup 超限四类各 1 次，行为符合 `PLUGIN-CATALOG` §8 DoD）。等级不是永久标签，v1.1 目标是把 8 个基础级全部升到生产级。
 
@@ -230,7 +230,7 @@
 | `dns` | <https://github.com/kore-pl/kore-plugin-dns> | MIT | <https://gitea.iouf.cn/kore-pl/kore-plugin-dns/issues> | <https://github.com/kore-pl/kore-plugin-dns/releases> | 维护中 | `make check` 本地 + GitHub 手动/Gitea tag CI |
 | `container` | <https://github.com/kore-pl/kore-plugin-container> | MIT | <https://gitea.iouf.cn/kore-pl/kore-plugin-container/issues> | <https://github.com/kore-pl/kore-plugin-container/releases> | 维护中 | `make check` 本地 + GitHub 手动/Gitea tag CI |
 
-**`echo` 单列**：`kore-plugin-echo` 是 M1 验证件（Walking Skeleton），`depth_level=basic`，**不参与产品评级**，也不计入 §6.1 的「12 生产级 / 8 基础级」。它有同样的九件套与 MIT 许可，仓库为 <https://github.com/kore-pl/kore-plugin-echo>，仅用于验证 `info.json` + `Makefile dist` + `CHANGELOG` 三件套与 `pluginapi` 调用链。
+**`echo` 单列**：`kore-plugin-echo` 是 M1 验证件（Walking Skeleton），`depth_level=production`（0.1.7），**不参与产品评级**，也不计入 §6.1 的「12 生产级 / 8 基础级」。它有同样的九件套与 MIT 许可，仓库为 <https://github.com/kore-pl/kore-plugin-echo>，仅用于验证 `info.json` + `Makefile dist` + `CHANGELOG` 三件套与 `pluginapi` 调用链。
 
 **验证口径**：每仓本地跑该仓 `make check`；GitHub CI 只手动触发（`workflow_dispatch`），Gitea CI 按版本 tag 触发（`push` tag `v*` + 手动），都只做"能否拉取 / 能否构建"的兜底；GitHub 绝不被 push / tag 自动触发。九件套的唯一真源与同步命令见 [OPEN-SOURCE.md](./OPEN-SOURCE.md) §4。
 

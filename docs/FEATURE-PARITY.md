@@ -1,4 +1,4 @@
-> 状态: draft · 归属: architect · 更新: 2026-11-27 · 里程碑: M2
+> 状态: draft · 归属: architect · 更新: 2026-11-30 · 里程碑: M2
 
 # FEATURE-PARITY — 对标宝塔 / 1Panel 专业版的能力矩阵
 
@@ -30,7 +30,7 @@
 | SSL 证书与自动续期 | 有（ACME 自动） | 有（ACME 自动） | `ssl`（ACME 签发/续期，内核 `cert_renew` 事件触发） | 生产级 | M2 | 内核只发 `cert.renew_due` 事件；联网只在插件内、且由事件触发。**诚实口径（不改本行「生产级」矩阵断言）**：本行属【矩阵断言】无一手 URL；§12 一手实测不含真实 CA 签发，ACME 签发能力的一手证据**仅限本地回环 mock CA 真签发**（`.agents/verify/ssl-acme-local-live.md`），**公网真实 CA 签发未验证**（只读探测裁决 b) 资源不全，详见 [FEATURE-GAP-BACKLOG.md](./FEATURE-GAP-BACKLOG.md) §2 C2） |
 | PHP 运行时 | 有（多版本共存） | 有（容器化） | `runtime-php`（多版本 FPM 管理） | 生产级 | M2 | 不打包 PHP 二进制；管理宿主已装版本，缺失时给安装命令。**版本切换 + 进程守护已实现**（0.3.0 `880d00b`，主壳 `b614884`）：`guard.*` 七方法 + `use`，`setsid` + 状态落盘、无常驻 supervisor（上限 32 应用）；**扩展管理已落地**（0.4.0 `ext.install`/`ext.list`/`ext.remove`，隔离前缀 pecl、不碰宿主）；**dist / 索引已同步（当前 `runtime-php` 0.4.0）** |
 | Node 运行时 | 有（PM2） | 有 | `runtime-node`（进程守护 + 端口分配） | 基础级 | M3 | 不内嵌 PM2；用插件自带的轻量守护（0.3.0 `6fc250b` 已实现：`guard.*` 七方法 + 默认版本切换 `use`；无常驻 supervisor、上限 32 应用）；**扩展管理已落地**（0.4.0 `ext.install`/`ext.list`/`ext.remove`，隔离前缀 npm、不碰宿主全局，前端已接）；**dist / 索引已同步（当前 `runtime-node` 0.4.1）** |
-| Python 运行时 | 部分（uwsgi） | 有 | `runtime-python`（venv + uwsgi/gunicorn 模板） | 基础级 | M3 | 只做模板生成与进程守护（0.4.0 `7e855ea` 已实现 `guard.*` 七方法 + 版本切换；无常驻 supervisor、上限 32 应用），不接管依赖解析；**dist / 索引已同步（当前 `runtime-python` 0.4.2）**；扩展管理 `ext.*` 仍缺（真缺，保留） |
+| Python 运行时 | 部分（uwsgi） | 有 | `runtime-python`（venv + uwsgi/gunicorn 模板） | 基础级 | M3 | 只做模板生成与进程守护（0.4.0 `7e855ea` 已实现 `guard.*` 七方法 + 版本切换；无常驻 supervisor、上限 32 应用），不接管依赖解析；**dist / 索引已同步（当前 `runtime-python` 0.5.0）**；**扩展管理已落地**（0.5.0 `ext.install`/`ext.list`/`ext.remove`，`../kore-plugin-runtime-python/internal/pyop/call.go:75-79`；固定 argv `python3 -m pip install --target` 到 `<state>/global/py_ext`，remove 为隔离目录内受控删除，不碰宿主 site-packages，前端复用运行时扩展面板） |
 | MySQL/MariaDB 管理 | 有（含备份/优化） | 有 | `db-mysql`（实例管理、慢查询、备份钩子） | 生产级 | M3 | 不内置数据库二进制；管理宿主实例，`mysqldump` 走备份插件。**一手实测锚点**：r59 隔离容器内 BT（`:lnmp` 自带 MySQL）建库 `ELAPSED=0.112444s` 成功、1Panel 应用商店装 MySQL 8.0.46 后建库 `WALL=0.189857s` 成功（均 API + MySQL 直连回读，详见 §12 / [parity-live-evidence-r67.md](../.agents/verify/parity-live-evidence-r67.md)）；耗时不横向比 |
 | PostgreSQL 管理 | 有（R37 全文：「双向同步」=库列表/元数据同步，非跨机数据复制/主从） | 有（R37 全文：主从部署属付费 xpack，有状态/复制信息展示、显式否认「复制=自动切换」、未提读写分离） | `db-postgres`（实例、连接、备份钩子） | 基础级 | M3 | 同上；逻辑备份走 `pg_dump`。R37 订正：DB 主从 round31「不做」与 G-11/VISION 契约维持、不派卡、可重开判据②未触发（详见 [FEATURE-GAP-BACKLOG.md](./FEATURE-GAP-BACKLOG.md) C16） |
 | Redis | 有（键浏览） | 有 | `redis`（实例、内存策略、键扫描） | 生产级 | M3 | 键扫描做限额（默认 1 万键），不做全量遍历 |
@@ -41,7 +41,7 @@
 | WAF | 有（专业版核心卖点） | 有 | `waf`（规则集 + 拦截日志） | 基础级 | M4 | 不做云端规则订阅；规则本地化、可 diff；先覆盖 OWASP Top10 常用 30 条 |
 | SSH 加固 | 部分（端口/密钥） | 部分 | `ssh-guard`（失败封禁 + 配置审计） | 基础级 | M3 | 不改 `sshd_config` 默认值，只审计并给建议；封禁走 firewall |
 | 木马/文件完整性 | 有（专业版查杀） | 部分 | `integrity`（关键文件哈希基线 + 变更告警） | 基础级 | M3 | 不做病毒特征库（无云端、无二进制样本库）；做"文件被改"而不是"文件是病毒" |
-| 备份（本地） | 有（含云存储 / 上传还原 / 跨面板迁移） | 有（含对象存储） | `backup`（本地备份，已交付） | 生产级 | M2 | **本地备份已交付**（tar.gz 打包/恢复/校验 + 定时/保留/下载/进度/维度，前端已接：`../web/backups.js` 1398 行、`../web/app.js:2304/2489`、G-28 双端 `../.agents/verify/backup-redis-ui.md`）；**S3/对象存储按 G-11 明确不做**（`../kore-plugin-backup/README.md:6`，15 方法无 S3/`upload`），异地走外部同步工具。真差距为「上传还原」与「跨面板迁移」，非写 UI 能补 |
+| 备份（本地） | 有（含云存储 / 上传还原 / 跨面板迁移） | 有（含对象存储） | `backup`（本地备份，已交付） | 生产级 | M2 | **本地备份已交付**（tar.gz 打包/恢复/校验 + 定时/保留/下载/进度/维度，前端已接：`../web/backups.js` 1398 行、`../web/app.js:2304/2489`、G-28 双端 `../.agents/verify/backup-redis-ui.md`）；**S3/对象存储按 G-11 明确不做**（`../kore-plugin-backup/README.md:6`）；索引 0.6.0 共 16 个方法、含 `backup.upload`（`../kore-plugin-backup/internal/backupop/call.go:47`、`upload.go:125`：4 MiB 分块导入 + 隐藏暂存 + create-only 落盘）但无 S3，异地走外部同步工具。真差距收敛为「跨面板迁移」，非写 UI 能补 |
 | 日志查看分析 | 有（分类 + 检索） | 有（日志中心） | `logs`（按来源分流 + 关键字过滤） | 生产级 | M2 | 不做全文索引引擎；做"按文件 tail + 过滤 + 下载"，避免引入搜索服务 |
 | 一键部署应用 | 有（应用商店） | 有（应用商店） | `app-deploy`（WordPress/Laravel/Next.js 模板） | 生产级 | M4 | 模板是"脚本 + 变量表单"，不是容器编排；失败可回滚 |
 | DNS | 有（自建 DNS） | 部分 | `dns`（区域/记录管理，转发到宿主 named 或 CoreDNS） | 基础级 | M4 | 不内置权威 DNS 服务；管理宿主已装实例 |
