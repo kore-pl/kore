@@ -106,10 +106,11 @@ func (s *Server) admitInvoke(w http.ResponseWriter, r *http.Request) (int64, boo
 	if !s.invokeBudget.acquire(charge) {
 		w.Header().Set("Retry-After", invokeRetryAfter)
 		w.Header().Set("Connection", "close")
-		// 走 writeFailure，让 E_LIMIT 的状态码只由 statusFor（协议 §9 映射）决定。
-		writeFailure(w, errf(pluginapi.E_LIMIT,
-			"在途请求体预算已用尽（上限 %s，本次需 %s）；请降低并发或减小请求体后按 Retry-After 重试，也可调大 %s（≤ 64 MiB）或提高部署内存限额",
-			formatBudget(s.invokeBudget.limitBytes()), formatBudget(charge), invokeBudgetEnv))
+		// 走 writeFailure，让 E_LIMIT 的状态码只由 statusFor（协议 §9 映射）决定；
+		// 文案必须同时给出内存限额与调法，否则用户只会看到"预算用尽"这个结果。
+		memoryMax, memoryKnown := s.invokeBudget.memoryInfo()
+		writeFailure(w, errf(pluginapi.E_LIMIT, "%s",
+			budgetRejectMessage(s.invokeBudget.limitBytes(), charge, memoryMax, memoryKnown)))
 		return 0, false
 	}
 	return charge, true

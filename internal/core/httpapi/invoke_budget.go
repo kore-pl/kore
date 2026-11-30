@@ -17,13 +17,17 @@ import (
 // 这里不做"事后统计"，而是在读 body 前按 Content-Length 预留，用预算把
 // 并发在途字节压到 cgroup 能承受的范围内；拒绝是立即 413，不排队。
 const (
-	// invokeBudgetDefault 是默认预算上限：16 MiB。
+	// invokeBudgetDefault 是默认预算上限，也是 cgroup 公式的封顶值：16 MiB。
 	invokeBudgetDefault = 16 << 20
-	// invokeBudgetCgroupDivisor 是无 env 覆盖时按 cgroup memory.max 的 1/4 取预算。
-	invokeBudgetCgroupDivisor = 4
-	// invokeBudgetMaxOverride 是 KORE_INVOKE_BUDGET 允许的最大值：64 MiB。
-	invokeBudgetMaxOverride = 64 << 20
-	// invokeBudgetEnv 是预算覆盖变量名，单位字节。
+	// invokeBudgetMin 是 cgroup 公式的下限：4 MiB。64 MiB 级限额下探到
+	// 12.8 MiB 后，4 MiB body（×2=8 MiB 计价）仍可准入；再低只会把健康小请求
+	// 一起拒掉，故不再继续下调。
+	invokeBudgetMin = 4 << 20
+	// invokeBudgetCgroupDivisor 是自适应公式的分母：memory.max/5。
+	// 64 MiB → 12.8 MiB：8 MiB body 的 16 MiB 计价在读前即 413；128 MiB → 16 MiB
+	// 封顶，8 MiB body 恰好准入。
+	invokeBudgetCgroupDivisor = 5
+	// invokeBudgetEnv 是预算覆盖变量名，单位字节；只能进一步下调预算。
 	invokeBudgetEnv = "KORE_INVOKE_BUDGET"
 	// invokeBudgetChargeFactor 是在途字节放大系数：请求体读入后还要经 bus 转发
 	// 给插件，内核侧同时持有「已读 body」与「转发中的 params」两份，故按 2 倍计价。
@@ -46,14 +50,18 @@ type invokeBudget struct {
 	mu       sync.Mutex
 	limit    int64
 	inFlight int64
+	// source 是生效预算的公式来源（env / cgroup / default），只读、构造后不变；
+	// 供启动日志与 /-/healthz 如实说明"预算为什么是这个数"。
+	source string
 	// memoryMax / memoryKnown 是启动时探测到的 cgroup memory.max，只读、构造后不变；
-	// 仅用于启动日志与 /-/healthz 的只读提示，不参与准入判定。
+	// 仅用于启动日志、413 文案与 /-/healthz 的只读提示，不参与准入判定。
 	memoryMax   int64
 	memoryKnown bool
 }
 
-// newInvokeBudget 解析生效预算并打启动日志（effective budget + 来源 + 内存提示）。
-// 解析顺序：env 覆盖 > cgroup memory.max/4 > 默认 16 MiB。
+// newInvokeBudget 解析生效预算并打启动日志（effective budget + 公式来源 + 内存提示）。
+// 公式：effective = min(env, clamp(cgroup memory.max/5, 4 MiB, 16 MiB))；无 cgroup 时
+// 自适应部分取默认 16 MiB。
 func newInvokeBudget() *invokeBudget {
 	// cgroup 限额只读一次：既供预算公式，也供日志/健康提示，避免请求路径重复读文件。
 	memoryMax, memoryKnown := cgroupMemoryMax()
@@ -63,7 +71,12 @@ func newInvokeBudget() *invokeBudget {
 	slog.Info("invoke 在途字节预算", "budget_bytes", limit, "budget_source", source,
 		"charge_factor", invokeBudgetChargeFactor,
 		"memory_limit_bytes", memoryMax, "memory_hint", memoryHint(limit, memoryMax, memoryKnown))
-	return &invokeBudget{limit: limit, memoryMax: memoryMax, memoryKnown: memoryKnown}
+	return &invokeBudget{limit: limit, source: source, memoryMax: memoryMax, memoryKnown: memoryKnown}
+}
+
+// sourceInfo 返回预算公式来源（只读，启动后不变）。
+func (b *invokeBudget) sourceInfo() string {
+	return b.source
 }
 
 // memoryInfo 返回启动时探测到的 cgroup memory.max 与是否可读（只读、不参与准入）。
@@ -71,48 +84,64 @@ func (b *invokeBudget) memoryInfo() (int64, bool) {
 	return b.memoryMax, b.memoryKnown
 }
 
-// memoryHint 生成只读内存建议：cgroup 限额不足 128 MiB 时明确给出两条可行路径。
-// 纯函数便于单测；只生成文案，不改变预算或任何运行时状态（G-21）。
+// memoryHint 生成只读内存建议：cgroup 限额不足 128 MiB 时明确给出两条可行路径
+// （提高限额 / 减小 body），并写明当前自动预算。纯函数便于单测；只生成文案，
+// 不改变预算或任何运行时状态（G-21）。
 func memoryHint(limit, cgroupMax int64, known bool) string {
 	if !known || cgroupMax <= 0 {
-		return "未检测到 cgroup memory.max（无限额或不可读）：按默认/环境变量预算运行，无额外内存限制建议"
+		return fmt.Sprintf("未检测到 cgroup memory.max（无限额或不可读）：按默认/环境变量预算 %s 运行，无额外内存限制建议", formatBudget(limit))
 	}
 	if cgroupMax < invokeMemoryMinRecommended {
-		return fmt.Sprintf("cgroup memory.max=%s 低于建议下限 %s：单次 8 MiB 请求体峰值可达限额约 100%%；建议提高内存限额至 ≥%s，或调低 %s（当前 %s），或改用插件声明的分片接口",
-			formatBudget(cgroupMax), formatBudget(invokeMemoryMinRecommended),
-			formatBudget(invokeMemoryMinRecommended), invokeBudgetEnv, formatBudget(limit))
+		return fmt.Sprintf("cgroup memory.max=%s 低于建议下限 %s：生效预算 %s（memory.max/5 夹取 4–16 MiB），单请求 8 MiB body（×2=16 MiB 计价）会在读前 413；64 MiB 下建议单请求 body ≤6 MiB，或把内存限额提高到 ≥%s（预算 16 MiB，可承载 8 MiB 顶格 body）",
+			formatBudget(cgroupMax), formatBudget(invokeMemoryMinRecommended), formatBudget(limit),
+			formatBudget(invokeMemoryMinRecommended))
 	}
-	return fmt.Sprintf("cgroup memory.max=%s ≥ 建议下限 %s：8 MiB 请求体在预算内可控，无额外内存建议",
-		formatBudget(cgroupMax), formatBudget(invokeMemoryMinRecommended))
+	return fmt.Sprintf("cgroup memory.max=%s ≥ 建议下限 %s：生效预算 %s，8 MiB 顶格 body（16 MiB 计价）在预算内，无额外内存建议",
+		formatBudget(cgroupMax), formatBudget(invokeMemoryMinRecommended), formatBudget(limit))
 }
 
-// resolveInvokeBudget 计算生效预算与来源；纯函数便于单测。
+// resolveInvokeBudget 计算生效预算与公式来源；纯函数便于单测。
 //
-// cgroupMax 返回宿主 cgroup 的 memory.max（ok=false 表示无限额或不可读）。
-// env 值非法（非正整数）时只记 WARN 并回退，不阻断启动；超过 64 MiB 截断到上限。
+// 公式：effective = min(env, clamp(cgroup memory.max/5, 4 MiB, 16 MiB))。
+// env（KORE_INVOKE_BUDGET，单位字节）是"只降不升"的上界：只能进一步收紧预算，
+// 不能突破内存限额推导出的自适应值；非法值（非正整数）只记 WARN 并回退，不阻断启动。
 func resolveInvokeBudget(getenv func(string) string, cgroupMax func() (int64, bool)) (int64, string) {
-	if raw := strings.TrimSpace(getenv(invokeBudgetEnv)); raw != "" {
-		if n, err := strconv.ParseInt(raw, 10, 64); err == nil && n > 0 {
-			if n > invokeBudgetMaxOverride {
-				return invokeBudgetMaxOverride, "env(" + invokeBudgetEnv + "，超过上限已截断)"
-			}
-			return n, "env(" + invokeBudgetEnv + ")"
-		}
+	adaptive, adaptiveSource := adaptiveInvokeBudget(cgroupMax)
+	raw := strings.TrimSpace(getenv(invokeBudgetEnv))
+	if raw == "" {
+		return adaptive, adaptiveSource
+	}
+	n, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || n <= 0 {
 		slog.Warn("invoke 预算环境变量非法，已忽略（需正整数，单位字节）",
 			"env", invokeBudgetEnv, "value", raw)
+		return adaptive, adaptiveSource
 	}
-	if max, ok := cgroupMax(); ok && max > 0 {
-		limit := max / invokeBudgetCgroupDivisor
-		if limit < 1 {
-			limit = 1
-		}
-		if limit > invokeBudgetDefault {
-			limit = invokeBudgetDefault
-		}
-		return limit, "cgroup(memory.max=" + strconv.FormatInt(max, 10) + " 的 1/" +
-			strconv.Itoa(invokeBudgetCgroupDivisor) + ")"
+	if n < adaptive {
+		return n, "env(" + invokeBudgetEnv + "=" + strconv.FormatInt(n, 10) +
+			"，低于自适应预算 " + formatBudget(adaptive) + "，取 min)"
 	}
-	return invokeBudgetDefault, "default(无 cgroup 限额)"
+	return adaptive, adaptiveSource + "，env(" + invokeBudgetEnv + "=" + strconv.FormatInt(n, 10) +
+		") 不低于预算，取 min 后未生效"
+}
+
+// adaptiveInvokeBudget 计算与 env 无关的自适应预算：无 cgroup 限额 → 默认 16 MiB；
+// 有 cgroup → clamp(memory.max/5, 4 MiB, 16 MiB)，并在来源里写明夹取方向。
+func adaptiveInvokeBudget(cgroupMax func() (int64, bool)) (int64, string) {
+	max, ok := cgroupMax()
+	if !ok || max <= 0 {
+		return invokeBudgetDefault, "default(无 cgroup 限额，16 MiB)"
+	}
+	raw := max / invokeBudgetCgroupDivisor
+	limit, note := raw, ""
+	if limit < invokeBudgetMin {
+		limit, note = invokeBudgetMin, "，按 4 MiB 下限"
+	}
+	if limit > invokeBudgetDefault {
+		limit, note = invokeBudgetDefault, "，按 16 MiB 上限"
+	}
+	return limit, "cgroup(memory.max=" + formatBudget(max) + "/" +
+		strconv.Itoa(invokeBudgetCgroupDivisor) + "=" + formatBudget(raw) + note + ")"
 }
 
 // acquire 预留 charge 字节；预算不足立即返回 false（不排队、不自旋）。
@@ -165,6 +194,21 @@ func invokeCharge(contentLength int64) int64 {
 		return 1 << 62
 	}
 	return contentLength * invokeBudgetChargeFactor
+}
+
+// budgetRejectMessage 生成预算耗尽的 413 文案：把生效预算、本次计价、内存限额
+// 与可操作调法写全（提高限额 / 减小 body / 降并发 / env 只能降不能升），
+// 避免用户只看到"预算用尽"却不知道改哪里。纯函数便于单测。
+func budgetRejectMessage(limit, charge, memoryMax int64, memoryKnown bool) string {
+	scope := "未检测到 cgroup memory.max，按内建预算保护"
+	if memoryKnown && memoryMax > 0 {
+		scope = "当前 cgroup memory.max=" + formatBudget(memoryMax)
+	}
+	// 计价=Content-Length×2，故单请求 body 的可承载上限约为预算的一半。
+	bodyCap := limit / invokeBudgetChargeFactor
+	return fmt.Sprintf("在途请求体预算已用尽（生效预算 %s，本次需 %s，计价=Content-Length×2；%s）。调法：① 提高部署内存限额到 ≥%s（预算封顶 16 MiB，可承载 8 MiB 顶格 body）；② 把单请求 body 降到 %s 以内，或降低并发后按 Retry-After 重试；③ %s 只能进一步下调预算，不能突破内存限额",
+		formatBudget(limit), formatBudget(charge), scope,
+		formatBudget(invokeMemoryMinRecommended), formatBudget(bodyCap), invokeBudgetEnv)
 }
 
 // formatBudget 把字节数格式化为 MiB 文案（413 与启动日志用，避免只给裸字节）。

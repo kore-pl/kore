@@ -394,7 +394,7 @@ cp -a state.db /var/lib/kore/state.db
 cp -a config.yaml /etc/kore/config.yaml
 tar -xzf plugins.tar.gz -C /var/lib/kore
 systemctl start kore.service
-curl -fsS http://127.0.0.1:8787/-/healthz    # 期望 status=ok（另含 invoke_budget / memory_limit / memory_advice 只读提示字段）
+curl -fsS http://127.0.0.1:8787/-/healthz    # 期望 status=ok（另含 invoke_budget / invoke_budget_source / memory_limit / memory_advice 只读提示字段）
 ```
 
 校验：恢复前逐文件比对 sha256；恢复后启动日志 `状态库已打开 ... schema_version=<n>` 必须 ≤ 当前内核声明，高于即拒绝启动（退出码 4，见 §7），此时回滚到恢复前的快照；任一失败回滚。RPO 目标 24 小时（需运维按上述流程每日执行 + 升级前执行），RTO 目标 10 分钟（单机、单文件、无外部依赖）。

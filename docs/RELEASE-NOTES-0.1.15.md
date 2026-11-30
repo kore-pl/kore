@@ -81,6 +81,12 @@ P1 把「http 级算布尔、server 级短路返回」拆成三个内容策略�
 - **G08 文案口径一致性**：`scripts/copy-consistency-check.sh` 接入 `canonical-check` 规则 6 与 `make check` 第 5 段（阻断级）；
 - **G06 Linux 兼容矩阵 R2**：六发行版容器冒烟 + debian:12 arm64 仿真（标注非真机），`docs/COMPATIBILITY.md` 10/10 行已取证。
 
+### 3.9 低内存 `/invoke` 预算自适应（task-102）
+
+`/invoke` 在途字节预算从「`min(16 MiB, memory.max/4)`，env 可覆盖到 64 MiB」改为 **`min(KORE_INVOKE_BUDGET, clamp(memory.max/5, 4 MiB, 16 MiB))`**：无 cgroup 限额时取默认 16 MiB；`KORE_INVOKE_BUDGET`（单位字节）改为**只降不升**的上界。直接结果：64 MiB cgroup → **12.8 MiB**（8 MiB 顶格 body 的 16 MiB 计价在**读 body 前**即 413，进程不再进入 OOM 边缘）、128 MiB → **16 MiB 封顶**（8 MiB body 恰好准入）、≤20 MiB → 4 MiB 下限。
+
+413 `E_LIMIT` 文案补齐内存限额与调法（提高 `memory.max` 到 ≥128 MiB / 把单请求 body 降到当前预算的一半以内 / `KORE_INVOKE_BUDGET` 只能下调）；启动日志打印 `budget_source` 公式链；`GET /-/healthz` 新增 `invoke_budget_source` 只读字段（additive）。**运行建议：64 MiB 下单请求 body ≤6 MiB（12 MiB 计价，留约 0.8 MiB 余量）；要支持 8 MiB 顶格 body 请用 ≥128 MiB。** 单测覆盖 64M/128M/无 cgroup/env 与「8 MiB 在 64M 下 413、128M 下 200、4 MiB 在 64M 下 200」，64 MiB cgroup E2E 见 `.agents/verify/invoke-mem11.md`。
+
 ## 4. 升级与发布前置
 
 1. **先发内核**：`v0.1.15` 的 tag 必须盖住本轮最终 HEAD（并行提交收口后重取 `git rev-parse HEAD`），annotated 且显式钉 sha；`git rev-parse v0.1.15^{}` 必须等于打 tag 时的 HEAD。
@@ -103,6 +109,7 @@ P1 把「http 级算布尔、server 级短路返回」拆成三个内容策略�
 ## 6. 验证与证据
 
 - `bash scripts/docs-check.sh`：5 pass / 1 warn / 0 fail（既有 WARN 为 11 份文档行数越界，与本版无关）；
+- 低内存 `/invoke` 预算边界（64M→12.8 MiB、128M→16 MiB、无 cgroup→16 MiB、env 只降不升）与 64 MiB cgroup E2E 见 `.agents/verify/invoke-mem11.md`；
 - `bash scripts/validate-index.sh`（kore-plugins）：schema 24 条、版本账本、预设 47 条引用、market 逐字节一致、ed25519 验签全部通过；
 - `make dist` 两打 / 干净树复现：`waf 0.9.0` 与 `site 0.10.2` 从各自 HEAD 重新打包 sha 与仓库内 dist、索引记录逐字一致；
 - `kill -9` 真机 E2E、WAF CC / P1 真机 E2E 的完整时间线与命令见 `.agents/verify/` 下对应报告。

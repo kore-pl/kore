@@ -15,11 +15,13 @@ import (
 type healthBody struct {
 	// Status 固定为 ok（进程存活即 ready，不含插件 ready）。
 	Status string `json:"status"`
-	// InvokeBudget 是 /invoke 生效的在途字节预算（如 "16 MiB"）。
+	// InvokeBudget 是 /invoke 生效的在途字节预算（如 "12.8 MiB"）。
 	InvokeBudget string `json:"invoke_budget,omitempty"`
+	// InvokeBudgetSource 是预算的公式来源（如 "cgroup(memory.max=64 MiB/5=12.8 MiB)"）。
+	InvokeBudgetSource string `json:"invoke_budget_source,omitempty"`
 	// MemoryLimit 是启动时探测到的 cgroup memory.max（如 "64 MiB"），未探测到为 "unknown"。
 	MemoryLimit string `json:"memory_limit,omitempty"`
-	// MemoryAdvice 是内存下限建议（64 MiB 下单 8 MiB 峰值≈100% 时给出可操作路径）。
+	// MemoryAdvice 是内存下限建议（64 MiB 下预算 12.8 MiB、8 MiB body 读前 413 时给出可操作路径）。
 	MemoryAdvice string `json:"memory_advice,omitempty"`
 }
 
@@ -169,6 +171,7 @@ func (s *Server) handleHealthz(w http.ResponseWriter, _ *http.Request) {
 	if s.invokeBudget != nil {
 		limit := s.invokeBudget.limitBytes()
 		body.InvokeBudget = formatBudget(limit)
+		body.InvokeBudgetSource = s.invokeBudget.sourceInfo()
 		memoryMax, memoryKnown := s.invokeBudget.memoryInfo()
 		if memoryKnown {
 			body.MemoryLimit = formatBudget(memoryMax)
