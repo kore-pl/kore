@@ -1,7 +1,7 @@
 # 插件视图 `crashes` 字段 + 前端「崩溃 N 次」· 实现与自验报告（task-84）
 
 > 状态: implemented（implementer 自验；G-09 独立 verifier 由 lead 另派）· 归属: crashes-panel（implementer，task-84）· 更新: 2026-12-01 · 里程碑: M5
-> 代码提交: `4c110eb` `[agent:crashes-panel] feat(core/httpapi): 插件视图新增 crashes 字段并从 supervisor 运行视图填充`；`restarts` 口径注释修正随本报告同提交（纯注释，无行为变化）
+> 代码提交: `4c110eb` `[agent:crashes-panel] feat(core/httpapi): 插件视图新增 crashes 字段并从 supervisor 运行视图填充`；装配层测试 `cmd/kored/serve_crashes_test.go` 与 `restarts` 口径注释修正随本报告同提交。
 > 本报告单独提交（文件内不写自身 sha，避免 amend）；报告提交 sha 见本轮回报。
 
 ## 1. 字段契约
@@ -11,7 +11,7 @@
 | JSON 字段 | `crashes`（int，与 `restarts` 同级、无 `omitempty`，恒出现；0 也输出） |
 | Go 类型 | `httpapi.PluginStatus.Crashes int`（`internal/core/httpapi/types.go`，紧随 `Restarts`） |
 | 数据源 | `supervisor.View.Crashes`（`internal/core/supervisor/view.go:33-35`；`instance.snapshot()` 透传 `i.crashes`） |
-| 填充点 | `cmd/kored/serve_daemon.go` 的 `daemon.status()`：`Crashes: runtimeCrashes(runtimeView, hasRuntime)`；`hasRuntime=false` 时为 0 |
+| 填充点 | `cmd/kored/serve_daemon.go` 的 `daemon.status()`：`Crashes: runtimeCrashes(runtimeView, hasRuntime)`；`hasRuntime=false` 时为 0（写域扩域，lead 2026-12-01 已裁决接受，依据见 §6） |
 | 语义 | 仅 **ready 态进程意外退出**经 reap 计入；主动 `Stop`、启动期失败均不计（ADR-0071 §7.3）；与 `restarts`（重启类事件累计水位，只增不减）**分开** |
 | 生命周期 | supervisor 内存计数：本次 `kored` 会话内累计，**内核重启后归零**；持久审计见 `plugin.crash` / `plugin.retry` 事件 detail 的 `crashes` 键 |
 | 端点 | `GET /api/v1/plugins`（列表）与 `GET /api/v1/plugins/{id}`（详情）；启停响应回读同一视图，故也会带上该字段 |
@@ -52,11 +52,18 @@
 3. 视图崩溃 3 次 → 列表端点 `crashes=3`；
 4. 全程 `restarts=5` 不变——两计数独立，`restarts` 语义未被改写。
 
-### 4.2 数据源回归（既有用例，本卡复跑）
+### 4.2 装配层断言（新增，cmd/kored）
+
+`cmd/kored/serve_crashes_test.go`（lead 2026-12-01 要求补装配层可复跑证据）：
+
+- `TestRuntimeCrashes`：`runtimeCrashes(View{}, false)=0`、`runtimeCrashes(View{Crashes:2}, false)=0`（无运行视图不透传）、`runtimeCrashes(View{Crashes:1|3}, true)=1|3`（随 View 变化），4 条子测试 PASS。
+- `TestPluginCrashesFilledFromRuntimeView`（真实 supervisor 进程 E2E）：enable 后 `crashes=0` → kill -9 → `waitState(failed)` 的 `crashes≥1`（由 `daemon.status()` 从 `View.Crashes` 填入）→ 自动重试回到 ready 后 `crashes` **不清零**（与 `restarts` 合并水位分开）。PASS。
+
+### 4.3 数据源回归（既有用例，本卡复跑）
 
 `internal/core/supervisor`：`TestCrashBackoffRetrySucceedsAndResets`、`TestCrashBackoffExhaustsAfterThreeFailures` PASS（覆盖 `View.Crashes` 1→2 累计、成功重启不清零、耗尽路径）。
 
-### 4.3 前端语法与首屏
+### 4.4 前端语法与首屏
 
 `node --check web/plugins-view.js` exit 0；`make frontend` exit 0：
 
@@ -76,14 +83,15 @@
 
 | # | 命令 | 退出码 | 关键输出 |
 | --- | --- | ---: | --- |
-| 1 | `GOCACHE=/tmp/gocache-crashp GOTMPDIR=/tmp/gotmp-crashp go build ./...` | 0 | 4.974s，无输出 |
-| 2 | `GOCACHE=/tmp/gocache-crashp GOTMPDIR=/tmp/gotmp-crashp go test -count=1 ./internal/core/httpapi/...` | 0 | `ok github.com/pengtang1024/kore/internal/core/httpapi 9.240s` |
+| 1 | `GOCACHE=/tmp/gocache-crashp GOTMPDIR=/tmp/gotmp-crashp go build ./...` | 0 | 4.974s，无输出（注释修正后复跑仍 0） |
+| 2 | `GOCACHE=/tmp/gocache-crashp GOTMPDIR=/tmp/gotmp-crashp go test -count=1 ./internal/core/httpapi/...` | 0 | `ok github.com/pengtang1024/kore/internal/core/httpapi 9.270s` |
 | 3 | `… go test -count=1 -run '^TestPluginCrashesFollowsRuntimeView$' -v ./internal/core/httpapi/` | 0 | `--- PASS: TestPluginCrashesFollowsRuntimeView (0.00s)` |
 | 4 | `… go test -count=1 -run 'TestCrashBackoff' -v ./internal/core/supervisor/` | 0 | 两条用例 PASS，`ok … 0.271s` |
-| 5 | `node --check web/plugins-view.js` | 0 | 无输出 |
-| 6 | `make frontend` | 0 | `[OK] 首屏体积达标：91092 字节 ≤ 307200 字节，余量 216108 字节` |
-| 7 | `gofmt -l`（3 个 Go 文件） | 0 | 无输出（格式干净） |
-| 8 | `git show --stat 4c110eb` | 0 | 4 files changed, 181 insertions(+), 3 deletions(-) |
+| 5 | `… go test -count=1 -run 'TestRuntimeCrashes\|TestPluginCrashesFilledFromRuntimeView' -v ./cmd/kored/` | 0 | 4 条子测试 + E2E 用例 PASS，`ok github.com/pengtang1024/kore/cmd/kored 1.345s` |
+| 6 | `node --check web/plugins-view.js` | 0 | 无输出 |
+| 7 | `make frontend` | 0 | `[OK] 首屏体积达标：91092 字节 ≤ 307200 字节，余量 216108 字节` |
+| 8 | `gofmt -l`（4 个 Go 文件） | 0 | 无输出（格式干净） |
+| 9 | `git show --stat 4c110eb` | 0 | 4 files changed, 181 insertions(+), 3 deletions(-) |
 
 ## 6. 提交与写域核对
 
@@ -94,18 +102,27 @@
 | `internal/core/httpapi/types.go` | 字段追加 | ✅ |
 | `internal/core/httpapi/handlers_plugins_crashes_test.go` | 新增契约测试 | ✅ |
 | `web/plugins-view.js` | 插件视图前端 | ✅（仅插件视图） |
-| `cmd/kored/serve_daemon.go` | **填充点（1 行字段拷贝 + 1 个 8 行 helper）** | ⚠️ **不在任务卡写域** |
+| `cmd/kored/serve_daemon.go` | **填充点（1 行字段拷贝 + 1 个 8 行 helper）** | ⚖️ 写域扩域（lead 2026-12-01 已裁决接受） |
 
-**写域偏差（必须由 lead 裁决，不隐瞒）**：`crashes` 的填充点不在 `internal/core/httpapi`，而在装配层 `cmd/kored/serve_daemon.go` 的 `daemon.status()`（`httpapi` 从 `Backend.Plugins/Plugin` 拿到的已是组装完的 `PluginStatus`，自身无 supervisor 访问权，G-01 薄壳也不允许它直接拿）。任务卡「必读：填充处」指的正是这里，但写域未列该文件。处理取向：若不在装配层填，`crashes` 将恒为 0，任务 1) 不成立；故按「最小必要」只做 1 行字段拷贝，无业务逻辑、无语义改动。裁决路径：① 接受扩域（推荐）——本提交自洽、可独立测试；② 不接受——用追加 revert（`git revert --no-edit <本提交 sha>`，不改写历史）整体回退本卡，再由 lead 重新切分写域；不要只删填充行，那会留下一个恒为 0 的假字段。
+追加提交（与本报告同提交）：`cmd/kored/serve_crashes_test.go` 新增装配层双测试，lead 裁决接受 `cmd/kored` 扩域后按「补可复跑断言」要求交付。
+
+**写域扩域依据与裁决（lead 2026-12-01 已接受，不要求 revert）**：
+
+1. `httpapi` 只能通过 `Backend.Plugins/Plugin` 拿到**已组装完成的** `PluginStatus`，自身不持有 `supervisor.Manager`——它**没有 supervisor 运行视图访问权**；
+2. G-01 薄壳：`internal/core/httpapi` 不直接读 bbolt / 不直接 exec 进程，也不应反向依赖 supervisor 运行态；在 httpapi 里补「取崩溃数」的旁路等于破坏薄壳边界；
+3. `cmd/kored/serve_daemon.go` 的 `daemon.status()` 是装配层唯一同时持有 `runtimeView` 与 `hasRuntime` 的位置（`d.update` 返回），且 `PID` 早已在此填充——`Crashes` 与 `PID` 同源同路径，是最小且唯一的填充点；
+4. 若删掉该行再提交，`crashes` 将恒为 0：前端「崩溃 N 次」永不出现、handler 断言只能测假数据——这是**假字段**，比扩域一个文件更糟。
+
+裁决结论：接受 `cmd/kored/serve_daemon.go` 的 +13/−1，视为本卡自洽改动；本卡补 `cmd/kored/serve_crashes_test.go`（`runtimeCrashes` 边界 + 真实 kill -9 装配层 E2E）作为防回退证据。
 
 ## 7. 诚实边界与未闭环项
 
-1. **G-06 文档同步缺口（需裁决）**：`docs/DATA-MODEL.md:181` 仍写「HTTP `GET /plugins` 响应保持只返回 `restarts`（不新增字段，API 兼容）」——与本卡事实冲突；ADR-0071 §7.4 也要求「加进 HTTP 响应 → 同轮改 httpapi / 前端 / DATA-MODEL」。**因任务卡写域不含 `docs/**` 且该文件可能与其他并行任务重叠，本卡未改**。建议同轮或下一卡把该句改为：「HTTP `GET /plugins` 在 `restarts` 之外追加 `crashes`（supervisor 本次会话内存计数；仅进程意外退出计入；内核重启归零），属 JSON 追加不破坏兼容」。
+1. **G-06 文档同步（lead 已另派文档卡）**：`docs/DATA-MODEL.md:181` 仍写「HTTP `GET /plugins` 响应保持只返回 `restarts`（不新增字段，API 兼容）」——与本卡事实冲突；ADR-0071 §7.4 也要求「加进 HTTP 响应 → 同轮改 httpapi / 前端 / DATA-MODEL」。**lead 2026-12-01 裁决：另派文档卡修，本卡不重复改**。建议口径：「HTTP `GET /plugins` 在 `restarts` 之外追加 `crashes`（supervisor 本次会话内存计数；仅进程意外退出计入；内核重启归零），属 JSON 追加不破坏兼容」。
 2. **G-28 视觉验收未做**：本卡改的是已有行内状态格 + 详情行文案，未新增页面；但按 G-28 严格口径「UI 交付需 PC/手机双截图」仍缺证据。未做原因：任务卡验收只要求 `node --check` + `make frontend`；要复现「崩溃≥1」需在隔离实例里真杀插件进程（G-29 不允许动主实例 8787），且截图产物路径不在写域。建议 lead 若要求 G-28 证据，另派隔离实例 + `scripts/ui-shot.sh` 场景卡。
-3. **未跑 `cmd/kored/...` 包测试**：该包以进程级 E2E 为主、耗时且依赖插件夹具，本卡只改了 `status()` 的字段拷贝（`go build ./...` 已覆盖编译）；语义面由 httpapi 契约测试与 supervisor 崩溃退避测试双向覆盖。
+3. **未跑 `cmd/kored/...` 全量包测试**：该包以进程级 E2E 为主、耗时且依赖插件夹具；本卡已新增并跑通**定向装配层用例**（§4.2：helper 边界 + 真实 kill -9 E2E），其余语义面由 httpapi 契约测试与 supervisor 崩溃退避测试覆盖，未跑全量套件。
 4. **`crashes` 不持久化**：内核重启归零，属本卡设计口径（任务卡只要求从 `View.Crashes` 填充）。若产品要求跨重启累计，需要另立 ADR 把它写进 `plugin_state`（会改 DATA-MODEL，不在本卡）。
-5. 本报告对本地 `main` 的 `4c110eb`（crashes 主实现）及其后随报告同提交的 `restarts` 口径注释修正负责；未 push、未 amend、未 `git add .`。
+5. 本报告对本地 `main` 的 `4c110eb`（crashes 主实现）及其后随报告同提交的 `cmd/kored/serve_crashes_test.go` 与 `restarts` 口径注释修正负责；未 push、未 amend、未 `git add .`。
 
 ## 8. 一句话结论
 
-`crashes` 以纯追加字段进入插件列表/详情并从 `supervisor.View.Crashes` 逐请求透传，前端在 ≥1 时以状态格徽标 + 详情行展示「崩溃 N 次」且不新增列、不破响应式、不占首屏预算；`go build` / `go test ./internal/core/httpapi/...` / `node --check` / `make frontend` 全 exit 0，主实现提交 `4c110eb`——唯一需要 lead 裁决的是「填充点在 `cmd/kored/serve_daemon.go`，超出原写域 1 个文件」。
+`crashes` 以纯追加字段进入插件列表/详情并从 `supervisor.View.Crashes` 逐请求透传，前端在 ≥1 时以状态格徽标 + 详情行展示「崩溃 N 次」且不新增列、不破响应式、不占首屏预算；`go build` / `go test ./internal/core/httpapi/...` / `cmd/kored` 装配层双测试 / `node --check` / `make frontend` 全 exit 0，主实现提交 `4c110eb`——写域扩域已获 lead 裁决接受（依据见 §6），无待裁决项。
