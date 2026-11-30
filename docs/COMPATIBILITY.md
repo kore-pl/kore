@@ -79,7 +79,7 @@ macOS 产物需 `codesign`（M2 落地，ad-hoc 签名起步）；Windows 不签
 | RHEL / Rocky / Alma | 9.x | 5.14 | v2 默认 | systemd 252 | M1 待验 |
 | Fedora | 38+ | ≥ 6.2 | v2 唯一 | systemd 253+ | M1 待验 |
 | openSUSE Leap | 15.5+ | 5.14 | hybrid | systemd 249 | M1 待验 |
-| Alpine | 3.19+ | 6.6 | 视配置 | OpenRC | M1 待验 |
+| Alpine | 3.19+ | 6.6 | 视配置 | OpenRC | M1 待验（容器冒烟与 `shadow` 前置见 §4.1） |
 
 Tier B 平台矩阵（Windows/macOS 不按发行版分，按 OS 版本分）：
 
@@ -89,6 +89,15 @@ Tier B 平台矩阵（Windows/macOS 不按发行版分，按 OS 版本分）：
 | macOS | 12.0（Monterey） | M1 交叉编译；M2 实机/runner | arm64 + amd64 |
 
 状态口径只有三种：**待验 / 已验证 / 不支持**。表里不允许出现"可能支持"。
+
+### 4.1 矩阵验证进度与 Alpine 运行前置（2026-11-30 容器冒烟）
+
+- **已取证**：amd64 静态二进制在 **4/10** 发行版完成容器冒烟——`alpine:3.19` / `debian:12` / `ubuntu:24.04` / `rockylinux:9`；其中 `debian:12` / `ubuntu:24.04` / `rockylinux:9` 的 `kored version` 与 `serve + healthz` 全 PASS（200，200–220 ms）。
+- **未测**：RHEL / Alma 8.x、Ubuntu 20.04 / 22.04、Debian 11、Fedora 38+、openSUSE Leap 15.5+ 未跑；**arm64 未测**（无 arm64 runner / qemu）。上表其余行仍是 `M1 待验`。
+- **容器 ≠ 真机**：4 个容器共享宿主内核、容器内无 systemd；**systemd 集成 / 开机自启 / cgroup 硬限额 / 真机 SELinux（enforcing）均未验证**，不能拿容器结果外推真机。
+- **Alpine 运行前置（root 身份）**：最小镜像默认不含 `shadow-utils`，启动时 `EnsureGroup("kore")` 找不到 `groupadd` → **exit 6**（fail-closed，非静默降级），`healthz` 不可达；ERROR 原文 `创建插件通道共享组失败（root-action 通道不可用）`，`err=系统组 kore 不存在，且未找到 groupadd（shadow-utils）`。先 `apk add --no-cache shadow`（`groupadd` 落在 `/usr/sbin/groupadd`），同一配置下 `serve` + `healthz` 即 **200**（210 ms）。
+- **裁决边界**：缺 `groupadd` 时改为「WARN 继续启动」属能力降级，**留 architect 裁决**；本文只记录当前 fail-closed 行为与前置要求。
+- 证据：[.agents/verify/compat-matrix-smoke.md](../.agents/verify/compat-matrix-smoke.md)（commit `3441c8c`）。
 
 ## 5. 能力探测清单
 
@@ -165,7 +174,7 @@ make compat-info                                 # 打印 GOOS/GOARCH/GOAMD64/GO
 | M1 | 三平台交叉编译 + Linux 冒烟（`curl --unix-socket … /-/healthz`） | 200，`system/info` 与实际环境一致 |
 | M2 | macOS 实机/runner 启动 + 安装一个插件 | `tier="B"`、`resource_backend="observe"`、插件可跑 |
 | M3 | Windows runner：Win10 1809 与 Server 2019 各一次 | `peer_identity="hmac"`、Job Objects 限额生效、SCM 自启可查 |
-| 每发布 | 无 systemd 的容器/最小 rootfs | 正常启动、降级 WARN、`healthz` 200 |
+| 每发布 | 无 systemd 的容器/最小 rootfs | 正常启动、降级 WARN、`healthz` 200（**前置**：Alpine 最小镜像须先 `apk add --no-cache shadow`，否则 root 启动 exit 6，见 §4.1） |
 | 每发布 | SELinux enforcing（Rocky） | 启动成功；被拒时给 AVC 与目录清单 |
 | 每发布 | 状态目录挂 NFS/网络盘 | exit 6，stderr 说明挂载点与 fs |
 

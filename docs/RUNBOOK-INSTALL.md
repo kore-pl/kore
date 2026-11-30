@@ -53,6 +53,8 @@ sudo systemctl daemon-reload && sudo systemctl enable --now kore
 
 安装目录换位置时用 `KORE_HOME` 显式指定（服务脚本里写 `Environment=KORE_HOME=/opt/kore` 最稳）；若二进制被装进 `/usr/local/bin` 等系统目录，内核会**自动退回 `fhs` profile 并打 WARN**——那是发行版打包形态，不是默认形态。
 
+> **Alpine / 最小容器（无 `shadow-utils`）**：root 身份启动要建 `kore` 系统组，依赖 `groupadd`；Alpine 默认镜像没有它 → `kored serve` **退出码 6**（fail-closed），日志原文 `创建插件通道共享组失败（root-action 通道不可用）` / `err=系统组 kore 不存在，且未找到 groupadd（shadow-utils）`。先 `apk add --no-cache shadow`（`groupadd` 落在 `/usr/sbin/groupadd`）再启动即 `healthz` 200。证据：[compat-matrix-smoke](../.agents/verify/compat-matrix-smoke.md)。
+
 ### 6.1.1 离线安装插件（需先停服务）
 
 `kored install --package` 与 `kored serve` **独占同一个 `state.db`**：服务在跑时执行 CLI 安装会撞文件锁，报
