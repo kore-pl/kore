@@ -18,7 +18,7 @@
 | `make check`（waf） | ✅ exit 0（gofmt/vet/test/race） | §3.4 |
 | `presets-check` | ✅ exit 0 · 8 pass / 20 warn / 0 fail；waf 为 WARN（登记理由已更新），判据② 实跑 23/23 PASS | §3.5 |
 | 合成登记 | waf 条目**保留**：kill/磁盘满/cgroup 已转真实；timeout 与四方法合成用例仍在 | §4 |
-| 提交 | `kore-plugin-waf` `d06998b`；`kore` `0a80071`（合成登记）；本报告由紧随其后的 docs 提交落库（sha 见 `git log -1 -- .agents/verify/waf-real-faults.md`） | §5 |
+| 提交 | `kore-plugin-waf` `d06998b`；`kore` `0a80071`（合成登记）、`c3de164`（本报告） | §5 |
 
 **一句话结论**：waf 的 kill / 磁盘满 / cgroup 三类已从「共用 `NewFaultError(kind)` 的方法级映射」升级为「真实进程 / 真实内核 errno / 真实 cgroup 限额」的可复跑注入（`KORE_REAL_FAULT=1` 门控），默认门禁仍绿；timeout 未在本卡范围，按合成保留并在 `fault-synthetic-pending.txt` 如实披露。
 
@@ -148,7 +148,7 @@
 - **提交**：
   - `kore-plugin-waf` `d06998b`：`[agent:waf-real-faults] test(fault): 新增三类真实故障注入（SIGKILL/ENOSPC/cgroup，KORE_REAL_FAULT 门控，task-103）`
   - `kore` `0a80071`：`[agent:waf-real-faults] chore(presets): waf 合成故障登记更新为三类真实覆盖（task-103）`
-  - 本报告随紧随的 docs 提交落库（同 agent 标签）。
+  - `kore` `c3de164`：`[agent:waf-real-faults] docs(verify): task-103 waf 三类真实故障注入验收报告`（本报告落库）。
 
 ## 6. 残余与复审条件
 
