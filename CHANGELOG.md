@@ -5,11 +5,15 @@
 
 ## [0.1.15] - 2026-11-30
 
-> 本次是 **R4 批次（task-49/52/55）**：内核侧交付 ADR-0068 WAF P1-K1/K2——三个受控写类目、
-> 三个内容策略与三个校验器 + `nginx.vhost.v2` 委托，为 site 0.10.0（`requires_kore >=0.1.15`）
-> 与 waf P1 提供协议前置；同窗口收口机制/门禁债（case-check prune、scenario 空版本查重、
-> uninstall stopped 回读、store-check 2–3 段 semver 与 CONTRIBUTING 漂移）。均为**非破坏性扩展**，
-> 0.1.15 < 0.2.0 仍落在 24 仓 `requires_kore` 上界内（G-14）；只 commit 不 push / 不打 tag。
+> 本次是 **WAF 流量层与内核可靠性收口的一版**：内核侧交付 ADR-0068 WAF P1-K1/K2——
+> 三个受控写类目、三个内容策略与三个校验器 + `nginx.vhost.v2` 委托，为 site 0.10.2 与
+> waf 0.9.0 提供协议前置；新增 ADR-0071 supervisor 崩溃自动退避重试（3 次 / 1s·2s·4s /
+> 成功清零 / 耗尽 `failed`）、`root_actions` 上限 16→20 与插件视图 `crashes` 字段；
+> 同窗口收口 ADR-0070 产品分级 18/2、G02 闭环与机制/门禁债（case-check prune、
+> scenario 空版本查重、uninstall stopped 回读、store-check 2–3 段 semver 与 CONTRIBUTING
+> 漂移）。均为**非破坏性扩展**，0.1.15 < 0.2.0 仍落在 24 仓 `requires_kore` 上界内（G-14）；
+> 配套 site 0.10.2 / waf 0.9.0（`requires_kore >=0.1.15 <0.2.0`），升级顺序内核 → site → waf；
+> 只 commit 不 push / 不打 tag。
 
 ### Added
 
@@ -31,9 +35,47 @@
   断言两边错误串逐字一致（含行号）。实现 `c37f319`。
 - **WAF CC 限流前端（waf.l7.*）**：WAF 面板新增 CC 限流状态卡、表单与错误映射（`web/waf.js`），
   并修复三条 P2（幂等关闭 / 确认快照 / 错误提示）。实现 `58508b6` / `b94f174`。
+- **WAF P1 状态回读前端**：`web/waf.js` 按 `p1Status.rules`（waf 0.9.0）回填 UA / 扫描器 /
+  Referer 表单，`rules_error` 时只提示、不回填不可信内容；用户改过的输入不被状态刷新覆盖，
+  写成功后以磁盘为准重新同步。实现 `e32d5d3`。
+- **ADR-0071 · supervisor 崩溃自动退避重试**：`ready` 状态下进程自行退出（非 `Stop` / lazy 空闲 /
+  oneshot 回收）视为崩溃：默认最多 3 次连续自动重试，间隔 **1s → 2s → 4s**（`RetryMax=3` /
+  `RetryBase=1s` / `RetryMaxDelay=4s`），启动成功（`markReady`）即清零，3 次耗尽记
+  `plugin.retry_exhausted` 并保持 `failed`、不再拉起。显式 `enable` / `invoke` 取消待执行重试、
+  清零并立即尝试；主动 `Stop` 取消重试、不会被退避复活。不新增 `backoff` / `degraded` 状态、
+  不引入 ticker（每次退避只创建一个单次 `Timer`），重试重新走槽位准入与冷启动闸门，lazy 重试
+  成功后重新计时空闲。审计 `plugin.crash` / `plugin.retry` / `plugin.retry_exhausted` 的 detail
+  带 `attempts` / `next_delay`；失败重试补 `from` / `restarts` / `crashes` / `err`，耗尽后显式
+  `enable` 另记 `admin` / `plugin.enable`（`exhausted=true`）。实现 `dc793f5` / `28d6ea5`，
+  真机 `kill -9` E2E 证据 `8686ed2`。
+- **插件视图 `crashes` 字段**：`GET /api/v1/plugins` 的插件视图新增 `crashes`（本次内核会话内的
+  异常退出累计——仅 `ready` 进程意外退出计入，主动 `Stop` / 启动失败不计，`kored` 重启归零），
+  与既有 `restarts`（启动失败累计、只增不减）分开；`web/plugins-view.js` 在状态格内渲染
+  「崩溃 N 次」徽标并在详情说明口径，不新增列、移动端卡片布局不变。`crashes` 为纯追加字段，
+  旧客户端忽略即兼容，`restarts` 字段名与语义不变。实现 `4c110eb`。
 
 ### Changed
 
+- **`root_actions` 上限 16→20（ADR-0068 §14）**：`info.json.root_actions` 条目上限由 16 提到 20，
+  三处实现同改：内核 `internal/core/registry/validate.go` 的 `maxRootActions`、公开 SDK
+  `pkg/pluginapi/pluginapitest/infocheck.go` 的 `MaxRootActions`、协议 `PLUGIN-PROTOCOL` §3.1.3；
+  抬限只服务 WAF P1——waf 0.9.0 在既有 16 条之上新增 2 条 `file_write`（声明面 / 执行面）+
+  2 条 `file_delete`（回滚清理），恰好 **20/20**。属放宽校验、非破坏性协议变更；旧内核仍拒绝
+  17–20 条，故首个使用 >16 条的插件必须在 `requires_kore` 下界声明包含本变更的内核版本。
+  20 不是新的默认额度，后续新增动作须按 ADR-0068 §14.4 复审。实现 `c7da730`。
+- **ADR-0070 · WAF 产品分级 17/3 → 18/2**：`waf` 由基础级升**生产级**，
+  `docs/PLUGIN-CATALOG.md` §6.1 计数口径改为「**18 生产级 / 2 基础级**」（剩余基础级为
+  `ssh-guard` / `integrity`）。升级依据是 ADR-0062 / ADR-0068 真机 E2E 与判据 ① 边界用例
+  12 Test / 31 子用例 / 43 RUN、② 故障注入 6 Test / 16 子用例 / 22 RUN（按门禁口径；合成
+  故障标签 B1、waf fault 缺重启 / 退避断言 B2、L7 / P1 未进四类套件 B3 均登记为非阻断
+  技术债）。注意两个轴不混：变的是 20 个产品插件的能力分级，`depth_level` 元数据仍是
+  **23 production / 1 basic（仅 `integrity`）**。决策 `2289f98`。
+- **G02 流量层闭环**：`docs/PARITY-GAP.md` 的 G02（WAF 流量层规则不全）标为**已闭环
+  （2026-12-01）**：CC 部分由 ADR-0062 + waf `l7.enable` / `l7.disable` / `l7.status` + 真机
+  nginx E2E（`92b6db1`）覆盖；P1 部分由 ADR-0068 方案 A + waf 0.9.0 / site 0.10.2 + 真机
+  E2E（`85ba5a9`）覆盖。UA / 目录扫描 / 防盗链规则面已完整，可对 WAF 流量层能力作承诺；
+  剩余非阻断项（多 IP / TLS / 生产负载未测、ModSecurity 不做、P1 只覆盖 site 管理的 vhost）
+  继续登记。实现 `ff76d59`，版本收录 `b2253c8`。
 - **门禁/机制改进**：`case-check` 抽出 `case_collisions` 并对 `.git` / 验证缓存 / `.tmp*` 显式
   prune（真实工作区 251.01s → 54.51s / 44.87s，判决计数不变），新增 `--self-test` 7 例；
   `store-check` 的 `DOC_VERSION_DRIFT` 覆盖 `CONTRIBUTING.md` 并带 `file:line`，版本正则支持
@@ -49,6 +91,12 @@
 
 - `Makefile` / `cmd/kored/main.go` 同步 `0.1.14→0.1.15`（G-14 断言①：`go run` 与 `make build`
   必须报同一版本）；`README.md` / `docs/CORE.md` 当前版本串同步。
+- **配套插件**：`kore-plugin-site` 0.10.2 与 `kore-plugin-waf` 0.9.0 均声明
+  `requires_kore >=0.1.15 <0.2.0`。site 的 v2 vhost 全量重渲染（失败回退 `vhost-write-v1`）
+  与自定义 TLS 监听端口由本版 `nginx.site.v2.conf.d` / `nginx.vhost.v2` 协议前置支撑；
+  waf 新增 `p1Status.rules` / `rules_error` 只读回读，`root_actions` 恰好 20/20。索引
+  `kore-plugins` 已收录两版本 sha256 与 `size_bytes`。升级顺序必须是内核 → site → waf
+  （site 先完成 v2 重渲染，waf P1 覆盖度门才有对象）。收录 `b2253c8`。
 
 ## [0.1.14] - 2026-11-30
 
