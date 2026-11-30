@@ -140,7 +140,7 @@ go test -count=1 -run "TestFileWriteHintUsesClassSuffix|TestFileDeleteHintUsesCl
 
 提交（`[agent:kfix-inc]`，不 push / 不 amend / 不 `git add .`）：
 
-- 本卡提交 sha：`<SHA_PLACEHOLDER>`（代码 + 测试 + ADR + 报告初稿）。
+- 本卡提交 sha：`850b913`（代码 + 测试 + ADR + 报告初稿，`git show --stat 850b913`：13 文件 / +699 / -23）。
 - 回填提交：`docs(verify): 回填 kfix-inc 提交 sha`（仅本报告）。
 
 ## 8. 残余风险与诚实边界
