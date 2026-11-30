@@ -2,7 +2,8 @@
 //
 // 薄壳边界：只做包完整性/安全校验与文件落位；出站只收敛在 InstallFromURL 一处
 // （把索引声明的 download_url 拉到 <state_dir>/tmp，摘要校验通过后交回 Install）；
-// 不做依赖拓扑安装（M2）、不验签（M4）、不拉起插件进程（supervisor）。
+// 不做依赖拓扑安装（M2）、不做包级验签（ADR-0063 已退役；包摘要与调用方期望值
+// 比对，商店路径的期望值锚定已验签索引）、不拉起插件进程（supervisor）。
 package installer
 
 import (
@@ -30,7 +31,9 @@ type Options struct {
 	PluginDir string
 	// KoreVersion 是当前内核版本，用于 requires_kore 区间比对。
 	KoreVersion string
-	// ExpectedSHA256 是调用方给出的包 sha256；空表示只信包旁 .sha256（若有）。
+	// ExpectedSHA256 是调用方给出的包 sha256；空表示回退包旁 .sha256（若有）。
+	// 旁路文件与包同源、可被同时替换，不构成认证：商店路径恒传索引声明值，
+	// CLI --package 恒传显式 --sha256，仅 --scenario 离线批量复用空值行为。
 	ExpectedSHA256 string
 	// Limits 是包与解包上限；零值字段取协议默认值。
 	Limits Limits

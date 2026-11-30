@@ -24,9 +24,9 @@
 
 ### 2.1 来源与产物
 
-插件包由**独立仓库** `kore-plugin-<id>` 的 `make dist` 生成，经该仓库的 GitHub Release 发布；`kore` 仓库不含任何插件源码（R1/R8）。每个 release 固定三类产物：`<id>-<version>.tar.gz`（包体，命名与 info.json 的 id/version 一致）、同名 `.sha256`（`sha256sum -c` 校验，安装强制比对）、可选 `signature`（Ed25519 base64，M4 起强制，见 §2.3）。
+插件包由**独立仓库** `kore-plugin-<id>` 的 `make dist` 生成，经该仓库的 GitHub Release 发布；`kore` 仓库不含任何插件源码（R1/R8）。每个 release 固定两类产物：`<id>-<version>.tar.gz`（包体，命名与 info.json 的 id/version 一致）与同名 `.sha256`（供 `sha256sum -c` 手工核对；安装时的比对基准是**已 ed25519 验签索引**声明的摘要或 CLI 显式 `--sha256`，不采信包旁 `.sha256` 作为认证来源）。**包内 `signature` 已按 [ADR-0063](./DECISIONS/0063-package-signature-verification.md) 退役**：安装不读取、也不要求包内签名，见 §2.3。
 
-包内结构固定：`info.json` + `bin/<id>`（0755 静态二进制）+ 可选 `web/`（标准 ES module，入口 `web/index.js`）与 `signature`，不含源码。
+包内结构固定：`info.json` + `bin/<id>`（0755 静态二进制）+ 可选 `web/`（标准 ES module，入口 `web/index.js`），不含源码、不含 `signature`（包级签名已退役，见 §2.3）。
 
 `kore-plugin-<id>` 仓库自带 `Makefile`（R7），`make dist` 固定三件事：`CGO_ENABLED=0` + `GOOS/GOARCH` 交叉编译出 `bin/<id>`、按上面的结构打 `tar.gz`、`sha256sum > <id>-<version>.tar.gz.sha256`。仓库固定含 `main.go`（仅 import `github.com/kore-pl/kore/pkg/pluginapi`）、`info.json`、可选 `web/`、`Makefile`（`build`/`dist`/`clean`）、`CHANGELOG.md`。
 
@@ -39,9 +39,9 @@
 | 条目 | 相对路径，无 `/` 开头、`..`、符号链接/设备文件/硬链接；解压总量 ≤ **128 MiB**、条目 ≤ **2000**、单文件 ≤ **64 MiB**（防 zip-bomb），安装到 `/var/lib/kore/plugins/<id>/<version>/`（保留当前 + 上一版本） | 拒绝安装，`E_INVALID` |
 
 
-### 2.3 校验和与 signature
+### 2.3 校验和与包摘要锚定（包级签名已退役）
 
-安装时对 `.tar.gz` 全文件算 SHA-256，与 release 的 `.sha256` 比对，并写入 bbolt `plugins` bucket 的 `package_sha256`；升级请求必须携带同一值，不一致返回 `E_CONFLICT`。`signature` 为 base64 Ed25519，签名对象是**清单摘要**（包内除 signature 外文件按路径字典序拼接 `<path>\0<sha256(file)>\n` 后取 SHA-256）。MVP（M0–M2）由 `plugins.allow_unsigned: true` 允许无签名安装并记 `signed:false`；M4 起 `allow_unsigned:false` 时无签名包一律 `E_UNAUTHORIZED`。
+安装时对 `.tar.gz` 全文件算 SHA-256，与**调用方期望值**比对，通过后写入 bbolt `plugins` bucket 的 `package_sha256`；升级请求必须携带同一值，不一致返回 `E_CONFLICT`。**信任根是索引级 ed25519 验签**（`internal/core/market/verify.go` 用内置公钥校验 `plugins.json.sig`）：商店两条安装路径（下载安装 / 本地包安装）的期望摘要都取自**已验签索引**的 `sha256`，**包摘要 sha256 锚定已验签索引**，不符即拒（`ErrChecksum`）。**CLI 单包安装** `kored install --package <tar.gz>` 必须显式 `--sha256 <64位小写hex>`，缺失或非法退出码 2，不回退包旁 `.sha256`。**包级 ed25519 签名已按 ADR-0063 退役**：安装不读取包内 `signature`、不要求包内 `signature`，也没有 `allow_unsigned` / `signed` 配置与 `signature.*` 审计事件。`--scenario` 离线批量复用单装链路（管理员显式指定的本地预设/包目录，需停服），不要求 `--sha256`。
 
 ## 3. info.json
 
@@ -391,7 +391,7 @@
 
 | 从 | 到 | 触发者 | 动作 | 超时 | 失败去向 |
 | --- | --- | --- | --- | --- | --- |
-| installed | enabled | 运维 `POST /plugins/{id}/enable` | 校验 info.json、capabilities 声明合法（§3.1.2）、签名策略，写 `plugin_state.desired=enabled` | — | 保持 installed |
+| installed | enabled | 运维 `POST /plugins/{id}/enable` | 校验 info.json、capabilities 声明合法（§3.1.2），写 `plugin_state.desired=enabled` | — | 保持 installed |
 | enabled | starting | supervisor（enable / autostart / 退避重启） | 建 cgroup、以 `kore-<id>` 拉起 `bin/<id>`、主壳创建 socket | 进程创建 3s | failed |
 | starting | ready | supervisor | 2s 内收到合法 `kore.hello`，登记 bus 路由 | hello ≤ 2s | failed（SIGKILL，10 分钟内不自动重试） |
 | ready | degraded | supervisor | ping 连续 3 次超时（10s 周期、单次 2s）→ 暂停新调用路由（503 + `E_UPSTREAM`），继续探测 | 30s | — |
@@ -476,7 +476,7 @@
 | code | HTTP 映射 | 含义 | 调用方处置 |
 | --- | --- | --- | --- |
 | E_INVALID | 400 | 参数/帧格式非法，含超限帧、非法 JSON | 修参数后重试；不可重试同一请求 |
-| E_UNAUTHORIZED | 401 | 未登录、session 失效、capability 不足、签名/来源不符 | 重新登录或申请授权；不重试 |
+| E_UNAUTHORIZED | 401 | 未登录、session 失效、capability 不足、索引验签失败 | 重新登录或申请授权；不重试 |
 | E_NOTFOUND | 404 | 插件/方法/资源不存在 | 校正 id/method；不重试 |
 | E_CONFLICT | 409 | 状态冲突：升级中/未 ready/重复操作、包 sha256 不符、重复安装 | 重新读取当前状态后决定 |
 | E_UPSTREAM | 502 | 仅插件进程无响应/崩溃、连接中断、握手失败 | 可重试（幂等方法）或提示插件不可用 |
@@ -507,7 +507,7 @@
 
 ## 12. 热升级时序
 
-1. `POST /api/v1/plugins/{id}/upgrade`，body `{version, package_sha256}`；升级中/未 ready/重复升级等状态冲突回 409 `E_CONFLICT`，进程崩溃或无响应回 502 `E_UPSTREAM`；校验包 sha256 与签名策略，不符 `E_CONFLICT` / `E_UNAUTHORIZED`；解包到 `/var/lib/kore/plugins/<id>/<new_version>/`，校验 info.json 的 id/version/protocol/requires_kore，失败删目录、旧进程不动并回 `E_INVALID`。
+1. `POST /api/v1/plugins/{id}/upgrade`，body `{version, package_sha256}`；升级中/未 ready/重复升级等状态冲突回 409 `E_CONFLICT`，进程崩溃或无响应回 502 `E_UPSTREAM`；校验包 sha256 与期望值（已验签索引声明 / 调用方 `--sha256`），不符回 `E_CONFLICT`；解包到 `/var/lib/kore/plugins/<id>/<new_version>/`，校验 info.json 的 id/version/protocol/requires_kore，失败删目录、旧进程不动并回 `E_INVALID`。
 2. 以同一 `kore-<id>` 用户、同一 cgroup 拉起新进程，使用临时 socket `/run/kore/plugins/<id>.next.sock`，等待 `kore.hello`（2s）。起不来或握手失败：SIGKILL 新进程、清理临时 socket 与目录，旧进程不动，回 `E_UPSTREAM`。
 3. 切换 bus 路由到新 socket（registry 单写锁内一次替换），尝试 `kore.ping` 确认可用（2s）。失败：路由回切旧 socket，SIGKILL 新进程，回 `E_UPSTREAM`。
 4. 向旧进程发 `kore.shutdown{reason:"upgrade",grace_ms:5000}`，等其退出（超时 SIGKILL）；旧 socket 删除、临时 socket 重命名为正式路径、状态 `ready`、记升级审计；删除更早版本目录，保留当前与上一版本并写 `plugin_state.last_upgrade_at`。
