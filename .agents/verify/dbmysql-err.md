@@ -127,7 +127,7 @@ sha256sum dist/db-mysql-0.6.2.tar.gz: c7966d3ecaed278e3f060e15a473b26206cea4682a
 | 仓 | 提交 | 内容 |
 | --- | --- | --- |
 | `kore-plugin-db-mysql` | `808df5e` | `[agent:dbmysql-err] fix(mysqlop): 统一错误契约（信号号 / ENOSPC→E_INTERNAL）`，15 文件 +341/−37，含 `git commit -s` DCO |
-| `kore` | 本文件所在提交 | `[agent:dbmysql-err] docs(verify): db-mysql 错误契约整改（信号号 / ENOSPC→E_INTERNAL）`：`scripts/fault-synthetic-pending.txt`（仅 db-mysql 行）+ 本文件 |
+| `kore` | `28fd05d` | `[agent:dbmysql-err] docs(verify): db-mysql 错误契约整改（信号号 / ENOSPC→E_INTERNAL）`：`scripts/fault-synthetic-pending.txt`（仅 db-mysql 行）+ 本文件 |
 
 db-mysql 提交文件清单（全部落在写域）：`CHANGELOG.md`、`info.json`、`manifest.json`、`internal/mysqlop/{call,client,errors}.go`、`internal/mysqlop/exec_error_test.go`、`tests/fault/{cgroup,disk,errcontract,helper,kill,real_disk,real_kill,timeout}_test.go`。
 
