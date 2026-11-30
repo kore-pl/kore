@@ -7,7 +7,7 @@
 
 ## 0. 总评
 
-**代码面 PASS（独立复跑）**：`make check` 21/21 段无 `[FAIL]`、汇总 **exit 0**（冷缓存 **303s**）；独立门禁 9 条（15 次调用，含 5 个 `--self-test`）全部 **exit 0**；回归抽查（waf fault **39 RUN / 17 新增**、`crashes` handler + `cmd/kored` 装配、supervisor 退避 6/6 `-race`、前端、预设定量、B1 代码证据）全绿；跨仓工作树无已跟踪脏改动。
+**代码面 PASS（独立复跑）**：`make check` 21/21 段无 `[FAIL]`、汇总 **exit 0**（冷缓存 **303s**）；独立门禁 9 条（15 次调用，含 6 个 `--self-test`）全部 **exit 0**；回归抽查（waf fault **39 RUN / 17 新增**、`crashes` handler + `cmd/kored` 装配、supervisor 退避 6/6 `-race`、前端、预设定量、B1 代码证据）全绿；跨仓工作树无已跟踪脏改动。
 
 **但发布面不可签收**：三个目标 tag 全缺（kore `v0.1.15` / waf `v0.9.0` / site `v0.10.2`），四仓本地提交未推，索引 `download_url` 指向的 release 资产实测 **HTTP 404**；B1 的 P1 OOM 与 P2 孤儿备份原样保留，B1 真故障仍未进自动化套件，SDK tag 未裁决。**本轮结论只覆盖“代码与门禁”，不构成发版放行。**
 
@@ -176,7 +176,7 @@
 
 本轮两仓新增提交：waf `34e1099`（`[agent:waf-fault-p1] test(fault): 新增 P1/L7 故障语义用例（task-83）`，自 `983cf2b` 起唯一一笔）；site `f324352` 之后无新提交。
 
-### 5.4 其它 21 个插件仓
+### 5.4 其它 22 个插件仓
 
 全部 `0` 已跟踪改动 / `0` untracked，本轮无新增提交（HEAD 与 round7 一致）。
 
