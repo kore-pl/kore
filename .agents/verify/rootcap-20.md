@@ -12,7 +12,7 @@
 | 20 允许 | registry `TestParseRootActionsAtCap` PASS（20 条解析）；pluginapitest「root_actions 恰好 20 条通过」PASS |
 | 21 拒绝 | registry「超过 20 条（21 条拒绝）」PASS（`E_INVALID`）；pluginapitest「超过 20 条」PASS（错误含「最多 20 条」） |
 | 门禁 | `go build ./...` 0；registry 0；pluginapitest 0；`docs-check` 0 |
-| 提交 | 实现提交 `<SHA1>`；sha 回填提交 `<SHA2>`（追加提交，不 amend） |
+| 提交 | 实现提交 `c7da7305958887fba52623c5622c5b63c17d8495`；sha 回填提交为追加提交（报告落盘后的 HEAD，不 amend） |
 | 残余风险 | 见 §6：未 bump 版本 / 旧内核拒绝 17–20 / 首个消费者须声明 `requires_kore` / 历史证据保留 16 |
 
 ## 1. 改动清单
@@ -82,9 +82,8 @@
 
 ## 5. 提交
 
-- 实现提交：`<SHA1>` — `[agent:rootcap-20] feat(registry): root_actions 上限 16→20（ADR-0068 P1 前置）`
-- sha 回填提交：`<SHA2>` — `[agent:rootcap-20] docs(verify): 回填 rootcap-20 提交 sha`
-- 两笔提交均为追加提交（不 amend）；未 push、未 `git add .`。
+- 实现提交：`c7da7305958887fba52623c5622c5b63c17d8495` — `[agent:rootcap-20] feat(registry): root_actions 上限 16→20（ADR-0068 P1 前置）`
+- sha 回填提交：追加提交（不 amend）。本报告回填后的 HEAD 即该提交，`git log -1 --format=%H` 可查——报告不自指自身 sha。两笔提交均未 push、未 `git add .`。
 
 ## 6. 残余风险
 
