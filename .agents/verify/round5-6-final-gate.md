@@ -1,7 +1,7 @@
 # task-70 · Round5-6 独立终验报告（final-gate-r6）
 
-> 状态: 实测（独立 verifier，不复用实现者/其它 verifier 结论）· 归属: `[agent:final-gate-r6]` · 时间: 2026-12-01 01:14–01:35 +08
-> 工作区: `/home/pt/Work/GolandProjects/kore-pl/kore`（被验收仓）+ 兄弟仓 `kore-plugins` / `kore-plugin-site` / `kore-plugin-waf` / 其余 21 个插件仓（只读）
+> 状态: 实测（独立 verifier，不复用实现者/其它 verifier 结论）· 归属: `[agent:final-gate-r6]` · 时间: 2026-12-01 01:14–01:40 +08
+> 工作区: `/home/pt/Work/GolandProjects/kore-pl/kore`（被验收仓）+ 兄弟仓 `kore-plugins` / `kore-plugin-site` / `kore-plugin-waf` / 其余 22 个插件仓（只读）
 > 被测 HEAD: `kore` `9ef29dd06e1510dc064c1dbfcb80f8bd45bfa082`（跑前跑后一致）· Go `go1.26.8 linux/amd64` · 24 核
 > 执行契约: 只认命令 + 退出码；失败区分真/环境；只写本文件并只提交本文件；不 push / 不 amend / 不 `git add .`；不碰 8787 主实例与 `.kore-local*` 运行态。
 
@@ -68,7 +68,7 @@ $ GOCACHE=/tmp/gocache-r6final GOTMPDIR=/tmp/gotmp-r6final make check
 
 > 重点段小结：**5/9/13/14/15 全部 `rc=0`**。其中 5 段是口径唯一性总闸（含 23 条文案一致性断言），9 段唯一的 WARN 是外部竞品 URL 大小写，13/14 段覆盖 25 仓与 24 仓规范（0 fail），15 段把 23 个 production 仓的边界用例真跑了一遍（23/23 PASS）。
 
-## 3. 独立门禁（12 次执行，逐条退出码）
+## 3. 独立门禁（9 条门禁 / 13 次命令，逐条退出码）
 
 命令均在 `kore/` 下逐条执行，`bash .tmp/r6f-gates.sh` 顺序采集（脚本只读，self-test 自带 `/tmp` 夹具并在退出时删除）：
 
@@ -131,7 +131,7 @@ $ grep -rnE "17 ?(项|个)? ?生产级|3 ?(项|个)? ?基础级|17/3|19/3" AGENT
 | `kore-plugins` | `579c35c` | main | 2 未跟踪（`.tmp-validate-out.txt`、`dist/`） | 领先 `origin/main` **7 提交（未推）** |
 | `kore-plugin-waf` | `5d395ec` | develop | 干净 | 0.8.1 已收录；`5d395ec`=docs 同步 |
 | `kore-plugin-site` | `68949ca` | develop | 干净 | 0.10.1 默认根修复 |
-| 其余 21 插件仓 | 见下表 | — | 全部干净 | 无未提交改动 |
+| 其余 22 插件仓 | 见下表 | — | 全部干净 | 无未提交改动 |
 
 其余插件仓（只读）：
 
@@ -228,7 +228,7 @@ a6565e8 [agent:resource-r6] docs(verify): P1 装齐后资源复测（site 0.10.1
 
 ## 9. 提交与声明
 
-- 只提交本文件：核验基线 HEAD `9ef29dd`；主提交 `2ebd7aead6c2c604a376922ee7a17a87a16b37b9`（`[agent:final-gate-r6] docs(verify): Round5-6 终验（task-70，make check 21 段 + 9 门禁 + 跨仓对账）`，1 file / +235）；随后两次追加提交（`docs(verify): 回填本报告 sha`、`docs(verify): 修正门禁计数口径`）收口；自身 sha 无法自指。不 push、不 amend、不 `git add .`。
+- 只提交本文件：核验基线 HEAD `9ef29dd`；主提交 `2ebd7aead6c2c604a376922ee7a17a87a16b37b9`（`[agent:final-gate-r6] docs(verify): Round5-6 终验（task-70，make check 21 段 + 9 门禁 + 跨仓对账）`，1 file / +235）；随后以若干次追加提交收口（sha 回填与计数口径修正；自身 sha 无法自指）。不 push、不 amend、不 `git add .`。
 - 未改动代码 / 测试 / 门禁 / 索引 / 预设 / 插件仓；未触碰 `.kore-local.yaml` / `.kore-local-state/` / `.kore-local-run/` / `bin/kored`。
 - 本文件不含明文凭据；第 12 段 secret-check 在提交前复跑通过（见 §3 行 2）。
 
