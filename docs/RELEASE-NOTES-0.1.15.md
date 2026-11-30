@@ -104,7 +104,7 @@ P1 把「http 级算布尔、server 级短路返回」拆成三个内容策略�
 
 - `bash scripts/docs-check.sh`：5 pass / 1 warn / 0 fail（既有 WARN 为 11 份文档行数越界，与本版无关）；
 - `bash scripts/validate-index.sh`（kore-plugins）：schema 24 条、版本账本、预设 47 条引用、market 逐字节一致、ed25519 验签全部通过；
-- `make dist` 两打 / 干净树复现：`waf 0.9.0` 与 `site 0.10.2` 从各自 HEAD 重新打包 sha 与已发布 dist 逐字一致；
+- `make dist` 两打 / 干净树复现：`waf 0.9.0` 与 `site 0.10.2` 从各自 HEAD 重新打包 sha 与仓库内 dist、索引记录逐字一致；
 - `kill -9` 真机 E2E、WAF CC / P1 真机 E2E 的完整时间线与命令见 `.agents/verify/` 下对应报告。
 
 ## 7. 相关文档
