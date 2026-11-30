@@ -9,9 +9,18 @@ import (
 )
 
 // healthBody 是 /-/healthz 的成功响应体。
+//
+// 除 status 外的字段全部是只读诊断提示（字符串保持扁平形状，additive 兼容既有
+// 只按 status 取值的探活方）；不参与准入、不随请求变化。
 type healthBody struct {
 	// Status 固定为 ok（进程存活即 ready，不含插件 ready）。
 	Status string `json:"status"`
+	// InvokeBudget 是 /invoke 生效的在途字节预算（如 "16 MiB"）。
+	InvokeBudget string `json:"invoke_budget,omitempty"`
+	// MemoryLimit 是启动时探测到的 cgroup memory.max（如 "64 MiB"），未探测到为 "unknown"。
+	MemoryLimit string `json:"memory_limit,omitempty"`
+	// MemoryAdvice 是内存下限建议（64 MiB 下单 8 MiB 峰值≈100% 时给出可操作路径）。
+	MemoryAdvice string `json:"memory_advice,omitempty"`
 }
 
 // systemInfo 是 /api/v1/system/info 的成功响应体：capability report + 版本 + supervisor 统计。
@@ -154,9 +163,21 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("/", s.handleNotFound)
 }
 
-// handleHealthz 返回 200 {"status":"ok"}。
+// handleHealthz 返回 200 {"status":"ok"}，并附带 /invoke 预算与内存建议的只读提示。
 func (s *Server) handleHealthz(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, healthBody{Status: "ok"})
+	body := healthBody{Status: "ok"}
+	if s.invokeBudget != nil {
+		limit := s.invokeBudget.limitBytes()
+		body.InvokeBudget = formatBudget(limit)
+		memoryMax, memoryKnown := s.invokeBudget.memoryInfo()
+		if memoryKnown {
+			body.MemoryLimit = formatBudget(memoryMax)
+		} else {
+			body.MemoryLimit = "unknown"
+		}
+		body.MemoryAdvice = memoryHint(limit, memoryMax, memoryKnown)
+	}
+	writeJSON(w, http.StatusOK, body)
 }
 
 // handleSystemInfo 返回环境探测报告、版本与 supervisor 统计。

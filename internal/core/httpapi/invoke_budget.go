@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -29,6 +30,10 @@ const (
 	// 该系数是准入下限而非 RSS 估算：B1 实测单个 7.34 MB 请求在 64 MiB cgroup 下
 	// 峰值约 62 MiB（含插件进程），2 倍仍偏乐观，但足以让两个同尺寸请求互斥。
 	invokeBudgetChargeFactor = 2
+	// invokeMemoryMinRecommended 是 /invoke 8 MiB 顶格请求体的建议内存下限：
+	// 64 MiB cgroup 下单请求峰值实测约 62–64 MiB（≈100%），留不出内核/插件余量；
+	// 128 MiB 才能把「8 MiB body × 2 倍计价 + 插件副本」压在限额内。
+	invokeMemoryMinRecommended = 128 << 20
 
 	// procSelfCgroupPath 是 cgroup v2 归属文件（0::<path>）。
 	procSelfCgroupPath = "/proc/self/cgroup"
@@ -41,15 +46,44 @@ type invokeBudget struct {
 	mu       sync.Mutex
 	limit    int64
 	inFlight int64
+	// memoryMax / memoryKnown 是启动时探测到的 cgroup memory.max，只读、构造后不变；
+	// 仅用于启动日志与 /-/healthz 的只读提示，不参与准入判定。
+	memoryMax   int64
+	memoryKnown bool
 }
 
-// newInvokeBudget 解析生效预算并打启动日志（effective budget + 来源）。
+// newInvokeBudget 解析生效预算并打启动日志（effective budget + 来源 + 内存提示）。
 // 解析顺序：env 覆盖 > cgroup memory.max/4 > 默认 16 MiB。
 func newInvokeBudget() *invokeBudget {
-	limit, source := resolveInvokeBudget(os.Getenv, cgroupMemoryMax)
+	// cgroup 限额只读一次：既供预算公式，也供日志/健康提示，避免请求路径重复读文件。
+	memoryMax, memoryKnown := cgroupMemoryMax()
+	limit, source := resolveInvokeBudget(os.Getenv, func() (int64, bool) {
+		return memoryMax, memoryKnown
+	})
 	slog.Info("invoke 在途字节预算", "budget_bytes", limit, "budget_source", source,
-		"charge_factor", invokeBudgetChargeFactor)
-	return &invokeBudget{limit: limit}
+		"charge_factor", invokeBudgetChargeFactor,
+		"memory_limit_bytes", memoryMax, "memory_hint", memoryHint(limit, memoryMax, memoryKnown))
+	return &invokeBudget{limit: limit, memoryMax: memoryMax, memoryKnown: memoryKnown}
+}
+
+// memoryInfo 返回启动时探测到的 cgroup memory.max 与是否可读（只读、不参与准入）。
+func (b *invokeBudget) memoryInfo() (int64, bool) {
+	return b.memoryMax, b.memoryKnown
+}
+
+// memoryHint 生成只读内存建议：cgroup 限额不足 128 MiB 时明确给出两条可行路径。
+// 纯函数便于单测；只生成文案，不改变预算或任何运行时状态（G-21）。
+func memoryHint(limit, cgroupMax int64, known bool) string {
+	if !known || cgroupMax <= 0 {
+		return "未检测到 cgroup memory.max（无限额或不可读）：按默认/环境变量预算运行，无额外内存限制建议"
+	}
+	if cgroupMax < invokeMemoryMinRecommended {
+		return fmt.Sprintf("cgroup memory.max=%s 低于建议下限 %s：单次 8 MiB 请求体峰值可达限额约 100%%；建议提高内存限额至 ≥%s，或调低 %s（当前 %s），或改用插件声明的分片接口",
+			formatBudget(cgroupMax), formatBudget(invokeMemoryMinRecommended),
+			formatBudget(invokeMemoryMinRecommended), invokeBudgetEnv, formatBudget(limit))
+	}
+	return fmt.Sprintf("cgroup memory.max=%s ≥ 建议下限 %s：8 MiB 请求体在预算内可控，无额外内存建议",
+		formatBudget(cgroupMax), formatBudget(invokeMemoryMinRecommended))
 }
 
 // resolveInvokeBudget 计算生效预算与来源；纯函数便于单测。

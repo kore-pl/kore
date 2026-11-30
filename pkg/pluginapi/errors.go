@@ -20,6 +20,9 @@ const (
 	E_UNSUPPORTED = "E_UNSUPPORTED"
 	// E_RATELIMIT 触发限流（登录、oneshot 并发队列满）：按 Retry-After 退避后重试。
 	E_RATELIMIT = "E_RATELIMIT"
+	// E_LIMIT 并发在途字节预算耗尽（当前仅 /invoke 请求体预算）：HTTP 413，按
+	// Retry-After 退避后重试；降低并发或请求体，或调大 KORE_INVOKE_BUDGET / 内存限额。
+	E_LIMIT = "E_LIMIT"
 	// E_NEED_ROOT 需要宿主 root 权限但当前 kored 非 root 启动：按 hint 改以 root 启动。
 	E_NEED_ROOT = "E_NEED_ROOT"
 	// E_NO_SYSTEMD 提权通道依赖 systemd-run，当前环境没有 systemd：按 hint 换支持的环境。

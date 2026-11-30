@@ -17,10 +17,6 @@ import (
 const (
 	// maxInvokeBody 是 /invoke 的请求体上限（8 MiB，与协议单帧上限一致）。
 	maxInvokeBody = 8 << 20
-	// codeLimit 是 /invoke 在途字节预算耗尽时的拒绝码（HTTP 413）。
-	// 协议错误码表在 pkg/pluginapi（不在本卡写域），故先在本包落常量并登记
-	// docs/CORE.md §2.4；待协议层收录后迁移，响应语义不变。
-	codeLimit = "E_LIMIT"
 	// invokeRetryAfter 是 413 的 Retry-After 秒数：预算随在途请求结束释放，
 	// 1s 足够让客户端退避一轮重新竞争，不需要长退避。
 	invokeRetryAfter = "1"
@@ -110,9 +106,10 @@ func (s *Server) admitInvoke(w http.ResponseWriter, r *http.Request) (int64, boo
 	if !s.invokeBudget.acquire(charge) {
 		w.Header().Set("Retry-After", invokeRetryAfter)
 		w.Header().Set("Connection", "close")
-		writeError(w, http.StatusRequestEntityTooLarge, codeLimit,
-			fmt.Sprintf("在途请求体预算已用尽（上限 %s，本次需 %s）；请降低并发或减小请求体后按 Retry-After 重试，也可调大 %s（≤ 64 MiB）或提高部署内存限额",
-				formatBudget(s.invokeBudget.limitBytes()), formatBudget(charge), invokeBudgetEnv), "")
+		// 走 writeFailure，让 E_LIMIT 的状态码只由 statusFor（协议 §9 映射）决定。
+		writeFailure(w, errf(pluginapi.E_LIMIT,
+			"在途请求体预算已用尽（上限 %s，本次需 %s）；请降低并发或减小请求体后按 Retry-After 重试，也可调大 %s（≤ 64 MiB）或提高部署内存限额",
+			formatBudget(s.invokeBudget.limitBytes()), formatBudget(charge), invokeBudgetEnv))
 		return 0, false
 	}
 	return charge, true

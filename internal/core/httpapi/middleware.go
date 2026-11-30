@@ -413,7 +413,7 @@ func statusFor(code string) int {
 		return http.StatusNotImplemented
 	case pluginapi.E_RATELIMIT:
 		return http.StatusTooManyRequests
-	case codeLimit:
+	case pluginapi.E_LIMIT:
 		// /invoke 在途字节预算耗尽：请求本身合法，但当前无法安全承载，按
 		// HTTP 413 + Retry-After 让客户端退避后重试（不是 E_INVALID 的 400）。
 		return http.StatusRequestEntityTooLarge

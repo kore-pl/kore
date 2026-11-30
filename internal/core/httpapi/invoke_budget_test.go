@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/pengtang1024/kore/pkg/pluginapi"
 )
 
 // budgetBackend 是在途预算测试的最小 Backend：记录调用次数，可选阻塞到 gate 关闭。
@@ -229,8 +231,8 @@ func TestInvokeBudget413DoesNotReadBody(t *testing.T) {
 		t.Fatalf("Retry-After = %q，期望 %s", got, invokeRetryAfter)
 	}
 	errBody := decodeErrorBody(t, rec)
-	if errBody.Code != codeLimit {
-		t.Fatalf("错误码 = %q，期望 %q", errBody.Code, codeLimit)
+	if errBody.Code != pluginapi.E_LIMIT {
+		t.Fatalf("错误码 = %q，期望 %q", errBody.Code, pluginapi.E_LIMIT)
 	}
 	for _, want := range []string{"请", "KORE_INVOKE_BUDGET", "Retry-After"} {
 		if !strings.Contains(errBody.Message, want) {
@@ -288,8 +290,8 @@ func TestInvokeBudgetExhaustedImmediate413(t *testing.T) {
 	if second.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("第二个请求状态码 = %d，期望 413 body=%s", second.Code, second.Body.String())
 	}
-	if got := decodeErrorBody(t, second).Code; got != codeLimit {
-		t.Fatalf("第二个请求错误码 = %q，期望 %q", got, codeLimit)
+	if got := decodeErrorBody(t, second).Code; got != pluginapi.E_LIMIT {
+		t.Fatalf("第二个请求错误码 = %q，期望 %q", got, pluginapi.E_LIMIT)
 	}
 	close(gate)
 	first := <-firstDone
@@ -369,10 +371,76 @@ func TestNewInvokeBudgetLogsEffectiveSource(t *testing.T) {
 		t.Fatalf("预算 = %d，期望 1 MiB", got)
 	}
 	out := buf.String()
-	for _, want := range []string{"budget_bytes=1048576", invokeBudgetEnv, "charge_factor=2"} {
+	for _, want := range []string{"budget_bytes=1048576", invokeBudgetEnv, "charge_factor=2",
+		"memory_limit_bytes=", "memory_hint="} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("启动日志缺 %q: %s", want, out)
 		}
+	}
+}
+
+// TestInvokeMemoryHint 覆盖只读内存建议的三条分支：低于 128 MiB / 达标 / 无 cgroup 限额。
+func TestInvokeMemoryHint(t *testing.T) {
+	cases := []struct {
+		name  string
+		limit int64
+		cg    int64
+		known bool
+		wants []string
+	}{
+		{"64MiB 低于建议", 16 << 20, 64 << 20, true, []string{"64 MiB", "128 MiB", "100%", invokeBudgetEnv}},
+		{"128MiB 达标", 16 << 20, 128 << 20, true, []string{"128 MiB", "无额外内存建议"}},
+		{"无 cgroup 限额", 16 << 20, 0, false, []string{"未检测到", "无额外内存限制建议"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := memoryHint(c.limit, c.cg, c.known)
+			for _, want := range c.wants {
+				if !strings.Contains(got, want) {
+					t.Fatalf("memoryHint 缺 %q: %s", want, got)
+				}
+			}
+		})
+	}
+}
+
+// TestHealthzExposesInvokeMemoryHint 覆盖 /-/healthz 的只读预算 / cgroup 限额 / 建议字段。
+func TestHealthzExposesInvokeMemoryHint(t *testing.T) {
+	srv := newBudgetServer(t, &budgetBackend{})
+	srv.invokeBudget = &invokeBudget{limit: 16 << 20, memoryMax: 64 << 20, memoryKnown: true}
+	rec := serve(t, srv, http.MethodGet, "/-/healthz")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("状态码 = %d，期望 200 body=%s", rec.Code, rec.Body.String())
+	}
+	var body healthBody
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("响应不是 healthBody: %v body=%s", err, rec.Body.String())
+	}
+	if body.Status != "ok" {
+		t.Fatalf("status = %q，期望 ok", body.Status)
+	}
+	if body.InvokeBudget != "16 MiB" {
+		t.Fatalf("invoke_budget = %q，期望 16 MiB", body.InvokeBudget)
+	}
+	if body.MemoryLimit != "64 MiB" {
+		t.Fatalf("memory_limit = %q，期望 64 MiB", body.MemoryLimit)
+	}
+	for _, want := range []string{"128 MiB", "100%", invokeBudgetEnv} {
+		if !strings.Contains(body.MemoryAdvice, want) {
+			t.Fatalf("memory_advice 缺 %q: %s", want, body.MemoryAdvice)
+		}
+	}
+	// 未探测到 cgroup 限额时明确标 unknown，不伪装成 0 MiB。
+	srv.invokeBudget = &invokeBudget{limit: 1 << 20}
+	rec = serve(t, srv, http.MethodGet, "/-/healthz")
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("响应不是 healthBody: %v", err)
+	}
+	if body.MemoryLimit != "unknown" {
+		t.Fatalf("memory_limit = %q，期望 unknown", body.MemoryLimit)
+	}
+	if !strings.Contains(body.MemoryAdvice, "未检测到") {
+		t.Fatalf("memory_advice 未说明未检测到限额: %s", body.MemoryAdvice)
 	}
 }
 

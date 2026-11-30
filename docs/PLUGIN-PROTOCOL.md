@@ -1,6 +1,6 @@
 # 插件协议（kore.plugin.v1）
 
-> 状态: draft · 归属: architect · 更新: 2026-11-23 · 里程碑: M0
+> 状态: draft · 归属: architect · 更新: 2026-12-01 · 里程碑: M0
 
 本文件是 kore 插件协议的**唯一来源**：帧格式、握手、方法、事件、错误码、超时、心跳与热升级时序以本文为准。架构与实现（`pkg/pluginapi/`、`internal/core/bus/`、`internal/core/supervisor/`）与本文冲突时，先改本文（走 `docs/DECISIONS/` 的 ADR），再改代码。资源侧参数见 [RESOURCE-MODEL.md](./RESOURCE-MODEL.md)，持久化字段见 [DATA-MODEL.md](./DATA-MODEL.md)。
 
@@ -518,6 +518,7 @@
 | E_INTERNAL | 500 | 内核自身错误（bbolt 写失败、序列化失败） | 不重试，上报并查内核日志 |
 | E_UNSUPPORTED | 501 | 协议主版本不符、能力未实现、平台不支持 cgroup | 升级内核或插件；不重试 |
 | E_RATELIMIT | 429 | 触发限流（登录、oneshot 并发队列满） | 按 `Retry-After` 退避后重试 |
+| E_LIMIT | 413 | **并发在途字节预算耗尽**（当前仅内核 `POST /invoke` 的请求体预算；不是插件方法错误） | 按 `Retry-After` 退避后重试；降低并发或请求体，或调大 `KORE_INVOKE_BUDGET`（≤64 MiB）/部署内存限额 |
 | E_NEED_ROOT | 403 | 动作需要宿主 root，但 kored 非 root 启动 | 按 `hint` 以**系统服务形态**运行 kored（内核即 root，见 ADR-0042）；不要用 sudo 包装单次请求；不重试 |
 | E_NO_SYSTEMD | 501 | **保留码：协议兼容用，ADR-0049 起不再返回**（提权通道已不依赖 systemd） | 不会出现；老客户端收到时按旧口径理解即可，不需要换环境 |
 
