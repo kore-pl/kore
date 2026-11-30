@@ -53,11 +53,11 @@ waf 插件当前只有 L3/L4 数据面（nft），**没有任何 L7 能力**：C
 | --- | --- |
 | 结构 | **不允许任何块**（无 `server` / `location` / `if` / `upstream` / `map` / `geo`）；顶层只允许叶子指令；指令总数 ≤8 |
 | 必需 | 至少 1 条 `limit_req`（否则片段无意义） |
-| `limit_req_zone` | 恰好 2–3 个 token：`<key> zone=<名>:<size> rate=<n>r/s`（或 `r/m`）；`<key>` 只允许 `$binary_remote_addr`；`<名>` 必须 `kore_waf_` 前缀；`<size>` ≤ `16m`（且必须是合法 size 写法）；`rate` 1..1000 |
+| `limit_req_zone` | 恰好 **3** 个参数（`<key>` / `zone=` / `rate=`；缺 `rate` 报 `invalid number of arguments`，不是“2–3 个”）：`<key> zone=<名>:<size> rate=<n>r/s`（或 `r/m`）；`<key>` 只允许 `$binary_remote_addr`；`<名>` 必须 `kore_waf_` 前缀；`<size>` ≤ `16m`（且必须是合法 size 写法）；`rate` 1..1000 |
 | `limit_conn_zone` | `<key> zone=<名>:<size>`，约束同上 |
 | `limit_req` | `zone=<名>` + 可选 `burst=<1..1000>` + 可选 `nodelay`；`<名>` 必须**已在本片段定义**（自包含：先定义后引用） |
 | `limit_conn` | **`<名> <1..10000>`**（注意：nginx 语法是 `limit_conn <zone名> <数量>`，**不是** `zone=<名>`，见 §7 的实测更正） |
-| `limit_req_status` / `limit_conn_status` | 只允许 429 / 503（默认 503） |
+| `limit_req_status` / `limit_conn_status` | 只允许 429 / 503（默认 503）。**注**：nginx 本身接受 400–599（`limit_req_status 200` 报 `value must be between 400 and 599`），429/503 是本策略的收窄 |
 | 显式拒绝（带理由） | `map` / `geo` / `if` / `server` / `location` / `upstream` / `proxy_*` / `root` / `alias` / `access_log` / `error_log` / `ssl_*` / `include` / `load_module` / Lua / njs / WebDAV 族（沿用 `DeniedNginxDirectives` 全集 + `deniedNginxPatterns` 的前缀族） |
 | 通用拒绝 | 引号 / 反斜杠续行 / 行内 `#` / `;` 注入（分号只允许出现在行尾）/ `{` `}` / `%` 变量 / 非 ASCII |
 
@@ -142,7 +142,7 @@ waf 插件当前只有 L3/L4 数据面（nft），**没有任何 L7 能力**：C
 | --- | --- | --- | --- |
 | R-DIR-01 | `limit_req_zone` | 恰好 3 个参数：`<key> zone=<name>:<size> rate=<n>r/s\|<n>r/m` | `<key>` 仅 `$binary_remote_addr`；`<name>` 匹配 `^kore_waf_[a-z0-9_]{1,32}$`；`<size>` 合法 size 且 ≤`16m`；`<n>` 1..1000 |
 | R-DIR-02 | `limit_conn_zone` | 恰好 2 个参数：`<key> zone=<name>:<size>` | 同 R-DIR-01 的 key / name / size 约束 |
-| R-DIR-03 | `limit_req` | 参数 1..3 个：`zone=<name>` `[burst=<1..1000>]` `[nodelay]` | `<name>` **必须在同一片段内已由 R-DIR-01 定义**（先定义后引用）；`nodelay` 至多一次 |
+| R-DIR-03 | `limit_req` | 参数 1..3 个：`zone=<name>` `[burst=<1..1000>]` `[nodelay]` | `<name>` **必须在同一片段内已由 R-DIR-01 定义**（存在性校验；**先后顺序不是 nginx 要求**——同文件后定义 / 跨文件后定义实测均 exit 0，见设计文档附录 C，此约束是本策略的自包含选择）；`nodelay` 至多一次 |
 | R-DIR-04 | `limit_conn` | 恰好 2 个参数：`<name> <n>` | `<name>` 必须在同一片段内已由 R-DIR-02 定义；`<n>` 1..10000；**不得写 `zone=<name>`**（nginx 实测会把它当 zone 名，见 §7） |
 | R-DIR-05 | `limit_req_status` | 恰好 1 个参数 | 仅 `429` / `503` |
 | R-DIR-06 | `limit_conn_status` | 恰好 1 个参数 | 仅 `429` / `503` |
@@ -216,3 +216,12 @@ limit_conn_status 503;
 ```
 
 **验收**：本片段 `nginx -t` exit 0（§7 已在容器内实测，`rate=1r/s` 变体 30 请求出 27×503）。
+
+## 9. 附录 B：A-2 指令形态逐条 nginx 实测（2026-11-30）
+
+设计文档 A-2 表里有真实语法错误，说明那张表没被 nginx 校验过；已按「每形态一个最小片段」在 `nginx:alpine`（1.31.9）容器内逐条 `nginx -t` 复核 33 个用例（完整矩阵与退出码见 `kore-plugin-waf/docs/DESIGN-L7-CC.md` 附录 C）。结论：
+
+1. **两处真笔误**：① `limit_conn` 写成 `zone=<名> <n>`（应为 `<名> <n>`，报 `[emerg] zero size shared memory zone "zone=kore_waf_conn"`）；② `limit_req_zone` 写成「恰好 2–3 个 token」（2 参数报 `invalid number of arguments`，故恰好 3 个）。两处均已在设计文档订正，本 ADR §3.2 与 §8 从首版起即按正确形态写。
+2. **语法面 ≠ 策略面**：`<key>` 限 `$binary_remote_addr`、zone 名 `kore_waf_` 前缀、size ≤16m、rate 上限 1000、状态码只 429/503、`limit_req` 参数规范化顺序、"引用须本片段已定义"6 项，nginx **全部接受**更宽形态，是本策略自己的收窄 → 实现时必须在 `nginxwaf.go` 里判，`nginx -t` 兜不住（否则是假安全）。
+3. **nginx 自己会拦的 5 类**（与策略同向，可作第二道兜底）：`burst=0`（`invalid burst value`）、`limit_conn <名> 0`（`invalid number of connections`）、`rate=0`（`invalid rate`）、`rate=10r/h`（只认 `r/s`/`r/m`）、同名 zone 重复定义（`already bound to key`）。
+4. **"先定义后引用"要判存在性而非顺序**：同文件/跨文件后定义都 exit 0，但引用一个从未定义的 zone 必 exit 1（`zero size shared memory zone "<名>"`）——所以校验器要判"本片段内出现过该名字"，不要判行号先后。
