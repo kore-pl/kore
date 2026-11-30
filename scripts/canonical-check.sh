@@ -221,6 +221,22 @@ for tok in '24 MiB' '12 MiB' '推荐 ≤2'; do
   fi
 done
 
+# ---------------- 规则6：三处文案口径一致（README / 商店首屏 / 安装器） ----------------
+# G-08 v1.0 gate「三处文案口径一致」的可执行化：子脚本只读解析 CATALOG §6.1 /
+# FEATURE-PARITY 口径行 / presets 计数 / 插件仓数，再扫描 README、store、plugins-view、
+# market 与 install*.sh；子脚本自己的 pass/warn/fail 明细缩进打印，canonical 只聚合
+# 一条结论，不把子脚本计数冲进本脚本汇总。子脚本非 0 → canonical 非 0。
+COPY_RC=0
+COPY_OUT=$(bash "$ROOT/scripts/copy-consistency-check.sh" 2>&1) || COPY_RC=$?
+if [ -n "$COPY_OUT" ]; then
+  printf '%s\n' "$COPY_OUT" | sed 's/^/       /'
+fi
+if [ "$COPY_RC" -eq 0 ]; then
+  ok "规则6 三处文案口径一致：README / 商店首屏 / 安装器（copy-consistency-check exit 0）"
+else
+  bad "规则6 三处文案口径不一致（copy-consistency-check exit ${COPY_RC}）"
+fi
+
 printf '\n'
 printf 'canonical-check: %d pass, %d warn, %d fail\n' "$PASS" "$WARN" "$FAIL"
 if [ "$FAIL" -gt 0 ]; then
