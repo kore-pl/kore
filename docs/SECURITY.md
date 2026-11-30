@@ -302,16 +302,16 @@ Tier A 与 Tier B 的隔离能力**不是同一量级**，必须在文档与 UI 
 
 ## 10. 升级链安全
 
-- **来源与校验链**：包由 `kore-plugin-<id>` 仓库的 release 提供（`<id>-<version>.tar.gz` + 同名 `.sha256`）→ 安装时 kore 自行计算并记录 `plugins.package_sha256`（**不采信包内或索引声明的哈希**）→ M4 起叠加 ed25519 签名校验 → `info.json.requires_kore` 与当前内核版本不兼容直接拒绝（`E_UNSUPPORTED`）。`kore-plugins` 索引只做格式校验与发现，不代管包、不审核、不是信任源（见 [ADR-0008](./DECISIONS/0008-multi-repo-topology.md)）。
+- **来源与校验链（ADR-0063 后的事实）**：包由 `kore-plugin-<id>` 仓库的 release 提供（`<id>-<version>.tar.gz` + 同名 `.sha256`）→ 安装时 kore 自行计算包 sha256 并记录 `plugins.package_sha256`（不采信包内 `SHA256SUMS` 作为来源凭据）→ **商店两条安装路径**（下载安装 / 本地包安装）要求该摘要与**已 ed25519 验签的索引**声明一致，不一致以 `ErrChecksum` 拒绝、返回 `E_UPSTREAM`；**CLI 单包安装** `kored install --package` 必须显式提供 `--sha256 <64位小写hex>`，缺失或非法直接退出码 2，摘要不符同样拒绝 → `info.json.requires_kore` 与当前内核版本不兼容直接拒绝（`E_UNSUPPORTED`）。`kore-plugins` 索引只做格式校验与发现，不代管包、不审核；索引本身的 ed25519 验签才是商店路径的信任根（见 §12.1）。
+- **包级签名已退役（ADR-0063）**：包内 `signature` 从未被读取验签（`signature.go` 的 `ReadSignature` 零调用方，24 个插件仓 `make dist` 也不产出 `signature`），本 ADR 裁决退役该机制并删除死代码；`plugins` 记录的 `signed` 字段同步删除（旧 state JSON 的该字段由 `encoding/json` 忽略，无需迁移）。`plugins.allow_unsigned` 一并退役：旧配置里的该键仍可被解析器识别，但只发 WARN「已退役、不生效」，不进入配置结构、不热更、不导出。
 - **插件前端资产不 embed**：插件前端在 `kore-plugin-<id>` 仓库内用任意栈构建，产物以 `web/` 进包，安装时落到 `/var/lib/kore/plugins/<id>/<version>/web/`；`/plugin-assets/<id>/*` 由 kore 从该目录读取并托管。**kore 的 `go:embed` 只含主壳前端，不含任何插件资产**；kore 对该目录只读（安装/卸载与升级清理除外）。
-- **签名对象**：包内除 `signature` 外所有文件的规范化清单（路径 + sha256，按路径字节序排序）拼接后做 **ed25519** 签名，结果存包内 `signature`。公钥内置二进制，可选追加 `/etc/kore/trusted_keys/*.pub`（root 所有，0644）。
-- **校验顺序**：先按 8 节上限解压到临时目录 → 计算清单摘要 → 验证签名 → 通过才 `rename` 落位。即使签名未过，恶意内容也只存在于受限临时目录且从未执行。
-- **M0–M3**：`plugins.allow_unsigned` 默认 `true`，安装未签名包必须在 UI 二次确认，并写审计 `signature.absent`。
-- **M4**：默认改 `false`，未签名包返回 `E_UNSUPPORTED`；临时开启需显式改配置并在 UI 红条提示，开关变更写审计。公钥轮换保留上一版一个周期。
+- **校验顺序**：包名 / 存在性 / 大小 → 包级 sha256（与调用方声明比对）→ 安全解包到受限临时目录 → 包内 `SHA256SUMS` 一致性 → `info.json` 必填字段 → `requires_kore` → id/version 与包名、`bin/<id>` 一致性 → 原子 `rename` 落位 → 写状态库。任一步失败清理 staging，不留半装态。
+- **CLI 与商店的边界**：商店路径的摘要来自已验签索引，用户不可跳过；CLI `--package` 是本地输入，摘要由操作者显式给出（`sha256sum <包>`），**不再回退包旁 `.sha256` 兜底**——旁路文件与包同源、可被同时替换，不构成认证。`--scenario` 离线批量按既有行为复用单装链路（管理员显式指定的本地预设/包目录），本次不改其参数契约。
 
 ## 11. 审计与日志脱敏
 
-- 审计写 bbolt `audit` bucket，**保留目标 90 天**（与 [DATA-MODEL](./DATA-MODEL.md) §11 一致），**已实现自动按龄清理**：由 scheduler 内置任务 `builtin-audit-clean` 执行（ADR-0044），`audit.clean_enabled: false` 时退回手工清理：`login.success`、`login.failed`、`auth.logout`、`session.expired`、`plugin.install/enable/disable/upgrade/uninstall`、`plugin.ui_load_failed`、`capability.denied`、`invoke.<plugin>.<method>`（写/管理类；`audit.invoke_all=true` 时全量）、`invoke.burst`（同方法 1s 内超 10 次合并）、`config.change`、`signature.absent`、`signature.reject`（**无独立 `ratelimit.hit` 事件**：惩罚中的错误口令记为 `login.failed`，reason=`rate_limited`）。登录审计的 `ip` 保留前 3 段、`user_agent` 截断 100 字符，口令不落库。
+- 审计写 bbolt `audit` bucket，**保留目标 90 天**（与 [DATA-MODEL](./DATA-MODEL.md) §11 一致），**已实现自动按龄清理**：由 scheduler 内置任务 `builtin-audit-clean` 执行（ADR-0044），`audit.clean_enabled: false` 时退回手工清理：`login.success`、`login.failed`、`auth.logout`、`session.expired`、`plugin.install/enable/disable/upgrade/uninstall`、`plugin.ui_load_failed`、`capability.denied`、`invoke.<plugin>.<method>`（写/管理类；`audit.invoke_all=true` 时全量）、`invoke.burst`（同方法 1s 内超 10 次合并）、`config.change`（**无独立 `ratelimit.hit` 事件**：惩罚中的错误口令记为 `login.failed`，reason=`rate_limited`）。登录审计的 `ip` 保留前 3 段、`user_agent` 截断 100 字符，口令不落库。
+- **包级签名审计事件不存在**：`signature.absent` / `signature.reject` 全仓 Go 代码零 emit 点，已随 ADR-0063 从本清单移除；不要再引用这两个事件名做告警或取证。
 - **清理入口唯一 + 内置任务身份约束**（P1 修复，`a0cd926`）：`audit.clean` 只允许内核固定内置任务 `builtin-audit-clean` 执行；`POST /api/v1/scheduler/tasks` 拒绝 `plugin="kore"`（400 `E_INVALID`，任务不落库），其他任务 id 调 `audit.clean` 一律拒绝。参数硬下限 `retention_seconds ≥ 24h`、`batch` 1–10000——任何一次清理都删不掉最近 24h 的审计，即使任务参数被伪造或残留旧值。**被拒绝的清理尝试**（冒用任务 id / 非法参数）写一条 `audit.clean(result=error)`，detail 带被尝试的 `retention_seconds` / `batch`（可解析时）；API 创建被拒在入口就 400，不产生该审计。
 - **留痕边界（如实）**：① 拒绝留痕是 **best-effort，不是 fail-closed**——`audit.clean` 审计写入失败只 WARN，不阻止清理；② 这条 error 记录本身最终也按保留期被清理，但**同一次清理删不掉它**（新记录晚于本次 `cutoff`）；③ 真正「删不掉」需要归档 / WORM 存储，**本轮未做**。
 - **`capability.denied` 突发合并的安全不变量（2026-11-28，方案 DESIGN-AUDIT-DENY-OPT）**：真拒绝路径的 1:1 写放大会让认证后低权 token 高频打高权端点击穿 API p95 ≤50ms 红线（实测并发 16 拒绝 p95=158ms，属认证后低权 DoS，匿名 401 在 `withAuth` 短路不写审计）。合并不得破坏取证，逐条守住：
@@ -352,9 +352,9 @@ Tier A 与 Tier B 的隔离能力**不是同一量级**，必须在文档与 UI 
 - **例外仅三类**：用户显式 `POST /api/v1/store/refresh`、安装/更新时的包下载、ACME 证书续期（由插件发起，需 `net:write` 能力且受 egress 策略约束）。
 - **索引是发现渠道不是信任源**：M2 起索引条目必须带 sha256，安装时 kore 自算并与索引声明比对，冲突即拒。
 - **包下载信任链（`POST /store/install` `download=true`）**：地址只取自已验签索引的 `download_url`，请求体没有任何字段能注入 URL（防 SSRF）；协议只允许 `https://`（拒 `http://` / `file://` / `gopher://` 等）；下载**边下边算 sha256**，必须与索引声明一致才安装，不一致立即删除临时文件并回 **502 `E_UPSTREAM`**——摘要校验不设跳过开关；单包上限 64 MiB、客户端 60 s 总超时，临时文件无论成败都删除（`<state_dir>/tmp/`）。`store.allow_unsigned=true` 是运维显式选择的信任空窗（写 WARN 审计），不改变上述下载门禁。
-- **索引签名前移到 M2（信任空窗 = 0）**：M2 即引入**索引级 ed25519 签名**，不等 M4——公钥内置在 kore 二进制，签名对象 = **索引文件本体**；未签名索引默认拒绝，`store.allow_unsigned=true` 需显式配置并写审计。插件包签名仍按 M4 时间线（见 [ADR-0012](./DECISIONS/0012-scenario-presets-and-store.md)）。
-- **离线导入包**：`--offline-dir` 下的包走**同一条**安装链路——sha256 + `info.json` schema + 路径穿越/符号链接/zip-bomb 防护全部沿用第 8 节，不另写一套宽松逻辑。
-- **镜像源**：`store.mirror` 支持 `https://` 与 `file://`；镜像内容仍按本地计算的 sha256 校验，镜像不可信不能成为跳过校验的理由。
+- **索引签名前移到 M2（信任空窗 = 0）**：M2 起引入**索引级 ed25519 签名**——公钥内置在 kore 二进制，签名对象 = **索引文件本体**；未签名索引默认拒绝，`store.allow_unsigned=true` 需显式配置并写审计。**插件包级 ed25519 签名已按 [ADR-0063](./DECISIONS/0063-package-signature-verification.md) 退役**：包内 `signature` 不读取、不校验，「篡改包拒装」由「包 sha256 必须与已验签索引一致」承担（商店路径）；CLI 单包安装必须显式 `--sha256`（§10）。
+- **离线安装边界（如实）**：`--offline-dir` 与 `store.mirror` 在 Go 代码中**不存在**（历史文档曾提及，ADR-0063 §2.4 已记）；当前离线安装入口只有 `kored install --package <tar.gz> --sha256 <64位小写hex>`，以及 `--scenario` 离线批量（管理员显式指定的本地预设 / 包目录，需停服）。二者都走同一 installer 的包名 / 摘要 / 路径穿越 / 符号链接 / 解压上限校验，不另写宽松逻辑。
+- **镜像源（未实现）**：`store.mirror` 无 Go 实现；未来若实现，必须沿用「已验签索引 + 索引声明 sha256」的锚点，镜像不得自带信任根，且需单独 ADR 定义镜像信任边界（ADR-0063 §6 已否决在本 ADR 顺手实现主机白名单）。
 
 ### 12.2 内核资产自更新供应链（ADR-0025 §9 / ADR-0059 §3.2）
 
@@ -377,7 +377,7 @@ Tier A 与 Tier B 的隔离能力**不是同一量级**，必须在文档与 UI 
 | 两步验证（TOTP） | 关闭 | 安全页主动开启（口令 + 动态码确认） | 开启后登录需口令 + 6 位动态码；恢复码 10 个单次有效（§3.6） |
 | 登录 IP 白名单 | 关闭（关闭时放行所有来源） | 安全页配置 CIDR | 开启后 fail-closed：列表为空 / 未命中 / 解析失败一律拒登（§3.6） |
 | API token | 不预置；新建默认 90 天，上限 365 天 | 安全页生成 / 吊销，scope `read` / `admin` | `read` 仅安全方法；明文只回显一次；无 IP/UA 绑定（§3.6） |
-| 插件签名 | `allow_unsigned=true`（M4 改 `false`） | 配置 | 未签名期无法证明来源 |
+| 插件签名 | 包级签名已退役（ADR-0063） | 不支持 | 不再读取包内 `signature`；篡改检测靠「已验签索引声明的 sha256」（商店路径）与显式 `--sha256`（CLI 单包） |
 | 插件包大小 | 以 [CORE](./CORE.md) `body_limit` 为真源 | 配置 | 调大增加解压炸弹面 |
 | 单插件内存 | 12 MiB | `resources.memory_mb`（取声明与上限较小值） | 超限被 cgroup OOM kill |
 | 常驻插件内存合计 | 24 MiB（单插件 ≤12 MiB） | 不支持 | 合计触顶或常驻数达 3 时拒绝再启用新常驻插件（配额上限 3、推荐 ≤2） |

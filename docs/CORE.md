@@ -276,7 +276,7 @@ ftruncate(fd,0); write(fd, "<pid>\n")
 | `audit.invoke_all` | 是 | 下一次 invoke 审计生效（只影响写审计范围，不影响授权） |
 | `resources.defaults.memory_mb`、`.cpu_quota`、`.pids_max` | 是 | 只对之后拉起的插件生效；已运行进程的 cgroup 不改 |
 | `resources.enforce` | 是 | 下一次限额写入生效 |
-| `plugins.allow_unsigned` | 是 | 下一次安装校验生效 |
+| `plugins.allow_unsigned` | 否（已退役） | ADR-0063 后不生效、不热更、不随迁移导出；旧配置保留该键时加载器识别并发 WARN「已退役、不生效」，请删除 |
 | `plugins.autostart` | 否 | 启动序列已执行，改后需重启内核 |
 | `server.*` 中的**超时类**字段（读 / 写 / 空闲超时；当前 `DATA-MODEL.md` §3 未登记，登记后按本行规则热更） | 是 | 只对之后建立的连接生效，已有连接不变 |
 | `server.socket`、`server.addr`、`server.tls` | 否 | 需重新 bind，重启内核 |
@@ -376,7 +376,7 @@ WantedBy=multi-user.target
 | `db dump` / `backup` / `restore` | **未实现**：无对应子命令，照敲得到「未知子命令」退出码 2。替代：停机手工流程见 [DATA-MODEL](./DATA-MODEL.md) §10 与 [OPERATIONS](./OPERATIONS.md) §2（停服 → `bbolt` / `tar` → 校验 → 恢复） | 否 |
 | `invoke <plugin> <method>` | **未实现且不再计划**（ADR-0046 裁决 B2）：没有对外的 CLI 唤醒入口。一次性调用走 `POST /api/v1/invoke/{plugin}/{method}`（登录会话 + `X-Kore-CSRF`）；定时唤醒走内核 scheduler（ADR-0019，`POST /api/v1/scheduler/tasks`），由 bus 按需拉起插件 | 否 |
 | `install --scenario <id>` | **未实现（M2）**：当前返回 `E_UNSUPPORTED` 并列出替代路径（`--package` 单包 / 面板商店逐插件安装；无批量预设一键装） | 否 |
-| `install --package <tar.gz>` | 单包安装（离线/内网） | 否 |
+| `install --package <tar.gz> --sha256 <64位小写hex>` | 单包安装（离线/内网）；`--sha256` 必填，缺失/非 64 位小写 hex 退出码 2，摘要与包实算值不符拒绝（ADR-0063 B1；不再回退包旁 `.sha256`） | 否 |
 | `version` | 版本 / 协议版本（`cmd/kored/main.go:40-42`；**不打印 commit**，`kored --version` 不是有效写法） | 否 |
 
 退出码沿用 `DATA-MODEL.md` §7 码表（2 配置 / 3 状态目录或锁 / 4 存储或 schema / 5 监听绑定 / 6 环境硬要求不满足），子命令失败码与 `serve` 一致；`serve` 之外子命令执行完即退出，不留后台进程、不注册 systemd。

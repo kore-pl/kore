@@ -58,9 +58,9 @@ CLI 形态：运维子命令全部由单二进制 `kored` 提供，用标准库 
 | `resources.defaults.pids_max` | int | `128` | 16–512 |
 | `resources.enforce` | bool | `true` | false = 监控模式，不写 cgroup 限额 |
 | `resources.resident_max` | int | `2` | 1–3；resident 插件独占上限，3 = 放弃槽位保护（lazy 无保底槽）；需重启生效；必须 ≤ max_slots(3) |
-| `plugins.allow_unsigned` | bool | `true` | MVP true；M4 起默认 false |
+| `plugins.allow_unsigned` | ~~bool~~ | **已退役**（ADR-0063） | 不再进入配置结构、不生效、不热更、不随迁移导出；旧配置文件保留该键时解析器仍识别并**显式 WARN「已退役、不生效」**，请删除。包级签名已退役，篡改检测见已验签索引 sha256 / CLI `--sha256` |
 | `plugins.autostart` | string[] | `[]` | 元素必须是已安装插件 id；启动时按序拉起。默认不硬编码任何插件：`site` 由 M2 安装流程显式写入 |
-| `store.allow_unsigned` | bool | `false`（零值，**不在 `Default()` 中设置**） | 仅显式配置；为 `true` 时允许未签名/验签失败的索引（M2 索引级 ed25519 签名）；与 `plugins.allow_unsigned`（插件包签名，M4）完全独立，勿混用 |
+| `store.allow_unsigned` | bool | `false`（零值，**不在 `Default()` 中设置**） | 仅显式配置；为 `true` 时允许未签名/验签失败的索引（M2 索引级 ed25519 签名）；与已退役的 `plugins.allow_unsigned`（插件包签名，ADR-0063）是两个不同对象，勿混用 |
 | `backup.keep_count` | int | `2` | 1–10；`<plugin_dir>/<id>/` 下旧版本目录保留份数；保底 1 份可回滚版本（清理层强制），**冷字段**：需重启生效（ADR-0059 §3.5） |
 | `backup.max_disk_bytes` | int64 | `268435456`（256 MiB） | 1048576（1 MiB）–1073741824（1 GiB）；旧版本目录合计字节上限，超限触发清理；**冷字段**：需重启生效（ADR-0059 §3.5） |
 | `security.login_rate_limit.attempts` | int | `5` | 1–20；窗口内失败次数 |
@@ -75,7 +75,7 @@ CLI 形态：运维子命令全部由单二进制 `kored` 提供，用标准库 
 | `cert_renew.enabled` | bool | `false` | 唯一允许的常驻定时器开关；关闭时内核不创建任何 ticker |
 | `cert_renew.interval` | duration | `"6h"` | 仅 `enabled=true` 时生效；范围 1h–24h；非法值 → 退出码 2 |
 
-`store.*` 与包签名的边界：`store.allow_unsigned` 管的是**索引仓签名**（`index/plugins.json.sig`，M2 的 ed25519 验签），零值 `false` 即默认拒绝未签名/验签失败的索引；它由 Go 结构体零值兜底，**刻意不在 `Default()` 中显式设置**，只允许显式配置并写 WARN 审计。它与 `plugins.allow_unsigned`（**插件包签名**，M4）是两个完全独立的开关，作用对象、里程碑与默认值都不同，不得互相替代或混写。
+`store.*` 与包签名的边界：`store.allow_unsigned` 管的是**索引仓签名**（`index/plugins.json.sig`，M2 的 ed25519 验签），零值 `false` 即默认拒绝未签名/验签失败的索引；它由 Go 结构体零值兜底，**刻意不在 `Default()` 中显式设置**，只允许显式配置并写 WARN 审计。它与 `plugins.allow_unsigned`（**插件包签名**，已随 ADR-0063 退役，不再是可用开关）作用对象不同，不得互相替代或混写。
 
 `cert_renew.*` 的设计约束（ADR-0019 起迁移为 `scheduler` 的内置任务）：默认 `enabled: false`，严格守住「默认零后台定时器」资源锚点；关闭时对应的内置任务被禁用，无任何启用任务时内核不创建 ticker。内核**不做 ACME、不联网**，到点只标记 `cert.renew_due` 并写执行记录，实际续期由插件完成（内核只定规则不做业务）。**诚实披露**：bus 的事件投递面尚未落地，内置任务当前只记录到点执行、不广播事件。唯一周期源是 `internal/core/scheduler/` 的单 ticker，代码层门禁见 CORE 的 `grep time.NewTicker` 检查。
 
@@ -119,10 +119,10 @@ resources:
   resident_max: 2               # resident 独占上限（1–3；2 = lazy 至少保留 1 槽；3 = 放弃保护，需重启生效）
 
 plugins:
-  allow_unsigned: true          # 插件包签名（M4）：MVP 允许无签名；M4 起默认 false
+  # allow_unsigned 已退役（ADR-0063）：旧配置保留该键只会收到 WARN「已退役、不生效」，请删除
   autostart: []                 # 启动即拉起的常驻插件 id 列表；默认空，由安装流程显式写入
 
-store:                          # 软件商店：索引仓签名（M2），与 plugins.allow_unsigned 完全独立
+store:                          # 软件商店：索引仓签名（M2），与已退役的 plugins.allow_unsigned 不同对象
   allow_unsigned: false         # 默认零值 false，不在 Default() 中设置；true = 允许未签名/验签失败的索引，需显式配置并写 WARN 审计
 
 backup:                         # 旧版本清理（ADR-0059 §3.5）；冷字段，改后需重启内核

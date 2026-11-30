@@ -1,5 +1,5 @@
-> 状态: proposed · 归属: pkg-sign-decision（task-469，architect 只做查证与裁决；本 ADR 不含实现）· 更新: 2026-11-30 · 里程碑: M5
-> ADR 状态: proposed（建议 B 案「退役包级验签、把文档改成事实」；未裁决前不得据此改 [SECURITY](../SECURITY.md) / [ROADMAP](../ROADMAP.md) / [PARITY-GAP](../PARITY-GAP.md)）· 关联: [ADR-0025](./0025-index-signing-redesign.md)、[ADR-0012](./0012-scenario-presets-and-store.md)、[PLUGIN-PROTOCOL](../PLUGIN-PROTOCOL.md) §2.3、[SIGNING-KEY-SOP](../SIGNING-KEY-SOP.md)、[CORE](../CORE.md) §2.4、[AGENTS](../../AGENTS.md) G-14 / G-17 / G-23
+> 状态: accepted · 归属: pkg-sign-decision（task-469，architect 只做查证与裁决；本 ADR 不含实现）· 更新: 2026-11-30 · 里程碑: M5
+> ADR 状态: accepted（2026-11-30 lead 裁决：采纳 B 案 + B1/B2/B3；A 案留待 M5 第三方生态复审条件（§8）触发时重开）· 关联: [ADR-0025](./0025-index-signing-redesign.md)、[ADR-0012](./0012-scenario-presets-and-store.md)、[PLUGIN-PROTOCOL](../PLUGIN-PROTOCOL.md) §2.3、[SIGNING-KEY-SOP](../SIGNING-KEY-SOP.md)、[CORE](../CORE.md) §2.4、[AGENTS](../../AGENTS.md) G-14 / G-17 / G-23
 > 纪律: 只登记证据、裁决建议、被否项与复审条件。不写实现、不改任何 Go 文件与 `SECURITY.md` / `ROADMAP.md` / `PARITY-GAP.md`、不碰运行实例 / 8787 / `.kore-local-*` / 宿主。所有 `file:line` 均相对 `kore` 仓根（`git rev-parse --show-toplevel` = `kore`）。
 
 # ADR-0063：插件包级 ed25519 验签——实装（A）还是退役并改文档（B）
@@ -282,3 +282,11 @@ grep -rn "signature.absent\|signature.reject" internal/ cmd/         # 零命中
 - **正面**：文档与代码一致；不再有「看起来已验签」的死代码与死开关；「篡改包拒装」的表述可被 24/24 证据支撑；closes PARITY-GAP G04 的文档侧。
 - **负面**：放弃包级「发布者签名」这一属性（当前无使用场景）；未来若要做，需重走 24 仓发布 + 迁移窗口。
 - **中性**：本 ADR 不改变任何运行时行为；R4 路径的收紧由 B1/C3 单独完成，落地前该弱点仍在（已在 §2.4 明示，不掩盖）。
+
+## 12. lead 裁决记录（2026-11-30）
+
+- **裁决**：采纳 **B 案**（退役包级 ed25519 验签、把文档改成事实），并落地 §5.2 三个附带条件 **B1 / B2 / B3**（B1 CLI `--sha256` 必填、B2 文档改事实、B3 死代码与死开关清理）。
+- **被否**：**A 案**（本轮实装包级验签）不做。理由见 §5.3：第三方发布生态尚未存在，A 的收益（R3 密钥分离 / 第三方自带签名）要等生态落地才兑现，而成本现在就要跨 25 仓支付；同钥复用下 A 对 R3 增益为零。
+- **复审条件**：A 案留待 **M5 第三方生态复审**——§8 任一条件触发时重开本 ADR，尤其条件 1（第三方发布落地）、条件 2（多发布者 / 多密钥）、条件 5（合规或用户要求脱离索引独立验证）。
+- **落地范围**：B1 `kored install --package` 强制 `--sha256 <64位小写hex>` 并传入 `installer.Options.ExpectedSHA256`；B2 修订 SECURITY / CORE / DATA-MODEL / ROADMAP / PARITY-GAP / RUNBOOK-INSTALL；B3 删除 `signature.go`（`ReadSignature` / `hasSignature`）、删除 `plugins` 记录的 `signed` 字段、`plugins.allow_unsigned` 退役（解析器识别旧键但只发 WARN、不生效、不再热更/导出）。
+- **证据**：实现与验收命令、退出码、残余风险见 `.agents/verify/sig-retire.md`；判断留痕见 `.agents/LOG/DECISIONS.md` 2026-11-30 条。

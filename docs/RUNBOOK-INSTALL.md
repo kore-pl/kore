@@ -68,9 +68,13 @@ sudo systemctl daemon-reload && sudo systemctl enable --now kore
 
 照做即可（以 portable 用户级实例为例）：
 
+`--package` 必须显式给 `--sha256`（ADR-0063 B1）：先对包算摘要，再把它传给安装命令；**不再回退包旁 `.sha256` 兜底**。缺失或非 64 位小写 hex 退出码 2，摘要不符拒绝安装。
+
 ```bash
 systemctl --user stop kored-local            # 先停：释放 state.db 锁
-/opt/kore/bin/kored install --package site-0.1.0.tar.gz   # 判据：输出 installed site 0.1.0、退出码 0
+sha256sum site-0.1.0.tar.gz                   # 取 64 位小写摘要
+/opt/kore/bin/kored install --package site-0.1.0.tar.gz --sha256 <64位小写hex>
+                                              # 判据：输出 installed site 0.1.0、退出码 0
 systemctl --user start kored-local           # 装完再启动
 curl -s localhost:8787/api/v1/system/info | grep -o '"version":"[^"]*"'   # 复核服务已起
 ```
@@ -370,7 +374,7 @@ curl -s -o /dev/null -w 'new=%{http_code}\n' -X POST http://127.0.0.1:8787/api/v
   - 配置文件不存在、且没有显式给 `--config` → **退出码 2 fail-closed**，绝不按默认值新建库；`--config` 给了但文件不存在同样退出 2；
   - `kored status [--config ...]` 打印配置路径 / 状态目录 / profile / healthz 与 state.db 持有者 pid；实例未运行给「未运行」，不是异常栈。
   - `paths.state_dir` 等相对路径**按配置文件所在目录**归一化为绝对路径（不再是进程 cwd），同一份配置在任何目录启动都指向同一个库；见 §7.2.2。
-- 正确姿势：先 `kored status --config <与 serve 相同>` 核对路径，再 `kored install --config <同一个> --package ...`。
+- 正确姿势：先 `kored status --config <与 serve 相同>` 核对路径，再 `kored install --config <同一个> --package <tar.gz> --sha256 <64位小写hex>`。
 
 ### 7.2.2 `paths.*` 与 `server.socket`：相对路径会随执行目录变化
 
