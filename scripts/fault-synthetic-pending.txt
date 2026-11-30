@@ -29,7 +29,7 @@ firewall|2026-12-01|v1.1|四类共用 fwop.NewFaultError(kind)，无真实物理
 logs|2026-12-01|v1.1|四类方法级断言用 logic.Fault* 合成旗标；同文件真实 SIGKILL(sleep)、/dev/full、context 仅旁证，不命中插件
 monitor|2026-12-01|v1.1|四类共用 monitor.NewFaultError(kind)，无真实物理故障
 process|2026-12-01|v1.1|四类共用 procfs.NewFaultError(kind)，无真实物理故障（支撑件，非 18 产品）
-redis|2026-12-01|v1.1|四类共用 redisop.NewFaultError(kind)，无真实物理故障
+redis|2026-12-01|v1.1|kill（真实子进程 SIGKILL）、容器停机（docker redis:7 stop）、磁盘满（真实 64 KiB tmpfs ENOSPC，目标为 plugincfg 配置写入路径）已由 KORE_REAL_FAULT=1 门控用例覆盖；timeout/cgroup 与方法级 NewFaultError 矩阵仍为合成
 runtime-node|2026-12-01|v1.1|四类共用 nodeop.NewFaultError(kind)，无真实物理故障
 runtime-php|2026-12-01|v1.1|四类共用 phpop.NewFaultError(kind)，无真实物理故障
 runtime-python|2026-12-01|v1.1|四类共用 pyop.NewFaultError(kind)；pip_kill_recovery_test 也走 NewFaultError
