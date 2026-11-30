@@ -48,9 +48,10 @@
       l7Pending: null,
       // 流量规则 P1（nginx HTTP 层，waf.l7.p1*）：两文件事务（声明面 + 执行面），
       // 状态 / 表单 / 二次确认 / 三字段结果各自一套。p1Pending 与 l7Pending 同口径：
-      // 确认文案与提交请求体共用打开时的参数快照。
+      // 确认文案与提交请求体共用打开时的参数快照。p1Touched 与 l7Touched 同口径：
+      // 用户改过表单后，状态刷新带回的 rules 不再覆盖输入；p1Backfilled 只用于提示。
       p1: null, p1Loaded: false, p1Error: '', p1ErrCode: '', p1ErrHint: '',
-      p1Busy: false, p1Step: '', p1Pending: null,
+      p1Busy: false, p1Step: '', p1Pending: null, p1Touched: false, p1Backfilled: false,
       notInstalled: false, destroyed: false };
   }
   var S = fresh();
@@ -1200,6 +1201,33 @@
     }
     return { uaPatterns: ua, blockScanners: scan, refererAllow: referer };
   }
+  // p1RulesOf：把 p1Status.rules 归一成三个数组；旧版插件没有 rules 时返回 null（不回填）。
+  function p1RulesOf(st) {
+    var rules = st && st.rules;
+    if (!rules || typeof rules !== 'object') return null;
+    return {
+      ua: Array.isArray(rules.uaPatterns) ? rules.uaPatterns : [],
+      scan: Array.isArray(rules.blockScanners) ? rules.blockScanners : [],
+      referer: Array.isArray(rules.refererAllow) ? rules.refererAllow : []
+    };
+  }
+  // syncP1Inputs：加载状态时按已落盘规则回填表单；用户改过（p1Touched）就绝不覆盖。
+  // rules 三个列表都为空（未启用 / 解析失败）时不回填，保留用户当前输入。
+  function syncP1Inputs() {
+    if (S.p1Touched || !S.p1Loaded) return;
+    if (!S.p1UA || !S.p1Scanners || !S.p1Referer || !S.p1ScanToggle) return;
+    var rules = p1RulesOf(S.p1);
+    if (!rules) return;
+    if (!rules.ua.length && !rules.scan.length && !rules.referer.length) {
+      S.p1Backfilled = false;
+      return;
+    }
+    S.p1UA.value = rules.ua.join('\n');
+    S.p1Referer.value = rules.referer.join('\n');
+    S.p1ScanToggle.checked = rules.scan.length > 0;
+    S.p1Scanners.value = rules.scan.join('\n');
+    S.p1Backfilled = true;
+  }
   function loadP1Status() {
     if (!S.p1Host) return;
     S.p1Loaded = false; S.p1Error = ''; S.p1ErrCode = ''; S.p1ErrHint = '';
@@ -1235,6 +1263,7 @@
     var st = p1Data(), code = p1ErrorCode(), cov = p1Coverage(), marker = p1Marker();
     var maps = p1Fragment('maps'), server = p1Fragment('server');
     var enabled = p1Enabled();
+    syncP1Inputs();
     var top = add(S.p1Host, el('div', 'waf-status-top'));
     top.appendChild(chip(enabled ? 'ok' : 'na', enabled ? 'P1 已生效' : 'P1 未生效'));
     top.appendChild(chip(st.pair === 'both' ? 'ok' : 'warn', '配对：' + p1PairText(st.pair)));
@@ -1262,6 +1291,13 @@
       '执行面：' + (server.path || '/etc/nginx/conf.d/kore-waf-p1-server.inc') +
       '（' + (server.exists ? (server.marker_present ? 'marker 正常' : 'marker 缺失，可能被手工改过') : '尚未写入') + '）'));
     if (st.summary) add(S.p1Host, el('p', 'waf-p1-summary', st.summary));
+    if (st.rules_error) {
+      // 解析失败只提示、不回填：把不可信内容写回表单会诱导用户整份覆盖宿主配置。
+      S.p1Host.appendChild(notice('已落盘规则解析失败，表单未回填：' + st.rules_error, 'fail'));
+    } else if (S.p1Backfilled && !S.p1Touched) {
+      add(S.p1Host, el('p', 'field-hint',
+        '表单已按当前落盘规则回填（改过的内容不会被状态刷新覆盖）；修改后点「更新流量规则」会整份重写两份片段。'));
+    }
     if (code) S.p1Host.appendChild(p1StatusFailure(st));
     if (!enabled) {
       var pair = st.pair || 'none';
@@ -1319,7 +1355,7 @@
       } else if (S.p1Step) {
         S.p1Hint.textContent = '请在上方确认条里点「确认」或「取消」；确认期间表单已锁定，确认文案与提交参数一致。';
       } else if (can) {
-        S.p1Hint.textContent = '启用 / 更新与关闭都会先弹二次确认；启停在两文件事务中执行，失败会自动回滚且不 reload nginx。表单每次启用时整份重写。';
+        S.p1Hint.textContent = '启用 / 更新与关闭都会先弹二次确认；启停在两文件事务中执行，失败会自动回滚且不 reload nginx。加载状态时会按已落盘规则回填表单，你改过的内容不会被自动覆盖。';
       } else if (!S.p1Loaded) {
         S.p1Hint.textContent = '正在读取 P1 流量规则状态…';
       } else {
@@ -1429,6 +1465,8 @@
     invoke(disable ? 'waf.l7.p1Disable' : 'waf.l7.p1Enable', params).then(function (data) {
       if (S.destroyed) return;
       S.p1Busy = false; S.p1Step = ''; S.p1Pending = null;
+      // 写成功（status 200 且 verified）后以磁盘为准：允许下一次状态刷新把回读规则同步回表单。
+      S.p1Touched = false;
       showP1Apply(data || {}, disable);
       loadP1Status();
     }, function (err) {
@@ -2106,9 +2144,12 @@
     S.p1ConfirmHost = add(p1p.panel, el('div', 'waf-p1-confirm'));
     S.p1ResultHost = add(p1p.panel, el('div', 'waf-p1-result-host'));
     [S.p1UA, S.p1Scanners, S.p1Referer].forEach(function (n) {
-      n.addEventListener('input', function () { if (S.p1ResultHost) S.p1ResultHost.textContent = ''; });
+      n.addEventListener('input', function () {
+        S.p1Touched = true;
+        if (S.p1ResultHost) S.p1ResultHost.textContent = '';
+      });
     });
-    S.p1ScanToggle.addEventListener('change', function () { paintP1Form(); });
+    S.p1ScanToggle.addEventListener('change', function () { S.p1Touched = true; paintP1Form(); });
 
     // ③ 封禁名单
     var bans = panel('封禁名单', ''); add(S.root, bans.panel); S.bansPanel = bans.panel;
