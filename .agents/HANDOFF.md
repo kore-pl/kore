@@ -402,6 +402,7 @@ prune `--dry-run`（只留最新 5，GitHub 无对应 release 的版本永不删
   - **黄金旅程最后一步「真实 `curl 200`」从未取证**：e2e-deploy 报告只返回 `access_url: http://127.0.0.1:18090/`，没有对该 URL 真发 `curl` 并记 200 + body（来源 `.agents/verify/e2e-deploy-write.md` §2 第 3a 行 + §6「未证明」）。
   - **site 索引 0.4.4 缺 PHP 三方法**：`strings` 命中 0；`setPHP` / `getPHP` / `unsetPHP` 在 site 仓 `65e3293`（v0.6.0）才引入，索引强制匹配版本致调用 400 / `E_NOTFOUND`（索引 `0.4.4` 本轮 `grep plugins.json` 复核确认；site 侧来源为 r20-e2e-content 横向交流，见 deploy 报告 §6）。
   - **内存 17.8 MiB 超红线是差异化软肋**：主壳空载红线 16 MiB（G-03 / ADR-0016），17.8 已超；用户裁决**延至上线前**优化，不判失败（§0.0.8 第 5 条 / §0.0.9 挂账⑤）。
+    > **复核标注（2026-11-30，本轮收口）**：17.8 MiB 已被 [`.agents/verify/resource-full-load.md`](verify/resource-full-load.md) 复核取代——当前满载 **14.70 MiB**（空载 14.50 MiB、请求风暴后最高 15.20 MiB）；17.8 无原始命令 / 中位数 / 采样窗口，按 G-03 **不再引用（弃用）**。
   - **`docs/PARITY-GAP.md`「达标 0」结论已过期**：文档头写「更新于 HEAD `e2043da`、里程碑 M4」，当前 HEAD `bc9b237`；其「22 能力域达标数 0 / v1.0 gate 九类取证完整 0 类」（原文 :107–111）**不可对外引用**，须重算后再用（本轮 `grep` 复核）。
 
 **3. 第 12 轮 E2E 结果（r20 系列）**

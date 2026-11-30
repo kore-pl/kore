@@ -9,7 +9,7 @@
 | 读者 | 产品评审、lead 拆解、red-team 找缺口、scribe 对外说明 |
 | 作用 | 用一张矩阵回答"v1 到底对标到什么程度"：每个能力域由哪个插件实现，或为什么不做 |
 | 不作用 | 不写插件字段规格（见 [PLUGIN-CATALOG.md](./PLUGIN-CATALOG.md)）、不写场景预设（见 [SCENARIOS.md](./SCENARIOS.md)）、不写内核模块（见 [CORE.md](./CORE.md)） |
-| 口径 | **覆盖 22 项能力域：14 项由生产级插件承载 / 8 项由基础级插件承载；6 项明确不做。** "对标"指能力覆盖，不指界面逐像素一致 |
+| 口径 | **覆盖 22 项能力域：19 项由生产级插件承载 / 3 项由基础级插件承载；6 项明确不做。** "对标"指能力覆盖，不指界面逐像素一致。**插件仓 `depth_level` 口径：索引与仓库 `info.json` 均 23 production / 1 basic（仅 `integrity`），见 [PARITY-GAP.md](./PARITY-GAP.md) §1.2。** |
 | 证据等级 | **本矩阵能力覆盖行仍属【矩阵断言】**（draft、规划口径，每行无 URL / 摘录 / 日期）；但**资源与典型操作口径已由 round54–63 补齐一手同口径真机实测**，见 [parity-live-evidence-r67.md](../.agents/verify/parity-live-evidence-r67.md) 与 §12。**升级后的口径：有一手同口径实测，但架构不可比，仍不作全面超越断言。** 历史结论保留：round 27 一手核实见 [parity-evidence-r27.md](../.agents/verify/parity-evidence-r27.md)（功能全面对标=**中**、功能全面超越=**弱（不成立）**、资源全面超越=**弱**）；**round 37 订正（task-273 官方全文 / task-274 回写；monitor 一处已由 round 38/task-276 据代码实证反向订正）**将关键差距点由【片段】升级为【官方全文】，但同样**不推翻「全面超越不成立」**——API token IP 绑定已由 `3fb0754` 闭合；monitor 采**双概念口径**：数据层=60 点×60s 默认 / 720 点可配 `history.json` 环形缓冲、无按天长期留存，前端视图层=四档时间范围控件＋ts 分桶＋空态已交付（R37「无天/周视图」系只读插件 README 未读主仓 monitor.js 的误判，round 38 反向订正），真实剩余差距=按天长期留存 30 天（BT 默认 30 天≈43,200 点，量级差默认 60×/上限 1.5×）；DB 主从是 1Panel 付费 xpack 且显式否认「复制=自动切换」、BT「双向同步」=库列表/元数据同步；通知渠道维持不判落后。**证据分级纪律（全程适用）**：① 官方声明级数字（BT「2000 万装机」、1Panel「188→94MB」等）属【声明级】，**不与一手实测混排**；② RSS 一律**双口径分列**（面板主进程 `/proc VmRSS` vs 宿主 `docker stats` 整容器），不可只报一个数或跨口径相比；③ **架构不可比单列**——kore 薄壳＋独立插件（无内置 web server，裁决37）vs BT/1Panel 单体自带 nginx/MySQL/PHP，RSS 比的是「各自主进程」而非 kore 主壳 vs 竞品整包；④ 隔离容器/单一本机/非生产，写操作不同业务动作、不同日，**不作全面超越断言**；⑤ round54 实测的 kore fd=79 是**修复前快照**，已由 `024abf2` 修到 **9**（独立验收 `b077bcb` PASS）。凡本表"持平 / 有"不得读作"相对竞品领先" |
 
 ## 1. 对标原则
@@ -18,7 +18,7 @@
 2. **每行必须有归属**：要么给插件 id，要么写"不做 + 理由"。矩阵里不允许空单元格，也不允许"规划中"这种模糊状态——只有 M2/M3/M4/不做。
 3. **不追专业版的商业件**：面板的"专业版"卖点里有一部分是**托管服务**（云端备份空间、远程扫描、多机管理），kore 只做本地能自证的部分。
 4. **多用户明确不做**：单管理员 + 审计（`audit` bucket）。多用户/多租户是非目标，不是"以后再说"。
-5. **深度分级必须外显**：插件分 **生产级（12）** 与 **基础级（8）**；基础级只保证核心路径，边界用例与高级配置延到 v1.1。商店与对标矩阵都必须显示等级标签，不能拿基础级冒充生产级。
+5. **深度分级必须外显**：插件分 **生产级（17）** 与 **基础级（3，`waf` / `ssh-guard` / `integrity`）**；基础级只保证核心路径，边界用例与高级配置延到 v1.1。商店与对标矩阵都必须显示等级标签，不能拿基础级冒充生产级。
 
 ## 2. 对标矩阵
 
@@ -29,10 +29,10 @@
 | 反向代理 | 有（可视化） | 有（OpenResty） | `site`（upstream + 路径规则） | 生产级 | M2 | 不内置 OpenResty 全家桶，复用宿主 nginx/caddy（插件探测） |
 | SSL 证书与自动续期 | 有（ACME 自动） | 有（ACME 自动） | `ssl`（ACME 签发/续期，内核 `cert_renew` 事件触发） | 生产级 | M2 | 内核只发 `cert.renew_due` 事件；联网只在插件内、且由事件触发。**诚实口径（不改本行「生产级」矩阵断言）**：本行属【矩阵断言】无一手 URL；§12 一手实测不含真实 CA 签发，ACME 签发能力的一手证据**仅限本地回环 mock CA 真签发**（`.agents/verify/ssl-acme-local-live.md`），**公网真实 CA 签发未验证**（只读探测裁决 b) 资源不全，详见 [FEATURE-GAP-BACKLOG.md](./FEATURE-GAP-BACKLOG.md) §2 C2） |
 | PHP 运行时 | 有（多版本共存） | 有（容器化） | `runtime-php`（多版本 FPM 管理） | 生产级 | M2 | 不打包 PHP 二进制；管理宿主已装版本，缺失时给安装命令。**版本切换 + 进程守护已实现**（0.3.0 `880d00b`，主壳 `b614884`）：`guard.*` 七方法 + `use`，`setsid` + 状态落盘、无常驻 supervisor（上限 32 应用）；**扩展管理已落地**（0.4.0 `ext.install`/`ext.list`/`ext.remove`，隔离前缀 pecl、不碰宿主）；**dist / 索引已同步（当前 `runtime-php` 0.4.0）** |
-| Node 运行时 | 有（PM2） | 有 | `runtime-node`（进程守护 + 端口分配） | 基础级 | M3 | 不内嵌 PM2；用插件自带的轻量守护（0.3.0 `6fc250b` 已实现：`guard.*` 七方法 + 默认版本切换 `use`；无常驻 supervisor、上限 32 应用）；**扩展管理已落地**（0.4.0 `ext.install`/`ext.list`/`ext.remove`，隔离前缀 npm、不碰宿主全局，前端已接）；**dist / 索引已同步（当前 `runtime-node` 0.4.1）** |
-| Python 运行时 | 部分（uwsgi） | 有 | `runtime-python`（venv + uwsgi/gunicorn 模板） | 基础级 | M3 | 只做模板生成与进程守护（0.4.0 `7e855ea` 已实现 `guard.*` 七方法 + 版本切换；无常驻 supervisor、上限 32 应用），不接管依赖解析；**dist / 索引已同步（当前 `runtime-python` 0.5.0）**；**扩展管理已落地**（0.5.0 `ext.install`/`ext.list`/`ext.remove`，`../kore-plugin-runtime-python/internal/pyop/call.go:75-79`；固定 argv `python3 -m pip install --target` 到 `<state>/global/py_ext`，remove 为隔离目录内受控删除，不碰宿主 site-packages，前端复用运行时扩展面板） |
+| Node 运行时 | 有（PM2） | 有 | `runtime-node`（进程守护 + 端口分配） | 生产级 | M3 | 不内嵌 PM2；用插件自带的轻量守护（0.3.0 `6fc250b` 已实现：`guard.*` 七方法 + 默认版本切换 `use`；无常驻 supervisor、上限 32 应用）；**扩展管理已落地**（0.4.0 `ext.install`/`ext.list`/`ext.remove`，隔离前缀 npm、不碰宿主全局，前端已接）；**边界用例已补**（0.4.2 `9b44aa9`：22 Test / 243 RUN，四类齐备）；**dist / 索引已同步（当前 `runtime-node` 0.4.2，production）**，证据 `.agents/verify/rn-prod.md` |
+| Python 运行时 | 部分（uwsgi） | 有 | `runtime-python`（venv + uwsgi/gunicorn 模板） | 生产级 | M3 | 只做模板生成与进程守护（0.4.0 `7e855ea` 已实现 `guard.*` 七方法 + 版本切换；无常驻 supervisor、上限 32 应用），不接管依赖解析；**dist / 索引已同步（当前 `runtime-python` 0.5.1，production）**；**边界用例已补**（0.5.1 `76ac4c1`：19 Test / 74 RUN，`.agents/verify/rp-prod.md`）；**扩展管理已落地**（0.5.0 `ext.install`/`ext.list`/`ext.remove`，`../kore-plugin-runtime-python/internal/pyop/call.go:75-79`；固定 argv `python3 -m pip install --target` 到 `<state>/global/py_ext`，remove 为隔离目录内受控删除，不碰宿主 site-packages，前端复用运行时扩展面板） |
 | MySQL/MariaDB 管理 | 有（含备份/优化） | 有 | `db-mysql`（实例管理、慢查询、备份钩子） | 生产级 | M3 | 不内置数据库二进制；管理宿主实例，`mysqldump` 走备份插件。**一手实测锚点**：r59 隔离容器内 BT（`:lnmp` 自带 MySQL）建库 `ELAPSED=0.112444s` 成功、1Panel 应用商店装 MySQL 8.0.46 后建库 `WALL=0.189857s` 成功（均 API + MySQL 直连回读，详见 §12 / [parity-live-evidence-r67.md](../.agents/verify/parity-live-evidence-r67.md)）；耗时不横向比 |
-| PostgreSQL 管理 | 有（R37 全文：「双向同步」=库列表/元数据同步，非跨机数据复制/主从） | 有（R37 全文：主从部署属付费 xpack，有状态/复制信息展示、显式否认「复制=自动切换」、未提读写分离） | `db-postgres`（实例、连接、备份钩子） | 基础级 | M3 | 同上；逻辑备份走 `pg_dump`。R37 订正：DB 主从 round31「不做」与 G-11/VISION 契约维持、不派卡、可重开判据②未触发（详见 [FEATURE-GAP-BACKLOG.md](./FEATURE-GAP-BACKLOG.md) C16） |
+| PostgreSQL 管理 | 有（R37 全文：「双向同步」=库列表/元数据同步，非跨机数据复制/主从） | 有（R37 全文：主从部署属付费 xpack，有状态/复制信息展示、显式否认「复制=自动切换」、未提读写分离） | `db-postgres`（实例、连接、备份钩子） | 生产级 | M3 | 同上；逻辑备份走 `pg_dump`。R37 订正：DB 主从 round31「不做」与 G-11/VISION 契约维持、不派卡、可重开判据②未触发（详见 [FEATURE-GAP-BACKLOG.md](./FEATURE-GAP-BACKLOG.md) C16）。**当前 `db-postgres` 0.6.1（production）**：边界用例与 G-33 A1 回归已补（`.agents/verify/repo-prep.md`） |
 | Redis | 有（键浏览） | 有 | `redis`（实例、内存策略、键扫描） | 生产级 | M3 | 键扫描做限额（默认 1 万键），不做全量遍历 |
 | 文件管理 | 有（在线编辑/上传/压缩/权限） | 有（文件管理器） | `file`（浏览/编辑/上传/解压/权限） | 生产级 | M2 | 只允许在"站点根 + 白名单目录"内操作；越界即拒 |
 | 计划任务 cron | 有（可视化 + 日志） | 有 | `cron`（任务定义 + 执行记录 + 日志） | 生产级 | M2 | 写系统 cron 或插件自有调度（二选一，按宿主探测）；任务输出落 `tasks/`。**一手实测锚点**：BT（`:latest`，r56）建计划任务 `SECONDS=0.141979` 成功并回读 crontab.db、1Panel（r56）两次 cronjob create `WALL=0.0051s` / `0.0081s` 成功并回读 total=2（详见 §12 / [parity-live-evidence-r67.md](../.agents/verify/parity-live-evidence-r67.md)）；业务动作与 kore 不同、耗时不横向比 |
@@ -44,8 +44,8 @@
 | 备份（本地） | 有（含云存储 / 上传还原 / 跨面板迁移） | 有（含对象存储） | `backup`（本地备份，已交付） | 生产级 | M2 | **本地备份已交付**（tar.gz 打包/恢复/校验 + 定时/保留/下载/进度/维度，前端已接：`../web/backups.js` 1398 行、`../web/app.js:2304/2489`、G-28 双端 `../.agents/verify/backup-redis-ui.md`）；**S3/对象存储按 G-11 明确不做**（`../kore-plugin-backup/README.md:6`）；索引 0.6.0 共 16 个方法、含 `backup.upload`（`../kore-plugin-backup/internal/backupop/call.go:47`、`upload.go:125`：4 MiB 分块导入 + 隐藏暂存 + create-only 落盘）但无 S3，异地走外部同步工具。真差距收敛为「跨面板迁移」，非写 UI 能补 |
 | 日志查看分析 | 有（分类 + 检索） | 有（日志中心） | `logs`（按来源分流 + 关键字过滤） | 生产级 | M2 | 不做全文索引引擎；做"按文件 tail + 过滤 + 下载"，避免引入搜索服务 |
 | 一键部署应用 | 有（应用商店） | 有（应用商店） | `app-deploy`（WordPress/Laravel/Next.js 模板） | 生产级 | M4 | 模板是"脚本 + 变量表单"，不是容器编排；失败可回滚 |
-| DNS | 有（自建 DNS） | 部分 | `dns`（区域/记录管理，转发到宿主 named 或 CoreDNS） | 基础级 | M4 | 不内置权威 DNS 服务；管理宿主已装实例 |
-| 容器管理 | 有（Docker 面板） | 有（容器为核心） | `container`（可选插件，Docker/Podman） | 基础级 | M4 | 可选、默认不装；与"不做容器化底座"不冲突——它是被管理对象，不是运行底座 |
+| DNS | 有（自建 DNS） | 部分 | `dns`（区域/记录管理，转发到宿主 named 或 CoreDNS） | 生产级 | M4 | 不内置权威 DNS 服务；管理宿主已装实例。**当前 `dns` 0.5.4（production）**：边界用例 5 文件 / 19 用例 / 802 行已补（`.agents/verify/repo-prep.md`）；zone 增删 / DNSSEC 仍刻意不做（C5） |
+| 容器管理 | 有（Docker 面板） | 有（容器为核心） | `container`（可选插件，Docker/Podman） | 生产级 | M4 | 可选、默认不装；与"不做容器化底座"不冲突——它是被管理对象，不是运行底座。**当前 `container` 0.6.2（production）**：边界用例 + G-33 A1 回归已补（`.agents/verify/repo-prep.md`） |
 | 多用户权限 | 有（角色/子账号） | 有（团队） | **不做**：单管理员 + `audit` 审计 | 不做 | 不做 | 多租户是非目标；子账号会引入权限矩阵与数据分区，破单实例模型 |
 | 软件商店 | 有（官方 + 第三方） | 有（官方商店） | 内核内置 `market`（索引缓存 + 显式刷新） | 内核内置 | M2 | 无账号、无审核、无代管包；索引是静态 JSON，安装包来自插件仓库 release |
 | 场景预设 | 无（逐个装） | 无（逐个装） | 内核 `installer`（8 个预设） | 内核内置 | M2 | 首装按场景一次装齐；见 [SCENARIOS.md](./SCENARIOS.md) |
@@ -72,7 +72,7 @@
 | 合计覆盖 | **22** | **20** | — |
 | 明确不做 | 6 | — | 多用户 RBAC、集群/多机、模板市场、厂商云存储深度集成、拖拽建站、i18n 全量框架 |
 
-数据能力口径（round 16 收口，不新增"不做"域）：**MySQL `db-mysql.exec` 受控写已交付**（两级确认 + 写白名单 + `system:admin` + 自动审计，commit `01a6729`+`0255f55`，G-28 双端证据 `.agents/verify/db-mysql-exec-ui.md`）；**PG exec 对称进行中**（task-176）；**可视化行编辑已裁决暂不做**（范围取舍，可重开判据见 [FEATURE-GAP-BACKLOG.md](./FEATURE-GAP-BACKLOG.md) C7，未列入上表 6 项明确不做）。本口径不改变 22 域 / 14 生产级 + 8 基础级 / 6 不做的计数。
+数据能力口径（round 16 收口，不新增"不做"域）：**MySQL `db-mysql.exec` 受控写已交付**（两级确认 + 写白名单 + `system:admin` + 自动审计，commit `01a6729`+`0255f55`，G-28 双端证据 `.agents/verify/db-mysql-exec-ui.md`）；**PG exec 对称进行中**（task-176）；**可视化行编辑已裁决暂不做**（范围取舍，可重开判据见 [FEATURE-GAP-BACKLOG.md](./FEATURE-GAP-BACKLOG.md) C7，未列入上表 6 项明确不做）。本口径不改变 22 域 / 19 生产级 + 3 基础级 / 6 不做的计数。
 
 ## 5. 红队"对标失真"10 项处置
 

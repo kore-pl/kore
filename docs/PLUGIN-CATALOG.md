@@ -21,15 +21,15 @@
 | `site` | 站点与反向代理 | 生产级 | resident | 10 MiB | `site:read` `site:write` `net:read` | — | 同端口只属一个站点 | 64 | 网站/域名/伪静态/反代 | M2 | `kore-plugin-site` |
 | `ssl` | 证书与自动续期 | 生产级 | oneshot | 峰值 12 MiB | `net:write` `ssl:read` `ssl:write` | `site`(可选) | — | 32 | SSL 签发/续期 | M2 | `kore-plugin-ssl` |
 | `runtime-php` | PHP-FPM 管理 | 生产级 | lazy | 8 MiB | `system:read` `system:admin` `net:read` | — | 同端口 FPM 池冲突 | 64 | PHP 运行时 | M2 | `kore-plugin-runtime-php` |
-| `runtime-node` | Node 进程守护 | 基础级 | lazy | 8 MiB | `system:read` `net:read` | — | 同端口进程冲突 | 48 | Node 运行时 | M3 | `kore-plugin-runtime-node` |
-| `runtime-python` | Python 运行时 | 基础级 | lazy | 8 MiB | `system:read` `net:read` | — | 同端口进程冲突 | 48 | Python 运行时 | M3 | `kore-plugin-runtime-python` |
+| `runtime-node` | Node 进程守护 | 生产级 | lazy | 8 MiB | `system:read` `net:read` | — | 同端口进程冲突 | 48 | Node 运行时 | M3 | `kore-plugin-runtime-node` |
+| `runtime-python` | Python 运行时 | 生产级 | lazy | 8 MiB | `system:read` `net:read` | — | 同端口进程冲突 | 48 | Python 运行时 | M3 | `kore-plugin-runtime-python` |
 
 ## 2. data 族
 
 | id | 名称 | 等级 | lifecycle | 预估 RSS | capabilities | 依赖 | 冲突 | pids | 对标 | 里程碑 | 仓库 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `db-mysql` | MySQL/MariaDB 管理 | 生产级 | lazy | 8 MiB | `db-mysql:read` `db-mysql:write` `system:read` | — | 同实例端口冲突 | 32 | MySQL 管理/慢查询 | M3 | `kore-plugin-db-mysql` |
-| `db-postgres` | PostgreSQL 管理 | 基础级 | lazy | 8 MiB | `db-postgres:read` `db-postgres:write` `system:read` | — | 同实例端口冲突 | 32 | PostgreSQL 管理 | M3 | `kore-plugin-db-postgres` |
+| `db-postgres` | PostgreSQL 管理 | 生产级 | lazy | 8 MiB | `db-postgres:read` `db-postgres:write` `system:read` | — | 同实例端口冲突 | 32 | PostgreSQL 管理 | M3 | `kore-plugin-db-postgres` |
 | `redis` | Redis 管理 | 生产级 | lazy | 6 MiB | `redis:read` `redis:write` | — | 同实例端口冲突 | 32 | Redis 管理/键扫描 | M3 | `kore-plugin-redis` |
 
 ## 3. ops 族
@@ -56,8 +56,8 @@
 | id | 名称 | 等级 | lifecycle | 预估 RSS | capabilities | 依赖 | 冲突 | pids | 对标 | 里程碑 | 仓库 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `app-deploy` | 一键部署应用 | 生产级 | oneshot | 峰值 16 MiB | `app-deploy:read` `app-deploy:write` `system:admin` | `site`；`runtime-*`/`db-*` 可选 | 模板声明端口冲突 | 64 | WordPress/Laravel/Next.js | M4 | `kore-plugin-app-deploy` |
-| `dns` | DNS 管理 | 基础级 | lazy | 6 MiB | `net:write` `system:read` | — | 与宿主 `dnsmasq`/`bind` 端口冲突 | 32 | 区域与记录管理 | M4 | `kore-plugin-dns` |
-| `container` | 容器管理（可选） | 基础级 | lazy | 10 MiB | `system:admin` `net:read` | — | 默认不装；与 firewall 规则段共存 | 64 | Docker/Podman 面板 | M4 | `kore-plugin-container` |
+| `dns` | DNS 管理 | 生产级 | lazy | 6 MiB | `net:write` `system:read` | — | 与宿主 `dnsmasq`/`bind` 端口冲突 | 32 | 区域与记录管理 | M4 | `kore-plugin-dns` |
+| `container` | 容器管理（可选） | 生产级 | lazy | 10 MiB | `system:admin` `net:read` | — | 默认不装；与 firewall 规则段共存 | 64 | Docker/Podman 面板 | M4 | `kore-plugin-container` |
 
 ## 6. 生命周期与配额汇总
 
@@ -78,16 +78,16 @@
 
 为什么只有这两个常驻：站点要接请求（晚 300 ms 冷启动不可接受）、监控要连续采样（lazy 会让采样断档）。`cron` 看似必须常驻，其实它不自己跑调度：`shell` / `http` 任务写**本插件用户 crontab**（由系统 cron 直接 exec 插件二进制的 `__task-run`，全程不经内核），`plugin` 任务只返回 `scheduler_task` 建议、由内核 scheduler（ADR-0019，`POST /api/v1/scheduler/tasks`）到点经 bus 拉起插件，因此 `cron` 仍转 lazy。**没有对外 CLI 唤醒入口**（`kored invoke` 未实现，ADR-0046 裁为设计选择、不再计划）。其余能力都可以"用户点开/事件到达时才拉起"，代价是首次点击多 100–300 ms。
 
-### 6.1 深度等级（12 生产级 / 8 基础级）
+### 6.1 深度等级（17 生产级 / 3 基础级）
 
 | 等级 | 数量 | 插件 | 要求 | 用户可见 |
 | --- | --- | --- | --- | --- |
-| **生产级** | 12 | `site` `ssl` `runtime-php` `db-mysql` `file` `backup` `cron` `logs` `monitor` `firewall` `redis` `app-deploy` | 边界用例 + 故障注入 + 完整错误处理；`tests/fault/` 必须存在 | 商店标「生产级」 |
-| **基础级** | 8 | `runtime-node` `runtime-python` `db-postgres` `waf` `ssh-guard` `integrity` `dns` `container` | 核心路径可用；边界用例与高级配置延到 v1.1 | 商店标「基础级 · 边界能力 v1.1」 |
+| **生产级** | 17 | `site` `ssl` `runtime-php` `db-mysql` `file` `backup` `cron` `logs` `monitor` `firewall` `redis` `app-deploy` `runtime-node` `runtime-python` `db-postgres` `dns` `container` | 边界用例 + 故障注入 + 完整错误处理；`tests/fault/` 必须存在 | 商店标「生产级」 |
+| **基础级** | 3 | `waf` `ssh-guard` `integrity` | 核心路径可用；边界用例与高级配置延到 v1.1 | 商店标「基础级 · 边界能力 v1.1」 |
 
-> 口径澄清：索引中 `echo` 的 depth_level 为 `production`（0.1.7，与仓库 `info.json` 一致），但它是 M1 验证件、不参与 12 生产级 / 8 基础级评级；12/8 统计只数 20 个产品插件。
+> 口径澄清：索引中 `echo` 的 depth_level 为 `production`（0.1.7，与仓库 `info.json` 一致），但它是 M1 验证件、不参与 17 生产级 / 3 基础级评级；17/3 统计只数 20 个产品插件。**索引 / 仓库 `info.json` 的 `depth_level` 口径为 23 production / 1 basic（仅 `integrity`）；`echo` 计入 24 仓 depth 统计、不参与产品评级。**
 
-**升级判据**（基础级 → 生产级，两条都要满足）：① 边界用例覆盖（异常输入、并发、权限不足、资源耗尽各 ≥1 例并进 CI）；② 故障注入通过（`kill -9`、超时、磁盘满、cgroup 超限四类各 1 次，行为符合 `PLUGIN-CATALOG` §8 DoD）。等级不是永久标签，v1.1 目标是把 8 个基础级全部升到生产级。
+**升级判据**（基础级 → 生产级，两条都要满足）：① 边界用例覆盖（异常输入、并发、权限不足、资源耗尽各 ≥1 例并进 CI）；② 故障注入通过（`kill -9`、超时、磁盘满、cgroup 超限四类各 1 次，行为符合 `PLUGIN-CATALOG` §8 DoD）。等级不是永久标签，v1.1 目标是把剩余 3 个基础级升到生产级。
 
 ## 7. 资源预算推导
 
@@ -230,7 +230,7 @@
 | `dns` | <https://github.com/kore-pl/kore-plugin-dns> | MIT | <https://gitea.iouf.cn/kore-pl/kore-plugin-dns/issues> | <https://github.com/kore-pl/kore-plugin-dns/releases> | 维护中 | `make check` 本地 + GitHub 手动/Gitea tag CI |
 | `container` | <https://github.com/kore-pl/kore-plugin-container> | MIT | <https://gitea.iouf.cn/kore-pl/kore-plugin-container/issues> | <https://github.com/kore-pl/kore-plugin-container/releases> | 维护中 | `make check` 本地 + GitHub 手动/Gitea tag CI |
 
-**`echo` 单列**：`kore-plugin-echo` 是 M1 验证件（Walking Skeleton），`depth_level=production`（0.1.7），**不参与产品评级**，也不计入 §6.1 的「12 生产级 / 8 基础级」。它有同样的九件套与 MIT 许可，仓库为 <https://github.com/kore-pl/kore-plugin-echo>，仅用于验证 `info.json` + `Makefile dist` + `CHANGELOG` 三件套与 `pluginapi` 调用链。
+**`echo` 单列**：`kore-plugin-echo` 是 M1 验证件（Walking Skeleton），`depth_level=production`（0.1.7），**不参与产品评级**，也不计入 §6.1 的「17 生产级 / 3 基础级」。它有同样的九件套与 MIT 许可，仓库为 <https://github.com/kore-pl/kore-plugin-echo>，仅用于验证 `info.json` + `Makefile dist` + `CHANGELOG` 三件套与 `pluginapi` 调用链。
 
 **验证口径**：每仓本地跑该仓 `make check`；GitHub CI 只手动触发（`workflow_dispatch`），Gitea CI 按版本 tag 触发（`push` tag `v*` + 手动），都只做"能否拉取 / 能否构建"的兜底；GitHub 绝不被 push / tag 自动触发。九件套的唯一真源与同步命令见 [OPEN-SOURCE.md](./OPEN-SOURCE.md) §4。
 
