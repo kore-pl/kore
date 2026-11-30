@@ -41,6 +41,9 @@
       // l7Step 是待确认的动作（'' | 'enable' | 'disable'）；l7Touched 防止状态刷新覆盖用户输入。
       l7: null, l7Loaded: false, l7Error: '', l7ErrCode: '', l7ErrHint: '',
       l7Busy: false, l7Step: '', l7Touched: false,
+      // l7Pending 是确认条打开时冻结的动作与参数：确认文案与提交请求体共用同一份快照，
+      // 避免确认期间改表单造成「文案写 503、实际提交 429」。
+      l7Pending: null,
       notInstalled: false, destroyed: false };
   }
   var S = fresh();
@@ -575,12 +578,26 @@
     }
     return {};
   }
-  // l7FailureBlock：把 l7.* 的错误码翻成「原因 + 怎么办」，E_UPSTREAM 额外给 nginx 首行与回滚状态。
+  // l7StepsBlock：把后端 steps 渲染成可展开的回滚步骤（enable / disable 失败共用）。
+  function l7StepsBlock(steps) {
+    if (!steps.length) return null;
+    var det = el('details', 'waf-details');
+    add(det, el('summary', null, '查看回滚步骤'));
+    steps.forEach(function (step) {
+      add(det, el('p', 'waf-callout-text',
+        (step && step.ok ? '✓ ' : '✗ ') + String((step && step.action) || '') +
+        (step && step.detail ? '：' + step.detail : '')));
+    });
+    return det;
+  }
+  // l7FailureBlock：把 l7.* 的错误码翻成「原因 + 怎么办」，E_UPSTREAM / E_UNSUPPORTED 额外给 nginx 首行、回滚状态与步骤。
   function l7FailureBlock(err) {
     var code = (err && err.code) || '';
     var detail = l7Detail(err);
     var first = String((err && err.message) || '');
     var hint = detail.hint || (err && err.hint) || '';
+    // 状态侧会把同一个 st.hint 同时当 message 与 hint 传进来；同源文案只渲染一次。
+    if (first && hint === first) hint = '';
     var steps = Array.isArray(detail.steps) ? detail.steps : [];
     if (code === 'E_NEED_ROOT') {
       return guideFor('需要以 root 运行的 kore 服务（提权通道不可用）', [
@@ -593,8 +610,13 @@
       ], hint);
     }
     if (code === 'E_UNSUPPORTED') {
-      return guideFor('宿主机 nginx 不满足 CC 限流的写入 / 生效条件', [
+      var unsup = guideFor('宿主机 nginx 不满足 CC 限流的写入 / 生效条件', [
         first ? '后端返回：' + first : '',
+        detail.rolled_back === true
+          ? '已按操作前的片段内容回滚（原来没有片段则删除新写入的），运行中的 nginx 仍是旧配置——没有把「命令执行过」当成「防护已生效」。'
+          : (detail.rolled_back === false
+            ? '回滚后 nginx -t 仍未通过（回滚未完成）：请按后端提示，用内核 changes.jsonl 里本次动作的备份恢复 /etc/nginx/conf.d/kore-waf-cc.conf，再执行 nginx -t。'
+            : ''),
         '常见原因：nginx 未安装；或 /etc/nginx/conf.d 没有被 include 在 http 上下文——片段写进去了也不会生效。',
         '先安装或修好 nginx 配置：确认 nginx.conf 的 http {} 里有 include /etc/nginx/conf.d/*.conf; 且 nginx -t 通过，再重试。'
       ].filter(Boolean), [
@@ -602,6 +624,9 @@
         "grep -n 'conf.d/\\*.conf' /etc/nginx/nginx.conf",
         'sudo nginx -t'
       ], hint);
+      var unsupSteps = l7StepsBlock(steps);
+      if (unsupSteps) add(unsup, unsupSteps);
+      return unsup;
     }
     if (code === 'E_UPSTREAM') {
       var box = guideFor('nginx 执行失败，本次变更已回滚', [
@@ -611,15 +636,8 @@
           : '回滚未完成：请按后端提示，用内核 changes.jsonl 里本次动作的备份恢复 /etc/nginx/conf.d/kore-waf-cc.conf，再执行 nginx -t。',
         '修复 nginx 配置后重试；不要手工编辑 kore-waf-cc.conf，下次启停会被覆盖。'
       ], ['sudo nginx -t', 'sudo systemctl status nginx'], hint);
-      if (steps.length) {
-        var det = add(box, el('details', 'waf-details'));
-        add(det, el('summary', null, '查看回滚步骤'));
-        steps.forEach(function (step) {
-          add(det, el('p', 'waf-callout-text',
-            (step && step.ok ? '✓ ' : '✗ ') + String((step && step.action) || '') +
-            (step && step.detail ? '：' + step.detail : '')));
-        });
-      }
+      var det = l7StepsBlock(steps);
+      if (det) add(box, det);
       return box;
     }
     if (code === 'E_NOTFOUND') {
@@ -755,19 +773,27 @@
   function paintL7Form() {
     if (!S.l7FormHost) return;
     var can = l7Writable();
-    [S.l7Rate, S.l7Burst, S.l7StatusSel].forEach(function (n) { if (n) n.disabled = !can; });
+    // 确认条打开期间锁住表单：确认文案与提交请求体都用打开时冻结的 l7Pending 快照，
+    // 从源头消除「文案写 503、实际提交 429」。
+    var editable = can && !S.l7Step;
+    [S.l7Rate, S.l7Burst, S.l7StatusSel].forEach(function (n) { if (n) n.disabled = !editable; });
     if (S.l7EnableBtn) {
-      S.l7EnableBtn.disabled = !can;
+      S.l7EnableBtn.disabled = !editable;
       S.l7EnableBtn.textContent = l7Enabled() ? '更新限流参数' : '启用 CC 限流';
-      S.l7EnableBtn.title = can ? '' : '当前 nginx / root 通道不可写（原因见上方状态卡）';
+      S.l7EnableBtn.title = can
+        ? (S.l7Step ? '请先在上方确认条里点「确认」或「取消」' : '')
+        : '当前 nginx / root 通道不可写（原因见上方状态卡）';
     }
     if (S.l7DisableBtn) {
       S.l7DisableBtn.hidden = !l7Fragment().exists;
-      S.l7DisableBtn.disabled = !can;
-      S.l7DisableBtn.title = can ? '' : '当前 nginx / root 通道不可写（原因见上方状态卡）';
+      S.l7DisableBtn.disabled = !editable;
+      S.l7DisableBtn.title = can
+        ? (S.l7Step ? '请先在上方确认条里点「确认」或「取消」' : '')
+        : '当前 nginx / root 通道不可写（原因见上方状态卡）';
     }
     if (S.l7Hint) {
       if (S.l7Busy) S.l7Hint.textContent = '正在执行：写入片段 → nginx -t → nginx -T → nginx -s reload（任一步失败会回滚，不会假成功）。';
+      else if (S.l7Step) S.l7Hint.textContent = '请在上方确认条里点「确认」或「取消」；确认期间表单已锁定，确认文案与提交参数一致。';
       else if (can) S.l7Hint.textContent = '启用 / 更新与关闭都会先弹二次确认；提交后按 nginx -t → nginx -T（确认片段被 include）→ nginx -s reload 顺序执行，任一步失败自动回滚到操作前内容。';
       else if (!S.l7Loaded) S.l7Hint.textContent = '正在读取 CC 限流状态…';
       else S.l7Hint.textContent = '当前不能写入：上方状态卡给出了原因与下一步（root 服务 / nginx 安装或 conf.d include）。';
@@ -778,10 +804,12 @@
     if (!S.l7ConfirmHost) return;
     S.l7ConfirmHost.textContent = '';
     if (!S.l7Step) return;
-    var isEnable = S.l7Step === 'enable';
+    var pending = S.l7Pending;
+    if (!pending || pending.step !== S.l7Step) { S.l7Step = ''; S.l7Pending = null; return; }
+    var isEnable = pending.step === 'enable';
     var box = add(S.l7ConfirmHost, el('div', 'waf-confirm'));
     box.setAttribute('role', 'alertdialog');
-    var codeText = S.l7StatusSel && String(S.l7StatusSel.value) === '429' ? '429' : '503';
+    var codeText = isEnable && pending.params && Number(pending.params.status) === 429 ? '429' : '503';
     var text = isEnable
       ? (l7Enabled()
         ? '更新会重写 /etc/nginx/conf.d/kore-waf-cc.conf 并 reload nginx：全站按客户端 IP 限速，超限请求返回 ' + codeText + '。确定更新？'
@@ -792,31 +820,39 @@
       isEnable ? (l7Enabled() ? '确认更新' : '确认启用') : '确认关闭'));
     yes.type = 'button';
     var no = add(box, el('button', 'btn btn-ghost', '取消')); no.type = 'button';
-    on(no, function () { S.l7Step = ''; paintL7Confirm(); });
+    on(no, function () { S.l7Step = ''; S.l7Pending = null; paintL7Form(); });
     on(yes, function () {
-      var step = S.l7Step; S.l7Step = ''; paintL7Confirm();
-      applyL7(step === 'disable', yes);
+      var action = S.l7Pending;
+      S.l7Step = ''; S.l7Pending = null; paintL7Confirm();
+      applyL7(action, yes);
     });
   }
   function beginL7(step) {
     if (!l7Writable()) return;
-    S.l7Step = '';
+    S.l7Step = ''; S.l7Pending = null;
     S.l7ResultHost && (S.l7ResultHost.textContent = '');
     if (step === 'enable') {
       var p = readL7Params();
       if (p.err) { showL7Result(p.err, 'fail'); return; }
+      // 打开确认时冻结参数；之后即使表单被改（脚本 / 自动化），文案与提交也只用这份快照。
+      S.l7Pending = { step: 'enable', params: { rate: p.rate, burst: p.burst, status: p.status } };
+    } else {
+      S.l7Pending = { step: 'disable', params: null };
     }
     S.l7Step = step;
     paintL7Form();
   }
-  function applyL7(disable, btn) {
+  function applyL7(action, btn) {
     if (!l7Writable()) return;
+    if (!action || (action.step !== 'enable' && action.step !== 'disable')) return;
+    var disable = action.step === 'disable';
     var params = { confirm: true }, label = '', done = '';
     if (disable) {
       label = '正在删除 CC 限流片段并执行 nginx -t / reload…';
     } else {
-      var p = readL7Params();
-      if (p.err) { showL7Result(p.err, 'fail'); return; }
+      var p = action.params;
+      if (!p) { showL7Result('确认信息已失效，请重新设置参数后再试', 'fail'); return; }
+      // 参数在 beginL7 已校验并快照；这里不再读表单，保证确认文案 = 实际请求体。
       params.rate = p.rate; params.burst = p.burst; params.status = p.status;
       label = '正在写入 CC 限流片段并执行 nginx -t / -T / reload…';
       done = '每 IP 每秒 ' + p.rate + ' 个请求' + (p.burst ? '（突发 ' + p.burst + '）' : '') +
@@ -830,12 +866,18 @@
       if (S.destroyed) return;
       S.l7Busy = false;
       S.l7Step = '';
-      if (data && data.applied && data.verified) {
+      // 幂等关闭：片段本就不存在时后端返回 applied=false / verified=true / already_disabled=true，
+      // 这是成功（没有状态要改），不能报成「没有确认到状态改变」。
+      var ok = !!(data && data.verified && (data.applied || (disable && data.already_disabled)));
+      if (ok) {
         S.l7Touched = false;
-        showL7Result(disable
-          ? 'CC 限流已关闭：片段已删除并 reload nginx（' +
-            (data.already_disabled ? '片段原本就不存在，幂等成功' : 'nginx -t / reload 均通过') + '）；上方 nft 数据面的防护不受影响。'
-          : 'CC 限流已生效：' + done + '；nginx -t / -T / reload 全部通过，片段已回读确认。', 'ok');
+        if (disable && !data.applied && data.already_disabled) {
+          showL7Result('CC 限流本来就是关闭状态（片段原本就不存在），未执行任何提权动作；已刷新上方状态。', 'ok');
+        } else {
+          showL7Result(disable
+            ? 'CC 限流已关闭：片段已删除并 reload nginx（nginx -t / reload 均通过）；上方 nft 数据面的防护不受影响。'
+            : 'CC 限流已生效：' + done + '；nginx -t / -T / reload 全部通过，片段已回读确认。', 'ok');
+        }
       } else if (data && data.applied) {
         showL7Result('操作已下发，但没有通过最终校验' +
           (data.hint ? '：' + data.hint : '（请刷新状态核对片段与 nginx -T）'), 'fail');
@@ -846,7 +888,7 @@
       loadL7Status();
     }, function (err) {
       if (S.destroyed) return;
-      S.l7Busy = false; S.l7Step = '';
+      S.l7Busy = false; S.l7Step = ''; S.l7Pending = null;
       showL7Error(err);
       paintL7(); paintL7Form();
       if (err && (err.code === 'E_NEED_ROOT' || err.code === 'E_UNSUPPORTED')) loadL7Status();
