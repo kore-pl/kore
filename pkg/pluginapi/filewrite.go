@@ -42,6 +42,28 @@ const ContentPolicySSHDropin = "sshd.dropin.v1"
 // ContentPolicyNginxWAF 是 nginx WAF 片段的内容策略名（ADR-0062 / task-23）。
 const ContentPolicyNginxWAF = "nginx.waf.v1"
 
+// ContentPolicyNginxVHostV2 是 nginx vhost 片段 v2 的内容策略名（ADR-0068 §3.2）。
+//
+// 与 v1 的唯一差别是「唯一固定 include」：`include /etc/nginx/conf.d/kore-waf-*.inc;`
+// 必须作为每个 server 块的直接子级出现一次，位置在 listen / server_name / TLS 之后、
+// root 与任何 return / rewrite 之前。v2 的处理方式是「提取该校验项后委托 v1」，
+// v1 仍是其余全部规则的唯一真源——不是把 include 加进 v1 的 allowlist。
+const ContentPolicyNginxVHostV2 = "nginx.vhost.v2"
+
+// ContentPolicyNginxWAFV2 是 nginx WAF P1 声明面（受限 map）的内容策略名（ADR-0068 §3.3）。
+//
+// 为什么必须与 nginx.waf.v1 分开：v1 的文件落在 `conf.d/*.conf`（http 上下文），
+// 而 P1 的 `if` / `valid_referers` 在 http 上下文非法（ADR-0068 §9 T2/T3）——
+// 声明面（本策略产出的 0/1 布尔变量）与执行面（nginx.waf.server.v1）是两个上下文，
+// 只能两个策略、两个文件。v1 的接受面（无块 / 6 条限流指令）一行不改。
+const ContentPolicyNginxWAFV2 = "nginx.waf.v2"
+
+// ContentPolicyNginxWAFServer 是 nginx WAF P1 执行面的内容策略名（ADR-0068 §3.4）。
+//
+// 该片段由 site 在每个 server 块内以固定 include 引入（`kore-waf-*.inc`），因此上下文
+// 是 server：只允许 `valid_referers` + `if ($布尔) { return 403|444; }`。
+const ContentPolicyNginxWAFServer = "nginx.waf.server.v1"
+
 // FileWrite 是 root_actions[] 的可选声明（ADR-0052 裁决 A）。
 //
 // 形状判断（与 ADR 一致，否决 `dir`+`suffix` 式形状）：
@@ -122,6 +144,47 @@ var FileWritePrefixClasses = map[string]FileWriteClass{
 		Suffix:           ".conf",
 		Mode:             FileWriteModeRoot0644,
 		ContentPolicy:    ContentPolicySSHDropin,
+		MaxBytes:         MaxFileWriteContentBytes,
+		Owner:            "root:root",
+		PluginNamePrefix: true,
+	},
+	// nginx.waf.p1.d 是 ADR-0068 §3.1 的 WAF P1 **声明面**（受限 map）类目。
+	// 后缀 `.conf` 是刻意的：conf.d 的 http include 是 `*.conf`，声明面就必须在 http
+	// 上下文被加载（map 只在 http 合法）。MaxBytes 32 KiB 与 P0 的 waf 类目同口径。
+	"nginx.waf.p1.d": {
+		PrefixClass:      "nginx.waf.p1.d",
+		Dir:              "/etc/nginx/conf.d/",
+		Suffix:           ".conf",
+		Mode:             FileWriteModeRoot0644,
+		ContentPolicy:    ContentPolicyNginxWAFV2,
+		MaxBytes:         32 * 1024,
+		Owner:            "root:root",
+		PluginNamePrefix: true,
+	},
+	// nginx.waf.server.d 是 ADR-0068 §3.1 的 WAF P1 **执行面**类目（`valid_referers` +
+	// `if/return`）。后缀 `.inc` 是承重设计：conf.d 的 http include 只匹配 `*.conf`
+	// （ADR-0068 §9 T15/T4），`.inc` 因此不会被 http 自动 include（那里 `if` 非法、
+	// 会让 `nginx -t` 直接失败），只能由 site 在每个 server 块内用固定 include 引入。
+	// MaxBytes 8 KiB：8 个 if × ~50B + referer 行留 8 倍余量（§3.8）。
+	"nginx.waf.server.d": {
+		PrefixClass:      "nginx.waf.server.d",
+		Dir:              "/etc/nginx/conf.d/",
+		Suffix:           ".inc",
+		Mode:             FileWriteModeRoot0644,
+		ContentPolicy:    ContentPolicyNginxWAFServer,
+		MaxBytes:         8 * 1024,
+		Owner:            "root:root",
+		PluginNamePrefix: true,
+	},
+	// nginx.site.v2.conf.d 是 ADR-0068 §3.2 的 site vhost v2 类目：目录/后缀/权限/属主/
+	// 文件名前缀与 `nginx.conf.d` 逐字相同，唯一差别是内容策略换成 `nginx.vhost.v2`
+	// （= v1 + 唯一固定 include）。旧类目 `nginx.conf.d` 与 v1 策略保持可用、一行不改。
+	"nginx.site.v2.conf.d": {
+		PrefixClass:      "nginx.site.v2.conf.d",
+		Dir:              "/etc/nginx/conf.d/",
+		Suffix:           ".conf",
+		Mode:             FileWriteModeRoot0644,
+		ContentPolicy:    ContentPolicyNginxVHostV2,
 		MaxBytes:         MaxFileWriteContentBytes,
 		Owner:            "root:root",
 		PluginNamePrefix: true,
@@ -287,10 +350,19 @@ func ValidateFileWriteContent(decl *FileWrite, content []byte, opts FileWriteOpt
 	switch decl.ContentPolicy {
 	case ContentPolicyNginxVHost:
 		return ValidateNginxVHostFragment(content, opts.Nginx)
+	case ContentPolicyNginxVHostV2:
+		// v2 =「唯一固定 include 提取」+ 委托 v1；v1 仍是其余规则唯一真源。
+		return ValidateNginxVHostV2Fragment(content, opts.Nginx)
 	case ContentPolicyNginxWAF:
 		// nginx.waf.v1 没有运行时参数：指令数/范围/大小都是协议常量，
 		// 改值属协议变更（ADR-0062 §6：必须新开 ADR 复审）。
 		return ValidateNginxWAFFragment(content)
+	case ContentPolicyNginxWAFV2:
+		// nginx.waf.v2 同口径：map 数 / 条目数 / pattern 长度都是协议常量（ADR-0068 §3.8）。
+		return ValidateNginxWAFV2Fragment(content)
+	case ContentPolicyNginxWAFServer:
+		// nginx.waf.server.v1 同口径：if 数 / 域名数 / 指令数都是协议常量（ADR-0068 §3.4）。
+		return ValidateNginxWAFServerFragment(content)
 	case ContentPolicySSHDropin:
 		return ValidateSSHDropinFragment(content, opts.SSHD)
 	default:

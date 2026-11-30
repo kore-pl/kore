@@ -205,6 +205,9 @@
   | --- | --- | --- | --- | --- | --- |
   | `nginx.conf.d` | `/etc/nginx/conf.d/` | `.conf` / `0644` / `root:root` | `kore-<plugin>-` | `nginx.vhost.v1` | 256 KiB |
   | `nginx.waf.conf.d`（ADR-0062） | `/etc/nginx/conf.d/` | `.conf` / `0644` / `root:root` | `kore-<plugin>-` | `nginx.waf.v1` | 32 KiB |
+  | `nginx.waf.p1.d`（ADR-0068） | `/etc/nginx/conf.d/` | `.conf` / `0644` / `root:root` | `kore-<plugin>-` | `nginx.waf.v2` | 32 KiB |
+  | `nginx.waf.server.d`（ADR-0068） | `/etc/nginx/conf.d/` | `.inc` / `0644` / `root:root` | `kore-<plugin>-` | `nginx.waf.server.v1` | 8 KiB |
+  | `nginx.site.v2.conf.d`（ADR-0068） | `/etc/nginx/conf.d/` | `.conf` / `0644` / `root:root` | `kore-<plugin>-` | `nginx.vhost.v2` | 256 KiB |
   | `sshd.config.d`（ADR-0060） | `/etc/ssh/sshd_config.d/` | `.conf` / `0644` / `root:root` | `kore-<plugin>-` | `sshd.dropin.v1` | 256 KiB（插件可自我收紧，如 64 KiB） |
 
   路径逃逸防护（单层文件名 / `..` / 路径分隔符 / 后缀 / 插件前缀 / `path.Clean` 复核 / 内核禁软链 + 属主复核）两类**完全共用**，`target` 必须逐字等于上表类别目录。
@@ -222,6 +225,27 @@
   - **显式 deny（`pluginapi.DeniedNginxDirectives` 全集 + `deniedNginxPatterns` 前缀族，`limit_*_zone` 因属本策略 allowlist 而例外）**：`map` / `geo` / `upstream` / `include` / `load_module` / `access_log` / `error_log` / `proxy_cache_path` / `ssi` / `sub_filter` / `auth_request` / Lua / njs / WebDAV / `*_temp_path` 等带理由拒绝；`proxy_*` / `ssl_*` / `root` / `alias` 及其余不在 allowlist 的指令默认拒绝。
   - **词法拒绝**：引号 / 反斜杠续行 / 行内 `#` / 行内 `;`（分号只允许行尾且恰好一个）/ `{` `}` / `%` / `$` 出现在 zone key 位置以外 / 指令行非 ASCII；整行 `#` 注释按 nginx 语义不参与解析（允许 UTF-8，ADR-0062 §8.4 正例含中文 marker 注释）；单 token ≤128 字符、单行 ≤512 字符；CR（CRLF）**显式拒绝**而非静默归一。
   - **残余风险**：allowlist 解析与 nginx 实际解析若存在差一即可能绕过（本策略用「分号只允许行尾 + 拒绝引号/续行/块/注入」压缩差异面，但不宣称 zero risk）；`nginx -t` 只是语法门、不是安全门；片段生效依赖宿主把 `conf.d/*.conf` include 在 `http {}` 内（第三道门 `nginx -T` 复核生效性）。
+
+- **内容 allowlist（`nginx.waf.v2`，[ADR-0068](DECISIONS/0068-nginx-waf-v2-p1-rules.md)，实现 `pkg/pluginapi/nginxwafv2.go`）**：WAF P1 的**声明面**，落在 http 上下文（conf.d 的 `*.conf` 被 include 在 `http{}` 内），因此 `map` 合法、`if` / `valid_referers` 非法（ADR-0068 §9 T2/T3 实测 `[emerg] ... is not allowed here`）。只允许受限 `map`，把攻击者可控输入折叠成 `0/1` 布尔变量——攻击者字符串永远不进入指令参数，也不存在「命中即放行」分支。
+  - **结构**：1–4 个 `map` 块、无其它指令；首行必须是 marker `# kore-waf-p1-maps v1 ...`；`map` 头恰为 `map $<源变量> $<目标变量> {`（单空格、`{` 在行尾），`}` 独占一行且列 0；map 块内不许空行、行内 `#`、引号、续行、`%`、`{}`。
+  - **源变量白名单**：`$http_user_agent` / `$http_referer` / `$request_uri`（逐字；`$host` / `$remote_addr` 等不在内）。
+  - **目标变量**：`^kore_waf_[a-z0-9_]{1,32}$`，同文件内唯一——nginx 接受重复 `map` 且**后者覆盖前者**（ADR-0068 §9 T12），唯一性只能在内容层判。
+  - **值**：只允许字面量 `0` / `1`；`default 0;` 恰好一次且必须是第一条；其余条目只允许 `~*<pattern> 1;`。
+  - **上限**：条目总数 ≤128、每个 map ≥1 条 pattern、pattern ≤128 字节、无 `^` 的 pattern ≤8 条（无锚定是唯一扫全输入的形态）。
+  - **K-RE 语法**（线性时间子集）：ASCII 可打印、无空白；可选前导 `^`；只允许字面量 + 至多一个 `.*`；元字符必须按白名单转义（`\. \^ \$ \| \? \* \+ \( \) \[ \] \{ \} \\`）；禁反向引用 / 前后瞻 / 分组 / 字符类 / 交替 / 嵌套量词 / 裸 `.`；每段连续字面量 ≥4 字符（`^.*x` 这类假锚定因此被拒）。**灾难性回溯在本语法下不可构造**（ADR-0068 §4.5）。
+  - **显式拒绝**：`hostnames` / `volatile` / `include` 等 map 子指令；`geo` / `if` / `server` / `limit_req*` 及共享 `DeniedNginxDirectives` 全集。
+
+- **内容 allowlist（`nginx.waf.server.v1`，[ADR-0068](DECISIONS/0068-nginx-waf-v2-p1-rules.md)，实现 `pkg/pluginapi/nginxwafserver.go`）**：WAF P1 的**执行面**。后缀 `.inc` 是承重设计：conf.d 的 http include 只匹配 `*.conf`，`.inc` **不会**被 http 上下文自动加载（那里 `if` 非法、会让 `nginx -t` 直接失败），只能由 site 在每个 `server {}` 内用固定 include 引入（ADR-0068 §3.2 / §9 T15）。
+  - **指令集**：只允许 `valid_referers`（0..1 条）与 `if`（1..8 个），顶层指令 ≤9；首行 marker `# kore-waf-p1-server v1 ...`。
+  - **`if` 形态**：canonical 三行——`if ($<变量>) {` / 4 空格 `return <403|444>;` / 列 0 `}`；条件只允许**裸变量** `$kore_waf_*` 或 `$invalid_referer`（禁 `=` `!=` `~` `~*` `!~`、字面量、括号运算、`-f`/`-e` 文件测试）；体内恰好一条 `return`，状态只 `403` / `444`、**不得带 URL / 文本参数**；禁 `rewrite` / `set` / `break` / `add_header` / `try_files` / `proxy_pass` / 嵌套块；同一变量至多一个 `if`。
+  - **`valid_referers`**：关键字顺序固定 `none → blocked → server_names`（各至多一次），域名为主机名形（全小写 ASCII、至少两级）或 `*.` 前缀，≤32 个、去重；禁 `~` 正则、IP、端口、scheme、路径、引号、变量。`$invalid_referer` 与 `valid_referers` 必须**成对**（各恰好一条 / 一个 consumer）。
+  - **语义披露**：server 级 `if` 在 location 选择之前执行，`return` 会短路所有 location——规则对该 server 的**全部请求**生效、无法按路径豁免（ACME 路径在 P1 不可豁免，ADR-0068 §4.6）。
+
+- **内容 allowlist（`nginx.vhost.v2`，[ADR-0068](DECISIONS/0068-nginx-waf-v2-p1-rules.md)，实现 `pkg/pluginapi/nginxconf_v2.go`）**：= `nginx.vhost.v1` 的全部规则 + **唯一固定 include**，用于让 site 在每个 `server {}` 内引入 WAF 执行面。实现形状是「提取固定 include 后**委托 `nginx.vhost.v1`**」，v1 仍是其余全部规则的唯一真源（不是把 `include` 加进 v1 的 allowlist；ADR-0068 §3.2 A3 否决）。
+  - **唯一固定行**：`include /etc/nginx/conf.d/kore-waf-*.inc;`（三个 token 逐字，无变量 / 引号 / 其它路径；常量 `pluginapi.NginxWAFP1IncludeDirective` / `NginxWAFP1IncludePath` 是渲染与校验共用的单一来源）。
+  - **归属**：必须是 `server` 块的直接子级（顶层 / `location` / `if` 内仍按 v1「无条件拒绝 include」）；**每个 server 块恰好一次**（含 `force_https` 的 80→443 跳转 server——§3.9 覆盖度门「`.inc` dump 段数 == `server {` 块数」只有在「每 server 一次」时成立）。
+  - **位置**：`listen` / `server_name` / TLS 指令之后，`root` 之前，且早于该 server 内任何 `return` / `rewrite`（位置错了会出现「跳转 server 不执行 WAF」）。
+  - 提取时把该行替换为**空行**（不是删除），因此委托后报错的行号与原始文件一致。**覆盖盲区**：只覆盖 site 渲染的 `server`（手写 vhost、非 site 管理的 server 不在内，ADR-0068 §4.6）。
 
 - **内容 allowlist（`sshd.dropin.v1`，ADR-0060，实现 `pkg/pluginapi/sshdconf.go`，手写解析、零第三方依赖）**：`sshd_config.d` 片段由 **root sshd** 解析，`Include` / `AuthorizedKeysCommand` / `HostKey` 可形成 root 任意文件读取与命令执行面；`sshd -t` 只校验语法且不校验安全性（root 下 `-t` 会真实打开 HostKey 等文件），**禁止把 `sshd -t` 当内容安全门**，只能对文本纯解析。
   - **结构**：逐行 `Directive value...`；整行 `#` 注释可，行内 `#`、行尾 `\` 续行、`%` / `${}` 变量、引号、`;`、`{}` 一律拒（防「校验器看到的」与「sshd 解析的」不一致）。

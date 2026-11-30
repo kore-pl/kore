@@ -406,8 +406,10 @@ func TestNginxWAFContentPolicyDispatch(t *testing.T) {
 		t.Fatalf("超过 32 KiB 应被拒绝，实际 err=%v", err)
 	}
 	// 未知策略 fail-closed（不能静默放行）。
+	// 注意：`nginx.waf.v2` 自 ADR-0068 / task-49 起已是真实策略，这里改用真正不存在的名字，
+	// 继续锁定「未知策略 → 没有校验实现」的 fail-closed 分派。
 	unknown := decl
-	unknown.ContentPolicy = "nginx.waf.v2"
+	unknown.ContentPolicy = "nginx.waf.v9"
 	if err := pluginapi.ValidateFileWriteContent(&unknown, []byte(wafADR84Fragment), opts); err == nil || !strings.Contains(err.Error(), "没有校验实现") {
 		t.Fatalf("未知策略应 fail-closed，实际 err=%v", err)
 	}

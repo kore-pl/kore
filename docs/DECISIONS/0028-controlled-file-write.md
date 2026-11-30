@@ -247,3 +247,18 @@ mode 一致、0600 片段保持、重复回滚幂等、被篡改的 0777 备份�
 | §4「审计存哈希不存全文」 | 不变：WAF 片段同样只记 `sha256` / size / mode / 备份路径 | 沿用 |
 
 **不改变的**：一期四条边界（属主校验、文件名前缀、路径锁、root-action 接线）仍按「实施记录 §4」处置；审计仍只存哈希不存全文；回滚仍走备份 + `purge_op: file.restore`；ADR-0022 的 `nginx -t` / `-T` / `-s reload` 形状不改；ADR-0023 §3.5 豁免清单不改（仍走既有「nginx conf.d」条目 + `changes.jsonl`）；`nginx -t` 仍只当语法/锁死门，**生效性由写后 `nginx -T` dump 复核承担**（ADR-0062 §3.3 第三道门）。
+
+## 11. 修订记录：WAF P1 声明面 / 执行面 + site vhost v2 纳入受控写（2026-11-30，ADR-0068）
+
+> 本节是 **append-only 修订记录**，不改 §1–§10 原文（与「实施记录」、§8 / §9 / §10 同一口径：原文保留，修订单列）。裁决与威胁模型见 [ADR-0068](./0068-nginx-waf-v2-p1-rules.md)；本节目的是「原文条款如何被该 ADR 扩展」的最小索引，不重复 ADR 论证。
+
+| 原文 | 修订后（`nginx.waf.p1.d` / `nginx.waf.server.d` / `nginx.site.v2.conf.d` 三个类目的扩展口径） | 依据 |
+| --- | --- | --- |
+| §3 白名单目录表 | **不扩**：三个新类目的 `Dir` 与既有 `nginx.conf.d` / `nginx.waf.conf.d` **逐字相同**（`/etc/nginx/conf.d/`），只增**类目数据**；`internal/core/filewrite.AllowedPrefixes` 从 `pluginapi.FileWritePrefixClasses` 派生并去重，零改动即可覆盖（`declared_test.go` 自动断言每个类目目录都在白名单内，`buildAllowedPrefixes` 是唯一组装点） | ADR-0068 §3.1 |
+| §3 备注「文件名 `kore-<plugin>-*.conf`」 | 沿用归属前缀，但**后缀是类别属性**：声明面 `.conf`（被 http 的 `*.conf` include）、执行面 `.inc`（**不被** http 自动 include，只能由 server 内固定 include 引入）、site v2 `.conf`；文件名后缀与类目后缀不一致即拒绝 | ADR-0068 §3.1 / §9 T15 |
+| §2「内容不做语义校验——内核不认识 sshd/nginx 语法（G-01）」/ §6 推荐「内容不做语义校验」 | 对三个类目**不适用**：写盘前必须过**纯文本指令级 allowlist**——`nginx.waf.v2`（受限 `map`）、`nginx.waf.server.v1`（`valid_referers` + `if/return`）、`nginx.vhost.v2`（v1 + 唯一固定 include，提取后**委托 v1**）；实现均在 `pkg/pluginapi/`，`cmd/` / `internal/core` 不出现 nginx 业务词（G-01） | ADR-0068 §3.2–§3.5 |
+| §5 拒绝的输入清单 | 追加：`map` 之外的任何块与指令；map 源变量非白名单、目标变量非 `kore_waf_*` 或同文件重复、`default 0;` 缺失/重复/非首条、值非 `0`/`1`、pattern 越界或非 K-RE；`if` 非裸变量、状态非 403/444、体内非单条 `return`；`valid_referers` 关键字乱序/重复、`~` 正则 / IP / 端口 / scheme / 路径、域名 >32 或重复；非固定形态 / 非 server 直接子级 / 重复 / 位置错误的 include | ADR-0068 §3.7 |
+| §7#1「新增白名单目录须先改 ADR」 | **未触发**：三个类目目录都在已批准的 `/etc/nginx/conf.d/` 内；协议级新增类目仍须 ADR，ADR-0068 即该产物 | ADR-0068 §5 / §7 |
+| §4「审计存哈希不存全文」/「应用 ≠ reload」 | 不变：三个类目的每次写仍只记 `path`/`size`/`mode`/`sha256`/`previous_sha256`/`backup_path`；写盘本身不 reload，`nginx -t` / `-T` / `-s reload` 属 WAF 插件（P1-W1）的四道门 | 沿用 |
+
+**不改变的**：一期四条边界（属主校验、文件名前缀、路径锁、root-action 接线）仍按「实施记录 §4」处置；回滚仍走备份 + `purge_op: file.restore`；ADR-0022 的 `nginx -t` / `-T` / `-s reload` 形状不改；ADR-0023 §3.5 豁免清单不改（仍走既有「nginx conf.d」条目 + `changes.jsonl`）；`nginx -t` 仍只当语法/锁死门——WAF P1 的「生效性 + 唯一性 + 覆盖度」由写后 `nginx -T` dump 复核承担（ADR-0068 §3.9 第三道门，属 P1-W1 接线）。
