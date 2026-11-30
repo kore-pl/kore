@@ -36,4 +36,4 @@ runtime-python|2026-12-01|v1.1|四类共用 pyop.NewFaultError(kind)；pip_kill_
 ssh-guard|2026-12-01|v1.1|disk 为 UDS 桩回 507 合成 ENOSPC；cgroup 仅 pids.max 真实 + synthetic OOM 分支；kill/timeout 真实（产品基础级，非 18 产品）
 ssl|2026-12-01|v1.1|四类通过 certs.FaultKind 构造注入（KORE_FAULT 同源）；仅 timeout_test.go 真实 TLS 握手超时为旁证
 terminal|2026-12-01|v1.1|四类共用 Manager.InjectFault(terminal.Fault*) 测试钩子；kill_test.go 的真实 SIGKILL 杀 shell 为旁证（支撑件，非 18 产品）
-waf|2026-12-01|v1.1|四类共用 wafop.NewFaultError(kind)，只验证 classify() switch（ADR-0070 B1）
+waf|2026-12-01|v1.1|kill（真实 SIGKILL）、磁盘满（真实 /dev/full ENOSPC）、cgroup（真实 MemoryMax=32M OOM）已由 KORE_REAL_FAULT=1 门控用例覆盖；四方法 NewFaultError 与 timeout 仍为合成（ADR-0070 B1）
