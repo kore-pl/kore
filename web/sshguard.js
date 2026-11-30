@@ -1086,7 +1086,12 @@
       tr('sshguard.hard.rollbackAck', '我已确认要撤销这条加固写入，并保留密钥会话、明白下次 sshd 重载才读回旧配置'),
       function () {
         S.hardBusy = true; setHardMsg(tr('sshguard.hard.rolling', '正在按变更账本回滚…'), '');
-        invoke('rollback-hardening', {}).then(function () {
+        // 回滚是不可逆动作：先以管理员会话从内核取一次性 confirm 令牌，再传给插件转发。
+        // 插件 bearer 自签会被 401 拒绝（handleConfirmToken 只允许管理员会话签发）。
+        rootActionToken('ledger-rollback-execute').then(function (token) {
+          if (!token) throw new Error(tr('sshguard.hard.noToken', '未拿到一次性确认令牌：请确认当前是管理员会话，未执行任何回滚'));
+          return invoke('rollback-hardening', { confirm: token });
+        }).then(function () {
           S.hardBusy = false; setHardMsg(tr('sshguard.hard.rolled', '已回滚：') + DROPIN_PATH + tr('sshguard.hard.rolledTail', '。下次 sshd 重载/重启读回旧配置；请保留密钥会话。'), 'ok');
         }, function (err) {
           S.hardBusy = false; setHardMsg(failureText(err, tr('sshguard.hard.rollbackWord', '一键回滚')), 'fail');

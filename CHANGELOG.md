@@ -3,6 +3,20 @@
 本项目的所有重要变更都记录在这里。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.13] - 2026-11-30
+
+> 本次是 **fix**（D2 卡2+3，task-454）：前端加固面板「确认回滚」改走管理员会话签发的一次性令牌 +
+> 内核 0.1.12 通用账本回滚 root-action，插件不再私读 `changes.jsonl`。只改前端 embed（`web/sshguard.js`）
+> 与版本元数据，协议与内核逻辑不变；附带 ssh-guard 0.5.2 / 索引同步。仅 commit 不 push / 不打 tag。
+
+### Fixed
+
+- **加固回滚确认链路**：`web/sshguard.js` 的「确认回滚」按钮在二次确认后先以管理员会话
+  `GET /api/v1/plugins/ssh-guard/root-action/ledger-rollback-execute/confirm-token` 取一次性令牌，
+  再以 `invoke('rollback-hardening', {confirm: token})` 传给插件转发（照 ban.add / apply-hardening 模式）；
+  插件 bearer 自签令牌会被内核 401 拒绝，因此必须由管理员会话取令牌。按钮名、提示文案语义不变。
+- 版本元数据 `Makefile` / `cmd/kored/main.go` / `docs/CORE.md` / `README.md` 同步 `0.1.12→0.1.13`。
+
 ## [0.1.12] - 2026-11-30
 
 > 本次是 **feat**（D2 卡1，task-453）：内核新增**通用账本回滚 root-action**，以非破坏性协议扩展
