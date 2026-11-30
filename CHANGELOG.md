@@ -3,6 +3,49 @@
 本项目的所有重要变更都记录在这里。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.14] - 2026-11-30
+
+> 本次是 **R2 批次（task-32）**：内核新增 WAF L7 受控写协议类目（ADR-0062）与 `--scenario`
+> 包摘要 fail-closed（ADR-0067），并把文案口径与 Linux 兼容矩阵纳入可复跑门禁（G08 / G06）；
+> 同窗口还合入了 `--package` 摘要强制（ADR-0063 B1/B3）。均为**非破坏性扩展**，0.1.14 < 0.2.0
+> 仍落在既有 24 仓 `requires_kore` 上界内（G-14，patch 不递增主版本）；waf 插件因使用新类目
+> 把下界抬到 `>=0.1.14` 并随 0.7.1 发版。只 commit 不 push / 不打 tag。
+
+### Added
+
+- **ADR-0062 · WAF L7 协议层（受控写新类目）**：`pkg/pluginapi` 新增类目
+  `nginx.waf.conf.d`（目录 `/etc/nginx/conf.d/`、后缀 `.conf`、0644、`kore-<plugin>-` 前缀、
+  32 KiB 上限）与内容策略 `nginx.waf.v1`（纯文本 allowlist：`limit_req_zone` / `limit_req` /
+  `limit_req_status` / `limit_conn_zone` / `limit_conn` / `limit_conn_status` 六条指令逐条
+  形状校验 + 引用存在性；至少 1 条 `limit_req`、指令总数 ≤8）。waf 插件据此写
+  `kore-waf-cc.conf` 做全站 CC 限速，并由 `nginx -t` / `nginx -T` 生效性 / `nginx -s reload`
+  三门前置校验。不新增白名单目录、不改 root-action 形状。实现 `c8d6df2`，独立复验 `f0f278e` PASS。
+- **ADR-0067 · `--scenario` 包摘要 fail-closed**：`kored install --scenario` 为每个包先解析
+  非空期望摘要，三档优先级 ① 索引 `id@version` 的 `sha256` → ② 包旁 `<pkg>.sha256` /
+  `<pkg 去 .tar.gz>.sha256` → ③ 两者都缺 **fail-closed**（该条失败、不调用安装、计入汇总）；
+  摘要不符返回 `ErrChecksum`（退出码 2），批量继续后续项、已成功项不回滚。installer 的
+  「空期望值 + 无 sidecar 即跳过」分支对 `--scenario` 不再可达。实现 `09f8f2c`，
+  独立复验 `f0f278e` PASS。
+- **G08 文案口径一致性门禁**：新增 `scripts/copy-consistency-check.sh`（从
+  `docs/PLUGIN-CATALOG.md` / `FEATURE-PARITY.md` / 预设与兄弟仓解析真源，禁止硬编码兜底；
+  `--self-test` 10/10 正反例），接入 `scripts/canonical-check.sh` 规则 6 与 `make check`
+  第 5 段（阻断级）。实现 `ec1dbac`，独立反证 `a4bd8c2` PASS。
+- **G06 Linux 兼容矩阵 R2 取证**：六发行版容器冒烟（ubuntu 22.04 / 20.04、debian 11、
+  almalinux 8、fedora 41、opensuse/leap 15.6）+ debian:12 arm64 仿真（标注非真机）；
+  `kored version` 与 `serve + GET /-/healthz` 全部 PASS，`docs/COMPATIBILITY.md` 10/10 行
+  已取证（R1 4 行 + R2 6 行，无重复、无遗漏）。证据 `aa4722f` / `ec5f57e`。
+
+### Changed
+
+- **ADR-0063 B1/B3（同窗口合入）**：`kored install --package` 强制显式 `--sha256`
+  （缺失 / 非法退出码 2，不回退包旁 `.sha256`），退役包级 ed25519 验签残留；文档改为事实口径。
+  实现 `8684af9`，独立验收 `e0bbca1` PASS。
+
+### 版本元数据
+
+- `Makefile` / `cmd/kored/main.go` 同步 `0.1.13→0.1.14`（G-14 断言①：`go run` 与 `make build`
+  必须报同一版本）。
+
 ## [0.1.13] - 2026-11-30
 
 > 本次是 **fix**（D2 卡2+3，task-454）：前端加固面板「确认回滚」改走管理员会话签发的一次性令牌 +
