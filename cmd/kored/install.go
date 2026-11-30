@@ -222,7 +222,7 @@ func printInstallUsage(w io.Writer) {
 	fmt.Fprintln(w, "用法: kored install --package <tar.gz> --sha256 <64位小写hex>   |   kored install --scenario <预设id>（离线批量，需先停服）")
 	fmt.Fprintln(w, "  --package  安装本地插件包 <id>-<version>.tar.gz")
 	fmt.Fprintln(w, "  --sha256   本地包 sha256（--package 必填；用 sha256sum <包> 取得 64 位小写摘要）")
-	fmt.Fprintln(w, "  --scenario 场景预设离线批量安装：读 presets/<id>.json，按依赖序安装；摘要优先取索引 id@version，其次包旁 .sha256，缺失即拒绝；需先停服（CLI 独占 state.db）")
+	fmt.Fprintln(w, "  --scenario 场景预设离线批量安装（已实现）：读 presets/<id>.json，按依赖序安装；摘要优先取索引 id@version，其次包旁 .sha256，缺失即拒绝（不要求显式 --sha256）；需先停服（CLI 独占 state.db）")
 	fmt.Fprintln(w, "  --config    配置文件路径（缺省按 profile 解析）")
 	fmt.Fprintln(w, "  --state-dir 状态目录（覆盖配置）")
 	fmt.Fprintln(w, "注意: install 与 serve 独占同一 state.db，serve 运行时请用 POST /api/v1/store/install 安装；CLI install 仅离线使用（在线运行会撞锁 exit 3）")

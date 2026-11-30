@@ -256,6 +256,12 @@ scripts/ui-shot.sh --scene store --route store --desktop --mobile
 # 单端 + 等页面出现指定文本（防截到登录页/空壳）
 scripts/ui-shot.sh --scene dashboard --route dashboard --desktop --expect-text 概览
 
+# 分区深链：?section= 交给 sectionView 激活目标分区；脚本等该 tab 选中、面板渲染后再截
+scripts/ui-shot.sh --scene waf-l7 --route 'security/network?section=waf' --desktop --mobile --expect-text 'CC 限流'
+
+# 移动端长页：--scroll-to 显式把目标元素滚入视口（不传则按 --expect-text 自动找面板）
+scripts/ui-shot.sh --scene waf-l7 --route 'security/network?section=waf' --mobile --scroll-to '.waf-l7-status'
+
 # 需要空态 / 错误态桩数据时：JSON 数组，Playwright 路由拦截
 scripts/ui-shot.sh --scene store-empty --route store --mock /tmp/mock.json --desktop --mobile
 # mock.json: [{"url":"**/api/v1/store/plugins","status":200,"body":{"plugins":[]}}]
@@ -265,13 +271,16 @@ scripts/ui-shot.sh --scene store-empty --route store --mock /tmp/mock.json --des
 
 | 选项 | 说明 |
 | --- | --- |
-| `--scene` / `--route` | 必填；route 是 hash id（`dashboard` / `store` / `security/dns`），不带 `#/` |
+| `--scene` / `--route` | 必填；route 是 hash id（`dashboard` / `store` / `security/dns`），不带 `#/`；分区深链写成 `'security/network?section=waf'`，脚本按 `?` 前的路由键断言，并等目标分区 tab 激活 + 面板渲染 |
 | `--port <n>` | 首选端口；**被占用自动改选空闲端口**（默认直接自动选） |
 | `--binary <path>` | 指定 kored（跳过构建）；默认从当前工作树构建并缓存到 `/tmp/kore-ui-shot-cache` |
 | `--mock <file.json>` | 桩数据：`[{"url","status","body","contentType"}]`，在页面内拦截，不需要单独桩服务 |
-| `--expect-text <s>` | 截图前断言页面包含该文本 |
+| `--expect-text <s>` | 截图前断言页面包含该文本；移动端未给 `--scroll-to` 时，自动滚到首个包含该文本的 `section.panel` |
+| `--scroll-to <sel>` | 截图前把 `<sel>` 元素滚入视口（优先级高于 `--expect-text` 自动定位；桌面 full-page 通常不需要） |
 | `--keep` | 保留 `/tmp` 临时目录（排障） |
 
-退出码即失败步骤：`2` 用法/依赖 · `3` 构建 · `4` 实例未就绪 · `5` 登录 · `6` 渲染（含路由不存在、落到登录页）· `7` 截图或宽高不符。失败时**不产出图片**、打印对应步骤与 `kored` 日志尾部——不会静默给你一张黑图/登录页。
+分区深链与滚动：`?section=<id>` 是 hash 路由的查询串，不参与路由键比较（`security/network?section=waf` 的路由键仍是 `security/network`）；脚本从查询串取分区，并等 `.kore-section-tabs [data-sub="<id>"][aria-selected="true"]` 与 `.kore-sections .kore-hub-body` 就绪后再截图——分区未激活 / 面板未渲染按 exit 6 失败，不会截到旧分区。手机是固定 390×844 视口、非 full-page，目标面板在首屏之下时必须滚动：给 `--expect-text` 会自动滚到首个包含该文本的 `section.panel`，`--scroll-to <selector>` 优先级更高、可精确指定；两者都不给就保持原行为（只拍页首）。
+
+退出码即失败步骤：`2` 用法/依赖 · `3` 构建 · `4` 实例未就绪 · `5` 登录 · `6` 渲染（含路由不存在、落到登录页、分区未激活 / 面板未渲染）· `7` 截图或宽高不符。失败时**不产出图片**、打印对应步骤与 `kored` 日志尾部——不会静默给你一张黑图/登录页。
 
 行为约束（与 G-29 一致）：实例 PID 精确 `kill`，**不用 `pkill -f`**；`state/run/log/config` 全部在 `mktemp -d /tmp/kore-ui-shot.*` 内，退出即删；主实例 8787 与其运行态文件零触碰。工作树含他人在途不可编译改动时，脚本回退 HEAD 归档构建并 WARN——此时截图只反映 HEAD 的 UI，要拍未提交改动需先让工作树可编译或 `--binary` 指定二进制。
