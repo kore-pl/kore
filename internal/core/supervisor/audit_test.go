@@ -135,6 +135,9 @@ func TestAuditLifecycleEvents(t *testing.T) {
 		events[2].Detail["restarts"] != "0" || events[2].Detail["crashes"] != "1" {
 		t.Errorf("restart 事件 detail 应为 from=failed/restarts=0/crashes=1，实际 %v", events[2].Detail)
 	}
+	if events[3].Detail["state"] != string(supervisor.StateReady) {
+		t.Errorf("disable 事件 detail.state 应为停止前状态 ready，实际 %v", events[3].Detail)
+	}
 	if enables := filterAudit(events, supervisor.AuditEnable); len(enables) != 1 {
 		t.Errorf("未耗尽恢复不应重复 admin enable，实际 %d 条: %+v", len(enables), enables)
 	}
