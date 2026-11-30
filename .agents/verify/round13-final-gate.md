@@ -290,3 +290,94 @@ cwd=`kore-plugin-db-mysql`；`GOWORK=off GOCACHE=/tmp/gocache-r13final GOTMPDIR=
 9. **未触碰运行态**：未改 `.kore-local*`、未重启 8787 主实例；ui-shot 用隔离 `--config` + `/tmp` state/run/log 的独立实例（pid=3030434，端口 47813，退出后清理）。
 10. **报告只提交本文件**：精确路径 `git commit -- .agents/verify/round13-final-gate.md`，前缀 `[agent:final-gate-r13]`；未 push、未 amend、未 `git add .`；自引用无法预写本次提交 sha（见回报）。工作区其余 **49 项**未跟踪文件（48 项既有 + 本轮 1 张 ui-shot 截图）保持原状。
 11. **G-29 声明**：本轮是否改动主实例运行态配置 —— **否**。
+
+---
+
+## §修复后复跑 · 最终总评：修复后 PASS（代码与门禁面）
+
+> 追加于 2026-12-01 07:36（task-118 / `[agent:r13-reverify]`，独立 verifier，非 task-116/117 任一执行方）。**原文 §0–§8 一字未改**，保留修前结论以备追溯；**自本段起，最终总评以本段为准：修复后 PASS（代码与门禁面）**。
+> 范围声明：本段只就「代码与门禁面」给结论；发布面（原 §5.3 / §6.2）不在本卡复验范围，仍按原文口径为未闭环。
+
+### A. 修前 → 修后对照
+
+| 项 | 修前（task-116，HEAD `7ece4b0`） | 修后（task-118，HEAD `d07f4eb`） |
+| --- | --- | --- |
+| `make check` | **exit 2**（recipe 内 exit 1）；第 1 段 FAIL | **exit 0**；21/21 段执行；全日志 **0 行 `[FAIL]`** |
+| docs-check | `4 pass, 1 warn, 1 fail`；断链 1 条（1,725 条中 1 条） | **`5 pass, 1 warn, 0 fail`**；`[PASS] 检查 1725 条相对链接，全部可达`，**断链 0** |
+| store-check | `24 pass, 0 fail, 4 warn`（db-mysql `DOC_VERSION_DRIFT` ×4） | **`24 pass, 0 fail, 0 warn`**；DIST `240 一致 / 0 缺件跳过 / 27 索引未收录跳过` |
+| copy-consistency | exit 0（`23 pass, 0 warn, 0 skip, 0 fail`） | exit 0，同值（未漂移） |
+| 断链源 | `.agents/verify/dbmysql-real.md:7` → `docs/DECISIONS/0072-fault-gate-b.md`（少一层 `../../`） | 同文件 `:7` → `../../docs/DECISIONS/0072-fault-gate-b.md` |
+
+**相关 commit**（kore `65e7276..d07f4eb` 共 4 条；另跨仓 1 条）：
+
+| 仓 | commit | 作用 |
+| --- | --- | --- |
+| kore | `ff29b06` | **修复 `dbmysql-real.md` ADR-0072 断链（补 `../../`）** + 落 r13 修补报告；断链由 `2141fd9` 引入（原 §4.3），本提交为修复 |
+| kore | `2989fb7` | r13-fix 报告 before/after 改纯路径，避免行内代码被 docs-check 当活链接（当时 1,727 条中 1 条） |
+| kore | `e80fc14` | r13-fix 报告提交口径与 §6 披露对齐 |
+| kore | `d07f4eb` | r13-fix 报告提交清单改可复核形式并披露单提交未达成 |
+| `kore-plugin-db-mysql` | `b5d7c73` | README / CONTRIBUTING 版本示例 0.5.3 → 0.6.2；store-check 4 WARN → **0 WARN**（判据未放宽，只改文档文本） |
+
+### B. `make check` 修复后独立复跑
+
+| 项 | 值 |
+| --- | --- |
+| 命令 | `mkdir -p /tmp/gotmp-r13b`；`cd kore && GOCACHE=/tmp/gocache-r13b GOTMPDIR=/tmp/gotmp-r13b make check` |
+| 最终退出码 | **0**（末行 `[OK] 门禁全部通过`） |
+| 耗时 | **329.990s**（2026-12-01 07:29:35.853 – 07:35:05.844 +08） |
+| 起始 / 结束 HEAD | `d07f4eb56ba9d889c6a37466ee1d9c4caf8dedcf` / **同值未变** |
+| 缓存口径 | `GOCACHE=/tmp/gocache-r13b`、`GOTMPDIR=/tmp/gotmp-r13b`（本卡新建，**冷缓存**；与 task-116 的 `r13final` 不是同一目录，耗时不可直接横比） |
+| 工具链 | `go version go1.26.8 linux/amd64`；GNU Make 4.4.1；GNU bash 5.3.9 |
+| 工作树 | 运行前后均 **0 个已跟踪改动 / 0 暂存**；未跟踪 49 项，无一项 mtime ≥ 07:29:35（本次 check 未产生未跟踪残留） |
+| `[FAIL]` 计数 | 全日志 **0 行**（口径同原文 §8-2：段结果由段内 `[FAIL]` 标记 + 聚合退出码判定） |
+
+**21 段逐段摘要**（耗时按 `[RUN ]` 行到达时间差分，±0.1s）：
+
+| # | 段 | 结果 | 耗时 | 关键输出（原文摘要） |
+| ---: | --- | --- | ---: | --- |
+| 1 | docs-check | 通过 | 12.0s | `docs-check: 5 pass, 1 warn, 0 fail`；**1,725 条链接全部可达 / 断链 0**；1 WARN = 11 份文档行数越界（既有） |
+| 2 | 依赖白名单 + 兼容基线 | 通过 | 0.0s | `dep-check: 2 pass, 0 fail`；第三方 2/3（bbolt、yaml.v3）；兼容基线已钉死 |
+| 3 | 薄壳边界 | 通过 | 0.4s | `thin-shell-check: 4 pass, 0 fail`（扫描 211 个 `.go`） |
+| 4 | repo-check | 通过 | 0.2s | `repo-check: 5 pass, 0 fail` |
+| 5 | canonical-check | 通过 | 0.1s | `15 pass, 0 warn, 0 fail`；规则 6 `copy-consistency-check exit 0` |
+| 6 | log-check（WARN） | 通过 | 0.0s | `log-check: 8 pass, 0 warn`；DECISIONS 131 / DISPATCH 98 / sessions 3/3 |
+| 7 | wt-check（WARN） | 通过 | 0.0s | `wt-check: 4 pass, 0 warn` |
+| 8 | oss-check | 通过 | 1.5s | `8 pass, 0 warn, 0 fail` |
+| 9 | case-check | 通过 | 44.8s | `27 pass, 1 warn, 0 fail`（2 个 URL owner 段含大写，既有） |
+| **10** | **frontend 首屏（阻断）** | 通过 | 0.0s | **`84,974 B / 307,200 B`（余量 222,226）**；66 文件；无漂移（≤89,222）；i18n `2,941 ≤ 3,072` |
+| 11 | 零侵入（ADR-0023） | 通过 | 9.5s | `17 pass, 2 info, 0 fail` |
+| 12 | secret-check | 通过 | 0.0s | `0 FAIL / 49 处匹配 / 5 WARN`（5 条均为 grep 正则片段） |
+| 13 | 插件仓开源资产（25 仓） | 通过 | 3.3s | `汇总: 25 pass / 0 warn / 0 fail` |
+| **14** | **store-check（WARN 级）** | 通过 | 0.2s | **`24 pass, 0 fail, 0 warn`**；DIST `240 一致 / 0 缺件 / 27 索引未收录`；**无 `DOC_VERSION_DRIFT` / 无 `DIST_SHA_DIFF`** |
+| 15 | presets-check（阻断） | 通过 | 66.5s | `8 pass, 20 warn, 0 fail`；depth 不一致 **0**；production 23 条硬判据通过 23；判据②实跑 23/23（32.4s）、判据①实跑 23/23（34.1s）；20 WARN = 已登记合成债（v1.1） |
+| 16 | 公钥真源 + market | 通过 | 0.0s | 两端公钥一致 `3e461a07…d2df1c0`；`market/plugins.js` 与索引逐字节一致（24 插件） |
+| 17 | 交叉编译（阻断） | 通过 | 16.5s | 五目标全仓 `go build` + kored 五产物全过（`16,534ms`） |
+| 18 | race 门禁（阻断） | 通过 | 83.7s | 本仓无 `tests/boundary` → 本仓 `[SKIP]`；**有边界用例 24 仓 · -race 真跑通过 24 仓** |
+| 19 | 全仓 `-race`（阻断） | 通过 | 80.3s | `全仓 -race 通过（17 个包，81s，零 DATA RACE）` |
+| 20 | usability（WARN） | 通过 | 8.7s | `0 pass, 502 warn, 0 fail, 195 unverified`（与既有基线一致） |
+| 21 | `pkg/pluginapi` `-race`（阻断） | 通过 | 1.9s | `2 个包，2s，零 DATA RACE` |
+
+**汇总：21/21 段执行；21/21 通过；`[FAIL]` 0 行；最终退出码 0。**
+
+重点段判读：
+
+- **第 1 段 docs**：`[PASS] 检查 1725 条相对链接，全部可达（其中 0 条兄弟仓缺失豁免 SKIP）`——修前那 1 条断链已消失；`结果: 门禁通过（1 WARN 不阻断）`，1 条 WARN 为 11 份 `docs/*.md` 行数越界（修前既有，未新增）。
+- **第 10 段 frontend**：`[OK] 首屏体积达标：84974 字节 ≤ 307200 字节，余量 222226 字节`，与 task-116 的 84,974 **逐字一致**（本轮前端零改动，体积无漂移）。
+- **第 14 段 store**：修前 4 条 `DOC_VERSION_DRIFT`（db-mysql `info=0.6.2 / doc=0.5.3`）**清零**，故 0 warn；判据未放宽（`scripts/store-check.sh` 未改，改动在 db-mysql 文档文本 `b5d7c73`）。
+
+### C. 三条独立门禁（独立 shell 真跑，不复用 `make check` 段内调用）
+
+| 门禁 | 命令（cwd=`kore/`） | 退出码 | 关键输出 |
+| --- | --- | ---: | --- |
+| docs-check | `bash scripts/docs-check.sh` | **0** | `5 pass, 1 warn, 0 fail`；`[PASS] 检查 1725 条相对链接，全部可达`；`结果: 门禁通过（1 WARN 不阻断）` |
+| store-check | `bash scripts/store-check.sh` | **0** | `24 pass, 0 fail, 0 warn`；`DIST 检查(按 dist 文件计): 240 一致 / 0 缺件跳过 / 27 索引未收录跳过` |
+| copy-consistency | `bash scripts/copy-consistency-check.sh` | **0** | `copy-consistency-check: 23 pass, 0 warn, 0 skip, 0 fail` |
+
+> 调用口径：三次均 `bash scripts/<gate>.sh > <临时文件> 2>&1` 后直接取 `$?`（不经管道，避免取到 `tail` 的退出码）；临时文件用后即删。
+
+### D. 结论、边界与残余
+
+- **最终总评：修复后 PASS（代码与门禁面）**。修前唯一阻断项（证据断链）已由 `ff29b06` 修复，并被本次全量冷缓存复跑证实：`make check` 由 exit 2 → **exit 0**，三条独立门禁全部 exit 0。
+- **P1-①（`make check` 红）关闭**；**P1-②（发布链未闭环）不在本卡范围**，仍按原 §5.3 / §6.2 记录（本卡未 push / 未打 tag / 未建 release）。P2/P3（合成故障债、G14 真写宿主、SDK `v0.5.0`、logs 落后、工作区既有 WARN）**维持原文**，本卡未处置。
+- 本轮只执行门禁与只读核对：未改 tests / 门禁脚本 / 评分资产 / 产品代码；未改 `.kore-local*` 运行态；未 push / 未 amend / 未 `git add .`。
+- 本卡唯一提交文件：`.agents/verify/round13-final-gate.md`（本段），提交前缀 `[agent:r13-reverify]`；审计日志留痕 `kore/.tmp/r13b-make-check.log`（`.tmp/` 已在 `.gitignore`，不入库）。
