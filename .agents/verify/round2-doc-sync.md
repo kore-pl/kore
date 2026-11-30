@@ -14,7 +14,7 @@
 | 维度 | 结果 |
 | --- | --- |
 | 任务卡 6 条文档同步 | **6/6 完成**（COMPATIBILITY / PARITY-GAP / AGENTS / DETAIL 七语种 + RESOURCE-MODEL / settings.js / 门禁扩面） |
-| lead 追加项 | **2/2 完成**（ADR-0062 §3.2 单括注订正；安全验收报告 3 处链接前缀修正，未改结论） |
+| lead 追加项 | **3/3 完成**（ADR-0062 §3.2 单括注订正；安全验收报告 3 处链接前缀修正，未改结论；PARITY-GAP G08 行回写 + §2 计数重算，见 §11） |
 | 四道验收门禁 | **4/4 exit 0**（copy 23 pass / self-test 15/15 / canonical 15 pass / docs-check 5 pass·1 warn·0 fail） |
 | 未改项 | MILESTONE-M0 / PLAN / 其余 ADR / `.agents` 台账旧口径（§8 逐条给原因） |
 | 写域 | 15 个文件，全部在任务卡 + lead 临时授权范围内；未 push / 未 amend / 未 `git add .` |
@@ -153,5 +153,19 @@
 | `docs/MILESTONE-M0.md:19`「总数 18–22」 | 任务卡硬约束「不改 MILESTONE-M0」；该文件是时点快照，门禁 `EXCLUDED_RE` 显式排除并在脚本注释与运行期 `[INFO]` 注明 |
 | `docs/PLAN.md`、`docs/DECISIONS/*.md`（除 0062 授权单括注） | 历史规划 / ADR「只追加不重写」，同属显式排除；0062 例外是 lead 明确授权的事实订正（§6） |
 | `.agents/BOARD.md:98/191`、`.agents/JOURNAL.md:734`、`.agents/proposals/0001:56`、`docs/DECISIONS/0013:8` 等旧「18–22」表述 | 不在本卡扫描目标与写域（`.agents` 台账 / ADR 历史）；本卡只处理任务卡点名的活文档与门禁扩面，未做全仓 sweep，避免越界改他人台账 |
-| `docs/PARITY-GAP.md` G08 行仍写「三处文案一致未取证」 | 本轮门禁已由 `ec1dbac` 落地且独立验收通过，但 G08 行回写不属 task-26 清单；留给该行 owner / 后续卡，避免与并行轨道抢写 |
+| （已处理）`docs/PARITY-GAP.md` G08 行旧口径 | lead 追加指示后已回写为「已取证（2026-11-30）…」并重算 §2 分类计数，见 §11；其它差距行零改动 |
 | `web/dist/settings.js` | gitignored 构建产物（`.gitignore:13`），不 track；源改后重建即生效 |
+
+## 11. lead 追加收尾：PARITY-GAP G08 行回写（2026-11-30）
+
+**Before**（`docs/PARITY-GAP.md:83`）：`三处文案一致未取证`；现状与证据列写「`scripts/` 无对应检查，`.agents/verify/` 无验收报告」；推进列「是（低成本：加一条 grep / 脚本检查）」。§2 头部计数：「待推进 2（G08 / G09）……已闭环 3（G03 / G04 / G07）」。
+
+**After**：
+
+- G08 现状与证据列改为「**已取证（2026-11-30）**：`scripts/copy-consistency-check.sh` 接入 `canonical-check` 规则 6（`make check` 第 5 段），**18 份目标 + 15 例自测**；漂移注入 3 类均 exit 1；独立验收 `a4bd8c2` PASS」；证据链链接 [g08-copy-check.md](./g08-copy-check.md)（实现 `ec1dbac` / 报告 `caf6a9c`）+ [round2-gates-verification.md](./round2-gates-verification.md)（`a4bd8c2`）；推进列改「已闭环（2026-11-30）」。
+- §2 头部计数重算：待推进 **1**（G09）、部分闭环/部分取证 **2**（G06 / G10）、外部资源/授权受阻 **2**（G05 / G14）、不排期/不做 **3**（G02 / G12 / G13）、不可比项 **1**（G01）、文档回写 **1**（G15）、**已闭环 4（G03 / G04 / G07 / G08）**；总数仍 **14** 条。
+- **只改 G08 行与 §2 头部计数**，其它差距行零改动（`git diff` 仅 2 处）。
+
+**门禁复跑（本追加改动后）**：`copy-consistency-check` exit **0**（23 pass）、`--self-test` exit **0**（15/15）、`canonical-check` exit **0**（15 pass）、`docs-check` exit **0**（5 pass / 1 warn / 0 fail）。
+
+**追加提交**：`[agent:round2-docs] docs(round2): G08 收尾（门禁已取证 + §2 计数重算）`（sha 见 `git log -1 -- docs/PARITY-GAP.md`）。
