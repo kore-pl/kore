@@ -169,7 +169,7 @@ func (m *Manager) Ensure(ctx context.Context, id string) (net.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	// 显式 invoke 是新的用户意图：取消失败留下的退避重试并重新计数（ADR-0071 §2.4）。
+	// 显式 invoke 是新的用户意图：取消失败留下的退避重试并重新计数（ADR-0071 §1.4）。
 	inst.resetRetry()
 	if inst.isOneshot() {
 		return m.ensureOneshot(ctx, inst)

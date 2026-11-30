@@ -171,7 +171,7 @@ func (i *instance) cancelRetry() {
 }
 
 // resetRetry 取消重试并清零连续失败计数：显式 enable / invoke 是新的用户意图，
-// 不能让上一轮崩溃循环的计数与定时器继续生效（ADR-0071 §2.4）。
+// 不能让上一轮崩溃循环的计数与定时器继续生效（ADR-0071 §1.4）。
 func (i *instance) resetRetry() {
 	i.mu.Lock()
 	defer i.mu.Unlock()

@@ -35,7 +35,7 @@ type instance struct {
 	socket   string
 
 	// opMu 串行「冷启动主体」与 Stop：退避重试可能在任意时刻触发，若与主动 Stop
-	// 交错，Stop 会在进程尚未 attach 时提前返回并留下无主进程（ADR-0071 §2.5）。
+	// 交错，Stop 会在进程尚未 attach 时提前返回并留下无主进程（ADR-0071 §1.5）。
 	// 锁序恒为 gate → opMu；Stop 只取 opMu，不取 gate。
 	opMu  sync.Mutex
 	mu    sync.Mutex
