@@ -188,10 +188,11 @@ grep -rn "12 生产级\|8 基础级\|12 项生产级\|8 项基础级" docs AGENT
 
 | 序 | 提交 | 首行 | 精确路径 |
 | ---: | --- | --- | --- |
-| 1 | 主提交 | `[agent:adr-0064] docs(decisions): 新增 ADR-0064 产品分级 17/3 并全链同步` | `docs/DECISIONS/0064-product-grading-17-3.md`、`docs/DECISIONS/0045-depth-level-convergence.md`、`docs/V1-GOALS.md`、`docs/ROADMAP.md`、`AGENTS.md`、`README.md`、`.agents/LOG/DECISIONS.md`、`.agents/verify/adr-0064-sync.md` |
+| 1 | 主提交 `1f4579b03a314346d7df723777435a04cd70535c` | `[agent:adr-0064] docs(decisions): 新增 ADR-0064 产品分级 17/3 并全链同步` | `docs/DECISIONS/0064-product-grading-17-3.md`、`docs/DECISIONS/0045-depth-level-convergence.md`、`docs/V1-GOALS.md`、`docs/ROADMAP.md`、`AGENTS.md`、`README.md`、`.agents/LOG/DECISIONS.md`、`.agents/verify/adr-0064-sync.md` |
 | 2 | 回填提交（不 amend） | `[agent:adr-0064] docs(verify): 回填 ADR-0064 主提交 sha` | 本报告 |
 
-- 主提交 sha 由第 2 条回填提交写入本节（自指限制，不 amend、不改历史）；定位命令：`git log -1 --format=%H -- .agents/verify/adr-0064-sync.md`（回填提交）。
+- 主提交 sha：`1f4579b03a314346d7df723777435a04cd70535c`（`git show --stat` 核对：8 files changed, 448 insertions(+), 31 deletions(-)，无代码 / 测试 / 脚本 / 索引仓文件）。
+- 第 2 条回填提交只改本报告，用于写入第 1 条 sha（自指限制，不 amend、不改历史）；回填提交 sha 用 `git log -1 --format=%H -- .agents/verify/adr-0064-sync.md` 定位。
 - 未 push、未打 tag、未 `git add .`；提交前后 `git status --short` 逐条核对只含上述路径。
 
 ## 7. 未做项与边界
