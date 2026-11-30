@@ -3,7 +3,7 @@
 > 执行 agent：`[agent:r13-fix]` · 日期：2026-12-01 · 类型：文档修补 + 门禁复核（非只读审计）
 > 工作区：`/home/pt/Work/GolandProjects/kore-pl`（`kore` 分支 `main`；`kore-plugin-db-mysql` 分支 `develop`）
 > 写域：`kore/.agents/verify/dbmysql-real.md`、`kore/.agents/verify/r13-fix.md`、`kore-plugin-db-mysql/README.md`、`kore-plugin-db-mysql/CONTRIBUTING.md`
-> 纪律：未 push、未 amend、未 `git add .`；未改门禁脚本、未放宽任何断言、未删证据；两仓各 1 次任务提交（kore 另有 1 次证据文件格式修正，§6 如实披露）。
+> 纪律：未 push、未 amend、未 `git add .`；未改门禁脚本、未放宽任何断言、未删证据；db-mysql 1 次任务提交，kore 侧任务提交 + 仅限本文件的证据修正提交（清单 `git log --oneline 65e7276..HEAD`，§6 如实披露）。
 
 ## 0. 结论
 
@@ -14,7 +14,7 @@
 | store-check | ✅ exit 0，**0 warn** | 24 pass / 0 fail / 0 warn（修改前 4 warn） |
 | copy-consistency | ✅ exit 0 | 23 pass / 0 warn / 0 skip / 0 fail（修改前后同） |
 | git diff 写域 | ✅ 仅 4 个写域文件 | §4 |
-| 提交 | ✅ db-mysql 1 次；kore 1 次任务提交 + 1 次证据文件格式修正（未 amend，原因 §6） | §4、§6 |
+| 提交 | ⚠️ db-mysql 1 次；kore 任务提交 + 证据修正提交（清单 `git log --oneline 65e7276..HEAD`；未 amend / 未 reset，§6） | §4、§6 |
 
 **一句话**：证据文件断链与 db-mysql 4 条 `DOC_VERSION_DRIFT` 同轮清零，三门禁全绿；5 处之外零改动。
 
@@ -80,12 +80,12 @@ copy-consistency-check: 23 pass, 0 warn, 0 skip, 0 fail   # exit 0
 
 docs-check 的 1 条 WARN 为 11 份 `docs/*.md` 行数越界（既有，修改前同样存在），非本轮引入；本卡验收口径为「exit 0 + 断链 0」，已满足。
 
-## 4. 提交（两仓各 1 次任务提交；kore 另有 1 次证据格式修正，均未 push / 未 amend / 未 `git add .`）
+## 4. 提交（db-mysql 1 次；kore 任务提交 + 证据修正提交；均未 push / 未 amend / 未 `git add .`）
 
 | 仓 | 分支 | commit | message | 提交文件 |
 | --- | --- | --- | --- | --- |
 | `kore-plugin-db-mysql` | `develop` | `b5d7c73b60678f9931c28c4d73dca1d503d8126c`（父 `808df5e`） | `[agent:r13-fix] docs(db-mysql): README/CONTRIBUTING 版本示例对齐 0.6.2（task-117）` | `README.md`、`CONTRIBUTING.md`（2 files, 4 insertions / 4 deletions） |
-| `kore` | `main` | `ff29b06`（断链修复 + 报告初版）+ 本次格式修正提交（sha 见 `git log -1 --format=%H -- .agents/verify/r13-fix.md`） | 两次均以 `[agent:r13-fix]` 开头；第二次 `docs(verify): r13-fix 报告 before/after 改纯路径，避免链接扫描误判（task-117）` | 第一次：`.agents/verify/dbmysql-real.md` + `.agents/verify/r13-fix.md`；第二次：仅 `.agents/verify/r13-fix.md` |
+| `kore` | `main` | `ff29b06`（任务提交：断链修复 + 报告初版）之后追加仅限本文件的证据修正提交（`2989fb7`、`e80fc14` 及本文件所在提交；完整清单 `git log --oneline 65e7276..HEAD`） | 均以 `[agent:r13-fix]` 开头；原因见 §6 | 任务提交：`.agents/verify/dbmysql-real.md` + `.agents/verify/r13-fix.md`；证据修正提交：仅 `.agents/verify/r13-fix.md` |
 
 - db-mysql 提交后 `git status --short` 为空；`git show --name-only` 仅 `CONTRIBUTING.md` / `README.md`，未夹带他人改动。
 - kore 提交采用临时索引（`GIT_INDEX_FILE` + `read-tree HEAD` + `update-index --add <两个写域文件>`），不碰共享暂存区；提交后以 `git show --name-only` 核对仅含上述 2 个文件。
@@ -99,6 +99,9 @@ docs-check 的 1 条 WARN 为 11 份 `docs/*.md` 行数越界（既有，修改�
 
 ## 6. kore 第二次提交的原因（如实披露）
 
-报告初版（`ff29b06`）把 before 的完整链接字面串放进行内代码；`docs-check` 的链接提取只跳过 ``` / ~~~ 围栏代码块、不跳过行内代码，把历史证据当成活链接检查，导致 `断链: .agents/verify/r13-fix.md → docs/DECISIONS/0072-fault-gate-b.md`（1,727 条中 1 条，exit 1）。
+报告初版（`ff29b06`）有两处缺陷，均在 `r13-fix.md` 内，故只能追加**仅限本文件**的证据修正提交（未 amend / 未 reset / 未改写历史，符合仓库 `AGENTS.md` 与任务卡「不 amend」）：
 
-仓库 `AGENTS.md` 禁 `amend` / `reset` / 改写历史，任务卡亦写明「不 amend」，故只能追加一次**仅本文件**的格式修正提交：将 before / after 改为纯目标路径（不再构成 markdown 链接），断链归零。该次提交不涉及 5 处之外的产品 / 文档内容。
+1. **链接扫描误判**：初版把 before 的完整链接字面串放进行内代码；`docs-check` 的链接提取只跳过 ``` / ~~~ 围栏代码块、不跳过行内代码，把历史证据当成活链接检查，导致 `断链: .agents/verify/r13-fix.md → docs/DECISIONS/0072-fault-gate-b.md`（1,727 条中 1 条，exit 1）。修正（`2989fb7`）：before / after 改为纯目标路径，断链归零。
+2. **提交次数表述与实际不符**：初版写「两仓各一次提交」，而实际 kore 已追加提交。修正（`e80fc14` 及本文件所在提交）：改为可复核的 `git log --oneline 65e7276..HEAD` 清单，不再硬编码次数。
+
+两处修正均不涉及 5 处之外的产品 / 文档内容。**任务卡「两仓各一次提交」在 kore 侧未达成**（db-mysql 侧达成）：为保持证据准确追加了仅限本文件的修正提交，且未用 amend / reset 掩盖；特此披露。
