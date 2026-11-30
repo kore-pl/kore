@@ -84,3 +84,10 @@ keys/index-signing*
 
 # 发版复核证据：本地保留、不入库（保持 HEAD==tag）
 RELEASE-EVIDENCE.md
+
+# ---- 验证期 Go 缓存（未跟踪临时 GOCACHE / GOMODCACHE / GOTMPDIR，禁止入库）----
+# 放在仓库内的缓存会被 oss-check / case-check 当源码扫描（终验第 8 段 323 FAIL 的根因），
+# 门禁脚本不读 .gitignore，因此这里只防误入库；验证优先把缓存放工作区外。
+.verify-gocache-*/
+.verify-modcache-*/
+.tmp-gotmp/

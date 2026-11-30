@@ -45,13 +45,13 @@
 | DNS | dns 0.5.4 | 生产级 | 部分交付：区域与记录 CRUD；zone 增删 / DNSSEC 刻意不做（C5）；边界用例 19 用例 / 802 行已补 | `../kore-plugin-dns/methods.go:84`；`.agents/verify/repo-prep.md` |
 | 容器管理 | container 0.6.2 | 生产级 | 部分交付：list / inspect / logs / start / stats / exec / health；compose 编排不做（C6）；边界用例 + G-33 A1 回归已补 | `../kore-plugin-container/internal/containerop/call.go:84`；`.agents/verify/repo-prep.md` |
 
-合计：**22 / 22 域有承载插件**，其中产品分级为生产级 19、基础级 3（`waf` / `ssh-guard` / `integrity`）；**边界用例 24/24 仓齐备**（G03 闭环：`tests/fault/` 与 `tests/boundary/` 均 24/24，见 §1.2）；**生产级收录账见 G10（索引 23/1、仓库 23/1，仅 `integrity` 仍 basic，其升级属另一裁决）**。
+合计：**22 / 22 域有承载插件**，其中产品分级为生产级 19、基础级 3（`waf` / `ssh-guard` / `integrity`）；**边界用例 24/24 仓齐备且全部已跟踪**（G03 闭环：`tests/fault/` 与 `tests/boundary/` 均 24/24；`integrity` 的 `tests/boundary/` 已由提交 `4462883` 入库，不再依赖工作树未跟踪目录，见 §1.2）；**生产级收录账见 G10（索引 23/1、仓库 23/1，仅 `integrity` 仍 basic，其升级属另一裁决）**。
 
 ### 1.2 仓库、索引与门禁对账
 
 - **24 / 24 仓在索引中**：`../kore-plugins/index/plugins.json` 共 24 条。**索引版本 ↔ 仓库 `info.json` 版本：24 一致 / 0 在途**（`dns` 0.5.4、`container` 0.6.2、`db-postgres` 0.6.1、`runtime-node` 0.4.2、`runtime-python` 0.5.1 均已收录）。复跑见 §4，本卡现场输出 24 行全 `OK`。
 - **`depth_level` 两个镜头现已同值**：**已发布索引 23 production / 1 basic**、**仓库 `info.json` 现场 23 production / 1 basic**，两侧 basic 均只剩 `integrity`。`waf` / `echo` 为 production；`dns` / `container` / `db-postgres` / `runtime-node` / `runtime-python` 五仓已升 production 且索引已收录（索引三批：`.agents/verify/index-batch-a.md` / `index-batch-b.md` / `index-batch-c.md`）。**24/24 一致，`scripts/depth-level-pending.txt` 为空，`make presets-check` 的 G-20 depth 一致性 0 条不一致、判据①② 23/23 满足，当前无 FAIL**。
-- **G-20 判据物**：`tests/fault/` 24 / 24 仓有；`tests/boundary/` 24 / 24 仓有（G03 闭环；runtime-node / runtime-python 见 §4 现场目录探测与 `rn-prod.md` / `rp-prod.md`，dns 见 `repo-prep.md`）。
+- **G-20 判据物**：`tests/fault/` 24 / 24 仓有；`tests/boundary/` 24 / 24 仓有且均已入库（G03 闭环；runtime-node / runtime-python 见 §4 现场目录探测与 `rn-prod.md` / `rp-prod.md`，dns 见 `repo-prep.md`，integrity 0.6.1 见 `ws-cleanup.md` 与提交 `4462883`）。口径注记：G-20 判据①只约束 production 仓（23 仓），`integrity` 仍为 basic，其边界用例属额外覆盖，不改变判据① 23/23 的口径。
 - **内核侧**：`internal/core/` 15 个包、HTTP API 73 端点（66 业务 + 7 store）、8 个场景预设；单实例主壳**空载 14.50 MiB（14,852 KiB，60s 中位）**、**满载 14.70 MiB（15,052 KiB）**、单二进制 **12.90 MiB（13,525,154 B，构建自 `aea2404`，固定 sha256 `343373ba…`）**（`.agents/verify/resource-full-load.md` §3/§4）；**首屏 59,709 B gzip 是 2026-11-23 时点值（未复测），不是当前实测**。
 - **发布态**：`kore` `v0.1.13` 三端（Gitea / GitHub / Gitee）main 与 tag 一致、ahead / behind 全 0；24 条下载 URL 全 200 且 sha 与索引一致（`.agents/verify/delivery-final-r80.md` §1、§3.1；该快照早于本轮索引收录，域名/资产状态未在本轮重测）。
 - **门禁**：`bash scripts/docs-check.sh` = 5 pass / 1 warn / 0 fail（既有 WARN 为 11 份文档行数越界，与本文件无关）。
@@ -75,7 +75,7 @@
 | --- | --- | --- | --- | --- |
 | G01 | 架构不可比 | 薄壳 + 独立插件进程 + 宿主复用（nginx / MySQL / PHP 均为宿主已装）；BT / 1Panel 是单体面板自带或深度集成 LNMP。见 [ARCHITECTURE.md](./ARCHITECTURE.md) 与 [FEATURE-PARITY.md](./FEATURE-PARITY.md):202 | 功能「覆盖数」可比，「开箱即用度 / 生态聚合 / 一键装齐」不可直接比；资源要按「主壳 RSS vs 面板整栈 RSS」分列 | 不消除（设计选择）——文案标「不可比项」，不折算成优势或差距 |
 | G02 | WAF 无 L7 流量层规则 | 规则编辑器 / 日志 / 封禁已交付；CC、UA 黑白名单、URL 白名单等 HTTP 层规则缺，`web/waf.js:1141` 明示需宿主 ModSecurity / Naxsi。C4 记录同结论 | 专业版 WAF 的核心卖点只覆盖一半：应用层规则有、流量层没有，不能对高强度 CC 场景作承诺 | 不排期；补齐需新 ADR 越过 ADR-0023 零侵入边界，先提案再评估 |
-| G03 | 2 个基础级仓缺 `tests/boundary/` | **已闭环（2026-11-30）**：`tests/boundary/` 24 / 24 仓有。`runtime-node` 0.4.2（22 Test / 243 RUN）与 `runtime-python` 0.5.1（19 Test / 74 RUN）已补真实四类边界用例并升 production；`dns` 0.5.4 同批补齐（19 用例 / 802 行）。证据 `.agents/verify/rn-prod.md` / `rp-prod.md` / `repo-prep.md`；现场目录探测见 §4 | G-20 判据①对全部 production 仓已闭环（`presets-check` 判据① 23/23 真跑 PASS）；索引 23/1 仅 `integrity` 仍 basic | 已闭环（2026-11-30） |
+| G03 | 2 个基础级仓缺 `tests/boundary/` | **已闭环（2026-11-30）**：`tests/boundary/` 24 / 24 仓有且全部入库。`runtime-node` 0.4.2（22 Test / 243 RUN）与 `runtime-python` 0.5.1（19 Test / 74 RUN）已补真实四类边界用例并升 production；`dns` 0.5.4 同批补齐（19 用例 / 802 行）；`integrity` 0.6.1 补齐四类边界用例 19 Test（invalid_input 7 / permission 4 / resource 5 / concurrency 3）并入库（`4462883`）——此前 24/24 为工作树口径（含未跟踪目录）、按 HEAD 只有 23/24，本轮订正为 HEAD 口径 24/24。证据 `.agents/verify/rn-prod.md` / `rp-prod.md` / `repo-prep.md` / `ws-cleanup.md`；现场目录探测见 §4 | G-20 判据①对全部 production 仓已闭环（`presets-check` 判据① 23/23 真跑 PASS）；索引 23/1 仅 `integrity` 仍 basic，其边界用例属额外覆盖，不改变判据① 23 仓口径 | 已闭环（2026-11-30） |
 | G04 | 包级 ed25519 验签未实现 → **已裁决并落地（ADR-0063：B 案退役 + CLI `--sha256` 收紧）** | ADR-0063 采纳 B：`signature.go`（`ReadSignature` / `hasSignature`）已删、`plugins` 记录 `signed` 字段已删、`plugins.allow_unsigned` 退役（旧键只 WARN）；商店路径「篡改包拒装」由**已验签索引声明的 sha256**承担，CLI `install --package` 必须显式 `--sha256`（缺失/非法退出码 2，不符 `ErrChecksum` 拒绝） | ROADMAP M5 退出条件已改成可验证表述；残余：第三方发布者自带签名能力本轮放弃，待 §8 复审条件触发重开 | 已闭环（ADR-0063；证据 `.agents/verify/sig-retire.md`） |
 | G05 | C2 生产 CA 真签发未验证 | 本地回环独立 mock CA 真签发 PASS（`c4c7f30` / `7a8d8b6`）；生产 CA 受四类外部资源限制：真实域名 + DNS 控制权、DNS provider token、公网 IPv4 + 80 入站、真实公网出网（当前 198.18.x 代理层） | SSL 域的「生产级」结论只在 mock 链上成立，不能对用户承诺公网签发 / 真实可信链 | 受阻（非代码缺口）：等真实域名或 EAB 凭据，用户确认非代理层后再开考 |
 | G06 | Linux 10 发行版 + arm64 矩阵 smoke 未取证 | **部分取证（2026-11-30）**：4/10 发行版容器冒烟（amd64 静态二进制）——`debian:12` / `ubuntu:24.04` / `rockylinux:9` 的 `kored version` 与 `serve + healthz 200` 全 PASS；`alpine:3.19` 默认镜像 `version` exit 0、`serve` **exit 6**（原文「创建插件通道共享组失败…系统组 kore 不存在，且未找到 groupadd（shadow-utils）」），同镜像 `apk add --no-cache shadow` 后 healthz 200 / 210 ms → 是缺 `groupadd` 前置，不是 musl / 静态链接问题。按要求列清边界：**未测 6 行** = Ubuntu 20.04、Ubuntu 22.04、Debian 11、RHEL/Rocky/Alma 8.x、Fedora 38+、openSUSE Leap 15.5+；**arm64 未测**；**容器 ≠ 真机**（共享宿主内核，systemd / 开机自启 / cgroup 硬限额 / 真机 SELinux 未验）。证据 `.agents/verify/compat-matrix-smoke.md`（commit `3441c8c`），矩阵定义见 [COMPATIBILITY.md](./COMPATIBILITY.md) | v1.0 gate 的「Linux 全矩阵」仍无完整证据；Alpine 处置取「先文档前置（COMPATIBILITY 补 `shadow-utils` 要求），缺 `groupadd` 时 WARN 继续的行为降级留 architect 裁决」 | 是（v1.0 gate 前，补剩余 6 行 + arm64 + 真机） |
@@ -124,7 +124,7 @@ for f in sorted(glob.glob("kore-plugin-*/info.json")):
     print(r, d["version"], d.get("depth_level"), e.get("version"), e.get("depth_level"),
           "OK" if (d["version"] == e.get("version") and d.get("depth_level") == e.get("depth_level")) else "MISMATCH")
 PY
-# boundary / fault 覆盖（2026-11-30 现场：24/24 boundary=Y fault=Y）
+# boundary / fault 覆盖（2026-11-30 现场：24/24 boundary=Y fault=Y；integrity tests/boundary 已入库 4462883，HEAD 口径同为 24/24）
 for d in kore-plugin-*/; do printf '%-28s boundary=%s fault=%s\n' "$d" \
   "$([ -d "$d/tests/boundary" ] && echo Y || echo N)" "$([ -d "$d/tests/fault" ] && echo Y || echo N)"; done
 cd kore

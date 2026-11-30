@@ -395,3 +395,16 @@ git commit -m "[agent:final-gate] docs(verify): 本轮全量门禁与跨仓交�
 2. 让 integrity 轨道修复并提交 `tests/boundary/`（当前 `strings` 未使用 + `undefined: contains`），或删除未跟踪目录；重跑 `bash scripts/race-gate-check.sh` 与 `bash scripts/usability-check.sh`。
 3. 收口 `kore-plugin-echo/zeroparam_test.go`（提交或删除）与 `kore-plugin-site` 半暂存改动。
 4. 全部收口后重跑 `make check`，只有 21 段全 PASS 且 `make` exit 0，才能把本轮最终门禁改为 PASS。
+
+## 10. 订正段（task-18 · ws-cleanup，2026-11-30）
+
+> 本节为原文追加，**不修改 §0–§9 的任何原文与结论**；只记录 P0-1 / P0-2 / P1-1 / P1-2 的处置结果与本轮复跑证据（命令 + 退出码 + 关键输出）。
+
+| 编号 | 处置 | 复跑证据 |
+| --- | --- | --- |
+| P0-1 | **已消除**：删除 `kore/.verify-modcache-sig/`（15 MiB，Go module cache 子目录只读，先 `chmod -R u+w` 再删）、`kore/.verify-gocache-sig/`（164 MiB）与空 `kore/.tmp-gotmp/`；`kore/.gitignore` 追加 `.verify-gocache-*/`、`.verify-modcache-*/`、`.tmp-gotmp/` 三类规则（第 91–93 行） | `bash scripts/oss-check.sh` → **exit 0**，`oss-check: 8 pass, 0 warn, 0 fail` / `结果: 门禁通过`；`ls -d .verify-gocache-* .verify-modcache-* .tmp-gotmp` 无匹配（exit 2）；`git status --short` 不再出现这三类目录；`git check-ignore -v` 三条规则均命中 |
+| P0-2 | **已修复**：`integrity/tests/boundary/` 根因是 `helper_test.go` 的 `strings` 未使用 + 未定义的 `contains`；改为 `strings.Contains`，并修正 schedule 边界用例的前置（先建基线，否则 timeout 断言恒被 E_NOTFOUND 拦截）。补齐 permission / resource / concurrency 三类，共 **19 Test / 5 文件**，只提交 `tests/boundary/**`（纯测试，不改包体 → 不 bump、不重打 dist），integrity 提交 `4462883` | `GOWORK=off GOCACHE=... go test ./tests/boundary/ -count=1` → **exit 0**（19 Test PASS）；`-race` 同目标 → **exit 0**；`bash scripts/race-gate-check.sh` → **exit 0**，`[INFO] race 门禁：有边界用例 24 仓 · -race 真跑通过 24 仓` / `[OK] race 门禁通过`；`bash scripts/usability-check.sh` → **exit 0**（0 fail，A1 integrity 编译失败消除；WARN 为既有存量） |
+| P1-1 | **已收编**：`kore-plugin-echo/zeroparam_test.go` 经 `GOWORK=off go test ./... -run ZeroParam -count=1` 验证为真实断言（精确结果字面量 + 执行面日志证据）后提交，echo 提交 `a403f60` | `go test ./... -run ZeroParam -count=1` → **exit 0**；全量 `go test ./... -count=1` → **exit 0**；`git -C kore-plugin-echo status --short` 空 |
+| P1-2 | **已订正为 HEAD 口径**：integrity boundary 入库后 HEAD 为 24/24；`docs/PARITY-GAP.md` §1.1 / §1.2 / §2 G03 / §4 同步为「24/24 且全部已跟踪」，并注明 G-20 判据①仍只约束 production（23 仓），integrity 仍 basic、其边界用例属额外覆盖 | `git -C kore-plugin-integrity ls-files tests/boundary \| wc -l` = 5；`git cat-file -e HEAD:tests/boundary/helper_test.go` 通过；PARITY-GAP 命中「24/24 仓齐备且全部已跟踪」「24 / 24 仓有且全部入库」；`bash scripts/docs-check.sh` 结果见 `ws-cleanup.md` §7 |
+
+补充边界（不改变上文结论）：P2-1～P2-4 未在本卡处置；`kore-plugin-integrity/zeroparam_test.go` 为另一轨道的既有未跟踪文件，本卡任务限定只提交 `tests/boundary/**`，未动；integrity 仓 `make check` 的根包 `TestInfoJSONPluginSDKCheck` 在干净 HEAD 即失败（`info.json` 的 `method_capabilities` 键 `integrity.verify_file` 动作段含下划线），与本卡无关、未越界修改。本卡未复跑 `make check` 全 21 段，未 push / 未 amend / 未 `git add .`。
