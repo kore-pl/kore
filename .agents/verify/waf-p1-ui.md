@@ -26,8 +26,8 @@
 | --- | --- |
 | `web/waf.js:905-1442` | 新增 P1 面板逻辑：`p1Data/p1Fragment/p1Coverage/p1Marker` 取值、`p1Writable/p1CanDisable` 写入闸门、`p1StatusFailure` / `p1FailureBlock` 错误翻译、`p1FieldsBlock` 三字段、`readP1UA/readP1Scan/readP1Referer/readP1Params` 前端校验、`loadP1Status/paintP1/paintP1Form/paintP1Confirm/beginP1/applyP1` |
 | `web/waf.js:2053-2111` | 渲染接入：面板标题「流量规则（P1）」、固定「生效范围与误伤说明」（全站按 server 生效 / ACME 与健康检查可能误伤）、UA 黑名单多行文本域、目录扫描开关 + 前缀、防盗链多行文本域、启用/关闭按钮、hint/确认/结果挂载点 |
-| `web/waf.js:52-53, 286, 902, 1854, 2206` | 状态初始化、`hidePanels` 纳入 P1 面板、`refreshAll` 增加 `loadP1Status`、初始 `paintP1()` |
-| `web/waf.js:1930-1965` | P1 专用样式：说明块、状态、全宽表单、三字段网格；<640px 时按钮 `min-height:44px`、文本域 16px（防 iOS 聚焦放大）、三字段单列 |
+| `web/waf.js:52-53, 286, 905, 1854, 2206` | 状态初始化、`hidePanels` 纳入 P1 面板、`refreshAll` 增加 `loadP1Status`、初始 `paintP1()` |
+| `web/waf.js:1916-1965` | P1 专用样式：说明块、状态、全宽表单、三字段网格；<640px 时按钮 `min-height:44px`、文本域 16px（防 iOS 聚焦放大）、三字段单列 |
 
 口径（以代码为准，不按设计稿旧字段名）：
 
