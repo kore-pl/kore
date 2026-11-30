@@ -37,6 +37,10 @@
       level: '', levelBusy: false, levelMsg: '', levelTone: '',
       // 命中分析：独立于「最近记录」列表，按时间范围拉更多记录后在前端聚合。
       hitSince: '24h', hitLogs: [], hitLoaded: false, hitError: '', hitMsg: '', hitTone: '',
+      // CC 限流（nginx HTTP 层，waf.l7.*）：与 nft 数据面独立，状态 / 表单 / 确认 / 结果各自一套。
+      // l7Step 是待确认的动作（'' | 'enable' | 'disable'）；l7Touched 防止状态刷新覆盖用户输入。
+      l7: null, l7Loaded: false, l7Error: '', l7ErrCode: '', l7ErrHint: '',
+      l7Busy: false, l7Step: '', l7Touched: false,
       notInstalled: false, destroyed: false };
   }
   var S = fresh();
@@ -271,7 +275,7 @@
   // hidePanels：插件未安装时把「模式/名单/添加/规则/日志」面板整体收起。
   function hidePanels(hidden) {
     var flag = hidden === undefined ? true : !!hidden;
-    [S.modePanel, S.levelPanel, S.hitPanel, S.bansPanel, S.formPanel, S.rulesPanel, S.addRulePanel, S.logsPanel].forEach(function (p) {
+    [S.modePanel, S.levelPanel, S.l7Panel, S.hitPanel, S.bansPanel, S.formPanel, S.rulesPanel, S.addRulePanel, S.logsPanel].forEach(function (p) {
       if (p) p.hidden = flag;
     });
   }
@@ -537,6 +541,316 @@
     if (S.levelMsg) {
       add(S.levelHost, el('div', 'waf-msg' + (S.levelTone === 'fail' ? ' is-fail' : (S.levelTone === 'ok' ? ' is-ok' : '')), S.levelMsg));
     }
+  }
+
+  // ---- CC 限流（nginx HTTP 层，waf.l7.*）----
+  // 与上面的 nft 数据面完全独立：只写 /etc/nginx/conf.d/kore-waf-cc.conf 一个片段，
+  // 经内核受控写 + nginx -t / -T（确认 include 生效）+ reload 四道门；任一步失败按操作前内容回滚。
+  // 状态是「片段存在 + nginx -T 含 marker」同时成立才算生效，不把「文件写了」当「已生效」。
+  // 状态、表单、确认、错误映射各自一套：错误必须带下一步，不允许"能填、点提交才报错"。
+  var L7_STATUS_OPTIONS = [
+    { v: '429', label: '429 请求过多（Too Many Requests）' },
+    { v: '503', label: '503 服务不可用（默认）' }
+  ];
+  function l7Fragment() { return (S.l7 && S.l7.fragment) || {}; }
+  function l7Dump() { return (S.l7 && S.l7.dump) || {}; }
+  function l7ErrorCode() { return (S.l7 && S.l7.error_code) || ''; }
+  function l7Enabled() { return !!(S.l7 && S.l7.enabled); }
+  // 只有 root-action 通道 + nginx 可执行文件都就绪（available=true）且没有降级 code 时才允许写。
+  function l7Writable() {
+    return !!(S.l7Loaded && S.l7 && S.l7.available && !l7ErrorCode() && !S.l7Busy && !S.destroyed);
+  }
+  function l7StatusText(code) {
+    var n = Number(code);
+    if (n === 429) return '429 请求过多';
+    if (n === 503) return '503 服务不可用';
+    return '—';
+  }
+  // l7Detail 解析协议错误 detail（HTTP 层是 JSON 字符串）：hint / rolled_back / steps。
+  function l7Detail(err) {
+    var detail = err && err.detail;
+    if (detail && typeof detail === 'object') return detail;
+    if (typeof detail === 'string' && detail) {
+      try { return JSON.parse(detail) || {}; } catch (e) { return {}; }
+    }
+    return {};
+  }
+  // l7FailureBlock：把 l7.* 的错误码翻成「原因 + 怎么办」，E_UPSTREAM 额外给 nginx 首行与回滚状态。
+  function l7FailureBlock(err) {
+    var code = (err && err.code) || '';
+    var detail = l7Detail(err);
+    var first = String((err && err.message) || '');
+    var hint = detail.hint || (err && err.hint) || '';
+    var steps = Array.isArray(detail.steps) ? detail.steps : [];
+    if (code === 'E_NEED_ROOT') {
+      return guideFor('需要以 root 运行的 kore 服务（提权通道不可用）', [
+        first ? '后端返回：' + first : '',
+        'CC 限流要写 /etc/nginx/conf.d/kore-waf-cc.conf，并执行 nginx -t / -T / -s reload；这些动作只能由以 root 运行的 kore 内核经 root-action 通道执行，插件进程自身不提权。',
+        '若宿主机还没装 nginx，先安装；然后把 kore 配置成 systemd 服务（unit 内 User=root）并重启，刷新本页后重试。'
+      ].filter(Boolean), [
+        'sudo apt install nginx   # Debian/Ubuntu；RHEL 用 sudo dnf install nginx',
+        'sudo systemctl restart kore   # kore.service 以 root 运行'
+      ], hint);
+    }
+    if (code === 'E_UNSUPPORTED') {
+      return guideFor('宿主机 nginx 不满足 CC 限流的写入 / 生效条件', [
+        first ? '后端返回：' + first : '',
+        '常见原因：nginx 未安装；或 /etc/nginx/conf.d 没有被 include 在 http 上下文——片段写进去了也不会生效。',
+        '先安装或修好 nginx 配置：确认 nginx.conf 的 http {} 里有 include /etc/nginx/conf.d/*.conf; 且 nginx -t 通过，再重试。'
+      ].filter(Boolean), [
+        'nginx -v',
+        "grep -n 'conf.d/\\*.conf' /etc/nginx/nginx.conf",
+        'sudo nginx -t'
+      ], hint);
+    }
+    if (code === 'E_UPSTREAM') {
+      var box = guideFor('nginx 执行失败，本次变更已回滚', [
+        'nginx 首行错误：' + (first || '无输出'),
+        detail.rolled_back === true
+          ? '已按操作前的片段内容回滚（原来没有片段则删除新写入的），运行中的 nginx 仍是旧配置——没有把「命令执行过」当成「防护已生效」。'
+          : '回滚未完成：请按后端提示，用内核 changes.jsonl 里本次动作的备份恢复 /etc/nginx/conf.d/kore-waf-cc.conf，再执行 nginx -t。',
+        '修复 nginx 配置后重试；不要手工编辑 kore-waf-cc.conf，下次启停会被覆盖。'
+      ], ['sudo nginx -t', 'sudo systemctl status nginx'], hint);
+      if (steps.length) {
+        var det = add(box, el('details', 'waf-details'));
+        add(det, el('summary', null, '查看回滚步骤'));
+        steps.forEach(function (step) {
+          add(det, el('p', 'waf-callout-text',
+            (step && step.ok ? '✓ ' : '✗ ') + String((step && step.action) || '') +
+            (step && step.detail ? '：' + step.detail : '')));
+        });
+      }
+      return box;
+    }
+    if (code === 'E_NOTFOUND') {
+      return guideFor('当前安装的 WAF 插件还没有 CC 限流（waf.l7.*）', [
+        'CC 限流从 WAF 插件 0.7.0 起提供；当前版本没有这个方法，页面上其它 nft 防护不受影响。',
+        '到「软件商店 → 插件管理」把 WAF 升级到 0.7.x（或更高），刷新本页后即可配置。'
+      ], [], hint);
+    }
+    return failureBlock(err, '');
+  }
+  function showL7Result(text, tone) {
+    if (!S.l7ResultHost) return;
+    S.l7ResultHost.textContent = '';
+    S.l7ResultHost.appendChild(notice(text, tone === 'ok' ? 'ok' : 'fail'));
+  }
+  function showL7Error(err) {
+    if (!S.l7ResultHost) return;
+    S.l7ResultHost.textContent = '';
+    S.l7ResultHost.appendChild(l7FailureBlock(err));
+  }
+  function syncL7Inputs() {
+    if (S.l7Touched) return;
+    var frag = l7Fragment();
+    if (!S.l7Rate || !S.l7Burst || !S.l7StatusSel) return;
+    if (frag.rate) S.l7Rate.value = String(frag.rate);
+    S.l7Burst.value = frag.burst ? String(frag.burst) : '';
+    S.l7StatusSel.value = String(frag.status || 503);
+  }
+  function loadL7Status() {
+    if (!S.l7Host) return;
+    S.l7Loaded = false; S.l7Error = ''; S.l7ErrCode = ''; S.l7ErrHint = '';
+    paintL7();
+    invoke('waf.l7.status', {}).then(function (data) {
+      if (S.destroyed) return;
+      S.l7 = data || {}; S.l7Loaded = true; paintL7();
+    }, function (err) {
+      if (S.destroyed) return;
+      S.l7 = null; S.l7Loaded = true;
+      S.l7Error = failureText(err, '读取 CC 限流状态');
+      S.l7ErrCode = (err && err.code) || ''; S.l7ErrHint = (err && err.hint) || '';
+      paintL7();
+    });
+  }
+  function readL7Params() {
+    var rateText = String(S.l7Rate.value || '').trim();
+    var rate = Number(rateText);
+    if (!/^\d+$/.test(rateText) || rate < 1 || rate > 1000) {
+      return { err: '限速速率要填 1–1000 之间的整数（例：10 表示每个 IP 每秒最多 10 个请求）' };
+    }
+    var burstText = String(S.l7Burst.value || '').trim();
+    var burst = 0;
+    if (burstText) {
+      burst = Number(burstText);
+      if (!/^\d+$/.test(burstText) || burst < 1 || burst > 1000) {
+        return { err: '突发额度留空表示不加突发；要填就填 1–1000 之间的整数（例：20）' };
+      }
+    }
+    var status = Number(S.l7StatusSel.value);
+    if (status !== 429 && status !== 503) return { err: '超限返回码只能选 429 或 503' };
+    return { rate: rate, burst: burst, status: status };
+  }
+  function paintL7() {
+    if (!S.l7Host) return;
+    S.l7Host.textContent = '';
+    if (S.notInstalled) { paintL7Form(); return; }
+    if (S.l7Error) {
+      S.l7Host.appendChild(l7FailureBlock({ code: S.l7ErrCode, message: S.l7Error, hint: S.l7ErrHint }));
+      if (S.l7ErrCode === 'E_NOTFOUND') {
+        S.l7Host.appendChild(emptyBlock('去软件商店把 WAF 升级到 0.7.x 后刷新本页。', '打开软件商店', goStore));
+      }
+      paintL7Form();
+      return;
+    }
+    if (!S.l7Loaded) {
+      add(S.l7Host, el('div', 'waf-loading', '正在读取 CC 限流状态…'));
+      paintL7Form();
+      return;
+    }
+    var st = S.l7 || {}, frag = l7Fragment(), dump = l7Dump(), code = l7ErrorCode();
+    var enabled = l7Enabled();
+    syncL7Inputs();
+    var top = add(S.l7Host, el('div', 'waf-status-top'));
+    top.appendChild(chip(enabled ? 'ok' : 'na',
+      enabled ? 'CC 限流已生效' : (frag.exists ? '片段已写入，未确认生效' : 'CC 限流未启用')));
+    top.appendChild(chip(st.available ? 'ok' : 'warn', st.available ? 'nginx 已就绪' : 'nginx 不可用'));
+    var grid = add(S.l7Host, el('div', 'waf-grid'));
+    [
+      ['限速速率', frag.rate ? frag.rate + ' 请求/秒/IP' : '—'],
+      ['突发额度', frag.burst ? frag.burst + ' 个请求' : (frag.exists ? '未设置（不额外放行突发）' : '—')],
+      ['超限返回', frag.status ? l7StatusText(frag.status) : '—'],
+      ['片段大小', frag.exists ? fmtBytes(frag.size) : '未写入'],
+      ['片段摘要', frag.sha256 ? String(frag.sha256).slice(0, 12) + '…' : '—'],
+      ['生效性检查', dump.checked
+        ? (dump.ok ? (dump.contains_marker ? 'nginx -T 已包含片段' : 'nginx -T 未包含片段') : 'nginx -T 未通过')
+        : '未执行']
+    ].forEach(function (item) {
+      var cell = add(grid, el('div', 'waf-cell'));
+      add(cell, el('span', 'waf-cell-label', item[0]));
+      add(cell, el('span', 'waf-cell-value', item[1]));
+    });
+    add(S.l7Host, el('p', 'waf-l7-path',
+      '片段：' + (frag.path || '/etc/nginx/conf.d/kore-waf-cc.conf') +
+      (frag.exists ? '（' + (frag.marker_present ? 'marker 正常' : 'marker 缺失，可能被手工改过') + '）' : '（尚未写入）')));
+    if (st.hint && !code) add(S.l7Host, el('p', 'field-hint', st.hint));
+    if (code === 'E_NEED_ROOT') {
+      S.l7Host.appendChild(l7FailureBlock({ code: code, message: st.hint || '', hint: st.hint || '' }));
+    } else if (code === 'E_UNSUPPORTED') {
+      S.l7Host.appendChild(l7FailureBlock({ code: code, message: st.hint || '', hint: st.hint || '' }));
+      if (dump.detail) {
+        var det = add(S.l7Host, el('details', 'waf-details'));
+        add(det, el('summary', null, '查看 nginx -T 首行错误'));
+        add(det, el('pre', null, dump.detail));
+      }
+    } else if (code === 'E_NOTFOUND') {
+      S.l7Host.appendChild(l7FailureBlock({ code: code, message: st.hint || '', hint: st.hint || '' }));
+      S.l7Host.appendChild(emptyBlock('去软件商店把 WAF 升级到 0.7.x 后刷新本页。', '打开软件商店', goStore));
+    } else if (code) {
+      S.l7Host.appendChild(failureBlock({ code: code, message: st.hint || '读取 CC 限流状态失败', hint: st.hint || '' }, ''));
+    } else if (!frag.exists) {
+      S.l7Host.appendChild(emptyBlock(
+        'CC 限流尚未启用：在下面设置「每 IP 每秒请求数」后点「启用 CC 限流」（会先弹二次确认）。'));
+    } else if (!dump.contains_marker) {
+      S.l7Host.appendChild(guideFor('片段已写入，但 nginx -T 里没有它（写了但没生效）', [
+        '最常见原因是 /etc/nginx/conf.d 没有被 include 在 http 上下文。',
+        '确认 nginx.conf 的 http {} 含 include /etc/nginx/conf.d/*.conf; 后刷新本页；必要时先停用再重新启用一次。'
+      ], [
+        "grep -n 'conf.d/\\*.conf' /etc/nginx/nginx.conf",
+        'sudo nginx -T | grep kore-waf-cc'
+      ], st.hint || ''));
+    }
+    paintL7Form();
+  }
+  function paintL7Form() {
+    if (!S.l7FormHost) return;
+    var can = l7Writable();
+    [S.l7Rate, S.l7Burst, S.l7StatusSel].forEach(function (n) { if (n) n.disabled = !can; });
+    if (S.l7EnableBtn) {
+      S.l7EnableBtn.disabled = !can;
+      S.l7EnableBtn.textContent = l7Enabled() ? '更新限流参数' : '启用 CC 限流';
+      S.l7EnableBtn.title = can ? '' : '当前 nginx / root 通道不可写（原因见上方状态卡）';
+    }
+    if (S.l7DisableBtn) {
+      S.l7DisableBtn.hidden = !l7Fragment().exists;
+      S.l7DisableBtn.disabled = !can;
+      S.l7DisableBtn.title = can ? '' : '当前 nginx / root 通道不可写（原因见上方状态卡）';
+    }
+    if (S.l7Hint) {
+      if (S.l7Busy) S.l7Hint.textContent = '正在执行：写入片段 → nginx -t → nginx -T → nginx -s reload（任一步失败会回滚，不会假成功）。';
+      else if (can) S.l7Hint.textContent = '启用 / 更新与关闭都会先弹二次确认；提交后按 nginx -t → nginx -T（确认片段被 include）→ nginx -s reload 顺序执行，任一步失败自动回滚到操作前内容。';
+      else if (!S.l7Loaded) S.l7Hint.textContent = '正在读取 CC 限流状态…';
+      else S.l7Hint.textContent = '当前不能写入：上方状态卡给出了原因与下一步（root 服务 / nginx 安装或 conf.d include）。';
+    }
+    paintL7Confirm();
+  }
+  function paintL7Confirm() {
+    if (!S.l7ConfirmHost) return;
+    S.l7ConfirmHost.textContent = '';
+    if (!S.l7Step) return;
+    var isEnable = S.l7Step === 'enable';
+    var box = add(S.l7ConfirmHost, el('div', 'waf-confirm'));
+    box.setAttribute('role', 'alertdialog');
+    var codeText = S.l7StatusSel && String(S.l7StatusSel.value) === '429' ? '429' : '503';
+    var text = isEnable
+      ? (l7Enabled()
+        ? '更新会重写 /etc/nginx/conf.d/kore-waf-cc.conf 并 reload nginx：全站按客户端 IP 限速，超限请求返回 ' + codeText + '。确定更新？'
+        : '启用会写入 /etc/nginx/conf.d/kore-waf-cc.conf，依次执行 nginx -t / -T 并在全部通过后 reload nginx；全站按客户端 IP 限速，超限请求返回 ' + codeText + '。确定启用？')
+      : '关闭会删除 CC 限流片段并 reload nginx，限速立即失效（上方 nft 数据面的封禁 / 防护不受影响）。确定关闭？';
+    add(box, el('span', null, text));
+    var yes = add(box, el('button', 'btn ' + (isEnable ? 'btn-primary' : 'waf-danger'),
+      isEnable ? (l7Enabled() ? '确认更新' : '确认启用') : '确认关闭'));
+    yes.type = 'button';
+    var no = add(box, el('button', 'btn btn-ghost', '取消')); no.type = 'button';
+    on(no, function () { S.l7Step = ''; paintL7Confirm(); });
+    on(yes, function () {
+      var step = S.l7Step; S.l7Step = ''; paintL7Confirm();
+      applyL7(step === 'disable', yes);
+    });
+  }
+  function beginL7(step) {
+    if (!l7Writable()) return;
+    S.l7Step = '';
+    S.l7ResultHost && (S.l7ResultHost.textContent = '');
+    if (step === 'enable') {
+      var p = readL7Params();
+      if (p.err) { showL7Result(p.err, 'fail'); return; }
+    }
+    S.l7Step = step;
+    paintL7Form();
+  }
+  function applyL7(disable, btn) {
+    if (!l7Writable()) return;
+    var params = { confirm: true }, label = '', done = '';
+    if (disable) {
+      label = '正在删除 CC 限流片段并执行 nginx -t / reload…';
+    } else {
+      var p = readL7Params();
+      if (p.err) { showL7Result(p.err, 'fail'); return; }
+      params.rate = p.rate; params.burst = p.burst; params.status = p.status;
+      label = '正在写入 CC 限流片段并执行 nginx -t / -T / reload…';
+      done = '每 IP 每秒 ' + p.rate + ' 个请求' + (p.burst ? '（突发 ' + p.burst + '）' : '') +
+        '，超限返回 ' + p.status;
+    }
+    S.l7Busy = true;
+    if (S.l7Hint) S.l7Hint.textContent = label;
+    if (btn) btn.disabled = true;
+    paintL7Form();
+    invoke(disable ? 'waf.l7.disable' : 'waf.l7.enable', params).then(function (data) {
+      if (S.destroyed) return;
+      S.l7Busy = false;
+      S.l7Step = '';
+      if (data && data.applied && data.verified) {
+        S.l7Touched = false;
+        showL7Result(disable
+          ? 'CC 限流已关闭：片段已删除并 reload nginx（' +
+            (data.already_disabled ? '片段原本就不存在，幂等成功' : 'nginx -t / reload 均通过') + '）；上方 nft 数据面的防护不受影响。'
+          : 'CC 限流已生效：' + done + '；nginx -t / -T / reload 全部通过，片段已回读确认。', 'ok');
+      } else if (data && data.applied) {
+        showL7Result('操作已下发，但没有通过最终校验' +
+          (data.hint ? '：' + data.hint : '（请刷新状态核对片段与 nginx -T）'), 'fail');
+      } else {
+        showL7Result('没有确认到 CC 限流状态改变' +
+          (data && data.hint ? '：' + data.hint : '（请刷新状态核对）'), 'fail');
+      }
+      loadL7Status();
+    }, function (err) {
+      if (S.destroyed) return;
+      S.l7Busy = false; S.l7Step = '';
+      showL7Error(err);
+      paintL7(); paintL7Form();
+      if (err && (err.code === 'E_NEED_ROOT' || err.code === 'E_UNSUPPORTED')) loadL7Status();
+    });
   }
 
   // ---- 命中分析（Top 来源 IP / Top 命中规则 + 一键封禁）----
@@ -950,7 +1264,7 @@
       S.logsError = err.message; S.logsLoaded = true; paintLogs();
     });
   }
-  function refreshAll() { loadStatus(); loadBans(); loadRules(); loadLogs(); loadHits(); }
+  function refreshAll() { loadStatus(); loadBans(); loadRules(); loadLogs(); loadHits(); loadL7Status(); }
 
   function injectCSS() {
     if (document.getElementById('kore-waf-css')) return;
@@ -1005,6 +1319,12 @@
       '.waf-level:disabled{cursor:not-allowed;opacity:.6;}',
       '.waf-level-title{font-weight:600;font-size:var(--kore-font-13);}',
       '.waf-level-desc{color:var(--kore-text-3);font-size:var(--kore-font-12);line-height:1.5;}',
+      '.waf-l7-status{padding:0 var(--kore-space-4) var(--kore-space-3);}',
+      '.waf-l7-path{margin:0 0 var(--kore-space-1);color:var(--kore-text-3);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:var(--kore-font-12);word-break:break-all;}',
+      '.waf-l7-hint{padding:0 var(--kore-space-4) var(--kore-space-3);}',
+      '.waf-l7-result{padding:0 var(--kore-space-4) var(--kore-space-3);}',
+      '.waf-l7-result:empty{display:none;}',
+      '.waf-l7-confirm:empty{display:none;}',
       '.waf-hits{display:flex;flex-direction:column;gap:var(--kore-space-3);padding:0 var(--kore-space-4) var(--kore-space-4);}',
       '.waf-hit-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--kore-space-2);}',
       '.waf-hit-block{display:flex;flex-direction:column;gap:var(--kore-space-2);}',
@@ -1028,6 +1348,7 @@
       '.waf-level{flex:1 1 100%;}',
       '.waf-hit-summary{grid-template-columns:repeat(2,minmax(0,1fr));}',
       '.waf-hit-ban{min-height:44px;}',
+      '.waf-l7-form .btn{min-height:var(--kore-touch);}',
       '.waf-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);}',
       '.waf-table,.waf-table tbody,.waf-table tr,.waf-table td{display:block;width:100%;}',
       '.waf-table tr{padding:var(--kore-space-2) 0 var(--kore-space-3);border-top:1px solid var(--kore-border-2);}',
@@ -1076,6 +1397,46 @@
     var levelP = panel('防护等级', '宽松 / 标准 / 严格');
     add(S.root, levelP.panel); S.levelPanel = levelP.panel;
     S.levelHost = add(levelP.panel, el('div', 'waf-level-host'));
+
+    // ②c CC 限流（nginx HTTP 层）：独立面板；状态 / 表单 / 二次确认 / 结果都在这里。
+    var l7p = panel('CC 限流', '按客户端 IP 限速');
+    add(S.root, l7p.panel); S.l7Panel = l7p.panel;
+    var l7Refresh = add(l7p.meta, el('button', 'btn btn-ghost', '刷新')); l7Refresh.type = 'button';
+    on(l7Refresh, loadL7Status);
+    S.l7Host = add(l7p.panel, el('div', 'waf-l7-status'));
+    S.l7FormHost = add(l7p.panel, el('div', 'waf-form waf-l7-form'));
+    S.l7Rate = el('input', 'field-input');
+    S.l7Rate.type = 'number'; S.l7Rate.min = '1'; S.l7Rate.max = '1000'; S.l7Rate.step = '1';
+    S.l7Rate.value = '10'; S.l7Rate.placeholder = '10';
+    S.l7Rate.setAttribute('autocomplete', 'off');
+    S.l7Burst = el('input', 'field-input');
+    S.l7Burst.type = 'number'; S.l7Burst.min = '1'; S.l7Burst.max = '1000'; S.l7Burst.step = '1';
+    S.l7Burst.placeholder = '20（留空表示不加突发）';
+    S.l7Burst.setAttribute('autocomplete', 'off');
+    S.l7StatusSel = el('select', 'field-input');
+    L7_STATUS_OPTIONS.forEach(function (item) {
+      var opt = el('option', null, item.label); opt.value = item.v;
+      if (item.v === '503') opt.selected = true;
+      S.l7StatusSel.appendChild(opt);
+    });
+    [['每 IP 每秒请求数（必填，1–1000）', S.l7Rate], ['突发额度（可选，1–1000）', S.l7Burst],
+      ['超限返回码', S.l7StatusSel]].forEach(function (f) {
+      var field = add(S.l7FormHost, el('label', 'field'));
+      add(field, el('span', 'field-label', f[0])); add(field, f[1]);
+    });
+    var l7Ops = add(S.l7FormHost, el('div', 'waf-form-ops'));
+    S.l7EnableBtn = add(l7Ops, el('button', 'btn btn-primary', '启用 CC 限流')); S.l7EnableBtn.type = 'button';
+    on(S.l7EnableBtn, function () { beginL7('enable'); });
+    S.l7DisableBtn = add(l7Ops, el('button', 'btn waf-danger', '关闭 CC 限流')); S.l7DisableBtn.type = 'button';
+    S.l7DisableBtn.hidden = true;
+    on(S.l7DisableBtn, function () { beginL7('disable'); });
+    S.l7Hint = add(l7p.panel, el('p', 'field-hint waf-l7-hint', ''));
+    S.l7ConfirmHost = add(l7p.panel, el('div', 'waf-l7-confirm'));
+    S.l7ResultHost = add(l7p.panel, el('div', 'waf-l7-result'));
+    [S.l7Rate, S.l7Burst].forEach(function (n) {
+      n.addEventListener('input', function () { S.l7Touched = true; });
+    });
+    S.l7StatusSel.addEventListener('change', function () { S.l7Touched = true; });
 
     // ③ 封禁名单
     var bans = panel('封禁名单', ''); add(S.root, bans.panel); S.bansPanel = bans.panel;
@@ -1170,7 +1531,7 @@
     S.logsHost = add(logs.panel, el('div', 'waf-logs'));
 
     // fail-closed：状态回来前先锁表单，避免"打开就能填、提交才知道没权限"。
-    setLocked(true); paintStatus(); paintModes(); paintLevel(); paintBans(); paintRules(); paintHits(); paintLogs();
+    setLocked(true); paintStatus(); paintModes(); paintLevel(); paintL7(); paintBans(); paintRules(); paintHits(); paintLogs();
     refreshAll();
     return { destroy: function () { S.destroyed = true; } };
   }
