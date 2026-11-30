@@ -135,10 +135,10 @@ exit=0（无输出）
 | 序 | 提交 | sha | 内容 |
 | --- | --- | --- | --- |
 | 1 | `[agent:adr-0068] docs(adr): ADR-0068 状态转 accepted + lead 裁决追加与差距账同步` | `b1faa9698fbbb8f37bd8c4b29d7141ac904164c0` | 上表 5 文件（主交付） |
-| 2 | `[agent:adr-0068] docs(verify): 回填 ADR-0068 主提交 sha` | 以 `git log -1 --format=%H -- .agents/verify/adr-0068-accept.md` 定位（不嵌入自身 sha） | 只改本报告 §0/§5 的 sha 占位（自指限制，追加提交、不 amend） |
-| 3 | `[agent:adr-0068] docs(adr): 台账行补写复审条件` | 以 `git log -1 --format=%H -- .agents/LOG/DECISIONS.md` 定位（不嵌入自身 sha） | 台账 ADR-0068 行证据列补复审条件，本报告 §0/§5 同步 |
+| 2 | `[agent:adr-0068] docs(verify): 回填 ADR-0068 主提交 sha` | `fc7e908fbc355e8a1066c9aab387f4d9db62d74f` | 只改本报告 §0/§5 的 sha 占位（自指限制，追加提交、不 amend） |
+| 3 | `[agent:adr-0068] docs(adr): 台账行补写复审条件` | `e2d84a5c7546bff182801b305f5f4ad67e77f771` | 台账 ADR-0068 行证据列补复审条件，本报告 §0/§5 同步 |
 
-> 回填提交 sha 可用 `git log -1 --format=%H -- .agents/verify/adr-0068-accept.md` 定位。
+> 三条 sha 已按定稿回填；本报告最后一次格式修订提交不单列（自指限制），`git log --oneline -- .agents/verify/adr-0068-accept.md` 可查该文件全部提交历史。
 
 ## 6. 一句话结论
 
