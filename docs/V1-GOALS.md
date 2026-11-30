@@ -19,16 +19,16 @@
 
 | 目标 | 量化判据 | 验收命令或方式 | 责任里程碑 |
 | --- | --- | --- | --- |
-| 能力覆盖对标专业版 | **20 个产品插件（17 生产级 + 3 基础级）+ 1 验证件 `echo`**；**8 个场景预设**；商店可装/升/卸；**覆盖 22 项能力域、6 项明确不做** | 21 个仓库可经商店安装与卸载；`FEATURE-PARITY` 每行有状态（做/延后/不做）且无空单元格 | M2 起 / M4 收口 |
-| 插件名单（唯一来源：[PLUGIN-CATALOG.md](./PLUGIN-CATALOG.md) §6.1） | **生产级 17**：`site` `ssl` `runtime-php` `db-mysql` `file` `backup` `cron` `logs` `monitor` `firewall` `redis` `app-deploy` `runtime-node` `runtime-python` `db-postgres` `dns` `container`；**基础级 3**：`waf` `ssh-guard` `integrity`；`echo` 为验证件、**不评级** | 与 CATALOG §1–§5 表格逐字一致（17 + 3 + 1 = 21 个仓库） | M2–M4 |
+| 能力覆盖对标专业版 | **20 个产品插件（18 生产级 + 2 基础级）+ 1 验证件 `echo`**；**8 个场景预设**；商店可装/升/卸；**覆盖 22 项能力域、6 项明确不做** | 21 个仓库可经商店安装与卸载；`FEATURE-PARITY` 每行有状态（做/延后/不做）且无空单元格 | M2 起 / M4 收口 |
+| 插件名单（唯一来源：[PLUGIN-CATALOG.md](./PLUGIN-CATALOG.md) §6.1） | **生产级 18**：`site` `ssl` `runtime-php` `db-mysql` `file` `backup` `cron` `logs` `monitor` `firewall` `redis` `app-deploy` `runtime-node` `runtime-python` `db-postgres` `dns` `container` `waf`；**基础级 2**：`ssh-guard` `integrity`；`echo` 为验证件、**不评级** | 与 CATALOG §1–§5 表格逐字一致（18 + 2 + 1 = 21 个仓库） | M2–M4 |
 
-> 口径澄清：索引中 `echo` 的 `depth_level=production`（0.1.7，与仓库 `info.json` 一致），但它是 M1 验证件、不参与 17 生产级 / 3 基础级评级；17/3 统计只数 20 个产品插件。`depth_level` 是 24 仓元数据轴（当前 23 production / 1 basic，仅 `integrity`），不等于产品分级——两轴区别与剩余 3 个基础级的能力边界见 [ADR-0064](./DECISIONS/0064-product-grading-17-3.md)。
+> 口径澄清：索引中 `echo` 的 `depth_level=production`（0.1.7，与仓库 `info.json` 一致），但它是 M1 验证件、不参与 18 生产级 / 2 基础级评级；18/2 统计只数 20 个产品插件。`depth_level` 是 24 仓元数据轴（当前 23 production / 1 basic，仅 `integrity`），不等于产品分级——两轴区别与剩余 2 个基础级（`ssh-guard` / `integrity`）的能力边界见 [ADR-0064](./DECISIONS/0064-product-grading-17-3.md)（`waf` 升级依据见 [ADR-0070](./DECISIONS/0070-waf-product-grade-18-2.md)）。
 
 ### 1.2 质量
 
 | 目标 | 量化判据 | 验收命令或方式 | 责任里程碑 |
 | --- | --- | --- | --- |
-| 生产级插件经得起故障 | **17 个生产级插件全部过故障注入**：`kill -9`、超时、磁盘满、cgroup 超限各 1 次；`tests/fault/` 存在且 CI 绿 | 每仓 `tests/fault/` 四类用例 + CI 记录；缺例即降级为基础级（G-20）；2026-11-30 现场 24/24 仓 `tests/boundary/` 与 `tests/fault/` 齐备、判据① 23/23 真跑 PASS（[ADR-0064](./DECISIONS/0064-product-grading-17-3.md)） | M3 |
+| 生产级插件经得起故障 | **18 个生产级插件全部过故障注入**：`kill -9`、超时、磁盘满、cgroup 超限各 1 次；`tests/fault/` 存在且 CI 绿 | 每仓 `tests/fault/` 四类用例 + CI 记录；缺例即降级为基础级（G-20）；2026-11-30 现场 24/24 仓 `tests/boundary/` 与 `tests/fault/` 齐备、判据① 23/23 真跑 PASS（[ADR-0064](./DECISIONS/0064-product-grading-17-3.md)） | M3 |
 
 ### 1.3 资源
 
@@ -81,7 +81,7 @@
 | # | 类 | 必需证据 | 判定 |
 | --- | --- | --- | --- |
 | 1 | 功能 | 21 仓库商店安装/卸载记录 + `FEATURE-PARITY` 每行状态 | 无空行、无"规划中" |
-| 2 | 质量 | 17 个生产级仓的 `tests/fault/` 四类用例 + CI 链接 | 17/17 绿 |
+| 2 | 质量 | 18 个生产级仓的 `tests/fault/` 四类用例 + CI 链接 | 18/18 绿 |
 | 3 | 资源 | `make mem` / `make idle` / `make budget-check` 输出 | 全部在阈值内，60 s 中位数 |
 | 4 | 性能 | 冷启动 20 次 p95 + 启动到就绪耗时 + API p95 | 300/1000/50 ms 达标（SLO 超时须记录不隐瞒） |
 | 5 | 兼容 | CI 发行版矩阵 10 行 + `make compat-info` | 10/10 通过，amd64 必过、arm64 按 M2 起门禁 |
@@ -95,7 +95,7 @@
 | 类 | 首次达成 | 最终验收 |
 | --- | --- | --- |
 | 功能 | M2（框架 + 前 7 插件 + 商店 + 预设） | M4（20 插件 + 8 预设全量） |
-| 质量 | M3（故障注入起步；2026-11-30 已覆盖 17 个生产级） | M4（回归复跑） |
+| 质量 | M3（故障注入起步；2026-12-01 已覆盖 18 个生产级，waf 升 production 见 ADR-0070） | M4（回归复跑） |
 | 资源 | M1（主壳红线 ≤16 MiB / 目标 8 MiB）/ M2（常驻 2 个，合计红线 48 / 目标 24 MiB） | M4（全量复测 + ADR-0016 冻结核对） |
 | 性能 | M2（启动 ≤1 s、API ≤50 ms） | M3（lazy ≤300 ms）/ M4 复核 |
 | 兼容 | M2（Linux amd64 矩阵起步） | M3（arm64 门禁）/ M4（10 发行版全绿） |

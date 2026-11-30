@@ -200,3 +200,14 @@ git status --short
 3. **任一 production 仓失去 `tests/fault/` 或 `tests/boundary/`** → G-20 判为不满足，须降级或补测试；分级数字随之重算，不得静默保留 17。
 4. **`presets-check` 的 depth 判据或 pending 机制被改动** → 本 ADR §1.3 / §4 的检查方法随之失效，须同轮更新本节与 §4。
 5. **CATALOG §6.1 的 17/3 名单本身被上级裁决修改** → 本 ADR 的分级前提失效，须新开 ADR 重定口径，并按 V1-GOALS §4.2 全链同步。
+
+## 8. 追加注记（2026-12-01，append-only）
+
+> 本节只追加，不改 §0–§7 原文（纪律见 `:3`；`:194` 要求「后续再改分级名单或计数，必须新开 ADR」）。
+
+- **触发**：本 ADR §7 复审条件 #1「剩余 3 个基础级中任一升 production」命中——`waf` 按新裁决升生产级。
+- **新裁决**：[ADR-0070](./0070-waf-product-grade-18-2.md)（accepted，2026-12-01）把产品分级由 **17/3 重定为 18/2**：生产级 18（在 §2.1 名单上加 `waf`），基础级 2（`ssh-guard` / `integrity`）；产品插件合计仍 20，`echo` 仍不参与评级。域计数由 19/3 重算为 **20 生产级 + 2 基础级 = 22 域**。
+- **被 supersede 的范围（最小）**：本节上方 §2.1 的 17/3 名单中 `waf` 一行、§7 复审条件 #1「剩余 3 个」的计数口径。**其余内容继续有效**：12/8 → 17/3 的裁决过程、`depth_level` 两轴区分（§1.5）、被否方案（§5）、§2.4 剩余仓能力边界、§7 的 #2–#5 复审条件。
+- **升级依据与附条件**：`waf` 的 ① 边界用例（12 顶层 / 31 子用例 / 43 RUN）与 ② 故障注入（6 顶层 / 16 子用例 / 22 RUN，按门禁口径）实跑通过并进 CI；能力面由 ADR-0062（CC，真机 E2E `92b6db1`）与 ADR-0068（P1，真机 E2E `85ba5a9`）支撑；② 为合成故障、§8 DoD 退避重启未实现、L7/P1 未进四类套件三项作为 B1–B3 非阻断技术债登记于 ADR-0070 §3，字面物理口径**未满足**，不得写成已满足。
+- **不变**：`depth_level` 元数据轴仍为 **23 production / 1 basic（仅 `integrity`）**；本 ADR 不因此重新解释该轴，也不把 waf 的元数据 production 当作本次升级的依据。
+- **下游**：`PLUGIN-CATALOG` §6.1、`V1-GOALS`、`ROADMAP`、`AGENTS.md`、`README.md`、`FEATURE-PARITY`、`PARITY-GAP`、`PLUGIN-MATURITY`、`scripts/copy-consistency-check.sh` 已在同一轮同步（清单见 ADR-0070 §4）；`.agents/LOG/DECISIONS.md` 已按 G-23 追加裁决行。
