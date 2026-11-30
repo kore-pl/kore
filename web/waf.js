@@ -2,6 +2,8 @@
    调用形态（硬约束，docs/FRONTEND.md §业务方法调用形态）：POST /api/v1/invoke/waf/waf.<action>，
    方法名必须带域前缀，裸动词只有插件兼容层才认。
    读：waf.status / waf.rules / waf.bans / waf.logs；写：waf.toggle（模式 + 防护等级）/ waf.ban / waf.unban；
+   HTTP 层（nginx）：waf.l7.status / enable / disable（CC 限流，单文件）与
+   waf.l7.p1Status / p1Enable / p1Disable（流量规则 P1：UA / 目录扫描 / 防盗链，两文件事务）。
    配置：waf.config.get/set 经内核通用配置面板（KoreShell.openConfig）打开。
    两个平面分开呈现：引擎平面（宿主已装的 modsecurity/naxsi/coraza/crowdsec，只读探测）与
    kore 自有的 nft 数据面（封禁集合 + 基础防护规则，可写、经 root-action 通道）。
@@ -44,6 +46,11 @@
       // l7Pending 是确认条打开时冻结的动作与参数：确认文案与提交请求体共用同一份快照，
       // 避免确认期间改表单造成「文案写 503、实际提交 429」。
       l7Pending: null,
+      // 流量规则 P1（nginx HTTP 层，waf.l7.p1*）：两文件事务（声明面 + 执行面），
+      // 状态 / 表单 / 二次确认 / 三字段结果各自一套。p1Pending 与 l7Pending 同口径：
+      // 确认文案与提交请求体共用打开时的参数快照。
+      p1: null, p1Loaded: false, p1Error: '', p1ErrCode: '', p1ErrHint: '',
+      p1Busy: false, p1Step: '', p1Pending: null,
       notInstalled: false, destroyed: false };
   }
   var S = fresh();
@@ -278,7 +285,7 @@
   // hidePanels：插件未安装时把「模式/名单/添加/规则/日志」面板整体收起。
   function hidePanels(hidden) {
     var flag = hidden === undefined ? true : !!hidden;
-    [S.modePanel, S.levelPanel, S.l7Panel, S.hitPanel, S.bansPanel, S.formPanel, S.rulesPanel, S.addRulePanel, S.logsPanel].forEach(function (p) {
+    [S.modePanel, S.levelPanel, S.l7Panel, S.p1Panel, S.hitPanel, S.bansPanel, S.formPanel, S.rulesPanel, S.addRulePanel, S.logsPanel].forEach(function (p) {
       if (p) p.hidden = flag;
     });
   }
@@ -895,6 +902,544 @@
     });
   }
 
+  // ---- 流量规则 P1（nginx HTTP 层，waf.l7.p1*）----
+  // P1 与 CC 限流同属 nginx HTTP 层，但是**两文件事务**（ADR-0068 §3.9/§3.10）：
+  //   声明面 /etc/nginx/conf.d/kore-waf-p1-maps.conf（http map 折叠布尔）
+  // + 执行面 /etc/nginx/conf.d/kore-waf-p1-server.inc（server 内 if/return + valid_referers），
+  // 执行面由 site 在每个 server{} 内固定 include（glob kore-waf-*.inc）。
+  // 状态只在「两文件都在 + 两 marker 都进 nginx -T + map 唯一 + 覆盖度完整」时才算生效；
+  // 失败结果把 reverted / config_valid / verified 三个字段分开呈现，不合并成一个「已回滚」。
+  // 表单每次启用时整份重写；状态卡只展示片段摘要，不回读具体规则（后端 status 不返回规则内容）。
+  var P1_MAX_PATTERN_BYTES = 128;
+  var P1_MAX_ENTRIES = 128;
+  var P1_MAX_UNANCHORED = 8;
+  var P1_MAX_REFERERS = 32;
+  var P1_PAIR_TEXT = {
+    both: '两文件齐备（声明面 + 执行面）',
+    declaration_only: '只有声明面（map 已定义但没有 if 消费，流量不变）',
+    server_only: '只有执行面（server 引用未定义变量，配置可能不合法）',
+    none: '两文件都不存在'
+  };
+  function p1Data() { return S.p1 || {}; }
+  function p1Fragment(name) { return p1Data()[name] || {}; }
+  function p1Coverage() { return p1Data().coverage || {}; }
+  function p1Marker() { return p1Data().marker || {}; }
+  function p1ErrorCode() { return p1Data().error_code || ''; }
+  function p1Enabled() { return !!p1Data().enabled; }
+  function p1PairText(pair) { return P1_PAIR_TEXT[pair] || ('未知配对状态（' + (pair || '空') + '）'); }
+  function p1YesNo(value) { return value === true ? '是' : (value === false ? '否' : '未返回'); }
+  function p1Bytes(text) {
+    var s = String(text || '');
+    if (typeof TextEncoder === 'function') return new TextEncoder().encode(s).length;
+    return s.length;
+  }
+  function p1ShortSHA(sum) {
+    var text = String(sum || '');
+    return text ? text.slice(0, 12) + '…' : '—';
+  }
+  // 只有 root-action 通道 + nginx 可执行文件都就绪、且没有降级 code 时才允许写。
+  function p1Writable() {
+    return !!(S.p1Loaded && p1Data().available && !p1ErrorCode() && !S.p1Busy && !S.destroyed);
+  }
+  // 关闭是「先删执行面」的修复动作：通道可用且至少有一份片段存在就允许，
+  // 即便状态是 server_only / nginx -T 不通过（这正是要关掉重来的场景）。
+  function p1CanDisable() {
+    var maps = p1Fragment('maps'), server = p1Fragment('server');
+    var code = p1ErrorCode();
+    if (code === 'E_NEED_ROOT' || code === 'E_NOTFOUND') return false;
+    return !!(S.p1Loaded && p1Data().available && (maps.exists || server.exists) && !S.p1Busy && !S.destroyed);
+  }
+  // p1RollbackSentence：文案必须与 reverted 字段一致，不能「字段说没回滚、正文说已还原」。
+  function p1RollbackSentence(detail) {
+    if (detail && detail.reverted === false) {
+      return '回滚动作未完成：运行中的 nginx 可能已读到新片段，请按「回滚动作完成=否」与内核 changes.jsonl 的备份立即处置，再执行 nginx -t。';
+    }
+    return '本次变更已按操作前内容还原，运行中的 nginx 仍是旧配置（未 reload）；没有把「命令执行过」当成「防护已生效」。';
+  }
+  // 状态侧降级：只读查询不返回协议错误，把 error_code/hint 翻成「原因 + 怎么办」。
+  function p1StatusFailure(st) {
+    var code = st.error_code || '';
+    var message = st.summary || '';
+    var hint = st.hint || '';
+    if (code === 'E_NEED_ROOT') {
+      return guideFor('P1 状态未检测：需要以 root 运行的 kore 服务', [
+        message ? '后端返回：' + message : '',
+        'P1 要写 /etc/nginx/conf.d 下的两份片段，并执行 nginx -t / -T / -s reload；这些动作只能由以 root 运行的 kore 内核经 root-action 通道执行，插件进程自身不提权。',
+        '把 kore 配置成 systemd 服务（unit 内 User=root）并重启，刷新本页后重试。'
+      ].filter(Boolean), [
+        'sudo apt install nginx   # Debian/Ubuntu；RHEL 用 sudo dnf install nginx',
+        'sudo systemctl restart kore   # kore.service 以 root 运行'
+      ], hint);
+    }
+    if (code === 'E_UNSUPPORTED') {
+      return guideFor('P1 状态未检测：宿主机 nginx 不可用或配置不合法', [
+        message || 'nginx -T 未通过，P1 规则不会生效。',
+        '常见原因：宿主机没装 nginx；/etc/nginx/conf.d 没有被 include 在 http 上下文；或 nginx 配置本身有错。',
+        '这不是 P1 规则内容的问题：先修好 nginx 配置（nginx -t 通过）再刷新本页。'
+      ].filter(Boolean), [
+        'nginx -v',
+        "grep -n 'conf.d/\\*.conf' /etc/nginx/nginx.conf",
+        'sudo nginx -t'
+      ], hint);
+    }
+    return failureBlock({ code: code, message: message || '读取 P1 状态失败', hint: hint }, '');
+  }
+  // p1FieldsBlock：reverted / config_valid / verified 三个字段分开渲染（ADR-0068 §3.10）。
+  function p1FieldsBlock(box, detail) {
+    add(box, el('div', 'waf-p1-fields-title', '结果核对（三个字段分开，不合并成一个「已回滚」）'));
+    var grid = add(box, el('div', 'waf-p1-fields'));
+    [['回滚动作完成', detail.reverted], ['回滚后配置合法', detail.config_valid], ['四道门全绿', detail.verified]].forEach(function (item) {
+      var cell = add(grid, el('div', 'waf-p1-field'));
+      add(cell, el('span', 'waf-p1-field-label', item[0]));
+      add(cell, el('span', 'waf-p1-field-value', p1YesNo(item[1])));
+    });
+    return grid;
+  }
+  function p1CoverageText(coverage) {
+    var cov = coverage || {};
+    if (cov.expected === undefined && cov.actual === undefined) return '';
+    return '覆盖度：期望 ' + (Number(cov.expected) || 0) + ' 个 server 块，实际 ' + (Number(cov.actual) || 0) +
+      ' 个执行面 include' + (cov.matched ? '（完整）' : '（不完整）') + '。';
+  }
+  // p1FailureBlock：E_CONFLICT / E_UNSUPPORTED / E_UPSTREAM / E_NEED_ROOT 四类白话下一步；
+  // 写操作失败时把三字段、覆盖度与回滚步骤一起展开，错误原文收进折叠区。
+  function p1FailureBlock(err) {
+    var code = (err && err.code) || '';
+    var detail = l7Detail(err);
+    var first = String((err && err.message) || '');
+    var hint = detail.hint || (err && err.hint) || '';
+    if (first && hint === first) hint = '';
+    // p1Failure 已把 hint 拼进 message（summary：detail（hint）），不要再当独立提示重复一遍。
+    var extraHint = hint && first.indexOf(hint) < 0 ? hint : '';
+    var steps = Array.isArray(detail.steps) ? detail.steps : [];
+    var coverageText = p1CoverageText(detail.coverage);
+    if (code === 'E_NEED_ROOT') {
+      return guideFor('需要以 root 运行的 kore 服务（提权通道不可用）', [
+        first ? '后端返回：' + first : '',
+        'P1 要写 /etc/nginx/conf.d/kore-waf-p1-maps.conf 与 kore-waf-p1-server.inc，并执行 nginx -t / -T / -s reload；只能由以 root 运行的 kore 内核经 root-action 通道执行。',
+        '把 kore 配置成 systemd 服务（unit 内 User=root）并重启，刷新本页后重试。'
+      ].filter(Boolean), [
+        'sudo apt install nginx   # 缺 nginx 时先安装',
+        'sudo systemctl restart kore   # kore.service 以 root 运行'
+      ], extraHint);
+    }
+    if (code === 'E_CONFLICT') {
+      var conflict = guideFor('检测到规则冲突或覆盖缺口，本次变更已回滚', [
+        first ? '后端返回：' + first : '',
+        p1RollbackSentence(detail),
+        '常见原因：其它片段重复定义了 $kore_waf_ua_block / $kore_waf_scan_block（后写者覆盖先写者，nginx -t 不会报错）；或 site 只重渲染了部分 vhost，执行面没有覆盖每个 server{}。',
+        '怎么办：先升级 site 到 0.10.0 并重渲染全部 vhost；确认 $kore_waf_* 的 map 定义只有一份后再重试。',
+        coverageText
+      ].filter(Boolean), [
+        "sudo nginx -T | grep -n 'kore_waf_ua_block\\|kore_waf_scan_block'",
+        "sudo nginx -T | grep -c 'kore-waf-p1-server.inc'"
+      ], extraHint);
+      p1FieldsBlock(conflict, detail);
+      var conflictSteps = l7StepsBlock(steps);
+      if (conflictSteps) add(conflict, conflictSteps);
+      return conflict;
+    }
+    if (code === 'E_UNSUPPORTED') {
+      var unsupported = guideFor('宿主机 nginx 不满足 P1 的写入 / 生效条件', [
+        first ? '后端返回：' + first : '',
+        p1RollbackSentence(detail),
+        '最常见原因：site 还没升级到 0.10.0，或升级后没有重渲染全部 vhost——执行面没有被任何 server{} include；也可能是 nginx -T 本身失败。',
+        '怎么办：先升级 site 到 0.10.0 并重渲染全部 vhost，确认 nginx -t 通过后再重试。',
+        coverageText
+      ].filter(Boolean), [
+        'sudo nginx -t',
+        "sudo nginx -T | grep -c 'kore-waf-p1-server.inc'"
+      ], extraHint);
+      p1FieldsBlock(unsupported, detail);
+      var unsupportedSteps = l7StepsBlock(steps);
+      if (unsupportedSteps) add(unsupported, unsupportedSteps);
+      return unsupported;
+    }
+    if (code === 'E_UPSTREAM') {
+      var upstreamBox = guideFor('nginx 执行失败，本次变更已回滚', [
+        first ? 'nginx 首行错误：' + first : '',
+        '已按操作前内容还原（原来没有片段则删除新写入的），运行中的 nginx 仍是旧配置（未 reload）。',
+        '修复 nginx 配置后重试；不要手工编辑 kore-waf-p1-*.conf / .inc，下次启停会被覆盖。',
+        '若「回滚动作完成」为「否」，请用内核 changes.jsonl 里本次动作的备份恢复两份片段，再执行 nginx -t。'
+      ].filter(Boolean), [
+        'sudo nginx -t',
+        'sudo systemctl status nginx'
+      ], extraHint);
+      p1FieldsBlock(upstreamBox, detail);
+      var upstreamSteps = l7StepsBlock(steps);
+      if (upstreamSteps) add(upstreamBox, upstreamSteps);
+      return upstreamBox;
+    }
+    if (code === 'E_INVALID') {
+      return guideFor('规则内容不合法，未写入宿主 nginx', [
+        first || '后端拒绝了这份规则内容。',
+        '按提示修正后重试；UA 规则只能是不含空白的产品 token（如 sqlmap），不能粘贴整段 UA；防盗链不能单独启用。'
+      ], [], '');
+    }
+    return failureBlock(err, '');
+  }
+  function showP1Result(text, tone) {
+    if (!S.p1ResultHost) return;
+    S.p1ResultHost.textContent = '';
+    S.p1ResultHost.appendChild(notice(text, tone === 'ok' ? 'ok' : 'fail'));
+  }
+  function showP1Error(err) {
+    if (!S.p1ResultHost) return;
+    S.p1ResultHost.textContent = '';
+    S.p1ResultHost.appendChild(p1FailureBlock(err));
+  }
+  // readP1UA：多行字面量；空行忽略，其余行禁空白、单条 ≤128B、同名去重、无锚定 ≤8 条。
+  function readP1UA(raw, out) {
+    var lines = String(raw || '').split(/\r?\n/), seen = {}, unanchored = 0;
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      if (!line.trim()) continue;
+      var no = i + 1;
+      if (line !== line.trim()) {
+        return 'UA 黑名单第 ' + no + ' 行首尾有空白：UA 规则只能是单个产品 token（如 sqlmap），空行才会被忽略';
+      }
+      if (/\s/.test(line)) {
+        return 'UA 黑名单第 ' + no + ' 行包含空白字符：UA 规则不能带空格（不支持粘贴整段 UA；请填 sqlmap 这类 token）';
+      }
+      var bytes = p1Bytes(line);
+      if (bytes > P1_MAX_PATTERN_BYTES) {
+        return 'UA 黑名单第 ' + no + ' 行是 ' + bytes + ' 字节，超过 ' + P1_MAX_PATTERN_BYTES + ' 字节上限（例：sqlmap）';
+      }
+      if (seen[line]) {
+        return 'UA 黑名单第 ' + no + ' 行与第 ' + seen[line] + ' 行重复（同一规则只写一次）';
+      }
+      seen[line] = no;
+      if (line.charAt(0) !== '^') {
+        unanchored++;
+        if (unanchored > P1_MAX_UNANCHORED) {
+          return 'UA 黑名单里不以 ^ 开头的规则超过 ' + P1_MAX_UNANCHORED +
+            ' 条：无锚定规则会扫描整个 UA，请给规则加 ^ 锚定（例：^sqlmap）';
+        }
+      }
+      out.push(line);
+    }
+    return '';
+  }
+  // readP1Scan：目录扫描前缀（/ 开头、/ 结尾、单层 ASCII 路径字符、长度 4–64）。
+  function readP1Scan(raw, out) {
+    var lines = String(raw || '').split(/\r?\n/), seen = {};
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      if (!line.trim()) continue;
+      var no = i + 1;
+      if (line !== line.trim() || /\s/.test(line)) {
+        return '目录扫描第 ' + no + ' 行包含空白字符：目录前缀不能带空格（例：/.git/）';
+      }
+      var bytes = p1Bytes(line);
+      if (bytes < 4) return '目录扫描第 ' + no + ' 行太短：目录前缀至少 4 个字符（例：/.git/）';
+      if (bytes > 64) return '目录扫描第 ' + no + ' 行是 ' + bytes + ' 字节，超过 64 字节上限';
+      if (line.charAt(0) !== '/' || line.charAt(line.length - 1) !== '/') {
+        return '目录扫描第 ' + no + ' 行必须以 / 开头且以 / 结尾（例：/.git/、/wp-admin/）';
+      }
+      if (line.indexOf('//') >= 0) return '目录扫描第 ' + no + ' 行不能包含空路径段（//）';
+      if (!/^[A-Za-z0-9._~/-]+$/.test(line)) {
+        return '目录扫描第 ' + no + ' 行只允许 ASCII 路径字符 / . _ ~ - 与字母数字（例：/.git/）';
+      }
+      if (seen[line]) return '目录扫描第 ' + no + ' 行与第 ' + seen[line] + ' 行重复（同一前缀只写一次）';
+      seen[line] = no;
+      out.push(line);
+    }
+    return '';
+  }
+  // readP1Referer：多行归一（去首尾空白 + 转小写 + 去重），只收主机名或 *. 前缀主机名。
+  function readP1Referer(raw, out) {
+    var lines = String(raw || '').split(/\r?\n/), seen = {};
+    var hostPattern = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      if (!line.trim()) continue;
+      var no = i + 1;
+      if (/\s/.test(line.trim())) {
+        return '防盗链第 ' + no + ' 行包含空白字符：每行只填一个域名（例：example.com）';
+      }
+      var domain = line.trim().toLowerCase();
+      var host = domain.indexOf('*.') === 0 ? domain.slice(2) : domain;
+      if (!hostPattern.test(host)) {
+        return '防盗链第 ' + no + ' 行不是合法域名：只允许全小写主机名或 *. 前缀（例：example.com、*.example.com；不支持 IP / 端口 / 路径 / 正则）';
+      }
+      var labels = host.split('.');
+      if (labels.every(function (label) { return /^\d+$/.test(label); })) {
+        return '防盗链第 ' + no + ' 行是 IP 地址：valid_referers 只接受主机名（例：example.com）';
+      }
+      for (var j = 0; j < labels.length; j++) {
+        if (labels[j].length > 63) return '防盗链第 ' + no + ' 行的域名标签超过 63 个字符';
+      }
+      if (seen[domain]) return '防盗链第 ' + no + ' 行与第 ' + seen[domain] + ' 行重复（归一后同名只写一次）';
+      seen[domain] = no;
+      out.push(domain);
+    }
+    return '';
+  }
+  // readP1Params：客户端先做与后端同源的低成本校验；任何一条不合法都不发请求。
+  function readP1Params() {
+    var ua = [], scan = [], referer = [];
+    var err = readP1UA(S.p1UA.value, ua) || readP1Referer(S.p1Referer.value, referer);
+    if (err) return { err: err };
+    if (S.p1ScanToggle.checked) {
+      err = readP1Scan(S.p1Scanners.value, scan);
+      if (err) return { err: err };
+      if (!scan.length) {
+        return { err: '已打开目录扫描拦截，但没有填任何目录前缀：请至少填一条（例：/.git/），或取消勾选' };
+      }
+    } else if (S.p1Scanners.value.trim()) {
+      return { err: '目录扫描前缀已填写，但「启用目录扫描拦截」没有勾选；勾选后才会随 P1 一起下发，或清空前缀' };
+    }
+    if (!ua.length && !scan.length) {
+      return { err: '至少需要一条 UA 规则或目录扫描规则：防盗链不能单独启用（声明面必须有 map 块）' };
+    }
+    if (ua.length + scan.length > P1_MAX_ENTRIES) {
+      return { err: 'UA 规则 + 目录扫描合计 ' + (ua.length + scan.length) + ' 条，超过 ' + P1_MAX_ENTRIES + ' 条上限' };
+    }
+    if (referer.length > P1_MAX_REFERERS) {
+      return { err: '防盗链域名 ' + referer.length + ' 个，超过 ' + P1_MAX_REFERERS + ' 个上限' };
+    }
+    return { uaPatterns: ua, blockScanners: scan, refererAllow: referer };
+  }
+  function loadP1Status() {
+    if (!S.p1Host) return;
+    S.p1Loaded = false; S.p1Error = ''; S.p1ErrCode = ''; S.p1ErrHint = '';
+    paintP1();
+    invoke('waf.l7.p1Status', {}).then(function (data) {
+      if (S.destroyed) return;
+      S.p1 = data || {}; S.p1Loaded = true; paintP1();
+    }, function (err) {
+      if (S.destroyed) return;
+      S.p1 = null; S.p1Loaded = true;
+      S.p1Error = failureText(err, '读取 P1 流量规则状态');
+      S.p1ErrCode = (err && err.code) || ''; S.p1ErrHint = (err && err.hint) || '';
+      paintP1();
+    });
+  }
+  function paintP1() {
+    if (!S.p1Host) return;
+    S.p1Host.textContent = '';
+    if (S.notInstalled) { paintP1Form(); return; }
+    if (S.p1Error) {
+      S.p1Host.appendChild(failureBlock({ code: S.p1ErrCode, message: S.p1Error, hint: S.p1ErrHint }, ''));
+      if (S.p1ErrCode === 'E_NOTFOUND') {
+        S.p1Host.appendChild(emptyBlock('去软件商店把 WAF 升级到 0.8.0 后刷新本页。', '打开软件商店', goStore));
+      }
+      paintP1Form();
+      return;
+    }
+    if (!S.p1Loaded) {
+      add(S.p1Host, el('div', 'waf-loading', '正在读取 P1 流量规则状态…'));
+      paintP1Form();
+      return;
+    }
+    var st = p1Data(), code = p1ErrorCode(), cov = p1Coverage(), marker = p1Marker();
+    var maps = p1Fragment('maps'), server = p1Fragment('server');
+    var enabled = p1Enabled();
+    var top = add(S.p1Host, el('div', 'waf-status-top'));
+    top.appendChild(chip(enabled ? 'ok' : 'na', enabled ? 'P1 已生效' : 'P1 未生效'));
+    top.appendChild(chip(st.pair === 'both' ? 'ok' : 'warn', '配对：' + p1PairText(st.pair)));
+    top.appendChild(chip(cov.matched ? 'ok' : 'warn', '覆盖 ' + (Number(cov.expected) || 0) + ' / ' + (Number(cov.actual) || 0)));
+    if (st.config_valid) top.appendChild(chip('ok', 'nginx 配置可解析'));
+    var grid = add(S.p1Host, el('div', 'waf-grid'));
+    [
+      ['启用状态', enabled ? '已生效（规则正在拦截）' : (st.pair === 'none' ? '未启用' : '未生效（按下方原因处理）')],
+      ['两文件配对', p1PairText(st.pair)],
+      ['覆盖度（期望/实际）', (Number(cov.expected) || 0) + ' / ' + (Number(cov.actual) || 0) + (cov.matched ? '（完整）' : '（不完整）')],
+      ['声明面', maps.exists ? fmtBytes(maps.size) + ' · ' + p1ShortSHA(maps.sha256) : '未写入'],
+      ['执行面', server.exists ? fmtBytes(server.size) + ' · ' + p1ShortSHA(server.sha256) : '未写入'],
+      ['nginx -T marker', '声明面 ' + (marker.maps ? '命中' : '未命中') + ' / 执行面 ' + (marker.server ? '命中' : '未命中')]
+    ].forEach(function (item) {
+      var cell = add(grid, el('div', 'waf-cell'));
+      add(cell, el('span', 'waf-cell-label', item[0]));
+      add(cell, el('span', 'waf-cell-value', item[1]));
+      // pair 的协议原值只进 title，避免把 both / declaration_only 这类内部枚举露在正文里。
+      if (item[0] === '两文件配对') cell.title = 'pair=' + (st.pair || '');
+    });
+    add(S.p1Host, el('p', 'waf-p1-path',
+      '声明面：' + (maps.path || '/etc/nginx/conf.d/kore-waf-p1-maps.conf') +
+      '（' + (maps.exists ? (maps.marker_present ? 'marker 正常' : 'marker 缺失，可能被手工改过') : '尚未写入') + '）'));
+    add(S.p1Host, el('p', 'waf-p1-path',
+      '执行面：' + (server.path || '/etc/nginx/conf.d/kore-waf-p1-server.inc') +
+      '（' + (server.exists ? (server.marker_present ? 'marker 正常' : 'marker 缺失，可能被手工改过') : '尚未写入') + '）'));
+    if (st.summary) add(S.p1Host, el('p', 'waf-p1-summary', st.summary));
+    if (code) S.p1Host.appendChild(p1StatusFailure(st));
+    if (!enabled) {
+      var pair = st.pair || 'none';
+      if (pair === 'declaration_only' || pair === 'server_only') {
+        S.p1Host.appendChild(guideFor('两文件不完整：P1 尚未生效', [
+          '当前：' + p1PairText(pair) + '。',
+          pair === 'server_only'
+            ? '只有执行面时 nginx 会因 $kore_waf_ua_block / $kore_waf_scan_block 未定义而拒绝配置；建议先点「关闭流量规则」清理，再重新启用。'
+            : '只有声明面时规则是惰性的（没有 if 消费），流量不变；重新启用即可补齐执行面。',
+          '执行面要真正生效，site 必须在每个 server{} 内固定 include /etc/nginx/conf.d/kore-waf-*.inc：先升级 site 到 0.10.0，并重渲染全部已管理 vhost，再回来重新启用。'
+        ], [], st.hint || ''));
+      } else if (!code && pair === 'both') {
+        S.p1Host.appendChild(guideFor('两文件都在，但 nginx 没有确认规则生效', [
+          st.summary || '',
+          p1CoverageText(cov),
+          '常见原因：site 未升级到 0.10.0 / 只重渲染了部分 vhost（执行面没有被每个 server 引入），或 $kore_waf_* map 被其它片段重复定义。',
+          '怎么办：先升级 site 到 0.10.0 并重渲染全部 vhost；确认 map 定义唯一后再启用。'
+        ].filter(Boolean), [
+          "sudo nginx -T | grep -c 'kore-waf-p1-server.inc'",
+          "sudo nginx -T | grep -n 'kore_waf_ua_block\\|kore_waf_scan_block'"
+        ], st.hint || ''));
+      } else if (!code && pair === 'none') {
+        S.p1Host.appendChild(emptyBlock(
+          'P1 流量规则尚未启用：在下面填写 UA 黑名单 / 目录扫描 / 防盗链后点「启用流量规则」（会先弹二次确认）。'));
+      }
+    } else if (st.hint) {
+      add(S.p1Host, el('p', 'field-hint', st.hint));
+    }
+    paintP1Form();
+  }
+  function paintP1Form() {
+    if (!S.p1FormHost) return;
+    var can = p1Writable(), canOff = p1CanDisable();
+    var editable = can && !S.p1Step;
+    [S.p1UA, S.p1Referer].forEach(function (n) { if (n) n.disabled = !editable; });
+    if (S.p1ScanToggle) S.p1ScanToggle.disabled = !editable;
+    if (S.p1Scanners) S.p1Scanners.disabled = !editable || !S.p1ScanToggle.checked;
+    if (S.p1EnableBtn) {
+      S.p1EnableBtn.disabled = !editable;
+      S.p1EnableBtn.textContent = p1Enabled() ? '更新流量规则' : '启用流量规则';
+      S.p1EnableBtn.title = can
+        ? (S.p1Step ? '请先在上方确认条里点「确认」或「取消」' : '')
+        : '当前 root 通道 / nginx 不可写（原因见上方状态卡）';
+    }
+    if (S.p1DisableBtn) {
+      S.p1DisableBtn.hidden = !(p1Fragment('maps').exists || p1Fragment('server').exists);
+      S.p1DisableBtn.disabled = !(canOff && !S.p1Step);
+      S.p1DisableBtn.title = S.p1Step
+        ? '请先在上方确认条里点「确认」或「取消」'
+        : (canOff ? '' : '当前没有可用的 root 通道（原因见上方状态卡）');
+    }
+    if (S.p1Hint) {
+      if (S.p1Busy) {
+        S.p1Hint.textContent = '正在执行：写声明面 → 写执行面 → nginx -t → nginx -T（marker / 唯一性 / 覆盖度）→ reload；任一步失败会按操作前内容回滚，不会假成功。';
+      } else if (S.p1Step) {
+        S.p1Hint.textContent = '请在上方确认条里点「确认」或「取消」；确认期间表单已锁定，确认文案与提交参数一致。';
+      } else if (can) {
+        S.p1Hint.textContent = '启用 / 更新与关闭都会先弹二次确认；启停在两文件事务中执行，失败会自动回滚且不 reload nginx。表单每次启用时整份重写。';
+      } else if (!S.p1Loaded) {
+        S.p1Hint.textContent = '正在读取 P1 流量规则状态…';
+      } else {
+        S.p1Hint.textContent = '当前不能写入：上方状态卡给出了原因与下一步（root 服务 / nginx 安装或配置 / site 升级）。';
+      }
+    }
+    paintP1Confirm();
+  }
+  function paintP1Confirm() {
+    if (!S.p1ConfirmHost) return;
+    S.p1ConfirmHost.textContent = '';
+    if (!S.p1Step) return;
+    var pending = S.p1Pending;
+    if (!pending || pending.step !== S.p1Step) { S.p1Step = ''; S.p1Pending = null; return; }
+    var isEnable = pending.step === 'enable';
+    var box = add(S.p1ConfirmHost, el('div', 'waf-confirm'));
+    box.setAttribute('role', 'alertdialog');
+    var ruleText = '';
+    if (isEnable && pending.params) {
+      ruleText = '将写入 ' + pending.params.uaPatterns.length + ' 条 UA 规则、' +
+        pending.params.blockScanners.length + ' 条目录扫描规则、' +
+        pending.params.refererAllow.length + ' 个防盗链允许域名。';
+    }
+    var text = isEnable
+      ? (p1Enabled()
+        ? '更新会重写两份片段（声明面 kore-waf-p1-maps.conf / 执行面 kore-waf-p1-server.inc）并 reload nginx；' + ruleText + 'P1 对 site 管理的每个 server 生效，可能拦截 ACME 验证与健康检查。确定更新？'
+        : '启用会先写声明面 kore-waf-p1-maps.conf、再写执行面 kore-waf-p1-server.inc，随后依次执行 nginx -t / nginx -T / reload；任一步失败会回滚且不 reload。' + ruleText + 'P1 对 site 管理的每个 server 生效，可能拦截 ACME 验证与健康检查。确定启用？')
+      : '关闭会先删执行面（立即停止拦截）、再删声明面，然后 nginx -t / -T / reload；手写 vhost 不受影响。确定关闭？';
+    add(box, el('span', null, text));
+    var yes = add(box, el('button', 'btn ' + (isEnable ? 'btn-primary' : 'waf-danger'),
+      isEnable ? (p1Enabled() ? '确认更新' : '确认启用') : '确认关闭'));
+    yes.type = 'button';
+    var no = add(box, el('button', 'btn btn-ghost', '取消')); no.type = 'button';
+    on(no, function () { S.p1Step = ''; S.p1Pending = null; paintP1Form(); });
+    on(yes, function () {
+      var action = S.p1Pending;
+      S.p1Step = ''; S.p1Pending = null; paintP1Confirm();
+      applyP1(action, yes);
+    });
+  }
+  function beginP1(step) {
+    if (step === 'enable' && !p1Writable()) return;
+    if (step === 'disable' && !p1CanDisable()) return;
+    S.p1Step = ''; S.p1Pending = null;
+    if (S.p1ResultHost) S.p1ResultHost.textContent = '';
+    if (step === 'enable') {
+      var p = readP1Params();
+      if (p.err) { showP1Result(p.err, 'fail'); return; }
+      // 打开确认时冻结规则；确认文案与请求体都只用这份快照，确认期间改表单不漂移。
+      S.p1Pending = {
+        step: 'enable',
+        params: { uaPatterns: p.uaPatterns, blockScanners: p.blockScanners, refererAllow: p.refererAllow }
+      };
+    } else {
+      S.p1Pending = { step: 'disable', params: null };
+    }
+    S.p1Step = step;
+    paintP1Form();
+  }
+  function showP1Apply(data, disable) {
+    if (!S.p1ResultHost) return;
+    S.p1ResultHost.textContent = '';
+    var box = add(S.p1ResultHost, el('div', 'waf-p1-result'));
+    var ok = !!(data && data.verified && (data.applied || (disable && data.already_disabled)));
+    var text;
+    if (ok) {
+      if (disable && !data.applied && data.already_disabled) {
+        text = 'P1 流量规则本来就是关闭状态（两份片段原本都不存在），未执行任何提权动作；已刷新上方状态。';
+      } else if (disable) {
+        text = 'P1 流量规则已关闭：先删执行面再删声明面，nginx -t / -T / reload 均通过（手写 vhost 不受影响）。';
+      } else {
+        text = 'P1 流量规则已生效：两份片段已写入并回读确认，nginx -t / -T / reload 全部通过。';
+      }
+    } else if (data && data.applied) {
+      text = '操作已下发，但没有通过最终校验' + (data.hint ? '：' + data.hint : '（请刷新状态核对片段与 nginx -T）');
+    } else {
+      text = '没有确认到 P1 状态改变' + (data && data.hint ? '：' + data.hint : '（请刷新状态核对）');
+    }
+    add(box, notice(text, ok ? 'ok' : 'fail'));
+    var cov = data && data.coverage;
+    if (cov && (cov.expected !== undefined || cov.actual !== undefined)) {
+      add(box, el('p', 'waf-callout-text', p1CoverageText(cov)));
+    }
+    p1FieldsBlock(box, data || {});
+    var steps = Array.isArray(data && data.steps) ? data.steps : [];
+    var stepBlock = l7StepsBlock(steps);
+    if (stepBlock) add(box, stepBlock);
+  }
+  function applyP1(action, btn) {
+    if (!action || (action.step !== 'enable' && action.step !== 'disable')) return;
+    var disable = action.step === 'disable';
+    if (disable ? !p1CanDisable() : !p1Writable()) return;
+    var params = { confirm: true };
+    if (!disable) {
+      var p = action.params;
+      if (!p) { showP1Result('确认信息已失效，请重新填写规则后再试', 'fail'); return; }
+      params.uaPatterns = p.uaPatterns; params.blockScanners = p.blockScanners; params.refererAllow = p.refererAllow;
+    }
+    S.p1Busy = true;
+    if (S.p1Hint) {
+      S.p1Hint.textContent = disable
+        ? '正在删除两份片段并执行 nginx -t / -T / reload…'
+        : '正在写入两份片段并执行 nginx -t / -T / reload…';
+    }
+    if (btn) btn.disabled = true;
+    paintP1Form();
+    invoke(disable ? 'waf.l7.p1Disable' : 'waf.l7.p1Enable', params).then(function (data) {
+      if (S.destroyed) return;
+      S.p1Busy = false; S.p1Step = ''; S.p1Pending = null;
+      showP1Apply(data || {}, disable);
+      loadP1Status();
+    }, function (err) {
+      if (S.destroyed) return;
+      S.p1Busy = false; S.p1Step = ''; S.p1Pending = null;
+      showP1Error(err);
+      paintP1(); paintP1Form();
+      if (err && (err.code === 'E_NEED_ROOT' || err.code === 'E_UNSUPPORTED')) loadP1Status();
+    });
+  }
+
   // ---- 命中分析（Top 来源 IP / Top 命中规则 + 一键封禁）----
   // 图表口径（G-32）：这里只用静态 CSS 条，不引入图表库、不建实例、无定时器；
   // 每个条同时给出数值文本与 title（hover/tap 可读），单位「次」写在值里。
@@ -1306,7 +1851,7 @@
       S.logsError = err.message; S.logsLoaded = true; paintLogs();
     });
   }
-  function refreshAll() { loadStatus(); loadBans(); loadRules(); loadLogs(); loadHits(); loadL7Status(); }
+  function refreshAll() { loadStatus(); loadBans(); loadRules(); loadLogs(); loadHits(); loadL7Status(); loadP1Status(); }
 
   function injectCSS() {
     if (document.getElementById('kore-waf-css')) return;
@@ -1367,6 +1912,28 @@
       '.waf-l7-result{padding:0 var(--kore-space-4) var(--kore-space-3);}',
       '.waf-l7-result:empty{display:none;}',
       '.waf-l7-confirm:empty{display:none;}',
+      // 流量规则 P1：说明块 / 状态 / 表单 / 三字段结果 / 二次确认。
+      '.waf-callout-info{color:var(--kore-text-1);background:var(--kore-bg-2);border:1px solid var(--kore-border-1);border-left:3px solid var(--kore-info);}',
+      '.waf-callout-info .waf-callout-title{color:var(--kore-info);}',
+      '.waf-p1-note{margin:0 var(--kore-space-4) var(--kore-space-3);}',
+      '.waf-p1-status{padding:0 var(--kore-space-4) var(--kore-space-3);}',
+      '.waf-p1-summary{margin:var(--kore-space-2) 0 0;color:var(--kore-text-2);font-size:var(--kore-font-13);}',
+      '.waf-p1-path{margin:0 0 var(--kore-space-1);color:var(--kore-text-3);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:var(--kore-font-12);word-break:break-all;}',
+      '.waf-p1-form{grid-template-columns:1fr;}',
+      '.waf-p1-field-full{grid-column:1/-1;}',
+      '.waf-p1-textarea{min-height:96px;padding:var(--kore-space-2) var(--kore-space-3);overflow:auto;resize:vertical;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:var(--kore-font-13);line-height:1.6;}',
+      '.waf-p1-check{display:flex;align-items:center;gap:var(--kore-space-2);grid-column:1/-1;min-height:var(--kore-touch);color:var(--kore-text-1);font-size:var(--kore-font-13);}',
+      '.waf-p1-check input{flex:0 0 auto;width:20px;height:20px;accent-color:var(--kore-info);}',
+      '.waf-p1-hint{padding:0 var(--kore-space-4) var(--kore-space-3);}',
+      '.waf-p1-confirm:empty{display:none;}',
+      '.waf-p1-result-host{padding:0 var(--kore-space-4) var(--kore-space-3);}',
+      '.waf-p1-result-host:empty{display:none;}',
+      '.waf-p1-result .notice{margin-bottom:var(--kore-space-2);}',
+      '.waf-p1-fields-title{margin:var(--kore-space-2) 0 0;color:var(--kore-text-3);font-size:var(--kore-font-12);}',
+      '.waf-p1-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--kore-space-2);margin-top:var(--kore-space-2);}',
+      '.waf-p1-field{display:flex;flex-direction:column;gap:2px;min-width:0;padding:var(--kore-space-2) var(--kore-space-3);border:1px solid var(--kore-border-2);border-radius:var(--kore-radius-control);}',
+      '.waf-p1-field-label{color:var(--kore-text-3);font-size:var(--kore-font-12);}',
+      '.waf-p1-field-value{font-size:var(--kore-font-14);font-variant-numeric:tabular-nums;}',
       '.waf-hits{display:flex;flex-direction:column;gap:var(--kore-space-3);padding:0 var(--kore-space-4) var(--kore-space-4);}',
       '.waf-hit-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--kore-space-2);}',
       '.waf-hit-block{display:flex;flex-direction:column;gap:var(--kore-space-2);}',
@@ -1391,6 +1958,9 @@
       '.waf-hit-summary{grid-template-columns:repeat(2,minmax(0,1fr));}',
       '.waf-hit-ban{min-height:44px;}',
       '.waf-l7-form .btn{min-height:var(--kore-touch);}',
+      '.waf-p1-form .btn{min-height:var(--kore-touch);}',
+      '.waf-p1-textarea{min-height:120px;font-size:16px;}',
+      '.waf-p1-fields{grid-template-columns:1fr;}',
       '.waf-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);}',
       '.waf-table,.waf-table tbody,.waf-table tr,.waf-table td{display:block;width:100%;}',
       '.waf-table tr{padding:var(--kore-space-2) 0 var(--kore-space-3);border-top:1px solid var(--kore-border-2);}',
@@ -1479,6 +2049,66 @@
       n.addEventListener('input', function () { S.l7Touched = true; });
     });
     S.l7StatusSel.addEventListener('change', function () { S.l7Touched = true; });
+
+    // ②d 流量规则（P1）：UA 黑名单 / 目录扫描 / 防盗链；两文件事务 + 四道门。
+    // 固定语义说明必须常驻可见：全站按 server 生效、ACME / 健康检查可能误伤。
+    var p1p = panel('流量规则（P1）', 'UA 黑名单 / 目录扫描 / 防盗链 · 全站按 server 生效');
+    add(S.root, p1p.panel); S.p1Panel = p1p.panel;
+    var p1Refresh = add(p1p.meta, el('button', 'btn btn-ghost', '刷新')); p1Refresh.type = 'button';
+    on(p1Refresh, loadP1Status);
+    var p1Note = add(p1p.panel, el('div', 'waf-callout waf-callout-info waf-p1-note'));
+    add(p1Note, el('div', 'waf-callout-title', '生效范围与误伤说明'));
+    add(p1Note, el('p', 'waf-callout-text',
+      'P1 规则写进 nginx 的 http/server 片段，对 site 插件管理的每个 server{} 生效（全站），不是只对某一个站点；手写 vhost 与不由 site 管理的 server 不在覆盖内。'));
+    add(p1Note, el('p', 'waf-callout-text',
+      'UA 黑名单只匹配不含空白的产品 token（如 sqlmap、nikto），不支持粘贴整段 UA；目录扫描按 URI 前缀拦截（如 /.git/，命中返回 444）。'));
+    add(p1Note, el('p', 'waf-callout-text',
+      'ACME 证书验证（HTTP-01）与监控健康检查可能被 UA 黑名单或目录扫描误伤：请把对应 token / 路径从规则里排除，或临时关闭 P1。'));
+    S.p1Host = add(p1p.panel, el('div', 'waf-p1-status'));
+    S.p1FormHost = add(p1p.panel, el('div', 'waf-form waf-p1-form'));
+    S.p1UA = el('textarea', 'field-input waf-p1-textarea waf-p1-ua');
+    S.p1UA.rows = 4;
+    S.p1UA.placeholder = 'sqlmap\nnikto\nnmap';
+    S.p1UA.setAttribute('autocomplete', 'off');
+    S.p1UA.setAttribute('spellcheck', 'false');
+    var p1UAField = add(S.p1FormHost, el('label', 'field waf-p1-field-full'));
+    add(p1UAField, el('span', 'field-label', 'UA 黑名单（每行一个 token，禁空白、单条 ≤128 字节；不支持的整段 UA 会被拒绝）'));
+    add(p1UAField, S.p1UA);
+    S.p1ScanToggle = el('input', 'waf-p1-scan-toggle');
+    S.p1ScanToggle.type = 'checkbox';
+    S.p1ScanToggle.checked = false;
+    var p1ToggleLabel = add(S.p1FormHost, el('label', 'waf-p1-check'));
+    add(p1ToggleLabel, S.p1ScanToggle);
+    add(p1ToggleLabel, el('span', null, '启用目录扫描拦截（按 URI 前缀，命中返回 444）'));
+    S.p1Scanners = el('textarea', 'field-input waf-p1-textarea waf-p1-scan');
+    S.p1Scanners.rows = 3;
+    S.p1Scanners.placeholder = '/.git/\n/wp-admin/\n/.svn/';
+    S.p1Scanners.setAttribute('autocomplete', 'off');
+    S.p1Scanners.setAttribute('spellcheck', 'false');
+    var p1ScanField = add(S.p1FormHost, el('label', 'field waf-p1-field-full'));
+    add(p1ScanField, el('span', 'field-label', '目录扫描前缀（每行一个，/ 开头且 / 结尾，例：/.git/；只有勾选上面的开关才会随 P1 下发）'));
+    add(p1ScanField, S.p1Scanners);
+    S.p1Referer = el('textarea', 'field-input waf-p1-textarea waf-p1-referer');
+    S.p1Referer.rows = 3;
+    S.p1Referer.placeholder = 'example.com\n*.example.com';
+    S.p1Referer.setAttribute('autocomplete', 'off');
+    S.p1Referer.setAttribute('spellcheck', 'false');
+    var p1RefField = add(S.p1FormHost, el('label', 'field waf-p1-field-full'));
+    add(p1RefField, el('span', 'field-label', '防盗链允许域名（每行一个，自动去首尾空白并转小写；留空 = 不做防盗链）'));
+    add(p1RefField, S.p1Referer);
+    var p1Ops = add(S.p1FormHost, el('div', 'waf-form-ops'));
+    S.p1EnableBtn = add(p1Ops, el('button', 'btn btn-primary waf-p1-enable', '启用流量规则')); S.p1EnableBtn.type = 'button';
+    on(S.p1EnableBtn, function () { beginP1('enable'); });
+    S.p1DisableBtn = add(p1Ops, el('button', 'btn waf-danger waf-p1-disable', '关闭流量规则')); S.p1DisableBtn.type = 'button';
+    S.p1DisableBtn.hidden = true;
+    on(S.p1DisableBtn, function () { beginP1('disable'); });
+    S.p1Hint = add(p1p.panel, el('p', 'field-hint waf-p1-hint', ''));
+    S.p1ConfirmHost = add(p1p.panel, el('div', 'waf-p1-confirm'));
+    S.p1ResultHost = add(p1p.panel, el('div', 'waf-p1-result-host'));
+    [S.p1UA, S.p1Scanners, S.p1Referer].forEach(function (n) {
+      n.addEventListener('input', function () { if (S.p1ResultHost) S.p1ResultHost.textContent = ''; });
+    });
+    S.p1ScanToggle.addEventListener('change', function () { paintP1Form(); });
 
     // ③ 封禁名单
     var bans = panel('封禁名单', ''); add(S.root, bans.panel); S.bansPanel = bans.panel;
@@ -1573,7 +2203,7 @@
     S.logsHost = add(logs.panel, el('div', 'waf-logs'));
 
     // fail-closed：状态回来前先锁表单，避免"打开就能填、提交才知道没权限"。
-    setLocked(true); paintStatus(); paintModes(); paintLevel(); paintL7(); paintBans(); paintRules(); paintHits(); paintLogs();
+    setLocked(true); paintStatus(); paintModes(); paintLevel(); paintL7(); paintP1(); paintBans(); paintRules(); paintHits(); paintLogs();
     refreshAll();
     return { destroy: function () { S.destroyed = true; } };
   }
