@@ -17,29 +17,15 @@
 #     门禁以 A6 `web/?#registry` 显式 FAIL 提示——重构落地后按新注册表重新基线，
 #     不允许用清单掩盖「找不到注册表」。
 # 修插件/视图是其他卡；本清单只保证「现在挡住新增，存量不一次性打红」。
+# 2026-11-24：A1 site/file/cron 三仓已补 in-process ZeroParam 用例并真跑 PASS，移出清单转硬判据；dns 的 A3 语义硬化不在本清单。
+# 2026-11-24：第二批 A1 db-mysql/db-postgres/redis/logs/monitor 五仓已补 in-process ZeroParam 用例并真跑 PASS，移出清单转硬判据。
+# 2026-11-24：第三/四批 A1 app-deploy/container/firewall/waf/discover/echo/integrity/process/terminal 九仓已补 in-process ZeroParam 用例并真跑 PASS，移出清单转硬判据。
 
-A1 app-deploy
-A1 container
-A1 cron
-A1 db-mysql
-A1 db-postgres
-A1 discover
 A1 dns
-A1 echo
-A1 file
-A1 firewall
-A1 integrity
-A1 logs
-A1 monitor
-A1 process
-A1 redis
 A1 runtime-node
 A1 runtime-php
 A1 runtime-python
-A1 site
 A1 ssh-guard
-A1 terminal
-A1 waf
 A2 app-deploy
 A2 backup
 A2 container
