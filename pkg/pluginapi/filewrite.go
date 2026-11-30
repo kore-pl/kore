@@ -39,6 +39,9 @@ const ContentPolicyNginxVHost = "nginx.vhost.v1"
 // ContentPolicySSHDropin 是 sshd drop-in 片段的内容策略名（ADR-0060 / C12）。
 const ContentPolicySSHDropin = "sshd.dropin.v1"
 
+// ContentPolicyNginxWAF 是 nginx WAF 片段的内容策略名（ADR-0062 / task-23）。
+const ContentPolicyNginxWAF = "nginx.waf.v1"
+
 // FileWrite 是 root_actions[] 的可选声明（ADR-0052 裁决 A）。
 //
 // 形状判断（与 ADR 一致，否决 `dir`+`suffix` 式形状）：
@@ -94,6 +97,20 @@ var FileWritePrefixClasses = map[string]FileWriteClass{
 		Mode:             FileWriteModeRoot0644,
 		ContentPolicy:    ContentPolicyNginxVHost,
 		MaxBytes:         MaxFileWriteContentBytes,
+		Owner:            "root:root",
+		PluginNamePrefix: true,
+	},
+	// nginx.waf.conf.d 是 ADR-0062 的 nginx WAF 片段类目（L7 CC 限速）。
+	// 目录与 site 相同（`/etc/nginx/conf.d/`），但策略独立：nginx.vhost.v1 无条件拒绝
+	// limit_req_zone / limit_conn_zone（site 不需要共享内存），而 ADR-0052 §7#2 明令
+	// 禁止直接放开 site 的 allowlist——新类目 + 新策略是唯一合规路径。
+	"nginx.waf.conf.d": {
+		PrefixClass:      "nginx.waf.conf.d",
+		Dir:              "/etc/nginx/conf.d/",
+		Suffix:           ".conf",
+		Mode:             FileWriteModeRoot0644,
+		ContentPolicy:    ContentPolicyNginxWAF,
+		MaxBytes:         32 * 1024,
 		Owner:            "root:root",
 		PluginNamePrefix: true,
 	},
@@ -270,6 +287,10 @@ func ValidateFileWriteContent(decl *FileWrite, content []byte, opts FileWriteOpt
 	switch decl.ContentPolicy {
 	case ContentPolicyNginxVHost:
 		return ValidateNginxVHostFragment(content, opts.Nginx)
+	case ContentPolicyNginxWAF:
+		// nginx.waf.v1 没有运行时参数：指令数/范围/大小都是协议常量，
+		// 改值属协议变更（ADR-0062 §6：必须新开 ADR 复审）。
+		return ValidateNginxWAFFragment(content)
 	case ContentPolicySSHDropin:
 		return ValidateSSHDropinFragment(content, opts.SSHD)
 	default:

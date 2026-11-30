@@ -204,6 +204,7 @@
   | 类别 | 目录（固定、带尾斜杠） | 后缀 / 权限 / 属主 | 文件名前缀 | 内容策略 | 默认上限 |
   | --- | --- | --- | --- | --- | --- |
   | `nginx.conf.d` | `/etc/nginx/conf.d/` | `.conf` / `0644` / `root:root` | `kore-<plugin>-` | `nginx.vhost.v1` | 256 KiB |
+  | `nginx.waf.conf.d`（ADR-0062） | `/etc/nginx/conf.d/` | `.conf` / `0644` / `root:root` | `kore-<plugin>-` | `nginx.waf.v1` | 32 KiB |
   | `sshd.config.d`（ADR-0060） | `/etc/ssh/sshd_config.d/` | `.conf` / `0644` / `root:root` | `kore-<plugin>-` | `sshd.dropin.v1` | 256 KiB（插件可自我收紧，如 64 KiB） |
 
   路径逃逸防护（单层文件名 / `..` / 路径分隔符 / 后缀 / 插件前缀 / `path.Clean` 复核 / 内核禁软链 + 属主复核）两类**完全共用**，`target` 必须逐字等于上表类别目录。
@@ -214,6 +215,13 @@
   - **参数形状**：`root`/`alias` 必须是规范化绝对路径且落在站点根前缀内（缺省 `/var/www/`，拒绝 `/` 与 `..`）；`ssl_certificate*` 必须落在**运行时注入**的证书目录白名单内（白名单为空即拒绝，不猜安装路径）；`auth_basic_user_file` 必须在受控目录内；`fastcgi_pass` 只允许 `unix:` + 标准 FPM socket 目录（不开 TCP）；`proxy_pass` 只允许 `http(s)://host[:port][/path]`（无 userinfo、无变量），**禁止本机 kore 管理端口**（缺省 8787，可配）；`listen` 只允许裸端口 + `ssl`/`http2`，**禁止 `default_server`**（抢占默认站点 = 劫持所有未匹配域名）；`server_name` 不接受正则；`return` 只允许 3xx + 跳转目标；`rewrite` 的 replacement 必须以 `/`、`$` 或 `http(s)://` 开头，flag ∈ {`last`,`break`,`redirect`,`permanent`}。
 
 **SDK 自检**：插件读自己的 `info.json`，逐条 `pluginapi.ValidateRootAction`，再把渲染出的每个 vhost 交给 `pluginapi.ValidateFileWriteRequest(pluginID, action, fileName, content, opts)`——正例必须覆盖 PHP 块、伪静态块、SSL 块，反例必须覆盖上面的无条件拒绝集。校验器是**安全关键代码**：改动必须过 fuzz（`FuzzValidateNginxVHostFragment`）与红队绕过集；新增 allowlist 指令须走 ADR-0052 §7#2 复审。**残余风险必须披露**：allowlist 内仍有副作用——`proxy_pass` 可反代到本机服务（产品功能，含 8787 已由形状拦直连、挡不住二次代理），`root` 指向的站点根内可能有敏感文件。
+
+- **内容 allowlist（`nginx.waf.v1`，[ADR-0062](DECISIONS/0062-nginx-waf-conf-d-category.md)，实现 `pkg/pluginapi/nginxwaf.go`，手写解析、零第三方依赖）**：`nginx.waf.conf.d` 与 site 共用目录 `/etc/nginx/conf.d/`，但策略**独立**——L7 CC 限速需要 http 上下文的 `limit_req_zone` / `limit_req`，而 `nginx.vhost.v1` 无条件拒绝 `limit_*_zone`（ADR-0052 §7#2 又禁止直接放开 site 的 allowlist），因此新开类目而不是放宽 site。
+  - **结构**：不允许任何块（`server` / `location` / `if` / `upstream` / `map` / `geo`）；顶层只允许叶子指令；指令总数 ≤8；至少 1 条 `limit_req`。
+  - **allowlist（6 条，默认全拒）**：`limit_req_zone`（恰好 3 参数 `$binary_remote_addr zone=<名>:<大小> rate=<1..1000>r/s|r/m`）、`limit_conn_zone`（恰好 2 参数）、`limit_req`（`zone=<名>` + 可选 `burst=<1..1000>` + 可选 `nodelay`，顺序固定、各至多一次）、`limit_conn`（`<名> <1..10000>`；nginx 语法不是 `zone=`）、`limit_req_status` / `limit_conn_status`（只 429 / 503）。zone 名必须匹配 `^kore_waf_[a-z0-9_]{1,32}$`、大小合法且 ≤16m；`limit_req` / `limit_conn` 引用的 zone 必须在**同一片段内已定义**（自包含；判存在性，不判行号先后）。
+  - **显式 deny（`pluginapi.DeniedNginxDirectives` 全集 + `deniedNginxPatterns` 前缀族，`limit_*_zone` 因属本策略 allowlist 而例外）**：`map` / `geo` / `upstream` / `include` / `load_module` / `access_log` / `error_log` / `proxy_cache_path` / `ssi` / `sub_filter` / `auth_request` / Lua / njs / WebDAV / `*_temp_path` 等带理由拒绝；`proxy_*` / `ssl_*` / `root` / `alias` 及其余不在 allowlist 的指令默认拒绝。
+  - **词法拒绝**：引号 / 反斜杠续行 / 行内 `#` / 行内 `;`（分号只允许行尾且恰好一个）/ `{` `}` / `%` / `$` 出现在 zone key 位置以外 / 指令行非 ASCII；整行 `#` 注释按 nginx 语义不参与解析（允许 UTF-8，ADR-0062 §8.4 正例含中文 marker 注释）；单 token ≤128 字符、单行 ≤512 字符；CR（CRLF）**显式拒绝**而非静默归一。
+  - **残余风险**：allowlist 解析与 nginx 实际解析若存在差一即可能绕过（本策略用「分号只允许行尾 + 拒绝引号/续行/块/注入」压缩差异面，但不宣称 zero risk）；`nginx -t` 只是语法门、不是安全门；片段生效依赖宿主把 `conf.d/*.conf` include 在 `http {}` 内（第三道门 `nginx -T` 复核生效性）。
 
 - **内容 allowlist（`sshd.dropin.v1`，ADR-0060，实现 `pkg/pluginapi/sshdconf.go`，手写解析、零第三方依赖）**：`sshd_config.d` 片段由 **root sshd** 解析，`Include` / `AuthorizedKeysCommand` / `HostKey` 可形成 root 任意文件读取与命令执行面；`sshd -t` 只校验语法且不校验安全性（root 下 `-t` 会真实打开 HostKey 等文件），**禁止把 `sshd -t` 当内容安全门**，只能对文本纯解析。
   - **结构**：逐行 `Directive value...`；整行 `#` 注释可，行内 `#`、行尾 `\` 续行、`%` / `${}` 变量、引号、`;`、`{}` 一律拒（防「校验器看到的」与「sshd 解析的」不一致）。

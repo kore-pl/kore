@@ -225,3 +225,14 @@ limit_conn_status 503;
 2. **语法面 ≠ 策略面**：`<key>` 限 `$binary_remote_addr`、zone 名 `kore_waf_` 前缀、size ≤16m、rate 上限 1000、状态码只 429/503、`limit_req` 参数规范化顺序、"引用须本片段已定义"6 项，nginx **全部接受**更宽形态，是本策略自己的收窄 → 实现时必须在 `nginxwaf.go` 里判，`nginx -t` 兜不住（否则是假安全）。
 3. **nginx 自己会拦的 5 类**（与策略同向，可作第二道兜底）：`burst=0`（`invalid burst value`）、`limit_conn <名> 0`（`invalid number of connections`）、`rate=0`（`invalid rate`）、`rate=10r/h`（只认 `r/s`/`r/m`）、同名 zone 重复定义（`already bound to key`）。
 4. **"先定义后引用"要判存在性而非顺序**：同文件/跨文件后定义都 exit 0，但引用一个从未定义的 zone 必 exit 1（`zero size shared memory zone "<名>"`）——所以校验器要判"本片段内出现过该名字"，不要判行号先后。
+
+## 10. 实施注记（append-only，2026-11-30，task-23 / waf-l7-proto）
+
+> 本节只追加，不改写 §1–§9 的裁决；登记协议类目与内容策略的落点索引，**不表示** P0 功能已上线——插件侧声明 / 前端 / 三道门接线 / reload 均不在本卡范围。
+
+- **类目**：`pkg/pluginapi/filewrite.go` 的 `FileWritePrefixClasses["nginx.waf.conf.d"]`，字段与 §3.1 表逐字一致（`Dir=/etc/nginx/conf.d/`、`Suffix=.conf`、`Mode=0644`、`Owner=root:root`、`PluginNamePrefix=true`、`ContentPolicy=nginx.waf.v1`、`MaxBytes=32 KiB`）；`target` 仍逐字等于类别目录。
+- **策略**：`pkg/pluginapi/nginxwaf.go` 的 `ValidateNginxWAFFragment`，按 §3.2 与附录 A 的 R-LEX-01..08 / R-DIR-01..07 逐条判定（默认全拒；错误带行号与理由）。
+- **分发与强绑定**：`ValidateFileWriteContent` 增 `nginx.waf.v1` 分支；`ValidateFileWrite` 的「声明与类别强绑定」继续对 `content_policy` / `mode` / `max_bytes` 不一致直接拒绝，不静默取类别值。
+- **测试**：`pkg/pluginapi/nginxwaf_test.go` 表驱动覆盖 §8.3 的 N-01..N-15 / B-01..B-15 / I-01..I-08、§8.4 正例、先引用后定义、跨族同名 zone、类目注册与 fuzz 入口。
+- **文档**：`docs/PLUGIN-PROTOCOL.md` §3.1.3.2 的类目表与策略段已同步。
+- **实施取舍（复审可见）**：§3.2「非 ASCII」按**指令行**判——整行 `#` 注释是 nginx 不解析的终端文本，按 §8.4 正例（marker 注释含中文）放行；指令 token 必须纯 ASCII。CR（CRLF）选择**显式拒绝**而非静默归一（I-06 要求显式选择并断言）。
