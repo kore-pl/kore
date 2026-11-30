@@ -16,7 +16,7 @@
 | `KORE_REAL_FAULT=1` 真跑 | ✅ exit 0（连跑 2 次） | 三例真实执行并 PASS，无 skip |
 | `go test ./...` | ✅ exit 0 | 6 个包全 ok |
 | `presets-check` | ✅ exit 0 · 8 pass / 20 warn / 0 fail | redis 为 WARN，登记理由已更新；判据② 实跑 23/23 PASS |
-| 提交 | redis 仓 `71156f2`；kore 仓 `（待回填）` | 精确 pathspec，未夹带他人改动 |
+| 提交 | redis 仓 `71156f2`；kore 仓 `1c617d6`（本报告与合成登记；sha 回填见 §6） | 精确 pathspec，未夹带他人改动 |
 
 **一句话结论**：redis 的 kill / 磁盘满从「共用 `NewFaultError(kind)` 的方法级映射」升级为真实内核/进程证据，并新增真实 `redis:7` 容器停机；三类均由 `KORE_REAL_FAULT=1` 门控、默认 skip 打印原因，断言未放宽，合成 timeout/cgroup 仍如实保留在债务登记中。
 
@@ -142,7 +142,9 @@ redis 仍为 WARN（合成登记，不是放行），判据② 实跑 PASS；四
 | 仓库 | 提交 | 内容 |
 | --- | --- | --- |
 | `kore-plugin-redis` | `71156f266e8c629f94a61f9db4e04c35f8cabbb6` | 新增 `tests/fault/real_fault_helper_test.go`、`real_kill_test.go`、`real_container_test.go`、`real_disk_test.go`（4 files / 650 insertions）；`git commit -s`，首行 `[agent:redis-real] test(fault): …` |
-| `kore` | `（待回填）` | `scripts/fault-synthetic-pending.txt`（仅 redis 行）+ 本报告 |
+| `kore` | `1c617d6b5501dc325c7773bdce508bd2dd1ebe6f` | `scripts/fault-synthetic-pending.txt`（仅 redis 行）+ 本报告 |
+
+- 回填说明：本报告初版由 `1c617d6` 提交；为避免自引用哈希，`git show` 无法在提交内写自身 sha，故以追加小提交回填本行，未 amend / 未改写历史。
 
 - 未 push、未 amend、未 reset/rebase、未 `git add .`；提交用精确 pathspec。
 - `kore-plugin-redis` 生产代码零改动；既有合成用例与 `helper_test.go` 零改动。
