@@ -157,3 +157,13 @@ bash scripts/presets-check.sh 2>&1 | grep -q '已知待裁决 0 / 新增 0'   # 
 3. **CATALOG §6.1 的 12/8 名单本身被上级裁决修改**（v1.1 目标是 8 个基础级全升生产）→ 本 ADR 的分级前提失效，须新开 ADR 重定口径，并重算 `pending` 收敛目标。
 4. **`terminal` / `process` / `discover` 的 §6.1 归属确认**（当前不在 12/8 名单，索引为 `production`）→ 若确认属漏列，由 CATALOG owner 补名单，本 ADR 范围不扩。
 5. **`presets-check` 的判据或 `pending` 机制被改动**（例如取消 WARN 分档、把不一致全改 FAIL）→ 本 ADR §4 的检查方法随之失效，须同轮更新本节与 §4，否则收敛判据与门禁脱节。
+
+## 8. 追加注记（2026-11-30，append-only；§1–§7 原文不改）
+
+**裁决变更**：[ADR-0064](./0064-product-grading-17-3.md) 已把产品分级口径由本文 §2 的 12/8（12 生产 / 8 基础）重定为 17/3（17 生产 / 3 基础），并 **supersede 本文 §2 的「8 仓 `info.json.depth_level` 回 `basic`」指令**（连带 §3 对应发版清单与 §4.1 逐仓判据对其中已升级 5 仓的适用性）。本文标题、§1.1、§2 的「12/8 唯一口径」等原文按 append-only 纪律保留为 **2026-11-24 的历史裁决**，不再是当前口径；当前口径以 [PLUGIN-CATALOG](../PLUGIN-CATALOG.md) §6.1 的 17/3 为准。
+
+**理由（前提已不成立）**：本文 §0 / §1.2 的前提是「8 仓尚未补边界用例、按 12/8 应回 `basic`」。2026-11-30 现场：`tests/boundary/` 与 `tests/fault/` 均 **24/24** 仓齐备；`runtime-node` 0.4.2 / `runtime-python` 0.5.1 / `dns` 0.5.4 / `container` 0.6.2 / `db-postgres` 0.6.1 已按升级判据①/②升 `production` 并被索引收录（索引 HEAD `b65ea71`）；`presets-check` 判据①实跑 **23/23 PASS**、depth 不一致 **0 条**，`scripts/depth-level-pending.txt` 已清空。5 个仓的走向与 §2 指令相反，且其升级满足 G-20 两条判据——继续按 §2 回 `basic` 会与现场证据和 CATALOG §6.1 冲突。
+
+**仍有效**：§4.2「已知待裁决 N 只降不升」与 §4.4「M5 收口 pending 必须清零」机制不变，且已于 2026-11-30 达成（0 条）；§5 被否方案的理由（尤其「改索引迁就仓库」「只删清单行」「放宽门禁」三类）继续有效；§7.3 的复审条件「CATALOG §6.1 名单被上级裁决修改 → 须新开 ADR 重定口径」已触发，ADR-0064 即该条要求的新 ADR。
+
+**历史台账**：§4.3 收敛台账不回溯补写（原文保留）；2026-11-24 的「8/8 判 `basic`」是当时的裁决事实，`scripts/depth-level-pending.txt` 头部注释即该次裁决的记录，不改。剩余 3 个基础级（`waf` / `ssh-guard` / `integrity`）为何是能力边界而非测试缺口，见 ADR-0064 §1.4。

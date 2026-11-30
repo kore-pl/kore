@@ -10,8 +10,8 @@ kore 是极简内核驱动、插件定义能力、资源零侵占、完全归属
 
 - **0.x 语义（M0–M3）**：MVP 版本号 **0.1.0** 与 M1 对齐；0.x 内 minor（0.1.0 → 0.2.0 → 0.3.0）允许破坏性变更，但必须 ADR 归档、CHANGELOG 标注不兼容项、升级说明给出回滚步骤。patch 只修缺陷。
 - **1.x 起点**：**M4 完成即打 `v1.0.0`**，进入 1.x 语义：协议 `kore.plugin.v1` 内不做破坏性改动，插件按 `requires_kore` 区间适配。
-- **范围口径**：覆盖 **22 项能力域：12 个生产级 / 8 个基础级 / 6 项明确不做**（见 §14）；禁用"完全·对标"式表述（两词紧邻即违规），文案三处（README / 商店首屏 / 安装器）必须一致。
-- **v1.0 gate 定义**：`20 个产品插件仓库（12 生产级 + 8 基础级）+ 1 个验证件仓库全部可经商店安装/卸载` + `12 个生产级插件全部通过故障注入` + `Linux 全矩阵 smoke 通过（10 发行版 + arm64）` + `README / 商店首屏 / 安装器三处文案口径一致` + `资源合计达标（同时常驻 ≤3、常驻合计 ≤24 MiB、空闲 CPU ≤0.1%）`；**不含 macOS/Windows 全链路**（仅 preview：交叉编译 + 基础链路可跑）。全部满足才打 `v1.0.0`。
+- **范围口径**：覆盖 **22 项能力域：17 个生产级 / 3 个基础级 / 6 项明确不做**（见 §14；产品分级真源为 [PLUGIN-CATALOG](PLUGIN-CATALOG.md) §6.1，口径裁决见 [ADR-0064](DECISIONS/0064-product-grading-17-3.md)）；禁用"完全·对标"式表述（两词紧邻即违规），文案三处（README / 商店首屏 / 安装器）必须一致。
+- **v1.0 gate 定义**：`20 个产品插件仓库（17 生产级 + 3 基础级）+ 1 个验证件仓库全部可经商店安装/卸载` + `17 个生产级插件全部通过故障注入` + `Linux 全矩阵 smoke 通过（10 发行版 + arm64）` + `README / 商店首屏 / 安装器三处文案口径一致` + `资源合计达标（同时常驻 ≤3、常驻合计 ≤24 MiB、空闲 CPU ≤0.1%）`；**不含 macOS/Windows 全链路**（仅 preview：交叉编译 + 基础链路可跑）。全部满足才打 `v1.0.0`。
 - **里程碑即发布点**：M0 → `v0.0.1`、M1 → `v0.1.0`、M2 → `v0.2.0`、M3 → `v0.3.0`、M4 → `v1.0.0`、M5 → `v1.1.0`。不做滚动发布；每个发布物只从对应 tag 构建并附 SHA256。
 - **每仓库独立 tag**：`kore`、`kore-plugins`、`kore-plugin-<id>` 各自打 `v<semver>`，发布互不牵连；插件用 `requires_kore` 声明兼容区间。
 
@@ -50,7 +50,7 @@ module 路径以 `docs/DECISIONS/0008-multi-repo-topology.md` 与 `docs/REPOS.md
 | M1 | Walking Skeleton | Linux 内核可跑 + SDK 独立 module + echo 跨仓库验证 | `kore`：`cmd/kored`、`internal/core/*`、`internal/platform`（五接口 + Linux）、`pkg/pluginapi`（嵌套 module）、`web/` 壳、`bin/kored`；`kore-plugin-echo` 完整仓库；`kore-plugins` 空索引 + 校验脚本 | 二进制 ≤25 MiB；内存红队判据 ≤8 MiB；echo 独立仓库 `make dist` + kore 安装 hello；交叉编译 windows/darwin 通过 | 主壳 ≤8 MiB；二进制 ≤25 MiB；首屏 ≤300 KiB gzip | 14–20 | SDK module 拆分；跨仓库依赖切换；内存超预算 |
 | M2 | 插件框架与商店 | installer + preset 引擎 + store 模块 + 3 核心插件 + 商店 UI + 8 场景预设 | `kore`：registry、能力校验、SSE、installer、preset 引擎、store 模块、商店 UI（分类/搜索/依赖提示）；`kore-plugin-site` / `-ssl` / `-backup` 三仓库；`kore-plugins`：索引条目 + 8 个预设置；`kore`（macOS）：darwin 平台实现 | 8 个预设一键安装可复现；3 插件独立 `make dist`；install/uninstall/rollback 可验；索引 sha256 一致；macOS 12+ 跑通 install→hello→invoke→uninstall；空载进程数 ≤1、同时常驻 ≤3、空闲 CPU ≤0.1% | 单插件 ≤12 MiB；合计 ≤24 MiB；同时常驻 ≤3；oneshot 0；首屏 ≤300 KiB gzip | 40–55 | 预设与版本区间耦合；商店离线部署；macOS 限额仅观测 |
 | M3 | 对标第一批 | web 补齐（runtime-php/node/python）+ data（db-mysql/db-postgres/redis）+ ops（file/cron/logs/monitor/container） | 11 个插件仓库（各自 `info.json` / `Makefile` / `CHANGELOG.md` / CI）；`kore-plugins` 索引与索引条目；商店分类与搜索可用 | 11 插件全部经商店安装/卸载/回滚；同时常驻 ≤3、常驻合计 ≤24 MiB（其余 lazy/oneshot）；空载进程数 ≤1、空闲 CPU ≤0.1%；依赖提示与冲突检测可验 | 单插件 ≤12 MiB；合计 ≤24 MiB；同时常驻 ≤3 | 65–85 | 11 仓库并行写域；插件间依赖/冲突；合计内存逼近上限 |
-| M4 | 对标第二批 = **v1.0** | sec（firewall/waf/ssh-guard/integrity）+ app（app-deploy/dns）+ 对象存储备份 + 故障注入 + 三平台 | 6 个插件仓库；备份到对象存储；故障注入套件；`internal/platform` 的 windows 实现（AF_UNIX/SCM/Job Objects/HMAC）；`kore` 的 cgroup 隔离/热升级/日志轮转/systemd；三平台分发脚本 | **v1.0 gate 全满足**：20 产品插件 + echo 可装可卸、12 生产级过故障注入、Linux 全矩阵 smoke、三处文案一致、资源达标；打 `v1.0.0` | 同上；新增 cgroup 硬上限与三平台限额降级明示 | 70–95 | 三平台与 6 插件同时收口；Windows 隔离弱；对象存储凭据 |
+| M4 | 对标第二批 = **v1.0** | sec（firewall/waf/ssh-guard/integrity）+ app（app-deploy/dns）+ 对象存储备份 + 故障注入 + 三平台 | 6 个插件仓库；备份到对象存储；故障注入套件；`internal/platform` 的 windows 实现（AF_UNIX/SCM/Job Objects/HMAC）；`kore` 的 cgroup 隔离/热升级/日志轮转/systemd；三平台分发脚本 | **v1.0 gate 全满足**：20 产品插件 + echo 可装可卸、17 生产级过故障注入、Linux 全矩阵 smoke、三处文案一致、资源达标；打 `v1.0.0` | 同上；新增 cgroup 硬上限与三平台限额降级明示 | 70–95 | 三平台与 6 插件同时收口；Windows 隔离弱；对象存储凭据 |
 | M5 | 生态开放 | 静态市场页、第三方 SDK、文档站；包级签名已退役（ADR-0063，仅 §8 条件触发才重开 A 案） | `kore`：ed25519 索引验签（M2 已交付，M5 不新增包级签名）+ 三平台分发（notarization/Authenticode/安装器）；`kore-plugins` 静态市场页；Go/Rust/Starlark SDK；文档站与示例插件 | 商店路径下包 sha256 必须与已 ed25519 验签的索引声明一致，不一致拒装；CLI 单包安装必须显式 `--sha256`；第三方按 SDK 30 分钟跑通 hello；市场页断网可开；M0–M4 门禁回归 | 主壳预算不变；文档站体积 | 30–40 | 密钥管理；SDK 与协议漂移；三平台分发矩阵 |
 
 ## 4. 依赖图（仓库与里程碑关系）
@@ -86,7 +86,7 @@ kore 仓库内部：cmd/kored → internal/core/* → internal/platform/*；core
 
 ## 5. 插件族与里程碑映射
 
-产品插件 **20 个**（12 生产级 + 8 基础级）+ 验证件 `echo` 1 个 = **21 个插件仓库**。
+产品插件 **20 个**（17 生产级 + 3 基础级）+ 验证件 `echo` 1 个 = **21 个插件仓库**。
 
 | 插件族 | 插件 | 仓库数 | 里程碑 |
 | --- | --- | --- | --- |
@@ -101,16 +101,16 @@ kore 仓库内部：cmd/kored → internal/core/* → internal/platform/*；core
 
 深度分级（G-20，商店与对标矩阵必须展示等级）：
 
-- **生产级 12 个**：`site`、`ssl`、`runtime-php`、`db-mysql`、`file`、`backup`、`cron`、`logs`、`monitor`、`firewall`、`redis`、`app-deploy`。
-- **基础级 8 个**：`runtime-node`、`runtime-python`、`db-postgres`、`waf`、`ssh-guard`、`integrity`、`dns`、`container`。基础级的边界用例延 v1.1。
-- **验证件 `echo`**：独立仓库，不计入商店评级、不属于 12/8 任何一档，G-20 对它不适用。
+- **生产级 17 个**：`site`、`ssl`、`runtime-php`、`db-mysql`、`file`、`backup`、`cron`、`logs`、`monitor`、`firewall`、`redis`、`app-deploy`、`runtime-node`、`runtime-python`、`db-postgres`、`dns`、`container`。
+- **基础级 3 个**：`waf`、`ssh-guard`、`integrity`。三仓的边界用例与故障注入已 24/24 齐备（2026-11-30），升级堵点不是测试，而是能力面：`waf` 缺 L7 流量层（G02）、`ssh-guard` 真写宿主待授权（G14）、`integrity` 不做病毒特征库（设计边界）。详见 [ADR-0064](DECISIONS/0064-product-grading-17-3.md) §1.4。
+- **验证件 `echo`**：独立仓库，不计入商店评级、不属于 17/3 任何一档，G-20 对它不适用。
 
-分布：M1 1 个（echo）；M2 3 个产品插件；M3 +11；M4 +6；M5 不减不增（只做三平台分发、基础级升生产级；包级签名已退役，ADR-0063 §8 触发才重开）。22 项能力域由 20 个产品插件覆盖（runtime / db 族各覆盖多个域），另有 6 项明确不做（§14）。每个插件仓库自带 `info.json`（`depends_on` / `conflicts` / `scenario_tags` / `size_bytes` / `requires_kore`）、`Makefile` 的 `dist`、`CHANGELOG.md`、独立 CI（G-17）。对标矩阵（`docs/FEATURE-PARITY.md`）的每一行必须映射到上表某个插件，或明确写"不做 + 理由"。
+分布：M1 1 个（echo）；M2 3 个产品插件；M3 +11；M4 +6；M5 不减不增（只做三平台分发、剩余 3 个基础级升生产级；包级签名已退役，ADR-0063 §8 触发才重开）。22 项能力域由 20 个产品插件覆盖（runtime / db 族各覆盖多个域），另有 6 项明确不做（§14）。每个插件仓库自带 `info.json`（`depends_on` / `conflicts` / `scenario_tags` / `size_bytes` / `requires_kore`）、`Makefile` 的 `dist`、`CHANGELOG.md`、独立 CI（G-17）。对标矩阵（`docs/FEATURE-PARITY.md`）的每一行必须映射到上表某个插件，或明确写"不做 + 理由"。
 
 ## 6. 工程量现实（按红队重算）
 
 - **结论先行**：纯插件 **288–488 人日**，v1 总盘 **432–650 人日**。此前 224–302 的估算系**低估 2.1 倍**，已按 red-team-2 重算，不再沿用乐观值。
-- **分级**：20 个产品插件仓库 = **12 生产级 + 8 基础级**，另有 `echo` 验证件 1 个（不参与评级）；基础级的边界用例延 v1.1。单插件区间：生产级 **12–35 人日**、基础级 **8–20 人日**。
+- **分级**：20 个产品插件仓库 = **17 生产级 + 3 基础级**（[ADR-0064](DECISIONS/0064-product-grading-17-3.md)），另有 `echo` 验证件 1 个（不参与评级）；三仓能力边界见 §5。单插件区间：生产级 **12–35 人日**、基础级 **8–20 人日**。**下表人日区间与合计仍按 2026-11-21 初始 12/8 划分估算，属历史规划基线，不随分级重算**（重算会把已完成升级的 5 仓工作量二次计入）。
 
 | 分项 | 数量 | 单插件区间（人日） | 排期均值（人日） | 小计（人日） |
 | --- | --- | --- | --- | --- |
@@ -163,15 +163,15 @@ kore 仓库内部：cmd/kored → internal/core/* → internal/platform/*；core
 
 - **目标**：补齐 sec / app 两族与对象存储备份、故障注入、三平台，满足 v1.0 gate 并打 `v1.0.0`。
 - **交付物**：`firewall`、`waf`、`ssh-guard`、`integrity`、`app-deploy`、`dns` 六个插件仓库；备份到对象存储；`tests/fault`（kill -9 插件 / 主壳重启 / 磁盘满）；`internal/platform` windows 实现（AF_UNIX / SCM / Job Objects / HMAC）；cgroup 隔离、热升级、日志轮转、systemd unit；三平台分发脚本。
-- **退出条件**：**v1.0 gate 逐条取证**：20 个产品插件仓库（12 生产级 + 8 基础级）+ 1 个验证件仓库均可装可卸、**12 个生产级全部通过故障注入**、Linux 全矩阵 smoke（10 发行版 + arm64）、三处文案口径一致、同时常驻 ≤3 + 合计 ≤24 MiB、空载进程数 ≤1 + 空闲 CPU ≤0.1%、cgroup 超限只杀插件、SELinux/AppArmor 启动通过；macOS/Windows 只要求 preview（交叉编译 + 基础链路，**不计入 gate**）；全部满足后打 `v1.0.0`。
+- **退出条件**：**v1.0 gate 逐条取证**：20 个产品插件仓库（17 生产级 + 3 基础级）+ 1 个验证件仓库均可装可卸、**17 个生产级全部通过故障注入**、Linux 全矩阵 smoke（10 发行版 + arm64）、三处文案口径一致、同时常驻 ≤3 + 合计 ≤24 MiB、空载进程数 ≤1 + 空闲 CPU ≤0.1%、cgroup 超限只杀插件、SELinux/AppArmor 启动通过；macOS/Windows 只要求 preview（交叉编译 + 基础链路，**不计入 gate**）；全部满足后打 `v1.0.0`。
 - **明确不做**：包级签名（ADR-0063 已退役）、市场页、SDK（市场页 / SDK 留 M5）。
 - **风险与缓解**：6 插件与三平台同时收口 → 平台层提前在 M3 后半程并行；Windows 隔离弱 → capability report 明示，不假装等价。
 
 ### 7.6 M5 生态开放 = v1.1
 
-- **目标**：把 8 个基础级插件升为生产级、macOS/Windows 转 GA，并让第三方能安全地"写插件、发插件、信任插件"：静态市场页、SDK、文档站；包级签名已按 ADR-0063 退役，仅 §8 条件触发时重开 A 案。
-- **交付物**：8 个基础级插件的生产级改造（边界用例 + 故障注入）；macOS/Windows GA（全链路 + 分发）；`kore` 的 ed25519 索引验签（M2 已交付，M5 不新增包级签名）与三平台分发（notarization / Authenticode / 安装器）；`kore-plugins` 静态市场页（由索引生成，无后端/无账号）；Go / Rust / Starlark SDK；文档站与示例插件。
-- **退出条件**：**商店路径篡改包被拒装**——包 sha256 必须与已 ed25519 验签的索引声明一致，不一致拒装（ADR-0063）；**CLI 单包安装必须显式 `--sha256`**，缺失/非法退出码 2、摘要不符拒绝；第三方按 SDK 30 分钟跑通 hello 与业务方法；市场页断网可开、无外部请求；三平台分发各跑通"下载 → 校验签名 → 安装 → 启动"；macOS/Windows 全链路 GA；8 基础级插件全部过故障注入；空载进程数 ≤1、同时常驻 ≤3、空闲 CPU ≤0.1%；M0–M4 门禁回归；打 `v1.1.0`。
+- **目标**：把剩余 **3 个基础级**插件升为生产级（`waf` / `ssh-guard` / `integrity`，能力前置见 §5 与 [ADR-0064](DECISIONS/0064-product-grading-17-3.md) §2.4）、macOS/Windows 转 GA，并让第三方能安全地"写插件、发插件、信任插件"：静态市场页、SDK、文档站；包级签名已按 ADR-0063 退役，仅 §8 条件触发时重开 A 案。
+- **交付物**：剩余 3 个基础级插件的**能力补齐**（边界用例与故障注入已于 2026-11-30 24/24 齐备，不再是升级堵点；缺口是 waf L7 / ssh-guard 宿主授权 / integrity 病毒库设计边界）；macOS/Windows GA（全链路 + 分发）；`kore` 的 ed25519 索引验签（M2 已交付，M5 不新增包级签名）与三平台分发（notarization / Authenticode / 安装器）；`kore-plugins` 静态市场页（由索引生成，无后端/无账号）；Go / Rust / Starlark SDK；文档站与示例插件。
+- **退出条件**：**商店路径篡改包被拒装**——包 sha256 必须与已 ed25519 验签的索引声明一致，不一致拒装（ADR-0063）；**CLI 单包安装必须显式 `--sha256`**，缺失/非法退出码 2、摘要不符拒绝；第三方按 SDK 30 分钟跑通 hello 与业务方法；市场页断网可开、无外部请求；三平台分发各跑通"下载 → 校验签名 → 安装 → 启动"；macOS/Windows 全链路 GA；**剩余 3 个基础级插件全部升生产级（能力前置满足且 G-20 判据①②通过；届时 17/3 → 20/0，须按 ADR-0064 §7 同轮全链更新）**；空载进程数 ≤1、同时常驻 ≤3、空闲 CPU ≤0.1%；M0–M4 门禁回归；打 `v1.1.0`。
 - **明确不做**：在线市场后端、审核流程、账号体系、多租户 SaaS。
 - **风险与缓解**：密钥管理 → 公钥进配置、私钥不入库不入镜像；SDK 与协议漂移 → 版本与 `kore.plugin.v1` 联动校验。
 
@@ -192,7 +192,7 @@ M5 之后的工作不再按"仓库是否存在"推进，改按"能力域处于�
 | 仓库边界（G-13） | 拓扑表述一致 | `make repo-check` 强制 | 强制 | 强制 | 强制 | 强制 |
 | 协议兼容（G-14） | `requires_kore` 写入协议 | echo 声明并校验 | 3 插件声明并校验 | 13 插件声明并校验 | 19 插件 + 兼容矩阵 | SDK 联动校验 |
 | 插件仓规范（G-17） | 不适用 | echo 三件套 | 3 插件三件套 | 13 插件三件套 | 19 插件三件套 | 第三方模板 |
-| 深度等级（G-20） | 不适用 | echo 验证件（不评级） | 3 生产级 / 0 基础 | 10 生产 / 4 基础 | 12 生产 / 8 基础验收 | 8 基础升生产 |
+| 深度等级（G-20） | 不适用 | echo 验证件（不评级） | 3 生产级 / 0 基础 | 10 生产 / 4 基础 | 12 生产 / 8 基础（M4 时点验收） | 17 生产 / 3 基础（ADR-0064，5 仓已于 M5 升 production；余 3 仓为能力边界） |
 | 预设一致性（G-18） | 不适用 | 不适用 | 8 预设可解析 | 8 预设覆盖新插件 | 预设可装 20 个产品插件 | 市场页展示预设 |
 | 跨仓库变更集（G-15） | 不适用（单仓库） | 从 echo 起登记 | 强制 | 强制（11 仓库） | 强制 | 强制 |
 | 单元测试 | 不适用 | 新增路径必测 | 核心链路 + store/preset | 全量 + 插件契约 | 全量 + 故障用例 | 全量 + SDK 用例 |
@@ -258,7 +258,7 @@ M5 之后的工作不再按"仓库是否存在"推进，改按"能力域处于�
 | 主壳 RSS 超 8 MiB | 中 | 高 | 依赖白名单、延迟初始化、每 Sprint 红队判据卡点 | 内存三件任一超 8192 KiB |
 | 开发节奏低估（对标专业版的工作量） | 高 | 高 | 工程量按 432–650 人日 / 64–87 轮排；单插件生产级 12–35、基础级 8–20 人日；同里程碑最多 4 插件并行 | 轮次燃尽持续为 0 或反复顺延 |
 | 基础级插件质量事故 | 中 | 高 | `depth_level=basic` 必须在商店与对标矩阵明示；不进"开箱可用"预设；核心路径 + 基本错误处理 DoD；事故不静默升生产 | basic 插件被预设标为开箱可用，或线上故障 |
-| v1.1 升级进度落后 | 高 | 中 | 8 个基础级升级单列里程碑与轮次（M5 14–18 轮）；每轮跟踪升级进度指标 | M5 中后期仍有 >4 个基础级未升 |
+| v1.1 升级进度落后 | 高 | 中 | 剩余 3 个基础级（`waf` / `ssh-guard` / `integrity`）升级单列里程碑与轮次（M5 14–18 轮）；每轮跟踪升级进度指标 | M5 收口仍有基础级未升且无复审裁决（能力前置未解不算测试缺口，见 ADR-0064 §1.4） |
 | 迁移导入缺失导致宝塔用户迁移成本高 | 高 | 高 | **站点与 SSL 判断已支持**：只读解析宝塔/1Panel 站点配置 → 预览「能不能搬 + 为什么 + 怎么办」→ 逐条勾选导入 → 逐条回读校验（`a4a6cd2`，`GET /api/v1/site-import/scan`，`web/site-migrate.js`）；**数据库 / 计划任务 / 伪静态规则仍不做**（不搬私钥、不搬库），v1.1 评估补全 | 从宝塔/1Panel 导入站点后逐条回读校验通过；库 / 任务仍需手工迁移 |
 | 发行版 cgroup 挂载差异 | 高 | 中 | 启动探测 capability report；v1 只监督不硬限并明示 | RHEL 8 上无法创建 slice |
 | `lazy` 冷启动在低配机器上超 300ms | 高 | 中 | 常驻/懒加载分档；冷启动预算进每个插件任务验收（p95 ≤300ms）；超限插件降级为 resident 需走 ADR | 低配 runner 上冷启动 p95 >300ms |
@@ -322,7 +322,7 @@ M5 之后的工作不再按"仓库是否存在"推进，改按"能力域处于�
 
 ## 14. 对标诚实性
 
-**口径**：覆盖 **22 项能力域：12 个生产级 / 8 个基础级 / 6 项明确不做**。禁用"完全·对标"式表述；全仓 `grep -rnE "完全.{0,1}对标"` 必须零命中（ADR-0014 里"被拒备选"的叙述除外）。22 项能力域由 20 个插件覆盖（runtime / db 族各覆盖多个域），另 6 项明确不做。
+**口径**：覆盖 **22 项能力域：17 个生产级 / 3 个基础级 / 6 项明确不做**（分级真源 [PLUGIN-CATALOG](PLUGIN-CATALOG.md) §6.1，裁决 [ADR-0064](DECISIONS/0064-product-grading-17-3.md)）。禁用"完全·对标"式表述；全仓 `grep -rnE "完全.{0,1}对标"` 必须零命中（ADR-0014 里"被拒备选"的叙述除外）。22 项能力域由 20 个插件覆盖（runtime / db 族各覆盖多个域），另 6 项明确不做。
 
 ### 14.1 能力域状态表
 
@@ -340,8 +340,9 @@ M5 之后的工作不再按"仓库是否存在"推进，改按"能力域处于�
 | 生产级 | `firewall` | 防火墙规则 | 保持 |
 | 生产级 | `redis` | Redis 实例管理 | 保持 |
 | 生产级 | `app-deploy` | 应用部署流水 | 保持 |
-| 基础级 | `runtime-node` / `runtime-python` / `db-postgres` | Node/Python 运行时、PostgreSQL（核心路径） | 升生产级 |
-| 基础级 | `waf` / `ssh-guard` / `integrity` / `dns` / `container` | WAF、SSH 防护、完整性、DNS、宿主容器管理（核心路径） | 升生产级 |
+| 生产级 | `runtime-node` / `runtime-python` / `db-postgres` | Node/Python 运行时、PostgreSQL（核心路径 + 边界/故障用例齐备） | 保持 |
+| 生产级 | `dns` / `container` | DNS、宿主容器管理（核心路径 + 边界/故障用例齐备） | 保持 |
+| 基础级 | `waf` / `ssh-guard` / `integrity` | WAF、SSH 防护、完整性（核心路径可用；能力边界：waf L7 / ssh-guard 宿主授权 / integrity 病毒库） | 能力前置满足后升生产级（ADR-0064 §2.4） |
 | 验证件 | `echo` | 协议验证件（不参与商店评级，G-20 不适用） | 保持夹具 |
 | 不做 | 多用户 RBAC | v1 单管理员模型，差距在 README 明示 | 需重开 ADR |
 | 不做 | 集群 / 多机 | 非目标，需重开 ADR | 不排期 |
@@ -352,8 +353,8 @@ M5 之后的工作不再按"仓库是否存在"推进，改按"能力域处于�
 
 ### 14.2 三处文案一致
 
-README 首段、商店首屏、安装器欢迎页必须使用同一句口径："覆盖 22 项能力域（12 生产级 / 8 基础级 / 6 不做）；v1.0 = Linux GA，macOS/Windows 为 preview"。任一处的等级/数量与本表不一致即视为发布阻断项；CI 断言 `grep -rnE "完全.{0,1}对标"` 零命中（ADR-0014 除外）。
+README 首段、商店首屏、安装器欢迎页必须使用同一句口径："覆盖 22 项能力域（17 生产级 / 3 基础级 / 6 不做）；v1.0 = Linux GA，macOS/Windows 为 preview"（分级真源 [PLUGIN-CATALOG](PLUGIN-CATALOG.md) §6.1，裁决 [ADR-0064](DECISIONS/0064-product-grading-17-3.md)）。任一处的等级/数量与本表不一致即视为发布阻断项；CI 断言 `grep -rnE "完全.{0,1}对标"` 零命中（ADR-0014 除外）。
 
 ### 14.3 v1.1 提升路径
 
-8 个基础级插件补边界用例与故障注入 → 升生产级（G-20 要求 `tests/fault/`）→ macOS/Windows 全链路 GA → 市场页 / SDK（包级签名已退役，ADR-0063 §8 触发才重开）。**升生产级前，商店与对标矩阵不得标"生产级"**；升级进度按轮次跟踪（M5 14–18 轮）。
+剩余 3 个基础级插件先补能力边界（`waf` L7 流量层 / `ssh-guard` 真写宿主授权 / `integrity` 病毒库设计裁决）→ 升生产级（G-20 要求 `tests/fault/`；边界用例与故障注入已 24/24 齐备，缺的是能力面而非测试）→ macOS/Windows 全链路 GA → 市场页 / SDK（包级签名已退役，ADR-0063 §8 触发才重开）。**升生产级前，商店与对标矩阵不得标"生产级"**；升级进度按轮次跟踪（M5 14–18 轮），口径见 [ADR-0064](DECISIONS/0064-product-grading-17-3.md) §2.4。
