@@ -127,7 +127,7 @@ $ grep -rnE "17 ?(项|个)? ?生产级|3 ?(项|个)? ?基础级|17/3|19/3" AGENT
 
 | 仓库 | HEAD | 分支 | 工作树 | 备注 |
 | --- | --- | --- | --- | --- |
-| `kore` | `9ef29dd` | main | 42 未跟踪 / 0 tracked 修改 | `272a496..HEAD` **24 提交**；领先 `origin/main` **111 提交（未推）**；最新 tag `v0.1.13` |
+| `kore` | `9ef29dd` | main | 42 未跟踪 / 0 tracked 修改 | `272a496..HEAD` **24 提交**；核验时领先 `origin/main` **111 提交（未推）**，本报告 2 次提交后为 113，仍未推；最新 tag `v0.1.13` |
 | `kore-plugins` | `579c35c` | main | 2 未跟踪（`.tmp-validate-out.txt`、`dist/`） | 领先 `origin/main` **7 提交（未推）** |
 | `kore-plugin-waf` | `5d395ec` | develop | 干净 | 0.8.1 已收录；`5d395ec`=docs 同步 |
 | `kore-plugin-site` | `68949ca` | develop | 干净 | 0.10.1 默认根修复 |
@@ -228,7 +228,7 @@ a6565e8 [agent:resource-r6] docs(verify): P1 装齐后资源复测（site 0.10.1
 
 ## 9. 提交与声明
 
-- 只提交本文件：`[agent:final-gate-r6] docs(verify): Round5-6 终验（task-70）`；不 push、不 amend、不 `git add .`。
+- 只提交本文件：核验基线 HEAD `9ef29dd`；主提交 `2ebd7aead6c2c604a376922ee7a17a87a16b37b9`（`[agent:final-gate-r6] docs(verify): Round5-6 终验（task-70，make check 21 段 + 9 门禁 + 跨仓对账）`，1 file / +235）；随后以 `[agent:final-gate-r6] docs(verify): 回填本报告 sha` 追加本次 sha 回填（自身 sha 无法自指）。不 push、不 amend、不 `git add .`。
 - 未改动代码 / 测试 / 门禁 / 索引 / 预设 / 插件仓；未触碰 `.kore-local.yaml` / `.kore-local-state/` / `.kore-local-run/` / `bin/kored`。
 - 本文件不含明文凭据；第 12 段 secret-check 在提交前复跑通过（见 §3 行 2）。
 
