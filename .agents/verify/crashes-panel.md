@@ -2,7 +2,7 @@
 
 > 状态: implemented（implementer 自验；G-09 独立 verifier 由 lead 另派）· 归属: crashes-panel（implementer，task-84）· 更新: 2026-12-01 · 里程碑: M5
 > 代码提交: `4c110eb` `[agent:crashes-panel] feat(core/httpapi): 插件视图新增 crashes 字段并从 supervisor 运行视图填充`；装配层测试 `cmd/kored/serve_crashes_test.go` 与 `restarts` 口径注释修正随本报告同提交。
-> 本报告单独提交（文件内不写自身 sha，避免 amend）；报告提交 sha 见本轮回报。
+> 本报告随实现检查点提交（文件内不写自身 sha，避免 amend）；报告提交 sha 见本轮回报。
 
 ## 1. 字段契约
 
@@ -117,7 +117,7 @@
 
 ## 7. 诚实边界与未闭环项
 
-1. **G-06 文档同步（lead 已另派文档卡）**：`docs/DATA-MODEL.md:181` 仍写「HTTP `GET /plugins` 响应保持只返回 `restarts`（不新增字段，API 兼容）」——与本卡事实冲突；ADR-0071 §7.4 也要求「加进 HTTP 响应 → 同轮改 httpapi / 前端 / DATA-MODEL」。**lead 2026-12-01 裁决：另派文档卡修，本卡不重复改**。建议口径：「HTTP `GET /plugins` 在 `restarts` 之外追加 `crashes`（supervisor 本次会话内存计数；仅进程意外退出计入；内核重启归零），属 JSON 追加不破坏兼容」。
+1. **G-06 文档同步（已由文档卡闭环，本卡未改）**：`docs/DATA-MODEL.md:181` 原写「HTTP `GET /plugins` 响应保持只返回 `restarts`（不新增字段，API 兼容）」，与本卡事实冲突；lead 2026-12-01 裁决另派文档卡，**已由并发提交 `0755845`（`[agent:b2-doc-sync] docs(data-model): /plugins 视图 restarts 与 crashes 双字段口径修正（task-79 G-06）`）修正为「同时返回 `restarts` 与 `crashes`（crashes 本会话异常退出计数、纯追加字段、kored 重启归零）」，与本卡实现一致**。本卡未触碰该文件，不重复改。
 2. **G-28 视觉验收未做**：本卡改的是已有行内状态格 + 详情行文案，未新增页面；但按 G-28 严格口径「UI 交付需 PC/手机双截图」仍缺证据。未做原因：任务卡验收只要求 `node --check` + `make frontend`；要复现「崩溃≥1」需在隔离实例里真杀插件进程（G-29 不允许动主实例 8787），且截图产物路径不在写域。建议 lead 若要求 G-28 证据，另派隔离实例 + `scripts/ui-shot.sh` 场景卡。
 3. **未跑 `cmd/kored/...` 全量包测试**：该包以进程级 E2E 为主、耗时且依赖插件夹具；本卡已新增并跑通**定向装配层用例**（§4.2：helper 边界 + 真实 kill -9 E2E），其余语义面由 httpapi 契约测试与 supervisor 崩溃退避测试覆盖，未跑全量套件。
 4. **`crashes` 不持久化**：内核重启归零，属本卡设计口径（任务卡只要求从 `View.Crashes` 填充）。若产品要求跨重启累计，需要另立 ADR 把它写进 `plugin_state`（会改 DATA-MODEL，不在本卡）。
