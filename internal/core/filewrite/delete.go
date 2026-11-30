@@ -39,6 +39,10 @@ type DeleteOptions struct {
 	CopyRoot        string
 	Auditor         Auditor
 	AllowedPrefixes []string
+	// Suffix 是本路径允许的文件后缀（含点）；空 = DefaultSuffix（.conf）。
+	// 与写同一口径：类目后缀（如 nginx.waf.server.d 的 `.inc`）由声明写入口注入，
+	// 直接 Delete 不放开非 `.conf` 后缀。
+	Suffix string
 	// OwnerCheck 在**删除前**复核属主/权限位；nil → 拒绝删除（fail-closed）。
 	OwnerCheck func(path string, mode os.FileMode) error
 	Now        func() time.Time
@@ -58,7 +62,7 @@ func Delete(opts DeleteOptions) (DeleteResult, *Error) {
 	if perr := ValidatePlugin(opts.Plugin); perr != nil {
 		return DeleteResult{}, perr
 	}
-	clean, perr := ValidatePath(opts.Path, opts.AllowedPrefixes)
+	clean, perr := validatePath(opts.Path, opts.AllowedPrefixes, opts.Suffix)
 	if perr != nil {
 		return DeleteResult{}, perr
 	}
@@ -96,8 +100,7 @@ func Delete(opts DeleteOptions) (DeleteResult, *Error) {
 		return DeleteResult{}, perr
 	}
 	// 删除前备份（失败即中止）：这是把「不可逆」转成「可回滚」的唯一机制。
-	stamp := opts.Now().UTC().Format("20060102T150405Z")
-	dir := filepath.Join(opts.CopyRoot, opts.Plugin, stamp)
+	dir := backupDir(opts.CopyRoot, opts.Plugin, opts.Now())
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return DeleteResult{}, newErr(CodeCopyFailed, "建备份目录失败（已中止删除）：%v", err)
 	}
@@ -188,6 +191,7 @@ func DeleteDeclared(opts DeleteDeclaredOptions) (DeleteResult, *Error) {
 		CopyRoot:        opts.CopyRoot,
 		Auditor:         opts.Auditor,
 		AllowedPrefixes: []string{dir},
+		Suffix:          class.Suffix,
 		OwnerCheck:      opts.OwnerCheck,
 		Now:             opts.Now,
 	})

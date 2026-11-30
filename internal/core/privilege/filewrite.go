@@ -101,7 +101,7 @@ func (s *Service) executeFileWrite(ctx context.Context, req Request) (Result, er
 		if began {
 			s.recordFileWriteEnd(ctx, req, argvText, unit, -1, durMS, nil)
 		}
-		return Result{}, fileWriteProtocolError(ferr)
+		return Result{}, fileWriteProtocolError(ferr, req.Action.FileWrite)
 	}
 
 	result := Result{
@@ -144,7 +144,7 @@ func (s *Service) validateFileWriteRequest(req Request) *pluginapi.Error {
 	// 协议层是文件名与正文的唯一校验入口（K2 的 ValidateFileWriteRequest）。
 	if err := pluginapi.ValidateFileWriteRequest(req.PluginID, req.Action, req.Args[0], []byte(req.Content), s.opts.FileWrite.Policy); err != nil {
 		return errCode(pluginapi.E_INVALID, "受控写请求非法："+err.Error(),
-			"文件名必须是 kore-<插件>-<标识>.conf（≤128 字符），正文 ≤256 KiB 且不含禁用指令")
+			fileWriteNameHint(req.Action.FileWrite))
 	}
 	return nil
 }
@@ -196,14 +196,30 @@ func fileWritePurgeOp(result filewrite.Result) *pluginapi.PurgeOp {
 //
 // 输入类问题（路径/名字/正文/权限位/软链接）→ E_INVALID；系统类问题（备份/审计/IO/
 // 属主复核）→ E_INTERNAL（不是插件的错，不能伪装成用户输入非法）。
-func fileWriteProtocolError(err *filewrite.Error) *pluginapi.Error {
+func fileWriteProtocolError(err *filewrite.Error, decl *pluginapi.FileWrite) *pluginapi.Error {
 	switch err.Code {
 	case filewrite.CodeDeniedPath, filewrite.CodeTooLarge, filewrite.CodeBadContent,
 		filewrite.CodeBadMode, filewrite.CodeSymlink, filewrite.CodeUnsafeTarget, filewrite.CodeBadDecl:
-		return errCode(pluginapi.E_INVALID, "受控写被拒绝："+err.Message,
-			"检查文件名（kore-<插件>-<标识>.conf）与正文（≤256 KiB、无禁用指令）后重试")
+		return errCode(pluginapi.E_INVALID, "受控写被拒绝："+err.Message, fileWriteNameHint(decl))
 	default:
 		return errCode(pluginapi.E_INTERNAL, "受控写失败："+err.Message,
 			"检查目标目录权限与磁盘、以及状态库（state.db）可写后重试")
 	}
+}
+
+// fileWriteNameHint 按动作声明的类目后缀生成文件名提示（P2-2）。
+//
+// 为什么不能硬编码 `.conf`：`nginx.waf.server.d` 声明 `.inc`，被拒时若提示仍写
+// `.conf`，排障会被引向错误方向。未声明/未知类目回退 `.conf`，与内核 filewrite 的
+// DefaultSuffix 同口径（单一事实来源仍是 pluginapi.FileWritePrefixClasses）。
+func fileWriteNameHint(decl *pluginapi.FileWrite) string {
+	if decl == nil {
+		return "检查文件名（必须以 .conf 结尾）与正文（≤256 KiB、无禁用指令）后重试"
+	}
+	class, ok := pluginapi.FileWritePrefixClasses[decl.PrefixClass]
+	if !ok {
+		return "检查文件名（必须以 .conf 结尾）与正文（≤256 KiB、无禁用指令）后重试"
+	}
+	return fmt.Sprintf("检查文件名是否以类别 %s 声明的后缀 %s 结尾（如 kore-<插件>-<标识>%s），并确认正文（≤256 KiB、无禁用指令）后重试",
+		class.PrefixClass, class.Suffix, class.Suffix)
 }

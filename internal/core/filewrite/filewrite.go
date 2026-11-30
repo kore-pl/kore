@@ -4,7 +4,7 @@
 // 调用方（插件方法经内核装配）提供 path/content/mode；本包负责：
 //   - 路径规范化 + 白名单前缀校验（拒绝 `..`、非规范路径、软链接目标与父目录）
 //   - 内容 ≤256 KiB、禁 NUL；mode ∈ {0644,0600,0640}
-//   - 写前备份到 <copyRoot>/<plugin>/<timestamp>/（失败即中止）
+//   - 写前备份到 <copyRoot>/<plugin>/<timestamp>-<nanos>-<seq>/（失败即中止）
 //   - 审计 fail-closed：审计写不进去就不写文件（只记 sha256/size/mode/备份路径，不记全文）
 //   - 原子替换：同目录 O_CREAT|O_EXCL 临时文件 → chmod → fsync → rename → fsync(dir)
 //
@@ -22,6 +22,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/pengtang1024/kore/pkg/pluginapi"
@@ -39,6 +40,14 @@ const (
 // CopyRootDirName 是写前备份根目录名（<install>/data/backups）——由本原语自己定义，
 // 装配层只拼 <stateDir>/CopyRootDirName，不在别处再抄一份目录名。
 const CopyRootDirName = "backups"
+
+// DefaultSuffix 是调用方未声明类目后缀时允许的文件后缀（ADR-0028 一期口径）。
+//
+// 协议类目声明（pluginapi.FileWritePrefixClasses[class].Suffix）优先于本默认值：
+// `.inc` 只能由声明了该后缀的类目（nginx.waf.server.d）经 WriteDeclared 进入，
+// 普通 Write / ValidatePath 仍只认 `.conf`——后缀是受控写的第二道防线，不能因为
+// 某个类目用 `.inc` 就全局放开（P0-1）。
+const DefaultSuffix = ".conf"
 
 // AllowedPrefixesV1 是 ADR-0028 一期白名单（只允许 drop-in 片段目录）。
 var AllowedPrefixesV1 = []string{
@@ -133,6 +142,10 @@ type Options struct {
 	CopyRoot        string
 	Auditor         Auditor
 	AllowedPrefixes []string // 默认 AllowedPrefixes；测试可注入临时前缀
+	// Suffix 是本路径允许的文件后缀（含点）；空 = DefaultSuffix（.conf）。
+	// 装配层从协议类别（pluginapi.FileWritePrefixClasses[class].Suffix）注入：
+	// 直接 Write 不放开非 `.conf` 后缀，类目后缀只对声明写入口生效。
+	Suffix string
 	// OwnerCheck 在原子替换后复核属主/属组/权限位（K3 的 root:root 0644）。
 	// nil 表示调用方未装配：本原语不做属主校验（ADR-0028 一期口径保持兼容），
 	// 但按协议声明的写入口 WriteDeclared 强制要求非 nil（fail-closed）。
@@ -150,7 +163,16 @@ type Result struct {
 }
 
 // ValidatePath 校验路径是否落在允许前缀内且形状安全。
+//
+// 后缀按 ADR-0028 一期口径固定为 DefaultSuffix（`.conf`）。协议类目写入口
+// （WriteDeclared / DeleteDeclared）不走本函数，而是用 validatePath 按类目声明的
+// Suffix 校验——否则 `.inc` 类目会被通用层误拒（P0-1）。
 func ValidatePath(path string, prefixes []string) (string, *Error) {
+	return validatePath(path, prefixes, DefaultSuffix)
+}
+
+// validatePath 是带类目后缀的路径校验：suffix 为空时回落到 DefaultSuffix。
+func validatePath(path string, prefixes []string, suffix string) (string, *Error) {
 	if !filepath.IsAbs(path) {
 		return "", newErr(CodeDeniedPath, "路径必须是绝对路径：%q", path)
 	}
@@ -165,9 +187,14 @@ func ValidatePath(path string, prefixes []string) (string, *Error) {
 	if base == "." || base == "/" || base == "" {
 		return "", newErr(CodeDeniedPath, "路径缺少文件名：%q", path)
 	}
-	ext := strings.ToLower(filepath.Ext(base))
-	if ext != ".conf" {
-		return "", newErr(CodeDeniedPath, "只允许写 .conf 片段，拒绝扩展名 %q（如 .sh 可执行脚本）", ext)
+	wantSuffix, suffixErr := normalizeSuffix(suffix)
+	if suffixErr != nil {
+		return "", suffixErr
+	}
+	ext := filepath.Ext(base)
+	if !strings.EqualFold(ext, wantSuffix) {
+		// 提示必须给出**本路径允许**的后缀：`.inc` 类目被拒时不能再说"只允许 .conf"（P2-2）。
+		return "", newErr(CodeDeniedPath, "只允许写 %s 片段，拒绝扩展名 %q（如 .sh 可执行脚本）", wantSuffix, ext)
 	}
 	if len(prefixes) == 0 {
 		prefixes = AllowedPrefixes
@@ -191,6 +218,22 @@ func ValidatePath(path string, prefixes []string) (string, *Error) {
 		return "", newErr(CodeDeniedPath, "路径不在白名单前缀内：%q（允许：%s）", path, strings.Join(prefixes, "、"))
 	}
 	return clean, nil
+}
+
+// normalizeSuffix 校验调用方给出的后缀形状：必须是以点开头的单段扩展名。
+//
+// 后缀正常来自协议类目声明（可信），但 Options / DeleteOptions 是导出结构——
+// 第二道防线不能假设调用方一定从类目取值：形状非法按声明错误（E_BAD_DECL）拒绝，
+// 而不是把任意字符串拼进路径。
+func normalizeSuffix(suffix string) (string, *Error) {
+	if suffix == "" {
+		return DefaultSuffix, nil
+	}
+	if len(suffix) < 2 || !strings.HasPrefix(suffix, ".") ||
+		strings.ContainsAny(suffix, "/\\\x00\n\r\t") {
+		return "", newErr(CodeBadDecl, "文件后缀声明非法：%q（必须是以 . 开头的单段扩展名）", suffix)
+	}
+	return suffix, nil
 }
 
 // ValidateContent 校验内容上限与 NUL。
@@ -274,7 +317,7 @@ func Write(opts Options) (Result, *Error) {
 	if perr := ValidatePlugin(opts.Plugin); perr != nil {
 		return Result{}, perr
 	}
-	clean, perr := ValidatePath(opts.Path, opts.AllowedPrefixes)
+	clean, perr := validatePath(opts.Path, opts.AllowedPrefixes, opts.Suffix)
 	if perr != nil {
 		return Result{}, perr
 	}
@@ -311,8 +354,7 @@ func Write(opts Options) (Result, *Error) {
 		if perr != nil {
 			return Result{}, perr
 		}
-		stamp := opts.Now().UTC().Format("20060102T150405Z")
-		dir := filepath.Join(opts.CopyRoot, opts.Plugin, stamp)
+		dir := backupDir(opts.CopyRoot, opts.Plugin, opts.Now())
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return Result{}, newErr(CodeCopyFailed, "建备份目录失败：%v", err)
 		}
@@ -406,6 +448,24 @@ func fileSHA256(path string) (string, *Error) {
 		return "", newErr(CodeIO, "计算原文件哈希失败：%v", err)
 	}
 	return hex.EncodeToString(hasher.Sum(nil)), nil
+}
+
+// backupSeq 给同一纳秒的多次备份兜底（Now 可注入固定时钟，纳秒本身不保证唯一）。
+var backupSeq atomic.Uint64
+
+// backupDirName 返回一次备份的目录名：秒级时间戳 + 纳秒 + 进程内序号。
+//
+// 纯秒级时间戳（ADR-0028 §2 原形状）在同一秒对同一文件写两次时会命中同一目录，
+// 第二次 copyFile 的 O_EXCL 报 "file exists"，回滚写因此失败（P1-2）。纳秒覆盖
+// 正常路径，序号兜住注入时钟/同一纳秒的极端情况；两者合起来保证每次备份目录唯一。
+func backupDirName(now time.Time) string {
+	utc := now.UTC()
+	return fmt.Sprintf("%s-%09d-%d", utc.Format("20060102T150405Z"), utc.Nanosecond(), backupSeq.Add(1))
+}
+
+// backupDir 返回本次备份目录（尚未创建）。
+func backupDir(copyRoot, plugin string, now time.Time) string {
+	return filepath.Join(copyRoot, plugin, backupDirName(now))
 }
 
 // copyFile 复制原文件到备份路径，并把源文件的权限位带到副本上（失败即返回错误）。

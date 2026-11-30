@@ -639,3 +639,35 @@ K-RE 的匹配复杂度：字面扫描/锚定前缀 + 至多一个 `.*`，**没�
 - `.agents/LOG/DECISIONS.md` 2026-11-30 行（G-23）；
 - 验收报告 [`.agents/verify/rootcap-20.md`](../../.agents/verify/rootcap-20.md)：20 允许 / 21 拒绝用例、命令与退出码、commit sha、残余风险；
 - 提交 `[agent:rootcap-20]`，不 push / 不 amend / 不 `git add .`。
+
+## 15. §9 T15 假设更正：`nginx -T` 对同一被 include 文件只输出 1 段（2026-11-30，append）
+
+> 本节为 §14 之后的 append-only 追加：§0–§14 原文（含 §1.2 F5、§9 T15）一字未改。原文是当时的实测证据，保留不动；从本节起，**同一文件被多个 server include 时的 dump 段数**以本节更正后的事实为准。
+
+### 15.1 事实更正
+
+- §1.2 F5 与 §9 T15 的原文假设：`nginx -T` dump「会按 include 次数重复打印被 include 的文件内容」，因此可把 `.inc` 文件段数当作 include 次数。
+- 真机更正（task-61，[`.agents/verify/waf-l7-p1-e2e.md`](../../.agents/verify/waf-l7-p1-e2e.md) §5.1）：nginx `1.22.1`（Debian 12 容器）里，2 个 site vhost 各有一行 `include /etc/nginx/conf.d/kore-waf-*.inc;`，`nginx -T` 的 `.inc` 文件段只有 **1 段**；`p1Status` 因此得到 `coverage={expected:2,actual:1,matched:false}`。
+- 结论：`nginx -T` 按**被 include 文件**打印（每个唯一文件 1 段），不按 include 次数打印。§9 T15 的「dump 同时含 `.conf` 与 `.inc`」「`.inc` 避开 http 自动 include」两条仍成立；仅「按 include 次数重复」这一条不成立。
+
+### 15.2 对实现的约束（P0-2）
+
+- 覆盖度门**不得**数 `.inc` 文件段数；应数 site vhost `server {}` 段内的 `include .../kore-waf-*.inc;` 行数（等价于按 site server 计数）。
+- 唯一性门仍在 dump 的定义行上数（T12 的重复 `map` 定义会真实出现多条定义行）；「单文件只 1 段」不等于「定义唯一」，两件事不能混。
+- E2E 必须覆盖 **≥2 个 server**；单 server 的 1/1 不能证明覆盖度门正确。
+
+### 15.3 边界与复审
+
+- 本节证据来自 nginx `1.22.1`（Debian 12）；§9 原证据是 `nginx:alpine` `1.31.9`。两者对「同一文件多 include 的 dump 段数」若有版本差异，按本机部署版本重新认证；但覆盖度按 include 行计数对两个版本都成立，应作为实现口径。
+- 触发复审：nginx 升级导致 `-T` 段数行为变化、site 渲染不再逐 server 固定 include、或 §3.9 的覆盖度判据变更。
+
+### 15.4 关联实现变更（P0-1 / P1-2，非设计变更）
+
+- 受控写文件后缀从固定 `.conf` 改为按 `pluginapi.FileWritePrefixClasses[class].Suffix` 校验（未声明默认 `.conf`）；`.inc` 仅 `nginx.waf.server.d` 声明写入口接受，直接受控写仍只认 `.conf`。
+- 备份目录名由秒级时间戳改为「秒级时间戳 + 纳秒 + 进程内序号」，修同一秒两次写同一文件时备份 `O_EXCL` 碰撞导致回滚失败。
+- 两条均为 P1 发布阻断缺陷的修复，不改变 §3.1/§3.4 的类目定义与内容策略；证据 [`.agents/verify/kfix-inc.md`](../../.agents/verify/kfix-inc.md)（task-62）。
+
+### 15.5 落账
+
+- 真机证据：[`.agents/verify/waf-l7-p1-e2e.md`](../../.agents/verify/waf-l7-p1-e2e.md)（task-61，commit `a001bb0`）。
+- 本 append 随 task-62 提交（`.agents/verify/kfix-inc.md` 记录命令 / 退出码 / commit sha / 残余风险）；只追加本节，不改 §0–§14。

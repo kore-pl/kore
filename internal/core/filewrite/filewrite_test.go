@@ -201,6 +201,7 @@ func TestRejectPaths(t *testing.T) {
 		{"白名单外 /etc/shadow", "/etc/shadow", CodeDeniedPath},
 		{"白名单外 /etc/passwd", "/etc/passwd", CodeDeniedPath},
 		{"可执行扩展名", filepath.Join(prefix, "x.sh"), CodeDeniedPath},
+		{"默认口径拒绝 .inc", filepath.Join(prefix, "x.inc"), CodeDeniedPath},
 		{"无扩展名", filepath.Join(prefix, "x"), CodeDeniedPath},
 	}
 	for _, tc := range cases {

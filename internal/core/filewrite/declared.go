@@ -106,6 +106,7 @@ func WriteDeclared(opts DeclaredOptions) (Result, *Error) {
 		CopyRoot:        opts.CopyRoot,
 		Auditor:         opts.Auditor,
 		AllowedPrefixes: []string{dir},
+		Suffix:          class.Suffix,
 		OwnerCheck:      opts.OwnerCheck,
 		Now:             opts.Now,
 	})

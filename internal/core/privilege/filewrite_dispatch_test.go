@@ -296,7 +296,7 @@ func TestFileWriteErrorMapping(t *testing.T) {
 		{filewrite.CodeIO, pluginapi.E_INTERNAL},
 	}
 	for _, tc := range cases {
-		got := fileWriteProtocolError(&filewrite.Error{Code: tc.code, Message: "x"})
+		got := fileWriteProtocolError(&filewrite.Error{Code: tc.code, Message: "x"}, nil)
 		if got.Code != tc.wantCode {
 			t.Fatalf("%s 应映射 %s，实际 %s", tc.code, tc.wantCode, got.Code)
 		}

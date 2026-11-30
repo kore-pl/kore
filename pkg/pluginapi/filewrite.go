@@ -93,7 +93,9 @@ type FileWriteClass struct {
 	PrefixClass string
 	// Dir 是固定目录，**带尾斜杠**；插件不能指定、只能在这一层里写。
 	Dir string
-	// Suffix 是强制后缀（含点），与 Dir 一起构成路径形状。
+	// Suffix 是强制后缀（含点），与 Dir 一起构成路径形状。内核 filewrite 的第二道
+	// 防线按本字段校验（不是硬编码 `.conf`）：声明 `.inc` 的类目只能由声明写入口写，
+	// 直接受控写仍只认 `.conf`。
 	Suffix string
 	// Mode 是唯一允许的权限位。
 	Mode string
@@ -284,7 +286,9 @@ func ValidateFileWriteName(pluginID string, decl *FileWrite, name string) error 
 		return fmt.Errorf("文件名含非法字符（只允许字母数字 . _ -）：%q", name)
 	}
 	if !strings.HasSuffix(name, class.Suffix) {
-		return fmt.Errorf("文件名必须以 %q 结尾：%q", class.Suffix, name)
+		// 提示必须由类目后缀生成：`.inc` 类目被拒时给出 `.inc`，`.conf` 类目给出 `.conf`，
+		// 不能在不同类目间复用同一句硬编码（P2-2）。
+		return fmt.Errorf("文件名必须以类目 %s 声明的后缀 %q 结尾：%q", class.PrefixClass, class.Suffix, name)
 	}
 	if class.PluginNamePrefix {
 		prefix := "kore-" + pluginID + "-"

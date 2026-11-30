@@ -92,7 +92,7 @@ func (s *Service) executeFileDelete(ctx context.Context, req Request) (Result, e
 		if began {
 			s.recordFileWriteEnd(ctx, req, argvText, unit, -1, durMS, nil)
 		}
-		return Result{}, fileDeleteProtocolError(ferr)
+		return Result{}, fileDeleteProtocolError(ferr, req.Action.FileDelete)
 	}
 
 	result := Result{
@@ -142,7 +142,7 @@ func (s *Service) validateFileDeleteRequest(req Request) *pluginapi.Error {
 	}
 	if err := pluginapi.ValidateFileDeleteRequest(req.PluginID, req.Action, req.Args[0]); err != nil {
 		return errCode(pluginapi.E_INVALID, "受控删除请求非法："+err.Error(),
-			"文件名必须是 kore-<插件>-<标识>.conf（≤128 字符），只能删本插件在该类别目录下的片段")
+			fileDeleteNameHint(req.Action.FileDelete))
 	}
 	return nil
 }
@@ -159,17 +159,29 @@ func fileDeleteArgvText(req Request) string {
 //
 // 不存在 → E_NOTFOUND（不是用户输入非法）；越权/形状问题 → E_INVALID；
 // 备份/审计/IO/属主 → E_INTERNAL（系统类，不伪装成用户输入问题）。
-func fileDeleteProtocolError(err *filewrite.Error) *pluginapi.Error {
+func fileDeleteProtocolError(err *filewrite.Error, decl *pluginapi.FileDelete) *pluginapi.Error {
 	switch err.Code {
 	case filewrite.CodeNotFound:
 		return errCode(pluginapi.E_NOTFOUND, "受控删除目标不存在："+err.Message,
 			"刷新站点列表后重试（内核不做静默幂等，避免账本记录未发生的删除）")
 	case filewrite.CodeDeniedPath, filewrite.CodeSymlink, filewrite.CodeUnsafeTarget,
 		filewrite.CodeBadDecl, filewrite.CodeBadMode, filewrite.CodeBadContent:
-		return errCode(pluginapi.E_INVALID, "受控删除被拒绝："+err.Message,
-			"检查文件名（kore-<插件>-<标识>.conf）与所属类别后重试")
+		return errCode(pluginapi.E_INVALID, "受控删除被拒绝："+err.Message, fileDeleteNameHint(decl))
 	default:
 		return errCode(pluginapi.E_INTERNAL, "受控删除失败："+err.Message,
 			"检查目标目录权限与磁盘、副本目录（filewrite.CopyRootDirName）与状态库可写后重试")
 	}
+}
+
+// fileDeleteNameHint 按动作声明的类目后缀生成删除侧文件名提示（口径同 fileWriteNameHint）。
+func fileDeleteNameHint(decl *pluginapi.FileDelete) string {
+	if decl == nil {
+		return "检查文件名（必须以 .conf 结尾），且只能删本插件在该类别目录下的片段"
+	}
+	class, ok := pluginapi.FileWritePrefixClasses[decl.PrefixClass]
+	if !ok {
+		return "检查文件名（必须以 .conf 结尾），且只能删本插件在该类别目录下的片段"
+	}
+	return fmt.Sprintf("检查文件名是否以类别 %s 声明的后缀 %s 结尾（如 kore-<插件>-<标识>%s），且只能删本插件在该类别目录下的片段",
+		class.PrefixClass, class.Suffix, class.Suffix)
 }
