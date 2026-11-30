@@ -3,7 +3,7 @@
 > 执行 agent：`[agent:r13-fix]` · 日期：2026-12-01 · 类型：文档修补 + 门禁复核（非只读审计）
 > 工作区：`/home/pt/Work/GolandProjects/kore-pl`（`kore` 分支 `main`；`kore-plugin-db-mysql` 分支 `develop`）
 > 写域：`kore/.agents/verify/dbmysql-real.md`、`kore/.agents/verify/r13-fix.md`、`kore-plugin-db-mysql/README.md`、`kore-plugin-db-mysql/CONTRIBUTING.md`
-> 纪律：未 push、未 amend、未 `git add .`；未改门禁脚本、未放宽任何断言、未删证据；两仓各一次提交。
+> 纪律：未 push、未 amend、未 `git add .`；未改门禁脚本、未放宽任何断言、未删证据；两仓各 1 次任务提交（kore 另有 1 次证据文件格式修正，§6 如实披露）。
 
 ## 0. 结论
 
@@ -80,7 +80,7 @@ copy-consistency-check: 23 pass, 0 warn, 0 skip, 0 fail   # exit 0
 
 docs-check 的 1 条 WARN 为 11 份 `docs/*.md` 行数越界（既有，修改前同样存在），非本轮引入；本卡验收口径为「exit 0 + 断链 0」，已满足。
 
-## 4. 提交（两仓各一次，均未 push / 未 amend / 未 `git add .`）
+## 4. 提交（两仓各 1 次任务提交；kore 另有 1 次证据格式修正，均未 push / 未 amend / 未 `git add .`）
 
 | 仓 | 分支 | commit | message | 提交文件 |
 | --- | --- | --- | --- | --- |
