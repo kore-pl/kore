@@ -270,6 +270,8 @@ K-RE 的匹配复杂度：字面扫描/锚定前缀 + 至多一个 `.*`，**没�
 | 3 生效性 + 唯一性 + 覆盖度门 | `-t` 通过后 | `nginx -T`：① 两个 marker 都在 dump；② 每个 `$kore_waf_*` 的 `map` 定义在 dump 中**恰好 1 次**；③ `.inc` 的 dump 段数 == site vhost 的 `server {` 块数 | 还原两文件 → 再 `-t` → **不 reload** → `E_CONFLICT`（重复变量）/`E_UNSUPPORTED`（site 未升级/未重渲染） |
 | 4 重载门 | 1–3 全绿后 | `nginx -s reload` exit 0 | 不静默：还原两文件 + `-t` 复核 → 报 `E_UPSTREAM`（旧 worker 继续按旧配置服务） |
 
+> **2026-12-01 口径注（§15 更正，以本注为准；上表原文保留作历史证据）**：上表门 3 ③ 的「`.inc` 的 dump 段数」不成立——`nginx -T` 对同一被 include 文件只输出 1 段（§15.1）。覆盖度改为：**site 管理的 vhost（`kore-site-*.conf`）段内 `include .../kore-waf-*.inc;` 行数 == 这些 vhost 的 `server {` 块数**；`.inc` 文件段数仅作辅助字段 `coverage.inc_sections`，不参与 `matched` 判据；手写 vhost（非 `kore-site-*.conf`）的 include 不计入。
+
 **为什么第 3 道门必须加两项 P0 没有的检查**：
 
 1. **唯一性**：nginx 接受重复 `map` 变量且后者覆盖前者（T12：`-t` exit 0、dump 2 条定义、运行时 `sqlmap` 返回 200 = 我们的规则被覆盖）。只查 marker 会误报「已生效」。

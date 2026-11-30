@@ -9,6 +9,7 @@
 1. **现状不是"干净机器完全不能建站"，而是三族坏路径（§1.2 拆成 A–E 五条）**：①有 root、无 nginx → `nginx_mode` 自动降级为 `off`，配置写得进去、`site.create` 仍返回 `applied=true`，即**静默成功但没有人服务**；②非 root 隔离实例 → 写 `/etc/nginx/conf.d` 撞宿主残留 vhost，直接 `E_CONFLICT`；③root 服务但 `/etc/nginx/conf.d` 不存在/只读 → 内核受控写拒绝，回 `E_INVALID`/`E_INTERNAL` 原文。
 2. **竞品的"开箱可用"来自产品代装整套栈**（BT `:lnmp` 镜像自带 nginx+mysql，1Panel 应用商店装 OpenResty+MySQL），不是"用户先装、面板再来接"。这条路线与 [VISION.md](./VISION.md) §5.2#4（不服务"要求开箱即用、不接受动手配置的人"）和裁决 37（内核与插件都不捆绑任何 web server 二进制）正面冲突，**不能照抄**。
 3. 因此 kore 的对标目标是**可工作闭环**：干净机器上不静默失败、给出可执行下一步、用户愿意时 1–2 步接上 nginx（宿主或已有容器）。"面板代装全套"属产品级取舍，须 lead/用户裁决，不进默认路径。
+4. **默认站点根口径已裁决**（2026-12-01，[ADR-0069](./DECISIONS/0069-site-default-root-var-www.md)）：未显式传 `root` 时回归 `/var/www/<domain>`，与内核 `nginx.vhost.v2` 的 `SiteRootPrefixes` 同源；`KORE_PLUGIN_DATA` 仅作一次性提示，零侵入默认根待单独策略评审，不在 P1 落地。
 
 ## 1. 现状实证（①）
 
@@ -23,6 +24,8 @@
 | **建站向导却写死 `/var/www`** | [site-edit.js](../web/site-edit.js) `:20`（`autoRoot = '/var/www/'+domain`）、`:73`（`rootBase:'/var/www'`）、`:211-220` 总是显式提交 `root` | 前端把后端零侵入默认**覆盖掉了** |
 | 无 nginx 时 UI 已有提示条 | [sites.js](../web/sites.js) `:415-432`（`paintNginxNotice`，commit `805bf31` 加入）；round51 报告 `:229` 已记录该提示 | 现状"部分已改善"，但只是建议文案 |
 
+> **2026-12-01 订正**：上表是 2026-11-29 的实证快照；默认根已由 [ADR-0069](./DECISIONS/0069-site-default-root-var-www.md) 裁决回归 `/var/www/<domain>`（site 0.10.1），「零侵入后端默认根」不再作默认值。
+
 ### 1.2 三条真实失败 / 半失败路径
 
 | 场景 | 触发与代码路径 | 用户可见结果（精确文案） |
@@ -36,7 +39,7 @@
 ### 1.3 round51 之后的现状边界
 
 - 已改善：`paintNginxNotice` 会在 `nginx_mode=off` 时显示"本机还没有可用的 nginx / 站点配置可以照常保存，但浏览器打不开"，并给"打开连接配置"入口（`sites.js:415-432`）。
-- 仍缺：①没有可复制的安装命令，也没有"连接已检测容器"的一键动作（`autoRunner` 能识别镜像名含 nginx 的运行中容器，`nginxdocker.go:126-153`，但不自动接管）；②建站主链路在 `off` 下仍报成功；③默认根 `/var/www` 未改，干净机器上"同时创建站点目录"只能跳过（`site-edit.js:244-256`）；④`E_CONFLICT` 的 hint 只有"刷新后按当前状态重试"（`sites.js:113`），没有告诉用户那个路径上是宿主的哪个文件、该怎么处理。
+- 仍缺：①没有可复制的安装命令，也没有"连接已检测容器"的一键动作（`autoRunner` 能识别镜像名含 nginx 的运行中容器，`nginxdocker.go:126-153`，但不自动接管）；②建站主链路在 `off` 下仍报成功；③默认根已由 ADR-0069 裁决回归 `/var/www/<domain>`（site 0.10.1，与内核 v2 策略同源），干净机器上"同时创建站点目录"仍受 `/var/www` 权限约束，不可写时只能跳过；④`E_CONFLICT` 的 hint 只有"刷新后按当前状态重试"（`sites.js:113`），没有告诉用户那个路径上是宿主的哪个文件、该怎么处理。
 
 ## 2. 竞品一手对照与对标目标（②）
 
@@ -78,7 +81,7 @@
 用户价值最高性价比：不动内核、不动 ADR、不新增宿主写，只改 site 插件与 `web/`：
 
 - **后端**：`site.create` 在 `runner.mode=off` 时不再把"写盘成功"当成功（新增显式"仅配置/未生效"语义或错误码，保留 `applied=false`），`site.list` 已带 `nginx_mode`/`nginx_reason` 可直接复用；新增 `root` 字段回报实际落盘根（G-24 显式结构）。
-- **前端**：①站点根**未手动修改时不提交 `root`**（让后端走 `<data>/sites/<domain>` 零侵入默认），只在用户改过时提交；②建站结果分"已生效 / 仅配置未生效"两种卡片，未生效时**不给"在浏览器打开"CTA**；③`off` 提示条升级为三选一：复制安装命令（按 `/etc/os-release` 识别 apt/dnf/apk）、"连接已检测到的 nginx 容器"（一次 `config.set` 写 `nginx_mode=docker` + `docker_container`）、"仅保存配置"；④`E_CONFLICT` 文案给出具体路径与处理建议（改名/迁移，不自动删宿主文件）。
+- **前端**：①站点根**未手动修改时不提交 `root`**（让后端走 `/var/www/<domain>` 默认；ADR-0069），只在用户改过时提交；②建站结果分"已生效 / 仅配置未生效"两种卡片，未生效时**不给"在浏览器打开"CTA**；③`off` 提示条升级为三选一：复制安装命令（按 `/etc/os-release` 识别 apt/dnf/apk）、"连接已检测到的 nginx 容器"（一次 `config.set` 写 `nginx_mode=docker` + `docker_container`）、"仅保存配置"；④`E_CONFLICT` 文案给出具体路径与处理建议（改名/迁移，不自动删宿主文件）。
 
 ### 3.2 方案 b 必须拆成两种，且"写 state 目录"这个说法有安全陷阱
 
@@ -111,7 +114,7 @@ kore 已有 [app-deploy 的 `nginx-static` 内置模板](../../kore-plugin-app-d
 2. 有运行中 nginx 容器：点"连接该容器"→ `config.set` 生效 → `site.create` 返回 `applied=true`、`test_passed=true`，`curl -H 'Host: <域名>'` 回 200。
 3. root 服务 + `/etc/nginx/conf.d` 缺失/只读：错误文案是白话 + 下一步，**不把 `E_INTERNAL` 原文直接甩给用户**；不得静默成功。
 4. `/etc/nginx/conf.d` 有宿主残留同名文件：`E_CONFLICT` 提示含完整路径与"这是宿主已有文件，可改名或迁移"的建议，**不自动删除/覆盖**。
-5. 默认根：新站点未手改目录时落在 `<data>/sites/<domain>`（`KORE_PLUGIN_DATA` 注入生效），不再强制 `/var/www`。
+5. 默认根：新站点未手改目录时落在 `/var/www/<domain>`（与内核 `nginx.vhost.v2` 的 `SiteRootPrefixes` 同源；[ADR-0069](./DECISIONS/0069-site-default-root-var-www.md)）。
 6. 门禁：`make check`（gofmt/vet/test/race）、`make docs-check`、G-33 usability、G-24（新字段全显式）、G-31（零新增宿主写，`zero-intrusion-check` 绿）全绿；`git diff --check` 无输出。
 
 ### P2 · 完整期（需 ADR；二选一或分先后）
@@ -133,7 +136,7 @@ d（包管理器自动装）只在"用户显式授权 + dry-run 0 卸载 + 明�
 
 | 变更点 | 仓 / 文件 | 版本与产物 | 门禁 / 证据 |
 | --- | --- | --- | --- |
-| site 插件 P1 改动 | `kore-plugin-site`（apply/create 结果、roots、needroot、info.json 方法面） | feat → minor（现 `0.8.3` → 估 `0.9.0`）；`CHANGELOG.md`；`make check`/`build`/`dist`；dist sha | G-17 三件套 + dist 位级可复现；G-09 独立 verifier |
+| site 插件 P1 改动 | `kore-plugin-site`（apply/create 结果、roots、needroot、info.json 方法面） | 0.10.0 已交付 P1；0.10.1 默认根回归 `/var/www/<domain>`（ADR-0069）；`CHANGELOG.md`；`make check`/`build`/`dist`；dist sha | G-17 三件套 + dist 位级可复现；G-09 独立 verifier |
 | 索引重签 | `kore-plugins/index/plugins.json`（version/sha256/size_bytes）、`versions.lock.json`、`presets/*`、`market/plugins.js` | `scripts/build-market.sh` 重建市场页 → `scripts/sign-index.sh` 重签 → `scripts/validate-index.sh` 正/反例校验 | G-29 索引回切口径（`paths.index_dir` 与商店版本一致） |
 | 前端改动 | `kore/web/site-edit.js`、`sites.js`（+ i18n key） | 随内核下一版本 | **G-28 双端截图 + 三问自评**；首屏 gzip 不增长（G-03/G-32）；G-33 usability |
 | P2A 内核改动 | `pkg/pluginapi`（新类别/策略）、`internal/core/{filewrite,privilege}`、`docs/PLUGIN-PROTOCOL.md` §3.1.3 | 内核 `VERSION` bump（现 `0.1.8`）+ `make build`/`make cross`（内核无 `dist` 目标）；`pkg/pluginapi` 新 tag；site `requires_kore` 下界收窄 | G-14（版本走廊）/ G-16 五目标交叉编译；`make zero-intrusion-check` 补引导文件判据 |
@@ -177,5 +180,5 @@ d（包管理器自动装）只在"用户显式授权 + dry-run 0 卸载 + 明�
 1. **裁决 37 的解释**：插件内 Go 静态文件服务是否算"web server 多实现"之一（决定 a 能否做）。
 2. **P2A 是否批准**：新增受控写类别 + include 内容策略（ADR-0028 §8 + 新 ADR）；以及是否接受"`conf.d` 引导文件属 #3、不改 ADR-0023"的判定。
 3. **K2 是否要做**：与 VISION §5.2#4 的定位取舍；若做，选 a 还是 d′。
-4. **P1 默认根实现**：前端"未手改不提交 root"（零新增 API）还是后端返回 `default_root`（语义更明确，多一个字段）。
+4. **P1 默认根实现（已裁决，ADR-0069）**：默认根 `/var/www/<domain>`；前端"未手改不提交 `root`"，后端 `site.list.default_root_base` 回报 `/var/www`。零侵入默认根待单独策略评审。
 5. **版本与变更集**：site 插件 bump 幅度、是否需要跨仓变更集（仅 P2A 涉及内核时）。

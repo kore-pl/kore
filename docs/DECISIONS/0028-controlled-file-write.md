@@ -262,3 +262,14 @@ mode 一致、0600 片段保持、重复回滚幂等、被篡改的 0777 备份�
 | §4「审计存哈希不存全文」/「应用 ≠ reload」 | 不变：三个类目的每次写仍只记 `path`/`size`/`mode`/`sha256`/`previous_sha256`/`backup_path`；写盘本身不 reload，`nginx -t` / `-T` / `-s reload` 属 WAF 插件（P1-W1）的四道门 | 沿用 |
 
 **不改变的**：一期四条边界（属主校验、文件名前缀、路径锁、root-action 接线）仍按「实施记录 §4」处置；回滚仍走备份 + `purge_op: file.restore`；ADR-0022 的 `nginx -t` / `-T` / `-s reload` 形状不改；ADR-0023 §3.5 豁免清单不改（仍走既有「nginx conf.d」条目 + `changes.jsonl`）；`nginx -t` 仍只当语法/锁死门——WAF P1 的「生效性 + 唯一性 + 覆盖度」由写后 `nginx -T` dump 复核承担（ADR-0068 §3.9 第三道门，属 P1-W1 接线）。
+
+**附：task-62 定名口径追加（2026-12-01，append-only）**
+
+> 本节只补登记「类目后缀」与「备份目录」的定名口径，不改 §1–§11 原文；与原文冲突处以本追加为准。实现与证据见 commit `850b913`、[`kfix-inc.md`](../../.agents/verify/kfix-inc.md) §2–§3、[ADR-0068](./0068-nginx-waf-v2-p1-rules.md) §15.4。
+
+| 原文 | 追加后口径 | 依据 |
+| --- | --- | --- |
+| §2「逐项实现实况」表「仅 `.conf`（拒 `.sh`）」 | 后缀由协议类目声明：**未声明时默认 `.conf`**；`nginx.waf.server.d` 声明 `.inc`（WAF P1 执行面）；其余类目仍 `.conf`。声明写入口按 `FileWritePrefixClasses[class].Suffix` 精确匹配，后缀与类目不一致即拒绝；`.sh` 等非声明后缀仍拒。直接 `Write` / `Delete` / `ValidatePath` 仍只认 `.conf`，不被类目后缀放宽 | `pkg/pluginapi/filewrite.go:96-99`；`internal/core/filewrite/filewrite.go:50,145-148,190-197`；ADR-0068 §15.4 |
+| §2 备份落点 `<CopyRoot>/<plugin>/<UTC 20060102T150405Z>/<basename>` | 备份目录名改为 `<UTC 20060102T150405Z>-<纳秒 9 位>-<进程内序号>`（示例 `20261130T154719Z-123456789-1`）；写 / 删共用，修同一秒两次写同一文件时备份目录 `O_EXCL` 碰撞导致回滚失败 | `internal/core/filewrite/filewrite.go:456-464`；[`kfix-inc.md`](../../.agents/verify/kfix-inc.md) §3 |
+
+**不改变的**：原子写 / 属主复核 / 审计只存哈希 / 回滚 `purge_op: file.restore` 的语义不变；不新增类目、不扩白名单、不放宽 `.conf` 之外的直接写入口。
