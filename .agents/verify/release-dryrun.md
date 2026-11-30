@@ -149,7 +149,7 @@ kore release · DRY-RUN · targets: kore waf site index
 | --- | --- | --- |
 | `42cc23274b8e6b8ec16fe17b13d68cff21f5feb9` | `feat(release): 新增发布一键化 dry-run 脚本与 release-dry-run 入口（task-119）` | `scripts/release.sh`(497 行新增) / `Makefile`(+8) / `docs/RELEASE.md`(+60/−1) |
 | `72328dd820e9312691f54ecb8817355496281302` | `fix(release): validate-index 可执行位判定与 dry-run 脏树口径（task-119）` | `scripts/release.sh`(+21/−6) / `docs/RELEASE.md`(+1/−1) |
-| 本报告提交 | `docs(verify): task-119 发布 dry-run 证据` | `.agents/verify/release-dryrun.md` |
+| `bd9557a99d5225118a73441a891228d26beb0b1c` | `docs(verify): task-119 发布一键化 dry-run 证据（结构/输出/失败模拟/退出码）` | `.agents/verify/release-dryrun.md`(209 行新增) |
 
 核对命令与结果：
 
@@ -168,7 +168,7 @@ $ git show --stat --format='%H %s' 72328dd
  2 files changed, 17 insertions(+), 6 deletions(-)
 ```
 
-- 精确 pathspec 提交（`git commit -- <paths>`），未 `git add .`、未 amend、未 push；
+- 精确 pathspec 提交（`git commit -- <paths>`），未 `git add .`、未 amend、未 push；本报告落库为 `bd9557a`（其后的「回填 commit sha」小提交只改本文件该行，不改实现）；
 - 提交后 `git status --porcelain --untracked-files=no` 为空（除并发 agent 的在途改动，见 §8）；
 - 未改 `kore-plugins`（索引校验只读）、未改 waf/site 仓、未触碰 `bin/kored` / `.kore-local-*` / 8787。
 
