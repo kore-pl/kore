@@ -105,7 +105,7 @@ kore             ──✗ 不 import 任何 kore-plugin-* ───────
 | 隔离手段 | systemd unit + 单实例锁 | cgroup v2 `/sys/fs/cgroup/kore/<id>.slice` | 同左，退出即释放 | 同左，退出即释放 |
 | socket | `/run/kore/kore.sock`（可选 `127.0.0.1:8787`） | `/run/kore/plugins/<id>.sock` | 同左，退出后清理 | 同左，退出后清理 |
 | 失败域 | 全部功能不可用（systemd 拉起） | 仅该插件能力不可用 | 仅该次调用失败（`E_UPSTREAM`） | 仅本次任务失败（`E_UPSTREAM`） |
-| 重启策略 | `Restart=on-failure` + `RestartSec=2` | 退避 1/2/4/8/16/32/60 s；10 分钟 5 次 `failed` | 冷启动失败按退避重试，超限 `failed` | 不自动重启，等下次触发 |
+| 重启策略 | `Restart=on-failure` + `RestartSec=2` | 崩溃后 3 次退避重试 `1s → 2s → 4s`，成功清零，耗尽 `failed` | 冷启动失败按同一退避队列重试，耗尽 `failed` | 不自动重启，等下次触发 |
 | 冷启动 | — | — | **p95 ≤ 300 ms**（进程 exec + hello） | p95 ≤ 300 ms |
 | 崩溃可见性 | `/-/healthz` 连不上 | 该插件 `degraded/failed` | 该插件 `failed`，其它不受影响 | 本次调用 502 + `detail` 指向日志 |
 
@@ -248,21 +248,22 @@ kore             ──✗ 不 import 任何 kore-plugin-* ───────
 | installed | uninstall | stopped | 直接删包与状态，不发进程信号（无进程） |
 | enabled | supervisor.Start | starting | 建 cgroup、exec `bin/<id>`、主壳持 socket |
 | starting | hello 成功 | ready | 2 s 内收到 hello，id/version/protocol 与清单一致，capabilities 为清单子集 |
-| starting | hello 超时 / 校验失败 | failed | SIGKILL，记 `failed_reason`，10 分钟内不自动重试 |
+| starting | hello 超时 / 校验失败（计一次失败尝试） | failed | SIGKILL，记 `failed_reason`；未达 3 次按 `1s → 2s → 4s` 排下一次，达 3 次记 `plugin.retry_exhausted` 并停止自动拉起 |
 | ready | ping 连续 3 次超时 | degraded | 暂停新调用路由到该插件（返回 503 E_UPSTREAM），继续探测 |
 | degraded | ping 恢复 | ready | 恢复路由，计数器清零 |
-| degraded | 重启成功（or 60 s 内无任何成功响应，≈连续 6 次 ping 失败） | ready / starting | 退避重启；成功即 ready，失败进 failed |
+| ready | 进程自行退出（非 Stop） | failed | 记 `plugin.crash`（detail 含 `attempts` / `next_delay`），调度第 1 次重试（`1s`） |
+| degraded | 重启成功（or 60 s 内无任何成功响应，≈连续 6 次 ping 失败） | ready / starting | 退避重试 `1s → 2s → 4s`（最多 3 次）；成功即 ready 并清零，耗尽进 failed |
 | ready/degraded | disable / stop | stopping | 停止路由，发 `kore.shutdown` |
 | stopping | 进程退出 | stopped | 清理 socket、cgroup、run.json |
 | stopping | 5 s 未退出 | stopping | SIGKILL，随后 stopped（记 `killed=true`） |
-| failed | 手动 enable / 重新安装 | starting | 清退避计数与 failed_reason |
+| failed | 手动 enable / invoke / 重新安装 | starting | `resetRetry`：取消待执行重试、清零计数与 `failed_reason`，立即尝试 |
 
 ## 8. 故障域分析
 
 | 谁崩 | 影响谁 | 恢复手段 | 用户可见性 |
 | --- | --- | --- | --- |
 | 主壳 panic/OOM | 全部 HTTP 与插件调用；resident 插件成为孤儿 | systemd `Restart=on-failure` 拉起；启动时按 run.json 清孤儿 | 页面 502/连接拒绝 ≤ `RestartSec=2` + 启动耗时；`healthz` 恢复即正常 |
-| 单个 resident 插件崩 | 仅该插件能力；其他插件与内核不受影响 | supervisor 退避重启（1/2/4/8/16/32/60 s） | 插件中心该行 `degraded→ready`；调用方收到 503 + E_UPSTREAM |
+| 单个 resident 插件崩 | 仅该插件能力；其他插件与内核不受影响 | supervisor 退避重试 3 次（`1s → 2s → 4s`），成功清零，耗尽 `failed` | 插件中心该行 `degraded→ready`；调用方收到 503 + E_UPSTREAM |
 | resident 插件 OOM（cgroup 超限） | 该插件进程被内核 kill | 同上；`info.json.resources.memory_mb` 决定天花板 | 状态 `failed`，`detail` 指向 `/var/log/kore/plugins/<id>.log` |
 | oneshot 插件崩/超时 | 仅本次任务 | 不自动重启，任务记录标失败；下次触发重新拉起 | 本次调用 502 + E_UPSTREAM；任务列表出现失败记录 |
 | 插件死循环占满 CPU | 该 cgroup 受限，主壳与其他插件不受影响 | `cpu_quota` 限流；red-team 需验证主壳调度不被拖慢 | 该插件响应变慢，其他功能正常 |

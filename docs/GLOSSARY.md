@@ -57,7 +57,7 @@
 | 事件 | event (`kore.event`) | 插件发往主壳的单向通知，经 bus 扇出到 SSE | A·C | 不是 RPC；不期待响应，丢了不补（除 256 条缓冲补发） |
 | SSE | Server-Sent Events | `GET /api/v1/events` 的单向推送通道，主壳唯一推送机制 | A·C | 不是 WebSocket；浏览器→服务器方向只有普通 HTTP |
 | 注册表 | registry | 插件清单校验、安装/卸载/enable/disable 与状态持久化的组件 | A·C | 不是服务发现；不做健康检查（那是 supervisor） |
-| 监督器 | supervisor | 插件进程生命周期组件：拉起、健康检查、退避重启、优雅停止、热升级、孤儿清理 | A·C | 不是 init/systemd；它只管插件，主壳自身由 systemd 管 |
+| 监督器 | supervisor | 插件进程生命周期组件：拉起、健康检查、退避重启（崩溃后最多 3 次 / `1s → 2s → 4s`，成功清零，耗尽 `failed`）、优雅停止、热升级、孤儿清理 | A·C | 不是 init/systemd；它只管插件，主壳自身由 systemd 管 |
 | 状态机 | state machine | 插件状态集合与合法迁移：installed→enabled→starting→ready→degraded→stopping→stopped/failed | A·C | 不是"随便改状态"；非法迁移必须拒绝并记日志 |
 | 降级 | degraded | 插件进程还在但连续 ping 超时，路由暂停新调用的中间态 | A·C | 不是 failed；degraded 会自愈，failed 需人工 enable |
 | 故障域 | failure domain | 单个组件崩溃时受影响的范围边界 | V·A·C | 不是"高可用"；kore 不承诺自动容错，只承诺**影响可控** |

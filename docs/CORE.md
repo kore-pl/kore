@@ -76,7 +76,7 @@
 
 - **职责**：插件进程全生命周期——按清单建 cgroup、以 `kore-<id>` 身份拉起、握手校验、健康探测、退避重启、优雅停止、热升级、孤儿清理。详细参数见 §4。
 - **输入输出**：输入 `Manifest`（来自 registry）与动作 `Start|Stop|Restart|Upgrade|Ensure|Reap`；输出插件运行时视图 `{state,pid,startedAt,restarts,lastError}` 与事件（状态迁移写 bus → SSE）。
-- **失败模式与处理**：cgroup 不可写（`/sys/fs/cgroup/kore/<id>.slice` 创建失败）→ 插件 `failed`，`detail` 提示"宿主 systemd 需 `Delegate=yes`"；系统用户不存在 → 尝试 `useradd --system` 失败则 `failed` 并给命令原文；socket 被占 → unlink 后重试 1 次；hello 超时/字段不符 → SIGKILL + `failed`；连续重启超阈值 → `failed` 且不再自动重试。
+- **失败模式与处理**：cgroup 不可写（`/sys/fs/cgroup/kore/<id>.slice` 创建失败）→ 插件 `failed`，`detail` 提示"宿主 systemd 需 `Delegate=yes`"；系统用户不存在 → 尝试 `useradd --system` 失败则 `failed` 并给命令原文；socket 被占 → unlink 后重试 1 次；hello 超时/字段不符 → SIGKILL + `failed`（计一次失败尝试，按 §4.4 退避重试）；3 次重试耗尽 → `failed` 且不再自动拉起，等显式 `enable` / `invoke`。
 - **槽位保护（RESOURCE-MODEL §2.6 / R5-5）**：同时常驻总数 ≤3，其中 `resident` 独占上限 `resources.resident_max`（默认 2，范围 1–3），即 lazy 至少保留 `max_slots-resident_max` 个槽位。resident 的 `enable` 与 invoke 冷启走同一准入闸门；超限返回 `E_RATELIMIT` + 「常驻插件已达上限 2（推荐 ≤2）；如需启用请先停用其他常驻插件：<当前 resident 列表>」。lazy 唤醒满槽时只驱逐最久未用的 lazy，resident 永不驱逐；启动按 `plugin_state.desired` 恢复时超限的 resident 只 WARN 跳过，不阻止内核启动。`resident_max=3` 表示显式放弃保护（启动 WARN，需重启生效）。
 - **明确不做什么**：不做容器/命名空间隔离（cgroup v2 + 系统用户已够，容器是红线④）；不做跨机调度；不解析插件日志内容（只重定向到文件）；不替插件做业务重试。
 
@@ -231,7 +231,9 @@
 
 ### 4.4 重启退避
 
-间隔序列 `1s → 2s → 4s → 8s → 16s → 32s → 60s`（上限 60 s，之后恒定 60 s）。稳定运行 **10 分钟**后计数清零。**10 分钟窗口内重启 5 次** → 置 `failed`，停止自动重启，需人工 `enable` 或重新安装。退避期间状态保持 `starting`，插件中心显示下次重试倒计时。**`starting` 阶段的失败同样计入重启次数**（hello 超时、进程秒退、cgroup 建立失败都算一次）——它与退避共同构成"每插件 1 s 内最多拉起 1 次"的速率限制，防止 hello 失败后 1 s 内无限重拉形成重启风暴。
+口径以 [ADR-0071](./DECISIONS/0071-supervisor-backoff-retry.md) 为运行时唯一真源：只有 **`ready` 状态下进程自行退出**（`reap` 观察到 `state == ready` 且 `Wait` 返回）才算崩溃——置 `failed` 并记 `plugin.crash`（`detail` 含 `attempts` / `next_delay`），随后按 **`1s → 2s → 4s`** 自动重试，**最多 3 次**（`RetryMax=3` / `RetryBase=1s` / `RetryMaxDelay=4s`，均可经 `supervisor.Options` 覆盖）。主动 `Stop`、lazy 空闲退出、oneshot 调用结束回收都走同一 `Stop` 路径，**不触发重试**；**`starting` 阶段的启动失败**（hello 超时、hello 校验拒绝、进程秒退、cgroup 建立失败、槽位拒绝）计入同一条重试链、算一次失败尝试，不额外开新一轮崩溃调度。
+
+**成功即清零**：`markReady` 清零连续失败计数，之后再崩溃从 1s 重新起算。**耗尽即停**：第 3 次尝试仍失败 → 记 `plugin.retry_exhausted`（`attempts=3`、`next_delay=0s`、`err` 为最后错误），保持 `failed`、不再自动拉起，直到显式 `enable` / `invoke`——两者都 `resetRetry`（取消待执行定时器、清零计数、立即尝试，耗尽后同样可再试）。**退避等待期状态保持 `failed`**（最后错误可见），重试执行时短暂 `starting`；不新增 `backoff` / `degraded` 状态，也不做倒计时展示。计数是**进程内**的，`kored` 重启后从 0 开始；单插件一次崩溃最多拉起 3 次，不会无限重拉。lazy 走同一策略（重试成功后重新计时空闲），oneshot 每次调用本就是新进程、**不自动重试**。
 
 ### 4.5 优雅停止
 

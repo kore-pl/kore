@@ -262,19 +262,19 @@ UI 与 API 不直接暴露 bbolt：`GET /plugins`、`GET /system/info` 由内核
 
 ## 9. 审计日志
 
-审计是 bbolt `audit` bucket，独立于运行日志，记录不可由普通操作删除。**M3-C 起写入事件化**：`plugin.enable` / `plugin.disable` / `plugin.crash` / `plugin.retry` 四类 supervisor 生命周期事件与 `root.action` 提权事件在**发生时直接写入**（经装配层注入的 `Auditor` 单方法接口 → `store.PutAudit`），不依赖下一次请求对账。字段：
+审计是 bbolt `audit` bucket，独立于运行日志，记录不可由普通操作删除。**M3-C 起写入事件化**：`plugin.enable` / `plugin.disable` / `plugin.crash` / `plugin.retry` / `plugin.retry_exhausted` 五类 supervisor 生命周期事件与 `root.action` 提权事件在**发生时直接写入**（经装配层注入的 `Auditor` 单方法接口 → `store.PutAudit`），不依赖下一次请求对账。字段：
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | `subject` | string | `admin`（管理动作，如 enable / disable）、`system`（自动事件，如 crash / restart、证书续期）或调用方 subject（`capability.denied`） |
-| `action` | string | `login.success` `login.failed` `plugin.install` `plugin.enable` `plugin.disable` `plugin.upgrade` `plugin.uninstall` `plugin.uninstall_purge` `plugin.crash` `plugin.retry` `root.action` `capability.denied` `invoke.<plugin>.<method>` `invoke.burst` `security.session.revoke` `security.session.revoke_others` `config.reload` `upgrade.start` `upgrade.result` `backup`（`plugin.retry` = 失败后重新拉起，即提案四事件中的 restart；薄壳门禁禁止 `restart` 整词进可执行代码，取语义等价词并留痕） |
+| `action` | string | `login.success` `login.failed` `plugin.install` `plugin.enable` `plugin.disable` `plugin.upgrade` `plugin.uninstall` `plugin.uninstall_purge` `plugin.crash` `plugin.retry` `plugin.retry_exhausted` `root.action` `capability.denied` `invoke.<plugin>.<method>` `invoke.burst` `security.session.revoke` `security.session.revoke_others` `config.reload` `upgrade.start` `upgrade.result` `backup`（`plugin.retry` = 失败后重新拉起，即提案四事件中的 restart；`plugin.retry_exhausted` = 3 次退避重试耗尽、停止自动拉起（ADR-0071）。薄壳门禁禁止 `restart` 整词进可执行代码，取语义等价词并留痕） |
 | `plugin` | string | 涉及插件时填写，否则空 |
 | `target` | string | 动作目标（如 `invoke` 时的 `<plugin>.<verb>`、状态值），否则空 |
 | `result` | string | `ok` / `denied`（权限/限流拒绝）/ `error` |
 | `capability` | string（`omitempty`，G-24 显式标量） | **触发拒绝的真实能力名**（6 项宿主特权 `system:` / `net:` / `proc:` 的 read/write/admin，或 `<plugin-id>:<action>` 语法）；目前只有 `capability.denied` 出口填值（invoke 路径的 `requirement.name`，如 `system:admin`、`net:write`，未知宿主动作填该未知名），经 `httpapi.CapabilityAuditor` 结构化透传到 `AuditRecord.Capability`，不再只塞 `detail.reason`。其余审计出口（supervisor/root.action/credential/self_update/cleanup/grant/restart/upgrade/uninstall/auditclean 等）**没有「以哪个能力授权」的判定来源，一律填空串、不落库——禁止编造能力名**。旧记录缺该字段 `json.Unmarshal` 缺省空串，向后兼容，不升 schema 版本 |
-| `detail` | `map[string]string`（**受控例外**：仅允许标量字符串值，禁止嵌套） | 附加信息（如 `{"from":"failed","restarts":"2"}`），≤ 1 KiB；**校验方：`store.PutAudit`**（写入前校验键 ≤32 字符、值 ≤256 字符、键数 ≤16、序列化 ≤1 KiB，长度按字符计；非法即记 WARN 并拒绝写入，不落库）。**`capability.denied` 合并记录的可选键**（2026-11-28，纯加法、不升 schema）：`reason`（原始拒绝原因，必有）、`count`（该合并记录代表的拒绝次数）、`window_ms`（窗口长度，1000）、`first_at` / `last_at`（窗口起止 RFC3339Nano，增强可追溯）；前 10 条仍逐条只带 `reason`。合并仍过原有受控校验，不放松任何上限 |
+| `detail` | `map[string]string`（**受控例外**：仅允许标量字符串值，禁止嵌套） | 附加信息（如 `{"from":"failed","restarts":"2"}`；`plugin.crash` 带 `attempts` / `next_delay`，`plugin.retry_exhausted` 带 `attempts=3` / `next_delay=0s` / `err`），≤ 1 KiB；**校验方：`store.PutAudit`**（写入前校验键 ≤32 字符、值 ≤256 字符、键数 ≤16、序列化 ≤1 KiB，长度按字符计；非法即记 WARN 并拒绝写入，不落库）。**`capability.denied` 合并记录的可选键**（2026-11-28，纯加法、不升 schema）：`reason`（原始拒绝原因，必有）、`count`（该合并记录代表的拒绝次数）、`window_ms`（窗口长度，1000）、`first_at` / `last_at`（窗口起止 RFC3339Nano，增强可追溯）；前 10 条仍逐条只带 `reason`。合并仍过原有受控校验，不放松任何上限 |
 
-时间与顺序由**键**承载（`%020d-%06d`：unix 纳秒 + 同纳秒序号，时钟回拨沿用末键纳秒继续编序，保证字典序严格递增 = 时间序），故不设独立 `at` 字段；`req_id`（请求关联）不在当前写入面——四类事件没有请求上下文，HTTP 侧审计（`login` / `invoke` 等）接入时再追加该字段（向后兼容：旧记录缺字段读为空）。查询遇单条损坏记录只 WARN 跳过，不中断整个查询。
+时间与顺序由**键**承载（`%020d-%06d`：unix 纳秒 + 同纳秒序号，时钟回拨沿用末键纳秒继续编序，保证字典序严格递增 = 时间序），故不设独立 `at` 字段；`req_id`（请求关联）不在当前写入面——五类事件没有请求上下文，HTTP 侧审计（`login` / `invoke` 等）接入时再追加该字段（向后兼容：旧记录缺字段读为空）。查询遇单条损坏记录只 WARN 跳过，不中断整个查询。
 
 **HTTP 侧审计（登录 / 方法调用）**：`login.success`（result=ok，detail=`{ip,user_agent,session_id_prefix}`）与 `login.failed`（result=denied，detail=`{ip,user_agent,reason}`，reason ∈ `wrong_password` / `rate_limited` / `no_session`）在登录处理器内成功与失败各写一条；IP 只保留前 3 段（`192.168.1.x`）、UA 截断 100 字符、会话只留前 8 字符前缀，**任何形式的口令都不进审计**。invoke 审计口径与授权口径一致——按**最终生效能力**判定：先查方法级 `method_capabilities[<id>.<method>]`，未命中回退插件级 `capabilities`；只有 `write`/`admin` 类方法才落 `invoke.<plugin>.<method>`，只读类（方法级或插件级解析为 `*:read`）默认不审计；`audit.invoke_all=true` 时全量审计（调试用）。方法级能力使同一插件内「只读方法不审计、写方法审计」成为可能，内核仍只比较能力字符串、不维护业务方法表（G-01）。同一方法 1 秒内调用超过 10 次时，前 10 次逐条、第 11 次起合并为一条 `invoke.burst`（detail=`{method,count,window_ms}`）并抑制本窗口后续记录，避免刷爆审计库。
 

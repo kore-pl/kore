@@ -427,16 +427,17 @@
 | --- | --- | --- | --- | --- | --- |
 | installed | enabled | 运维 `POST /plugins/{id}/enable` | 校验 info.json、capabilities 声明合法（§3.1.2），写 `plugin_state.desired=enabled` | — | 保持 installed |
 | enabled | starting | supervisor（enable / autostart / 退避重启） | 建 cgroup、以 `kore-<id>` 拉起 `bin/<id>`、主壳创建 socket | 进程创建 3s | failed |
-| starting | ready | supervisor | 2s 内收到合法 `kore.hello`，登记 bus 路由 | hello ≤ 2s | failed（SIGKILL，10 分钟内不自动重试） |
+| starting | ready | supervisor | 2s 内收到合法 `kore.hello`，登记 bus 路由 | hello ≤ 2s | failed（SIGKILL；计一次失败尝试，未达 3 次按 `1s → 2s → 4s` 排下一次） |
 | ready | degraded | supervisor | ping 连续 3 次超时（10s 周期、单次 2s）→ 暂停新调用路由（503 + `E_UPSTREAM`），继续探测 | 30s | — |
 | degraded | ready | supervisor | 任一次 ping 成功，恢复路由、计数清零 | 2s | 保持 degraded |
-| degraded | starting | supervisor | 60s（6 次）无任何响应 → 退避重启 1/2/4/8/16/32/60s | 60s | 10 分钟内 5 次超限 → failed |
+| ready | failed | supervisor | 进程自行退出（非 Stop）→ 记 `plugin.crash`（detail 含 `attempts` / `next_delay`），调度第 1 次重试（`1s`） | — | 退避重试；3 次耗尽保持 failed |
+| degraded | starting | supervisor | 60s（6 次）无任何响应 → 退避重启 `1s → 2s → 4s`（最多 3 次） | 60s | 3 次耗尽 → failed（`plugin.retry_exhausted`） |
 | ready/degraded | stopping | supervisor（disable / stop / upgrade / 关机） | 停止路由，发 `kore.shutdown`，等在途调用结束 | 优雅 5s | SIGKILL 后 stopped（记 `killed=true`） |
 | stopping | stopped | supervisor | 进程退出（0 或 SIGKILL），清 socket、cgroup、run.json | 5s + 1s | failed |
 | stopped | starting | supervisor（enable） | 清退避计数后重新拉起 | — | failed |
-| failed | starting | 运维显式 `POST /plugins/{id}/enable` / 重装 | 清除 `failed_reason` 与退避计数 | — | 保持 failed |
+| failed | starting | 运维显式 `POST /plugins/{id}/enable` / `invoke` / 重装 | `resetRetry`：取消待执行重试、清除 `failed_reason` 与退避计数，立即尝试 | — | 保持 failed |
 
-规则：`failed` 不自动重试，避免崩溃循环耗尽宿主；重启上限 5 次 / 10 分钟，超限即 `failed` 并在 `/system/info` 暴露 `last_error`；运维卸载从 `installed` 直达 `stopped`（删包与状态，无进程可停）。lazy 额外路径：`idle`（进程不存在）→（唤醒）`starting` → `ready` →（`idle_timeout_s` 到）`draining` → `stopped(idle)`，对外展示 lazy-idle 且不计入常驻进程数；唤醒源 = 业务方法调用 / 事件订阅命中 / 显式 `POST /api/v1/plugins/{id}/enable`。
+规则：崩溃后自动退避重试 `1s → 2s → 4s`、**最多 3 次**，成功（`markReady`）清零，耗尽记 `plugin.retry_exhausted` 保持 `failed`、不再自动拉起并在 `/system/info` 暴露 `last_error`（ADR-0071）；显式 `enable` / `invoke` 会重置计数并立即再试，避免崩溃循环无限重拉耗尽宿主；运维卸载从 `installed` 直达 `stopped`（删包与状态，无进程可停）。lazy 额外路径：`idle`（进程不存在）→（唤醒）`starting` → `ready` →（`idle_timeout_s` 到）`draining` → `stopped(idle)`，对外展示 lazy-idle 且不计入常驻进程数；唤醒源 = 业务方法调用 / 事件订阅命中 / 显式 `POST /api/v1/plugins/{id}/enable`。
 
 冷启动约束：插件 init 阶段不得建立网络/数据库连接、不得扫描大目录；从 exec 到 `kore.hello` 完成 p95 ≤ 300ms，超时判启动失败（SIGKILL + `failed`），lazy 唤醒同样适用。
 
@@ -537,7 +538,7 @@
 ## 11. 心跳与失联判定
 
 - 周期：内核每 10s 向 ready/degraded 插件发一次 `kore.ping`，超时 2s；连续 3 次失败（约 30s）→ 状态 `degraded`，日志 WARN，`/system/info` 可见，仍继续以 10s 周期探测。
-- 60s 内无任何成功响应 → 判定失联，supervisor 杀进程并按 §6 走 `starting` 重启；重启上限 5 次 / 10 分钟，超限 → `failed`，不再自动拉起，需人工 enable。oneshot 插件不参与心跳（进程生命周期即调用生命周期），只有执行中超时（§RESOURCE-MODEL §5）。
+- 60s 内无任何成功响应 → 判定失联，supervisor 杀进程并按 §6 走 `starting` 重启；重启按崩溃退避策略最多 3 次（`1s → 2s → 4s`），耗尽 → `failed`，不再自动拉起，需人工 enable。oneshot 插件不参与心跳（进程生命周期即调用生命周期），只有执行中超时（§RESOURCE-MODEL §5）。
 
 ## 12. 热升级时序
 
@@ -548,7 +549,7 @@
 
 6. **升级后置动作**：重载成功后，若新清单声明了 `post_upgrade`，内核经 bus 按声明调用一次（15s 上限），让插件迁移宿主侧的存量引用（如写进 crontab 的二进制版本路径）。lazy 插件为此会被冷启一次，动作完成后仍由 `idle_timeout_s` 回收，不改变常驻配额与状态机。动作失败不回滚安装（新版本已可用），但写 WARN 日志 + 告警中心一条记录，禁止静默；插件必须保证该动作**幂等**。**执行时机（两个诉求同时满足）**：① `desired_state=enabled` 的重载——装配层先 `catalog.Enable` 并拉起后端，再调用本动作，立即执行；② `desired=disabled`（或状态库无该插件记录）的重载——**不拉起进程、不执行动作**（用户禁用即不想它运行），但若本次是升级（新旧版本不同）且清单声明了 `post_upgrade`，装配层把新版本写进 `plugin_state.post_upgrade_pending`；用户随后 `Enable` 成功时，后端消费该标记、经 bus 补跑一次并清空，保证插件不会带着未迁移的旧外部引用上线。首次安装（无旧版本）与同版本重装不是升级，不留标记，`Enable` 不会误跑。重载在停止旧版本 / 装载清单 / 登记 / 启用任一步失败时同样不执行。③ **离线 CLI 安装/升级**（serve 停止、`kored install --package` 独占 `state.db`，不经本重载入口）：由安装器在落库时按同一判据（旧版本 → 新版本且新清单声明了 `post_upgrade`）写 `plugin_state.post_upgrade_pending`，下次 `serve` 启动恢复 `desired=enabled` 时经 `Enable` 消费补跑，禁用态插件留到用户下次启用；CLI 输出会明确打印「待补跑」而不是假装迁移已完成。
 
-回滚兜底：第 3 步之后若新进程在 60s 内心跳失败且重启超限，回滚到上一版本一次（重新走 2–5 步拉起旧版本），仍失败则 `failed` 并暴露错误。升级全过程不允许两个进程同时监听正式 socket，避免请求乱序。
+回滚兜底：第 3 步之后若新进程在 60s 内心跳失败且自动重试耗尽（3 次），回滚到上一版本一次（重新走 2–5 步拉起旧版本），仍失败则 `failed` 并暴露错误。升级全过程不允许两个进程同时监听正式 socket，避免请求乱序。
 
 ## 13. 版本协商
 
