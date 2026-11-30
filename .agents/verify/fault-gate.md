@@ -16,7 +16,7 @@
 | dns UDS 修复 | 109 B → 短路径；长 `GOTMPDIR` 下 **16 RUN / 0 FAIL** | §4 |
 | `presets-check` | **exit 1**，FAIL 清单明确：`dns` 缺 cgroup、`echo` 缺磁盘/cgroup | §3.1 |
 | `docs-check` / `copy-consistency` | **exit 0** / **exit 0**（5 pass / 1 warn / 0 fail；23 pass / 0 fail） | §5 |
-| 提交 | `kore` `<KORE_COMMIT>` · `kore-plugin-dns` `<DNS_COMMIT>`（本报告随 docs 提交带入） | §7 |
+| 提交 | `kore` `e4bfcb2` · `kore-plugin-dns` `977cfd4`（本报告随 `e4bfcb2` 落库，sha 由后续 docs 提交补入） | §7 |
 
 **一句话结论**：判据② 从「有目录就算过」升级为「四类硬检查 + 合成登记 + 实跑」，18 产品仓的实跑红（dns UDS 长度）已修绿、16 仓合成债带 v1.1 期限登记；`dns` 缺 cgroup 与 `echo` 缺两类以明确 FAIL 暴露，不再假绿。
 
@@ -158,8 +158,8 @@ FAIL 清单:
 
 提交（均未 push / 未 amend / 未 `git add .`；kore 用 `git commit -m ... -- <精确路径>`）：
 
-- `kore`：`<KORE_COMMIT>` — `[agent:fault-gate] feat(presets-check): 判据② 四类硬检查 + 合成登记 + 实跑 + ADR-0072`
-- `kore-plugin-dns`：`<DNS_COMMIT>` — `[agent:fault-gate] test(fault): UDS 短路径修复（sun_path 108B 上限）`
+- `kore`：`e4bfcb2` — `[agent:fault-gate] feat(presets-check): 判据② 四类硬检查 + 合成登记 + 实跑 + ADR-0072`
+- `kore-plugin-dns`：`977cfd4` — `[agent:fault-gate] test(fault): UDS 短路径修复（sun_path 108B 上限）`
 - 本报告：随 `kore` docs 提交带入；sha 见 `git log -1 -- .agents/verify/fault-gate.md`。
 
 ## 8. 残余与诚实边界
