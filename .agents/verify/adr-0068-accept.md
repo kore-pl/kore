@@ -14,7 +14,7 @@
 | site 契约 | 每个 `server {}` 固定 include，位置在 `listen`/`server_name`/TLS 之后、`root` 之前、**早于任何 `return`/`rewrite`**；site 升级**重渲染全部 vhost**，失败回退到 `nginx.conf.d` + `nginx.vhost.v1` |
 | 实施顺序 | **P1-K1/K2 → P1-S1 → P1-W1 → P1-V1**（硬约束） |
 | 门禁 | `bash scripts/docs-check.sh` **exit 0**；`bash scripts/copy-consistency-check.sh` **exit 0** |
-| 提交 | 主提交 `__MAIN_SHA__`；sha 回填提交 `__BACKFILL_SHA__`（追加提交、不 amend） |
+| 提交 | 主提交 `b1faa9698fbbb8f37bd8c4b29d7141ac904164c0`；sha 回填提交见 §5（追加提交、不 amend） |
 
 ## 1. 裁决摘要
 
@@ -134,8 +134,8 @@ exit=0（无输出）
 
 | 序 | 提交 | sha | 内容 |
 | --- | --- | --- | --- |
-| 1 | `[agent:adr-0068] docs(adr): ADR-0068 状态转 accepted + lead 裁决追加与差距账同步` | `__MAIN_SHA__` | 上表 5 文件（主交付） |
-| 2 | `[agent:adr-0068] docs(verify): 回填 ADR-0068 主提交 sha` | `__BACKFILL_SHA__` | 只改本报告 §0/§5 的 sha 占位（自指限制，追加提交、不 amend） |
+| 1 | `[agent:adr-0068] docs(adr): ADR-0068 状态转 accepted + lead 裁决追加与差距账同步` | `b1faa9698fbbb8f37bd8c4b29d7141ac904164c0` | 上表 5 文件（主交付） |
+| 2 | `[agent:adr-0068] docs(verify): 回填 ADR-0068 主提交 sha` | 以 `git log -1 --format=%H -- .agents/verify/adr-0068-accept.md` 定位（不嵌入自身 sha） | 只改本报告 §0/§5 的 sha 占位（自指限制，追加提交、不 amend） |
 
 > 回填提交 sha 可用 `git log -1 --format=%H -- .agents/verify/adr-0068-accept.md` 定位。
 
