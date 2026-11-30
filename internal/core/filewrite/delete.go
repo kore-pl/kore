@@ -101,11 +101,21 @@ func Delete(opts DeleteOptions) (DeleteResult, *Error) {
 	}
 	// 删除前备份（失败即中止）：这是把「不可逆」转成「可回滚」的唯一机制。
 	dir := backupDir(opts.CopyRoot, opts.Plugin, opts.Now())
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return DeleteResult{}, newErr(CodeCopyFailed, "建备份目录失败（已中止删除）：%v", err)
+	createdDirs, mkErr := makeBackupDir(dir)
+	if mkErr != nil {
+		if cleanupErr := removeCreatedDirs(createdDirs); cleanupErr != nil {
+			return DeleteResult{}, newErr(CodeCopyFailed,
+				"建备份目录失败（已中止删除）：%v（空备份目录清理失败：%v）", mkErr, cleanupErr)
+		}
+		return DeleteResult{}, newErr(CodeCopyFailed, "建备份目录失败（已中止删除）：%v", mkErr)
 	}
 	copyPath := filepath.Join(dir, filepath.Base(clean))
 	if err := copyFile(clean, copyPath, info.Mode().Perm()); err != nil {
+		// 与写路径同口径（P2-1）：副本已由 copyFile 删除，本次新建的空目录链一并清理。
+		if cleanupErr := removeCreatedDirs(createdDirs); cleanupErr != nil {
+			return DeleteResult{}, newErr(CodeCopyFailed,
+				"备份待删文件失败（已中止删除）：%v（空备份目录清理失败：%v）", err, cleanupErr)
+		}
 		return DeleteResult{}, newErr(CodeCopyFailed, "备份待删文件失败（已中止删除）：%v", err)
 	}
 

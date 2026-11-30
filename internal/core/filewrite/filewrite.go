@@ -355,11 +355,22 @@ func Write(opts Options) (Result, *Error) {
 			return Result{}, perr
 		}
 		dir := backupDir(opts.CopyRoot, opts.Plugin, opts.Now())
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return Result{}, newErr(CodeCopyFailed, "建备份目录失败：%v", err)
+		createdDirs, mkErr := makeBackupDir(dir)
+		if mkErr != nil {
+			if cleanupErr := removeCreatedDirs(createdDirs); cleanupErr != nil {
+				return Result{}, newErr(CodeCopyFailed,
+					"建备份目录失败：%v（空备份目录清理失败：%v）", mkErr, cleanupErr)
+			}
+			return Result{}, newErr(CodeCopyFailed, "建备份目录失败：%v", mkErr)
 		}
 		copyPath = filepath.Join(dir, filepath.Base(clean))
 		if err := copyFile(clean, copyPath, info.Mode().Perm()); err != nil {
+			// 本次备份失败：副本已由 copyFile 删除；这里再清掉本次新建的空目录链
+			// （只删空目录，既有备份与并发产物都不碰）。错误原文保留在 %v。
+			if cleanupErr := removeCreatedDirs(createdDirs); cleanupErr != nil {
+				return Result{}, newErr(CodeCopyFailed,
+					"备份原文件失败（已中止）：%v（空备份目录清理失败：%v）", err, cleanupErr)
+			}
 			return Result{}, newErr(CodeCopyFailed, "备份原文件失败（已中止）：%v", err)
 		}
 	}
@@ -468,12 +479,71 @@ func backupDir(copyRoot, plugin string, now time.Time) string {
 	return filepath.Join(copyRoot, plugin, backupDirName(now))
 }
 
+// makeBackupDir 创建备份目录，并返回本次真正新建的目录链（由深到浅）。
+//
+// 失败清理只允许删除自己新建的目录：备份根目录/插件目录可能已存在既有备份，
+// 直接 RemoveAll 会把别人的备份一起清掉。因此先记录缺失的祖先，再 MkdirAll。
+func makeBackupDir(dir string) ([]string, error) {
+	created := make([]string, 0, 3)
+	for probe := dir; ; probe = filepath.Dir(probe) {
+		if _, err := os.Lstat(probe); err == nil {
+			break
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return created, err
+		}
+		created = append(created, probe)
+		if parent := filepath.Dir(probe); parent == probe {
+			break
+		}
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return created, err
+	}
+	return created, nil
+}
+
+// removeCreatedDirs 删除本次新建且仍为空的备份目录（由深到浅），返回第一个非预期错误。
+//
+// 非空目录必须保留：插件目录里可能有并发写落的其它备份，删了就是数据事故。
+// os.ReadDir + os.Remove 的窗口内若被并发写入，Remove 会失败——把原因带回调用方
+// 写进错误文本，而不是静默当成功。
+func removeCreatedDirs(dirs []string) error {
+	for _, dir := range dirs {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			return err
+		}
+		if len(entries) != 0 {
+			return nil
+		}
+		if err := os.Remove(dir); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
+}
+
+// copyStream 是 copyFile 的复制环节；生产恒为 io.Copy。
+//
+// 单测通过替换它模拟「写到一半 ENOSPC」（io.Copy 在 tmpfs 写满时返回 *PathError
+// ENOSPC），从而在没有 root / 挂载权限的普通 go test 里也能验证失败清理路径。
+// 只在同包测试里替换，生产代码不得写该变量。
+var copyStream = io.Copy
+
 // copyFile 复制原文件到备份路径，并把源文件的权限位带到副本上（失败即返回错误）。
 //
 // 副本携带原 mode 是账本回滚能「逐属性还原」的前提：`purge_op: file.restore` 的 args
 // 只有（备份路径, 目标路径），没有独立的 mode 字段——备份自身就是原 mode 的唯一载体。
 // 副本创建时仍是 0600（内容写入期间不暴露），内容落盘后才 Chmod 成源文件 mode；
 // 备份目录本身是 0700，故把副本调成 0644 不会扩大其它用户对该全文的可读性。
+//
+// 失败路径必须删除本次创建的副本（P2-1）：磁盘写满（ENOSPC）时 io.Copy 会留下
+// 0 字节/半截文件；该备份没有账本记录、purge_op 不会引用，只会累积成孤儿垃圾并
+// 干扰人工恢复判断。副本用 O_EXCL 创建 → 本次之前不可能存在同名文件，删除不会
+// 碰到既有备份。错误文本保留原始原因（含 `no space left on device`）并附清理结论。
 func copyFile(source, target string, mode os.FileMode) error {
 	in, err := os.Open(source)
 	if err != nil {
@@ -484,19 +554,29 @@ func copyFile(source, target string, mode os.FileMode) error {
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(out, in); err != nil {
-		_ = out.Close()
-		return err
+	cleanup := func(cause error) error {
+		closeErr := out.Close()
+		if rmErr := os.Remove(target); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
+			return fmt.Errorf("%w（清理本次半成品副本失败：%v）", cause, rmErr)
+		}
+		if closeErr != nil && !errors.Is(closeErr, os.ErrClosed) {
+			return fmt.Errorf("%w（已删除本次半成品副本；关闭副本失败：%v）", cause, closeErr)
+		}
+		return fmt.Errorf("%w（已删除本次半成品副本）", cause)
+	}
+	if _, err := copyStream(out, in); err != nil {
+		return cleanup(err)
 	}
 	if err := out.Sync(); err != nil {
-		_ = out.Close()
-		return err
+		return cleanup(err)
 	}
 	if err := out.Chmod(mode); err != nil {
-		_ = out.Close()
-		return err
+		return cleanup(err)
 	}
-	return out.Close()
+	if err := out.Close(); err != nil {
+		return cleanup(err)
+	}
+	return nil
 }
 
 // pathLocks 是进程内按绝对路径的互斥表（引用计数，无人使用即回收）。
