@@ -3,7 +3,7 @@
 本项目的所有重要变更都记录在这里。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [0.1.15] - 2026-11-30
+## [0.1.15] - 2026-12-01
 
 > 本次是 **WAF 流量层与内核可靠性收口的一版**：内核侧交付 ADR-0068 WAF P1-K1/K2——
 > 三个受控写类目、三个内容策略与三个校验器 + `nginx.vhost.v2` 委托，为 site 0.10.2 与

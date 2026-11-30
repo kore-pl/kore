@@ -19,7 +19,7 @@
 | `kore-plugins` 索引 | 静态索引 | 不发插件 tag | 已收录 site 0.10.2 / waf 0.9.0 的 sha256 与 `size_bytes` |
 | `pkg/pluginapi` SDK | 导出面有新增，见 §4 | 待发版人按 [RELEASE](RELEASE.md) §4 裁决 | 新增策略常量、vhost.v2 校验器与 `MaxRootActions=20` |
 
-三个插件（`site` / `waf`）的 `root_actions` 与 `requires_kore` 强绑定：`waf 0.9.0` 恰为 **20/20** 条，旧内核在清单校验阶段直接 fail-closed，不会静默降级。**升级顺序必须是内核 → site → waf**（site 需先完成 v2 vhost 全量重渲染，waf P1 的覆盖度门才有对象）。
+两个插件（`site 0.10.2` / `waf 0.9.0`）的 `root_actions` 与 `requires_kore` 强绑定：`waf 0.9.0` 恰为 **20/20** 条，旧内核在清单校验阶段直接 fail-closed，不会静默降级。**升级顺序必须是内核 → site → waf**（site 需先完成 v2 vhost 全量重渲染，waf P1 的覆盖度门才有对象）。
 
 ## 3. 重点变更
 
