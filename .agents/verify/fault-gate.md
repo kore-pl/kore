@@ -85,6 +85,22 @@ FAIL 清单:
 
 按验收口径「exit 0 或明确 FAIL 清单」，本卡的 FAIL 清单就是上述 2 条：`dns` 属 18 产品仓，`echo` 属 depth=production 的验证件（非 18 产品）。两者都未用清单豁免，符合「缺类 FAIL」。
 
+### 3.3 负例自证（实跑红 → FAIL，不静默绿）
+
+在 `/tmp` 隔离副本（`kore-plugin-monitor` 拷贝 + 一条故意失败的 `TestNegativeRed` + 最小索引/预设，不触碰任何插件仓）上跑同一门禁：
+
+```text
+命令: INDEX_FILE=/tmp/kf-negative/index/plugins.json PLUGIN_REPOS_DIR=/tmp/kf-negative \
+      PRESETS_DIR=/tmp/kf-negative/presets bash scripts/presets-check.sh
+退出码: 1
+输出:
+[FAIL] production 判据②不满足（硬判据，清单不豁免）: monitor: 判据②不满足：
+  go test ./tests/fault/... -count=1 未通过（2.0s，单仓上限 180s）：--- FAIL: TestNegativeRed (0.00s)
+[INFO] 判据② 实跑: 1 个仓 → go test PASS 0 / 不通过 1 · 累计 2.0s
+```
+
+临时副本已删除。另两条负例是天然存在的：首次接入、尚未建登记清单时 20 仓合成全部 `[FAIL]`（未登记合成 → FAIL）；`dns` / `echo` 的缺类 `[FAIL]`（缺类 → FAIL）。三条合起来证明门禁不是「只写不跑」。
+
 ### 3.2 额外覆盖的 5 仓
 
 | 插件 | 四类 | 合成 | 实跑 RUN/FAIL | 判定 |
