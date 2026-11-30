@@ -518,6 +518,14 @@ market-check: ## 索引→市场页一致性（调用索引仓 build-market.sh -
 	fi; \
 	bash "$(KORE_PLUGINS_DIR)/scripts/build-market.sh" --check
 
+# ── 发布一键化 dry-run（scripts/release.sh）──
+# 默认零写入：只读预检（干净树 / HEAD / tag 不存在 / dist↔索引 / 验签 / 9 个 push URL / release 状态）
+# + 打印每一步将执行的完整命令；不 tag、不 push、不建 release。真实执行走 --yes（docs/RELEASE.md §6）。
+.PHONY: release-dry-run
+
+release-dry-run: ## 发布链预演（scripts/release.sh --dry-run：零写入，打印 tag/push/release/索引完整命令）
+	@bash scripts/release.sh --dry-run
+
 check: ## 聚合门禁（21 段）：docs-check + 明文凭据 + 依赖白名单 + 兼容基线（参数钉死）+ 薄壳边界 + 跨仓库边界 + 口径唯一性 + 台账 + worktree + oss-check + 大小写一致性 + frontend 首屏体积 + 零侵入（ADR-0023）+ 插件仓开源资产（G-26 延伸）+ 插件仓规范（G-17，WARN 级）+ 预设一致性（G-18，阻断级）+ 公钥单一真源（ADR-0025）+ 交叉编译（G-16，五目标真编译，阻断级）+ race 门禁（第 18 段：boundary 面跨仓 + 第 19 段：全仓 -race，均阻断级）+ 嵌套 module pkg/pluginapi 全量 -race（第 21 段，阻断级）
 	@fail=0; \
 	echo "[RUN ] 1/21 docs-check"; \
