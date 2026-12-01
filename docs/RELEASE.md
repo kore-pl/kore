@@ -193,19 +193,35 @@ SDK `v0.1.3` 起提供统一自检入口 `pluginapitest.CheckInfoJSON(t, "info.j
 
 把「预检 → annotated tag → 三端 push → `gh release create` → 推索引 → 回读 URL/sha」收敛成一条可预演命令。**默认 dry-run，零写入**：只做只读预检并打印每一步将执行的完整命令，不 tag、不 push、不建 release；真实执行必须显式 `--yes`。
 
+### 6.0 覆盖面（task-177 扩展，2026-12-01）
+
+`--only` 支持逐插件 id；target 集固定为 **13 个 target = kore + 11 个插件仓 + index**，canonical 顺序与版本声明来源：
+
+| # | target | 仓（GitHub `kore-pl/...`） | 权威 remote | 版本声明 | 序列形态 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `kore` | `kore` | `gitea` | 根 `Makefile` 的 `VERSION` | 包构建分支（缺包时）+ tag/push/release |
+| 2–12 | `site` / `waf` / `dns` / `ssh-guard` / `container` / `db-postgres` / `runtime-node` / `runtime-python` / `db-mysql` / `redis` / `app-deploy` | `kore-plugin-<id>` | `origin` | 仓内 `info.json.version` | 前置 → tag → push → release |
+| 13 | `index` | `kore-plugins` | `origin` | static（推 `main`） | 仅推索引（恒最后） |
+
+- **每仓步骤**（代码仓）：前置（tracked 干净树 / HEAD+分支记录 / 本地与三端 tag 不存在 / dist sha+size 与索引逐字一致 / URL 预检）→ annotated tag（显式钉 sha，§2.1）→ 三端 push（权威源先、`github`/`gitee` 镜像后）→ `gh release create` 挂 `dist/<id>-<ver>.tar.gz` + `.sha256` → **打印** Gitee 补建引用（`scripts/gitee-release-fill.sh --dir <仓> --require-dist`，不代跑，见 GITEE-MIRROR §8.4）。
+- `--only` 只影响预检与序列**范围**，不影响顺序（固定 canonical 序，`index` 恒最后）；逗号分隔可多选。
+- **未纳入 target 集**的插件（echo / file / ssl / integrity / cron / monitor / logs / runtime-php / backup / firewall / terminal / process / discover）不在本脚本范围；需要发版时先扩 `scripts/release.sh` 的 `TARGETS_ALL` 与本表，再跑 dry-run。
+- 全量 dry-run 实跑记录（13 target，exit 0，零写操作复核）见 `.agents/verify/release-full.md`。
+
 ### 6.1 用法
 
 ```bash
-bash scripts/release.sh --dry-run                # 全量预演（kore / waf / site / index）
+bash scripts/release.sh --dry-run                # 全量预演（kore + 11 插件 + index，13 target）
 make release-dry-run                            # 等价于上一行
-bash scripts/release.sh --dry-run --only=waf    # 分段：kore|waf|site|index，逗号分隔可多选
+bash scripts/release.sh --dry-run --only=waf,redis    # 分段：逐插件 id，逗号分隔可多选
 bash scripts/release.sh --dry-run --skip-push   # 规划本地 tag 段，跳过三端推送 / Release / 索引
-bash scripts/release.sh --yes --version=0.1.15,0.9.0,0.10.2   # 真实执行（顺序对应 --only 选中的代码仓）
+bash scripts/release.sh --yes --version=0.1.15,0.10.2,0.9.0,0.5.4,0.6.0,0.6.3,0.6.1,0.4.2,0.5.1,0.6.2,0.6.2,0.4.3
+#                              12 个值按 §6.0 覆盖表顺序对应 kore + 11 插件（--only 选中的代码仓按 canonical 序取值）
 ```
 
 - `--version` 是**显式版本断言**：`--yes` 且选中代码仓时必填，逐项与各仓声明版本（kore=`Makefile` 的 `VERSION`，插件=`info.json.version`）比对；不一致直接 exit 1，防止在未 bump 的树上误发。
 - `--skip-push` 只创建本地 annotated tag；三端推送 / Release / 索引全部跳过，摘要区打印后续手工推送命令。**本地 tag 已存在后不要重跑本脚本**（预检会按 tag 已存在拒绝）。
-- `--only` 只影响预检与序列范围，不影响顺序：固定 `kore → waf → site → index`。
+- `--only` 只影响预检与序列范围，不影响顺序：固定 §6.0 覆盖表的 canonical 序，`index` 恒最后。
 
 ### 6.2 dry-run 预检（7 段）
 
@@ -213,7 +229,7 @@ bash scripts/release.sh --yes --version=0.1.15,0.9.0,0.10.2   # 真实执行（�
 2. 各仓 **tracked 干净树**（untracked 发布产物与证据不算脏，仅计数打印；dry-run 遇到 tracked 改动只 WARN，`--yes` 直接拒绝）、HEAD 与分支记录；detached HEAD 拒绝；
 3. 索引验签：`kore-plugins/scripts/validate-index.sh` 必须 exit 0（schema / 账本 / 签名 / market 一致性）；
 4. 版本 / dist / 索引一致性：插件仓 `dist/<id>-<ver>.tar.gz` 的 sha256、size 与索引条目**逐字一致**，sidecar 与包体一致，`download_url` 形状为 `.../download/v<ver>/<id>-<ver>.tar.gz`；kore 包缺失时标记为「真实执行时构建」，已在包则校 sidecar；
-5. 目标 tag 不存在 + push target URL 预检：**9 个 URL = kore / waf / site × 三端**（kore 权威 `gitea`、其余 `origin`，镜像 `github` / `gitee`），逐个 `git ls-remote` 只读探测可达性、目标 tag 不存在、远端分支是本地 `HEAD` 祖先（分叉拒绝，禁止 force）；
+5. 目标 tag 不存在 + push target URL 预检：**n 个 URL = 选中代码仓 × 三端**（全量 12 仓 = 36 个；kore 权威 `gitea`、插件权威 `origin`，镜像 `github` / `gitee`），逐个 `git ls-remote` 只读探测可达性、目标 tag 不存在、远端分支是本地 `HEAD` 祖先（分叉拒绝，禁止 force）；
 6. GitHub release 状态：`gh auth status` + 各仓 `github` remote 指向校验 + 目标 tag 的 release 不存在（禁止覆盖同版本资产）；
 7. 索引推送状态：`kore-plugins` tracked 干净、`origin/main` 可达且不是分叉、待推送提交数。
 
@@ -228,6 +244,7 @@ bash scripts/release.sh --yes --version=0.1.15,0.9.0,0.10.2   # 真实执行（�
 | C | 三端 push `branch + tag`：权威源（kore=`gitea`，其余=`origin`）失败中止；`github` / `gitee` 镜像失败只 WARN（ADR-0024） | 中止 / WARN |
 | D | `gh release create --verify-tag`，资产 = `dist/<id>-<ver>.tar.gz` + `.sha256`；有 `docs/RELEASE-NOTES-<ver>.md` 时用它作 notes | 中止 |
 | E | 回读 release URL 与资产 `digest`（`sha256:`）== 本地 dist sha | 中止 |
+| E2 | 打印 Gitee release 补建引用：`bash scripts/gitee-release-fill.sh --dir <仓> --require-dist`（**不代跑**；`GITEE_TOKEN` 经环境注入，幂等补建见 GITEE-MIRROR §8.4） | 仅打印 |
 | F | 推索引：`kore-plugins` `origin` 先推，`github` / `gitee` 镜像 WARN；回读 `origin/main` == 本地 HEAD | 中止 / WARN |
 
 退出码：`0` = 预检/执行成功；`1` = 参数错误或任一前置校验失败。
@@ -243,6 +260,6 @@ bash scripts/release.sh --yes --version=0.1.15,0.9.0,0.10.2   # 真实执行（�
 ### 6.5 已知边界
 
 - 真实执行路径本轮未做端到端验证（dry-run 已验证预检与命令生成；真实 tag/push/release 需授权后才能跑）；
-- 脚本只建 **GitHub release**；Gitee release 仍按 [GITEE-MIRROR](./GITEE-MIRROR.md) §8 用 `scripts/gitee-release-fill.sh` 补建，token 只从环境变量注入；
+- 脚本只建 **GitHub release**；Gitee release 在每个代码仓序列末尾**打印** `scripts/gitee-release-fill.sh` 补建引用（不代跑），token 经 `GITEE_TOKEN` 注入，幂等补建见 [GITEE-MIRROR](./GITEE-MIRROR.md) §8.4；
 - `pkg/pluginapi` SDK tag（§4）不在本脚本范围，仍需按 §4 单独发版；
 - 镜像推送失败不阻塞权威源，按文档口径重跑补齐；已推送的 tag 不允许 force push 移动（§2.1）。

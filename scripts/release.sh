@@ -1,13 +1,23 @@
 #!/usr/bin/env bash
 # scripts/release.sh — kore 多仓发布一键化（默认 dry-run，零写入）
 #
-# target: kore / waf / site / index（index = kore-plugins 静态索引仓）
+# target: kore + 11 插件仓 + index（索引仓序列恒最后）
+#   插件: site / waf / dns / ssh-guard / container / db-postgres / runtime-node /
+#         runtime-python / db-mysql / redis / app-deploy（仓目录 ../kore-plugin-<id>）
+#   顺序: kore → site → waf → dns → ssh-guard → container → db-postgres →
+#         runtime-node → runtime-python → db-mysql → redis → app-deploy → index
+#   （未纳入 target 集的插件需要发版时，先扩 TARGETS_ALL 与 docs/RELEASE.md §6.1 覆盖表）
 # 默认只预演：打印每一步将执行的完整命令与前置校验结果；不 tag / 不 push / 不建 release。
-# 真实执行：--yes（必须同时给 --version=... 显式版本断言；四仓 tracked 工作树必须干净）。
+# 真实执行：--yes（必须同时给 --version=... 显式版本断言；tracked 工作树必须干净）。
+# 每仓步骤：前置（干净树/HEAD/tag 不存在/dist sha+size 与索引一致/URL 预检）
+#   → annotated tag（显式钉 sha）→ 三端 push（权威源先、镜像后）
+#   → gh release create 挂 dist tar.gz + .sha256 → 打印 Gitee 补建引用
+#   （scripts/gitee-release-fill.sh --dir <仓> --require-dist，本脚本不代跑）。
 #
 # 用法:
-#   bash scripts/release.sh [--dry-run] [--only=kore,waf,site,index] [--skip-push]
-#   bash scripts/release.sh --yes --version=0.1.15,0.9.0,0.10.2 [--only=...] [--skip-push]
+#   bash scripts/release.sh [--dry-run] [--only=kore,site,waf,...] [--skip-push]
+#   bash scripts/release.sh --yes --version=<按选中代码仓 canonical 顺序的逗号列表>
+#   target 覆盖表与真实执行前置见 docs/RELEASE.md §6。
 #
 # 退出码: 0 = 预检/执行成功; 1 = 参数错误或任一前置校验失败。
 # 口径: 用法与真实执行前置见 docs/RELEASE.md §6；脚本假定 workspace = kore 仓父目录。
@@ -19,7 +29,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WS="$(cd "$ROOT/.." && pwd)"
 IDX="$WS/kore-plugins"
 
-TARGETS_ALL=(kore waf site index)
+TARGETS_ALL=(kore site waf dns ssh-guard container db-postgres runtime-node runtime-python db-mysql redis app-deploy index)
 REAL=0
 ONLY_SPEC=""
 SKIP_PUSH=0
@@ -34,7 +44,7 @@ section() { printf '\n== %s ==\n' "$*"; }
 plan() { PLANS=$((PLANS + 1)); printf '  [PLAN] %s\n' "$*"; }
 
 usage() {
-  sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
   exit 0
 }
 
@@ -53,24 +63,15 @@ done
 repo_of() {
   case "$1" in
     kore)  printf '%s\n' "$WS/kore" ;;
-    waf)   printf '%s\n' "$WS/kore-plugin-waf" ;;
-    site)  printf '%s\n' "$WS/kore-plugin-site" ;;
     index) printf '%s\n' "$WS/kore-plugins" ;;
-    *)     die "未知 target: $1（合法值 kore|waf|site|index）" ;;
-  esac
-}
-branch_of() {
-  case "$1" in
-    kore|index) printf 'main\n' ;;
-    waf|site)   printf 'develop\n' ;;
+    *)     printf '%s\n' "$WS/kore-plugin-$1" ;;
   esac
 }
 ghrepo_of() {
   case "$1" in
-    kore) printf 'kore-pl/kore\n' ;;
-    waf)  printf 'kore-pl/kore-plugin-waf\n' ;;
-    site) printf 'kore-pl/kore-plugin-site\n' ;;
-    *)    printf '\n' ;;
+    kore)  printf 'kore-pl/kore\n' ;;
+    index) printf '\n' ;;
+    *)     printf 'kore-pl/kore-plugin-%s\n' "$1" ;;
   esac
 }
 auth_remote() { # 权威源：优先 gitea（kore 的 SSH 权威名），否则 origin
@@ -82,10 +83,10 @@ derive_version() {
   case "$1" in
     kore)
       sed -n 's/^VERSION[[:space:]]*?=[[:space:]]*\([0-9][0-9.]*\).*/\1/p' "$WS/kore/Makefile" | head -n1 ;;
-    waf|site)
+    index) printf 'static\n' ;;
+    *)
       python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' \
         "$(repo_of "$1")/info.json" ;;
-    index) printf 'static\n' ;;
   esac
 }
 
@@ -140,14 +141,16 @@ sys.exit(1)
 PY
 }
 
-# 选择与顺序：canonical 顺序 kore → waf → site → index，与 --only 书写顺序无关
+# 选择与顺序：canonical 顺序 kore → site → waf → dns → ssh-guard → container →
+# db-postgres → runtime-node → runtime-python → db-mysql → redis → app-deploy → index，
+# 与 --only 书写顺序无关
 SELECTED=()
 if [ -n "$ONLY_SPEC" ]; then
   IFS=',' read -r -a _only <<< "$ONLY_SPEC"
   for want in "${_only[@]}"; do
     case "$want" in
-      kore|waf|site|index) ;;
-      *) die "非法 --only 值: $want（合法值 kore|waf|site|index）" ;;
+      kore|site|waf|dns|ssh-guard|container|db-postgres|runtime-node|runtime-python|db-mysql|redis|app-deploy|index) ;;
+      *) die "非法 --only 值: $want（合法值 kore|site|waf|dns|ssh-guard|container|db-postgres|runtime-node|runtime-python|db-mysql|redis|app-deploy|index）" ;;
     esac
   done
   for t in "${TARGETS_ALL[@]}"; do
@@ -312,11 +315,7 @@ for t in "${CODE_TARGETS[@]}"; do
   done
 done
 [ "$URL_TOTAL" -eq $((3 * ${#CODE_TARGETS[@]})) ] || die "URL 预检数量异常: $URL_TOTAL"
-if [ "${#CODE_TARGETS[@]}" -eq 3 ]; then
-  ok "9 个 target URL 预检通过（kore/waf/site × gitea|origin/github/gitee）"
-else
-  ok "$URL_TOTAL 个 target URL 预检通过（--only 分段：选中仓 × 三端）"
-fi
+ok "$URL_TOTAL 个 target URL 预检通过（${#CODE_TARGETS[@]} 仓 × 三端）"
 
 section "预检 6/7 · GitHub release 状态"
 if [ "$SKIP_PUSH" -eq 1 ]; then
@@ -433,6 +432,10 @@ act_soft() { # 镜像端失败只 WARN（ADR-0024：权威源成功即算成功�
   fi
 }
 
+gitee_fill_hint() { # <repo-dir> — Gitee release 补建引用（打印不执行；脚本幂等，token 经 GITEE_TOKEN 注入）
+  plan "Gitee 补建引用: bash scripts/gitee-release-fill.sh --dir '$1' --require-dist  # GITEE_TOKEN 经环境注入，幂等补建（docs/GITEE-MIRROR.md §8.4）"
+}
+
 for t in "${SELECTED[@]}"; do
   if [ "$t" = "index" ]; then
     section "序列 · index（kore-plugins 索引推送）"
@@ -483,6 +486,7 @@ for t in "${SELECTED[@]}"; do
     for rem in "$(auth_remote "$t")" github gitee; do
       plan "git -C '$d' push '$rem' refs/heads/${BRANCH[$t]}:refs/heads/${BRANCH[$t]} refs/tags/$tag:refs/tags/$tag"
     done
+    gitee_fill_hint "$d"
     continue
   fi
 
@@ -526,6 +530,9 @@ for a in d.get("assets",[]):
     ok "回读 release URL=$aurl"
     ok "回读资产 sha256=$got（== dist）"
   fi
+
+  # E2) Gitee release 补建引用（打印不执行：token 注入与幂等补建见 docs/GITEE-MIRROR.md §8.4）
+  gitee_fill_hint "$d"
 done
 
 # ---------------------------------------------------------------- 摘要
