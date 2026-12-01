@@ -297,6 +297,7 @@ P3 明细：① `.agents/verify/cnt-tcg.md`（task-161）与 `.agents/verify/cro
 | --- | --- |
 | 文件 | `.agents/verify/round20-final-gate.md`（仅此一个） |
 | 提交信息 | `[agent:final-gate-r20] docs(verify): round20 最终门禁独立验收（task-164）` |
-| 暂存方式 | 精确路径 `git commit -m "…" -- .agents/verify/round20-final-gate.md`（未 `git add`、未 `git add .`） |
+| 暂存方式 | 实际为 G-12 规则② 两步：`git add .agents/verify/round20-final-gate.md && git commit -m "…"`（同一次 bash 调用内连续执行、中间无命令；未 `git add .`）。首报本行误写为"`git commit -- <路径>` 一步到位"——untracked 文件不被 `git commit -- <路径>` 接受（实测 rc=1「未匹配任何 Git 已知文件」），故按规则②执行，特此修正 |
+| 提交后核对 | 暂存区提交前为空（`git diff --cached --stat` 0 行）；提交后 `git show --name-only` 仅本文件 |
 | 推送 | **未 push**（按任务卡） |
 | 提交后复核 | `git show --stat` 仅含本文件；HEAD 前移 1；未 amend、未 reset/rebase |
