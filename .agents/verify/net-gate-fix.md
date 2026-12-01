@@ -187,6 +187,7 @@ fault 实跑：6 顶层 Test / 12 RUN（含子测试）/ 0 FAIL / exit 0。
 | --- | --- | --- | --- |
 | `kore-plugin-network`（master） | **`36b0559`** | `[agent:net-gate-fix] test(boundary): 补资源耗尽类边界用例，清除 G-20 判据① FAIL` | 1 file, +439 |
 | `kore`（main） | **`7b66384`** | `[agent:net-gate-fix] fix(presets-check): 登记 network 合成故障债务，清除 G-20 判据② FAIL` | 2 files, +202 |
+| `kore`（main） | **`ad31280`** | `[agent:net-gate-fix] docs(verify): 补 presets-check 复跑稳定性记录（db-mysql 偶发抖动非 network）` | 1 file, +10−7（仅本文件） |
 
 两仓提交后工作区均只剩他人的未跟踪文件（`kore` 侧为历史既有 `??` 项，非本卡产生），本卡改动零残留。均带 `-s`（DCO 签名），均未 push、未 amend。
 
