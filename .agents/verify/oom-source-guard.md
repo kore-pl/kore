@@ -185,6 +185,8 @@ while IFS= read -r evline; do printf '%s\n' "$evline"; done < "/sys/fs/cgroup$cg
 
 ### kore
 - `scripts/fault-oom-run.sh`（新增，`chmod +x`）
+- 本报告 `.agents/verify/oom-source-guard.md`
+- commit：`2b4ea52`（`[agent:oom-source-guard] test(fault): 统一 fault cgroup OOM 串行入口 + 源头治理验收`）
 
 ### 8 个插件仓（每仓仅 1 文件、2 行）
 
