@@ -85,14 +85,14 @@ ssl|2026-12-01|v1.1|kill/disk/cgroup/timeout 四类真实注入均已落地（ki
 
 ## 2. 校验：20 行 / id 唯一 / 四段 / 其它 17 行逐字不变
 
-命令（exit 0；before 取 `git show HEAD^:scripts/fault-synthetic-pending.txt`，after 取工作区）：
+命令（exit 0；before 固定取数据提交父提交 `0d4533b` 的 `git show 0d4533b:scripts/fault-synthetic-pending.txt`，after 取工作区——用固定 sha 而非 `HEAD^`，避免后续提交让「改动前」变成「改动后」）：
 
 ```bash
 cd /home/pt/Work/GolandProjects/kore-pl/kore
 python3 - <<'PY'
 import subprocess
 p = 'scripts/fault-synthetic-pending.txt'
-before = subprocess.check_output(['git', 'show', 'HEAD^:' + p]).decode('utf-8').splitlines()
+before = subprocess.check_output(['git', 'show', '0d4533b:' + p]).decode('utf-8').splitlines()
 after = open(p, encoding='utf-8').read().splitlines()
 
 def rows(lines):
