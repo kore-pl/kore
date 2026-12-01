@@ -2,7 +2,7 @@
 
 > 执行 agent：`[agent:ux-wording-go]` · 日期：2026-12-01 · 仓：`kore`（`main`）
 > 写域：`internal/core/httpapi/handlers_migrate_db.go`、`internal/core/httpapi/siteimport_db.go`、本报告
-> 口径来源：[docs/USABILITY.md](../docs/USABILITY.md) §4 原则 4 + §4.1 术语对照（「实例 / instance」→「连接」）
+> 口径来源：[docs/USABILITY.md](../../docs/USABILITY.md) §4 原则 4 + §4.1 术语对照（「实例 / instance」→「连接」）
 > 约束：只改面向用户的 `reason`/`hint` 字符串，不改逻辑、不改错误码、不放宽判据、不改 JSON 字段名（`instance` 仍是协议字段）
 
 ## 0. 结论先行
