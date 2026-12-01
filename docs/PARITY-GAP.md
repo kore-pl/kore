@@ -31,7 +31,7 @@
 | Python 运行时 | runtime-python 0.5.1 | 生产级 | 已交付：venv + pip + `guard.*` + `ext.*`；边界用例 19 Test / 74 RUN 已补（`76ac4c1`） | `../kore-plugin-runtime-python/internal/pyop/call.go:102`；`.agents/verify/rp-prod.md` |
 | MySQL/MariaDB | db-mysql 0.6.2 | 生产级 | 已交付：实例 / 库表 / 慢查询 / `exec` / 备份钩子 | `../kore-plugin-db-mysql/internal/mysqlop/call.go:63` |
 | PostgreSQL | db-postgres 0.6.1 | 生产级 | 已交付：实例 / 库 / `exec` / 逻辑备份；主从刻意不做（C16）；边界用例 + G-33 A1 回归已补 | `../kore-plugin-db-postgres/internal/pgop/call.go:69`；`.agents/verify/repo-prep.md` |
-| Redis | redis 0.6.1 | 生产级 | 已交付：实例 / 键扫描（默认限 1 万键）/ 内存策略；危险动词显式拒绝 | `../kore-plugin-redis/internal/redisop/call.go:83` |
+| Redis | redis 0.6.2 | 生产级 | 已交付：实例 / 键扫描（默认限 1 万键）/ 内存策略；危险动词显式拒绝 | `../kore-plugin-redis/internal/redisop/call.go:83` |
 | 文件管理 | file 0.3.7 | 生产级 | 已交付：浏览 / 编辑 / 上传 / 解压 / 权限；限站点根 + 白名单目录 | `../kore-plugin-file/internal/fileop/call.go:73` |
 | 计划任务 cron | cron 0.9.1 | 生产级 | 已交付：任务增删改查 + 启停 + 模板 + 批量 + 迁移 + 执行日志 | `../kore-plugin-cron/methods.go:110` |
 | 系统监控与告警 | monitor 0.6.0 | 生产级 | 已交付：采样 / 进程 / 磁盘 / 温度 + 阈值 + 5 条通知通道；30 天留存不做（G12） | `../kore-plugin-monitor/methods.go:82` |
