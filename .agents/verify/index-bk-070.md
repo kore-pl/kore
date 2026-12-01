@@ -96,7 +96,7 @@ commit：`010a4b3`（`[agent:index-bk-070]`，父 `e323508` = index-mon-070 的 
 
 ### 4.1 kore 提交
 
-kore 侧一次提交：见 §7「commit 清单」回填行（`[agent:index-bk-070]`，精确路径 `git commit -m … -- docs/PARITY-GAP.md docs/FEATURE-PARITY.md docs/PLUGIN-CATALOG.md .agents/verify/index-bk-070.md`）。
+kore 侧一次提交：`b15364b`（`[agent:index-bk-070]`，父 `f9dcae9`）。实际用**临时索引** （`GIT_INDEX_FILE` + 基于 HEAD blob 逐行替换，工作树与真实索引均未参与）只带自己那 3 个 hunk，故同文件里 `index-mon-070` 的 monitor 37 行、`index-pg-071` 的 db-postgres 行、他人的 network 行全部原样留在工作树，未被本提交带走（提交后已逐项复核）。
 
 ## 5. 门禁覆盖与判据对账
 
@@ -128,7 +128,7 @@ kore 侧一次提交：见 §7「commit 清单」回填行（`[agent:index-bk-07
 | 仓库 | commit | 说明 |
 | --- | --- | --- |
 | `kore-plugins` | `010a4b3` | `[agent:index-bk-070] chore(index): 收录 backup 0.7.0（恢复还库/快照回滚/站点实体恢复/实体维度备份）并重签`（父 `e323508`） |
-| `kore` | 见下方回填 | `[agent:index-bk-070] docs(parity,catalog): backup 版本与能力同步 0.7.0（恢复还库/快照回滚/站点实体恢复/实体维度备份）` |
+| `kore` | `b15364b` | `[agent:index-bk-070] docs(parity,catalog): backup 版本与能力同步 0.7.0（恢复还库/快照回滚/站点实体恢复/实体维度备份）`（父 `f9dcae9`） |
 
 均**未 push**、**未 amend**、**未 `git add .`**；两仓各一次提交。
 
