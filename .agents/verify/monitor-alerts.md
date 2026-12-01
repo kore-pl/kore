@@ -179,12 +179,14 @@ mock 数据仅用于截图（隔离实例内 `page.route` 拦截 `/api/v1/invoke
 4. **`retention.json` 与 `config.json` 两处都可表达 history 容量**（P2）：已用 `effectiveHistoryBudget` 让留存文件优先，但 UI 上「⚙ 阈值设置」里仍有 `history_points`，存在两处入口的表达重叠，建议后续把该字段从 config schema 隐藏或标注「被留存设置覆盖」。
 5. **未安装到运行态实例验证**（P2）：本轮只做到「隔离实例 + mock 截图」，未把 0.7.0 装进 8787 的 plugin-data 做真实 invoke 冒烟。
 
-## 12. 提交
+## 12. 提交（两仓各一个 commit，均未 push / 未 amend / 未 `git add .`）
 
-- 插件仓 `kore-plugin-monitor`：见下节「commit sha」
-- 主壳 `kore`：`web/monitor.js` + 本报告 + 2 张截图
+| 仓 | commit | 内容 |
+| --- | --- | --- |
+| `kore-plugin-monitor` | `15e811a47bb6f39006c88f7f3c70bf203940a745` | 10 个新方法 + 6 个新源文件 + 2 个新测试文件 + info.json/manifest/CHANGELOG/README（0.7.0） |
+| `kore` | `6f39494e39dd5922b828cf329d72e577b0d83ac8` | `web/monitor.js` 四面板 + 本报告 + 2 张双端截图 |
 
-（两仓提交均带 `[agent:monitor-alerts]`，不 push、不 amend、不使用 `git add .`。）
+两仓提交信息均带 `[agent:monitor-alerts]` 前缀与 `-s` 签核。`dist/` 与 `bin/` 在插件仓 `.gitignore` 内，未入库（保持 HEAD==tag 的可复现前提）。
 
 ## 13. 临时文件清理
 
