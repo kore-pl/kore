@@ -22,7 +22,7 @@
 | 项 | 实测 |
 | --- | --- |
 | 分支 / HEAD | `main` / `002703a61be8ac399e7167d8b2ca3bdce27043fe`（`[agent:final-gate-r14]`，构建期间未移动） |
-| tracked 树 | `git status --porcelain --untracked-files=no` 仅本任务两个文件 + 并发第三方的 `scripts/fault-synthetic-pending.txt`（非本任务改动，未触碰） |
+| tracked 树 | 开工前 `git status --porcelain --untracked-files=no` 为空（干净）；编辑期间出现第三方并发改动 `scripts/fault-synthetic-pending.txt`（非本任务，未触碰，其 owner 随后已提交） |
 | 目标 tag | `v0.1.15` 本地不存在 |
 | 既有 dist | 最新为 `dist/kore-0.1.13.tar.gz`；`kore-0.1.15` 无任何 dist |
 | 工具链 | `go version go1.26.8 linux/amd64`、GNU tar 1.35、GNU bash 5.3.9 |
@@ -182,4 +182,4 @@ GOCACHE=/tmp/gocache-kdist GOTMPDIR=/tmp/gotmp-kdist bash scripts/release.sh --d
 3. **`docs/RELEASE.md §6.2` 未同步**：该文件第 4 条仍写「已在包则校 sidecar」，未提 notes 资产表 sha/size 比对——不在本任务写域，建议后续任务补一句口径，避免文档滞后于脚本。
 4. **五目标产物不入 release**：仍只挂单个 Linux amd64 瘦包；`bin/kored-*` 为 gitignored 构建产物。
 5. **`/tmp` 缓存**：`GOCACHE=/tmp/gocache-kdist`、`GOTMPDIR=/tmp/gotmp-kdist` 为本轮验收环境；临时构建目录 `/tmp/kdist-b1|b2`、日志 `/tmp/kdist-*.log` 均在临时区，未进仓库。
-6. **并发工作区**：构建期间 HEAD 未移动；第三方 `scripts/fault-synthetic-pending.txt` 的在途改动未触碰，故 dry-run 预检 2/7 显示 `tracked=dirty(3)`（本任务 2 文件 + 第三方 1 文件），dry-run 按设计只 WARN，`--yes` 会被拒绝。
+6. **并发工作区**：构建期间 HEAD 稳定在 `002703a`；提交时父提交已是并发轨道的 `0c33ddc`（pg-real 文档提交，未触及本任务文件）。第三方 `scripts/fault-synthetic-pending.txt` 的在途改动未触碰，任务中段 dry-run 曾显示 `tracked=dirty(3)`，其 owner 随后已提交，最终 tracked 树为空。
