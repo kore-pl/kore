@@ -86,7 +86,11 @@ commit：`7b2756e3e888bd49d055a18308621d36084d6e14`（`[agent:index-ssl-090]`，
 
 ## 4. 文档同步（kore/docs，一次提交）
 
-commit：本次 kore 提交（`[agent:index-ssl-090]`，父提交 `c16da62` = index-dbm-071 的 sha 回填）。**本报告与本次提交同属一个提交，故不把自身 commit sha 写进正文**（避免自指占位符 + 二次回填提交；回溯命令：`git log --oneline --grep='agent:index-ssl-090' -- docs/ .agents/verify/index-ssl-090.md`）。
+commit：`c7d23b3`（`[agent:index-ssl-090] docs(parity,catalog): ssl 版本与能力同步 0.9.0`，父提交 `0431c32`）。
+
+> **并发实况**：本提交**不**接在 `c16da62`（index-dbm-071 的 sha 回填）之后，而是接在 `0431c32 [agent:dbpg-fix2b]` 之后——dbpg-fix2b 在我等待 docs 释放的窗口里连推了 5 个提交。这是并发仓的正常形态，不是历史改写（`git log --format='%h %p'` 为线性单亲链）。
+
+**附带的止血提交**：`1eebdae [agent:index-ssl-090] fix(verify): 恢复 c7d23b3 误回退的 dbpg-fix2b.md 一行`，详见 §4.3。
 
 | 文件 | ssl 行改动 |
 | --- | --- |
@@ -95,7 +99,9 @@ commit：本次 kore 提交（`[agent:index-ssl-090]`，父提交 `c16da62` = in
 | `docs/PLUGIN-CATALOG.md` | 第 22 行 §1 web 族 ssl 行「对标」列：`SSL 签发/续期` → `SSL 签发/续期 + 续期后部署编排（当前 0.9.0：25 方法，含 deploy.apply/status/retry）`；与 `info.json` 的 25 条 `method_capabilities` 逐条对齐（实测 `len(method_capabilities)=25`） |
 | `kore/.agents/verify/index-ssl-090.md` | 本报告 |
 
-每份文档 **仅改 1 行**（`git diff --stat`：各 `2 +-` = 1 增 1 删），未触碰 db-mysql 行及其它任何行。改前已确认 index-dbm-071 的 `42503f1`/`c16da62` 落盘、三份文件工作树干净（`git status --porcelain docs/` 输出 0 行），避免同文件并发覆盖。
+每份文档 **仅改 1 行**（`git diff c7d23b3^ c7d23b3 -- <file>` 各 1 增 1 删），未触碰 db-mysql 行及其它任何行。改前已确认 index-dbm-071 的 `42503f1`/`c16da62` 落盘、三份文件工作树干净（`git status --porcelain docs/` 输出 0 行）。
+
+**但窗口内又出现第二个并发写入者**：`sys-plugin` 正在同三份文件里加 `sysconfig` 插件（PLUGIN-CATALOG 的 21 插件口径 / lazy 13 / 基础级 3、FEATURE-PARITY 的 sysconfig 行、CORE.md 的端点说明）。故我改用**临时索引**（`GIT_INDEX_FILE`）只提交自己的 1 行 hunk，把 sysconfig 的在途改动原样留在工作树——提交后 `git status` 仍见 ` M docs/PLUGIN-CATALOG.md`（6 行新增，非我所改），已确认未被带走。
 
 ### 4.1 行号订正说明
 
@@ -108,6 +114,16 @@ commit：本次 kore 提交（`[agent:index-ssl-090]`，父提交 `c16da62` = in
 | docs-check（G4） | `bash scripts/docs-check.sh` | **0** | `docs-check: 5 pass, 1 warn, 0 fail` / `结果: 门禁通过（1 WARN 不阻断）`（WARN = 11 份存量文档行数越界，与本次 1 行改动无关） |
 | case-check（G-27） | `bash scripts/case-check.sh` | **0** | `case-check: 30 pass, 1 warn, 0 fail`；`[PASS] 插件 id 合法: 'ssl'` |
 | secret-check（G-30） | `bash scripts/secret-check.sh` | **1**（**非本次引入**，见 §5 R6） | 本报告与三份 docs 零命中（`grep index-ssl-090` 匹配数 0）；唯一 FAIL 是他人已提交文件 |
+
+### 4.3 并发事故与止血（诚实记录）
+
+| 项 | 内容 |
+| --- | --- |
+| 事故 | `c7d23b3` 除我的 4 个文件外，**多带了一个 `.agents/verify/dbpg-fix2b.md`**，把该文件第 344 行的 `+a16f480` 回退成无 `+a16f480`（等价于回退别人刚提交的一行） |
+| 根因 | 我用 `GIT_INDEX_FILE=/tmp/ssl090/idx git read-tree HEAD` 建临时索引时（22:29:06 前），`0431c32`（22:28:54）刚落地；我 `read-tree` 抓到的树快照里该文件仍是旧 blob `3fe1b80`，而真实索引/工作树已是 `6011c6a`。**临时索引隔离了「别人的新改动」，却同时冻结了「别人的已提交基线」** —— 这是该手法未在 AGENTS.md §3 注明的一个反例 |
+| 处置 | 按 §3「禁改写历史，回退一律追加 revert 提交」：追加 `1eebdae` 只把该文件恢复到 `6011c6a`（1 行）。**未 amend / 未 reset / 未 force-push**；`git diff 0431c32 HEAD -- .agents/verify/dbpg-fix2b.md` 输出 **0 行**（净影响为零） |
+| 二次清理 | 期间 tmp 索引被 `git commit -- <path>` 的写回影响，真实暂存区出现我的 4 个文件的**反相暂存**（`D .agents/verify/index-ssl-090.md` + 3 份 docs 的旧内容）。用 `git reset -q HEAD -- <我的 4 个路径>` 清掉（只动暂存区、不动工作树），随后 `git diff --cached --stat` 为空、工作树 sysconfig 改动仍在 |
+| 教训 | ① 临时索引必须在 `read-tree` 后**立刻** `diff --cached` 核对文件条数，凡出现「我没动过的文件」即中止；② 更稳的是 `git commit -- <精确路径>`（我的 4 个文件里 3 份是共享文件，此路不可行）或先 `git stash` 不了（会带走别人改动）；③ 并发仓窗口内，任何提交前都应 `git log -1 --format=%H` 复核父提交与预期是否一致 |
 
 ## 5. 残余与风险
 
