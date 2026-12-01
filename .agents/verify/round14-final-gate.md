@@ -11,7 +11,7 @@
 
 - `make check` **21/21 段全部执行、exit 0**，全日志 **0 行 `[FAIL]`**，末行 `[OK] 门禁全部通过`；墙钟 **329.0s**（07:52:35 – 07:58:04 +08）；起止 HEAD 均为 `7a930d0`，期间无他人提交。
 - 独立门禁 **9 条 + 7 个 `--self-test`（16 次调用）全部 `rc=0`**；补 1 次索引仓 `validate-index.sh`（`rc=0`，含 ed25519 验签）。
-- 回归全过：`release.sh --dry-run` **rc=0 / 24 项预检 / 32 条规划 / 0 写操作**，两次运行前后四仓 HEAD、tag 数、tag 集合哈希、tracked/untracked 完全一致（**零写入独立复核通过**），3 个失败模拟 **1/1/1**、`bash -n` **0**；redis 默认 **3 SKIP + exit 0**、`KORE_REAL_FAULT=1` **3 PASS + exit 0**（SIGKILL / 容器停机 / 真实 ENOSPC），无残留容器；`presets-check` **8 pass / 20 warn / 0 fail**，pending 清单 **20 条格式全部合法**。
+- 回归全过：`release.sh --dry-run` **rc=0 / 24 项预检 / 32 条规划 / 0 写操作**，两次运行前后四仓 HEAD、tag 数、tag 集合哈希、tracked/untracked 完全一致（**零写入独立复核通过**），3 个失败模拟 **1/1/1**、`bash -n` **0**；redis 默认 **3 个真实用例 SKIP（另 1 个替身用例如设计 skip）+ exit 0**、`KORE_REAL_FAULT=1` **3 PASS + exit 0**（SIGKILL / 容器停机 / 真实 ENOSPC），无残留容器；`presets-check` **8 pass / 20 warn / 0 fail**，pending 清单 **20 条格式全部合法**。
 - **Round 13 的 P1（`docs-check` 断链）已关闭**：`docs-check` 由 `1 fail` → **0 fail**，1727 条相对链接全部可达（修复提交 `ff29b06`，task-117）。
 - 发布链仍是空白：9 个索引包 tag 本地/远端均缺失、9 个 `download_url` 实测 **404**；kore `v0.1.15`/`v0.1.14` Gitea + GitHub release **404**；checked-out 分支 **314 条未推**（另 kore develop 3 条）。
 
