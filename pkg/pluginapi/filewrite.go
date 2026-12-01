@@ -39,6 +39,12 @@ const ContentPolicyNginxVHost = "nginx.vhost.v1"
 // ContentPolicySSHDropin 是 sshd drop-in 片段的内容策略名（ADR-0060 / C12）。
 const ContentPolicySSHDropin = "sshd.dropin.v1"
 
+// ContentPolicyHostSysctl 是 /etc/sysctl.d/kore-*.conf 的内容策略名（ADR-0073 §3.4）。
+//
+// 只允许「白名单键 = 整数」的行与 `#` 注释；拒绝 shell 注入字符、路径样片段、
+// 非白名单键（尤其 kernel.* 提权面）。写前备份与回滚由内核 filewrite 既有机制承担。
+const ContentPolicyHostSysctl = "host.sysctl.v1"
+
 // ContentPolicyNginxWAF 是 nginx WAF 片段的内容策略名（ADR-0062 / task-23）。
 const ContentPolicyNginxWAF = "nginx.waf.v1"
 
@@ -188,6 +194,35 @@ var FileWritePrefixClasses = map[string]FileWriteClass{
 		Mode:             FileWriteModeRoot0644,
 		ContentPolicy:    ContentPolicyNginxVHostV2,
 		MaxBytes:         MaxFileWriteContentBytes,
+		Owner:            "root:root",
+		PluginNamePrefix: true,
+	},
+	// sysctl.conf.d 是 ADR-0073 §3.4 落地的唯一新宿主配置类别。
+	//
+	// 目录 `/etc/sysctl.d/` 本就在 ADR-0028 §2 的 AllowedPrefixesV1 里（ADR-0028:76
+	// 也写明 `kore-<plugin>-*.conf` 是它的文件名形状），因此新增本类别**不扩大**
+	// `internal/core/filewrite.AllowedPrefixes`——buildAllowedPrefixes() 去重后集合不变。
+	"sysctl.conf.d": {
+		PrefixClass:      "sysctl.conf.d",
+		Dir:              "/etc/sysctl.d/",
+		Suffix:           ".conf",
+		Mode:             FileWriteModeRoot0644,
+		ContentPolicy:    ContentPolicyHostSysctl,
+		MaxBytes:         16 * 1024,
+		Owner:            "root:root",
+		PluginNamePrefix: true,
+	},
+	// host.sysctl.d 是本卡指定的对外类别名；它与 sysctl.conf.d 指向**同一目录与策略**。
+	// 保留两个名字的理由：sysconfig 插件的 gate.go:73/99 用 `sysctl.conf.d` 做运行时自检，
+	// 本卡与 ADR-0073 用 `host.sysctl.d` 作为协议对外名；两者共享同一个安全边界，
+	// 都可以被插件声明并走同一套内容校验，不存在「第二个更宽松的入口」。
+	"host.sysctl.d": {
+		PrefixClass:      "host.sysctl.d",
+		Dir:              "/etc/sysctl.d/",
+		Suffix:           ".conf",
+		Mode:             FileWriteModeRoot0644,
+		ContentPolicy:    ContentPolicyHostSysctl,
+		MaxBytes:         16 * 1024,
 		Owner:            "root:root",
 		PluginNamePrefix: true,
 	},
@@ -369,6 +404,8 @@ func ValidateFileWriteContent(decl *FileWrite, content []byte, opts FileWriteOpt
 		return ValidateNginxWAFServerFragment(content)
 	case ContentPolicySSHDropin:
 		return ValidateSSHDropinFragment(content, opts.SSHD)
+	case ContentPolicyHostSysctl:
+		return ValidateHostSysctlFragment(content)
 	default:
 		return fmt.Errorf("content_policy=%q 没有校验实现（fail-closed）", decl.ContentPolicy)
 	}
