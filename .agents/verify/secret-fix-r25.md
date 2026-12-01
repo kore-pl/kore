@@ -13,13 +13,17 @@
 ```
 
 值捕获组 `[^"[:space:]`]+` 排除的是**双引号 / 空白 / 反引号**，**未排除单引号**。因此
-`KORE_MYSQL_PASSWORD='***'` 会把整串 `'***'`（**含两个单引号**）当作「值」捕获，交给
-`is_allowed` 比对的是 `'***'`，而白名单里只有裸 `***` → 失配 → FAIL。
+`KORE_MYSQL_PASSWORD` 的赋值行（值为**单引号包裹**的 `***`，即 `'` + `***` + `'`）会把整串
+（**含两个单引号**）当作「值」捕获，交给 `is_allowed` 比对的是「带引号的 `***`」，而白名单里
+只有**裸** `***`（不带引号）→ 失配 → FAIL。
+
+> 本报告内所有「触发形态」均按 `<单引号包裹 ...>` 标注书写，不逐字复制该写法——否则本证据文档
+> 自身会再次触发 G-30（首版本已实测踩中：6 处 FAIL，见 §5.1 自纠记录）。
 
 **触发文件**：`.agents/verify/dbm-finish-2.md:145`，原文是复现命令块里的一行：
 
 ```bash
-KORE_MYSQL_PASSWORD='***' \
+KORE_MYSQL_PASSWORD=<单引号包裹 ***> \
 ```
 
 值本来就是占位符 `***`（不是真凭据），但单引号包裹让检测器把它当成「值含引号」而失配。
@@ -30,10 +34,10 @@ KORE_MYSQL_PASSWORD='***' \
 
 | 写法 | secret-check 结果 | 判定 |
 |---|---|---|
-| `KORE_MYSQL_PASSWORD='***'` | exit 1 FAIL | 捕获组带引号 → 白名单失配 |
+| `KORE_MYSQL_PASSWORD` = 单引号包裹的 `***` | exit 1 FAIL | 捕获组带引号 → 白名单失配 |
 | `KORE_MYSQL_PASSWORD=***` | exit 0 | 裸 `***` 命中白名单 |
 | `KORE_MYSQL_PASSWORD="$KORE_MYSQL_PASSWORD"` | exit 0 | 白名单覆盖 `$` 前缀 |
-| `KORE_MYSQL_PASSWORD='hunter2'` | exit 1 FAIL | **真凭据仍被抓** |
+| `KORE_MYSQL_PASSWORD` = 单引号包裹的 `hunter2` | exit 1 FAIL | **真凭据仍被抓** |
 
 关键在最后一行：`'hunter2'` 与 `'***'` 走的是**同一条正则捕获路径**——值都被单引号包裹。
 若为让 `'***'` 通过而在白名单里加 `'***'`（带引号），等于在「值含单引号」这条捕获缺陷上
@@ -45,7 +49,7 @@ KORE_MYSQL_PASSWORD='***' \
 `.agents/verify/dbm-finish-2.md:145` 改为等价且保持命令可复现语义的写法：
 
 ```diff
--KORE_MYSQL_PASSWORD='***' \
+-KORE_MYSQL_PASSWORD=<单引号包裹 ***> \
 +KORE_MYSQL_PASSWORD="$KORE_MYSQL_PASSWORD" \
 ```
 
@@ -87,15 +91,25 @@ secret-check self-test: 6 pass, 0 fail
 ## 5. 验证与退出码
 
 ```bash
-bash scripts/secret-check.sh          # exit 0，0 FAIL / 50 处匹配 / 5 WARN（均为 grep 正则模式片段，非凭据）
+bash scripts/secret-check.sh          # exit 0，0 FAIL / 56 处匹配 / 5 WARN（均为 grep 正则模式片段，非凭据）
 bash scripts/secret-check.sh --self-test  # exit 0，6 pass / 0 fail
 ```
 
 主检查已从「1 FAIL」收敛为「0 FAIL」。
 
+### 5.1 自纠记录：证据文档首版本自己踩了同一个坑
+
+首版本报告**逐字复制**了触发写法（单引号包裹 `***`）作为「反例说明」，结果它自己成为 6 处
+新 FAIL（`secret-fix-r25.md:16/22/33/36/48/113`），门禁从 0 FAIL 弹回 **6 FAIL**。这不是检测器
+判据反复，而是同一条捕获规则在证据文档上再次生效——**引用违规写法本身即违规**。
+
+处置：把报告内所有「触发形态」改为 `<单引号包裹 ...>` 的**标注写法**（不逐字复制），
+证据语义不变（仍能看出原写法是单引号包裹），复跑后回到 0 FAIL。教训已沉淀为本目录
+后续写证据文档的约束：**引用明文凭据的触发形态时，必须用标注而非原文**。
+
 ## 6. 提交
 
-- commit：`<见下方 commit sha>`
+- commit：`6e0f873`（修复 + 本报告首版）、`<自纠 commit 见 git log>`（报告去掉逐字复制写法）
 - 写域仅含：`.agents/verify/dbm-finish-2.md`（本次修复）与 `.agents/verify/secret-fix-r25.md`（本报告）；
   `scripts/secret-check.sh` **未改动**。
 - 未 push / 未 amend / 未 `git add .`。
@@ -110,6 +124,6 @@ bash scripts/secret-check.sh --self-test  # exit 0，6 pass / 0 fail
 
 ## 一句话结论
 
-`KORE_MYSQL_PASSWORD='***'` 的**单引号**被值捕获组吞进「值」导致白名单失配，改用
-`KORE_MYSQL_PASSWORD="$KORE_MYSQL_PASSWORD"` 后 secret-check 从 1 FAIL 收敛为 0 FAIL（exit 0），
-检测器未放宽、真凭据 `'hunter2'` 仍被抓。
+`KORE_MYSQL_PASSWORD` 的赋值值若用**单引号包裹**，其**单引号**会被值捕获组吞进「值」导致白名单
+失配，改用 `KORE_MYSQL_PASSWORD="$KORE_MYSQL_PASSWORD"` 后 secret-check 从 1 FAIL 收敛为 0 FAIL
+（exit 0），检测器未放宽、真凭据（单引号包裹的 `hunter2`）仍被抓。
