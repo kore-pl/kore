@@ -341,7 +341,7 @@ SAME_SHA=YES
 | 仓 | commit | 内容 |
 | --- | --- | --- |
 | `kore-plugin-db-postgres` | `c5a240d` | `fix(db-postgres): 0.7.1 修 createIndex/dropIndex 空帧、indexes.primary 恒 false、instance 语义不统一` |
-| `kore` | `821f880`+`256bc4b`（内容 + sha 回填）| `docs(verify): db-postgres 0.7.1 三缺陷收口证据（agent:dbpg-fix2b）` |
+| `kore` | `821f880`+`256bc4b`+`a16f480`（内容 + sha 回填）| `docs(verify): db-postgres 0.7.1 三缺陷收口证据（agent:dbpg-fix2b）` |
 
 提交口径：`git add` **精确到文件**（未用 `git add .`）；未 amend、未 push、未打 tag；`kore` 仓只提交本文件，**未触碰其它 agent 在途改动**（`Makefile`/`docs/*`/`web/*` 等保持原状）。
 
