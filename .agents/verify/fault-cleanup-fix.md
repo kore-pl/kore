@@ -153,6 +153,26 @@ TMP=0
 
 ---
 
+## 7.5 提交后复跑（最终验收）
+
+提交完成后再次全量复跑 `KORE_REAL_FAULT=1 go test ./tests/fault/...`（11 仓）：
+
+```
+FINAL-RECHECK before_failed=0
+real dns exit=0        real file exit=0
+real echo exit=0       real monitor exit=0
+real firewall exit=0   real redis exit=0
+real container exit=0  real ssh-guard exit=0
+real cron exit=0       real waf exit=0
+real db-mysql exit=0
+FINAL-RECHECK after_failed=0 delta=0
+TMP=0
+```
+
+即：提交后的代码在真跑模式下 11/11 exit 0，failed scope 增量仍为 0，`/tmp` 残留为 0。
+
+---
+
 ## 8. commit 清单
 
 全部 `git commit -s`（签 DCO），精确 `git add <file>`，未 push、未 amend、未 `git add .`。
