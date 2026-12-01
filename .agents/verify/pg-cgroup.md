@@ -163,7 +163,7 @@ db-postgres 行（原文，理由仍是旧文案——因为本卡不能改 pend
 | 仓 | 提交 | 内容 |
 | --- | --- | --- |
 | `kore-plugin-db-postgres` | `e743fe4e54953cc7c488ef30d7fd7467c1f52e39` | `[agent:pg-cgroup] test(db-postgres): 补真实 cgroup OOM 故障注入（psql/pg_dump）`，2 文件 +402/-3（新增 `real_cgroup_test.go` 398 行 + 既有 helper 的注释/skip 文案） |
-| `kore` | 本文件首次提交（sha 见 `git log --diff-filter=A --format=%H -- .agents/verify/pg-cgroup.md`） | `[agent:pg-cgroup] docs(verify): db-postgres cgroup 故障转真（OOM 真实注入）` |
+| `kore` | `8cf0bb1f64eb40266211fa91dd37db71f5122b86` | `[agent:pg-cgroup] docs(verify): db-postgres cgroup 故障转真（OOM 真实注入）`（本文件首次提交） |
 | `kore` | 回填提交（sha 见 `git log -1 --format=%H -- .agents/verify/pg-cgroup.md`） | 仅回填上一行的落库 commit sha，不改结论 |
 
 均未 push、未 amend、未 `git add .`；db-postgres 仓按 `AGENTS.md` 用 `git commit -s` 签 DCO。
