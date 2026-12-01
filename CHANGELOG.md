@@ -3,6 +3,14 @@
 本项目的所有重要变更都记录在这里。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### Fixed
+
+- **商店批量升级用过期 `latest_version` 整批失败**：商店页批量升级沿用打开面板时的旧
+  `latest_version`，索引刷新后与当前版本不一致，逐项报「索引版本为 X，请求 Y」整批失败；
+  已改为先刷新索引/插件列表并按当前 `latest_version` 重试。实现 `530e171`。
+
 ## [0.1.15] - 2026-12-01
 
 > 本次是 **WAF 流量层与内核可靠性收口的一版**：内核侧交付 ADR-0068 WAF P1-K1/K2——
