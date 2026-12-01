@@ -143,11 +143,22 @@ $ python3 -c 'import sqlite3;c=sqlite3.connect("/tmp/migcron-fx/crontab.db");pri
 | 命令 | 退出码 | 关键输出 |
 | --- | --- | --- |
 | `go build ./...` | 0 | 无输出 |
-| `go test -count=1 ./internal/core/httpapi/...` | 0 | `ok github.com/pengtang1024/kore/internal/core/httpapi 18.917s` |
+| `go test -count=1 ./internal/core/httpapi/...` | **1（红点不在本卡）** | 见下方「并发任务红点」说明 |
 | `go test -count=1 -run 'TestSQLite\|TestScanCronImport\|TestMapBTCron\|TestMapOnePanel\|TestMigrateCron' ./internal/core/httpapi/` | 0 | `ok ... 0.014s` |
 | `node --check web/migrate-cron.js` | 0 | 无输出 |
 | DOM 冒烟（node + 最小 DOM shim，一次性脚本已删） | 0 | `SMOKE OK: preview→勾选→二次确认→apply(只提交 ids)→结果渲染→destroy 全部通过` |
 | `KORE_E2E_ISOLATED=1 go test -run TestMigrateCronIsolatedInstanceE2E -v ./internal/core/httpapi/` | 0（SKIP） | 见 §7 三行输出 |
+| `go test -count=1 -skip 'TestMigrateDB' ./internal/core/httpapi/` | 0 | `ok ... 9.656s`（剔除并发数据库任务的用例后整包绿） |
+| `go test -count=1 -run TestMigrateDBApplyE2EMySQL ./internal/core/httpapi/` | 0 | `ok ... 8.384s`（该用例单独跑通过，整包跑偶发失败） |
+
+**并发任务红点（不是本卡引入）**：整包 `go test ./internal/core/httpapi/...` 当前可能红在 `TestMigrateDBApplyE2EMySQL`（`siteimport_db_test.go:981`，数据库迁移并行任务）：
+
+```
+E2E 应用失败: 读取 MySQL/MariaDB 现有库列表失败：docker exec mysql -uroot -N -B -e SHOW DATABASES 失败：
+ERROR 2002 (HY000): Can't connect to local MySQL server through socket '/var/run/mysqld/mysqld.sock' (2)
+```
+
+判定依据：① 该用例单独跑 exit 0；② `-skip TestMigrateDB` 后整包 exit 0（9.656s）；③ 本卡 10 个用例在两种跑法下都绿；④ 本卡未 import/未触碰任何 DB 迁移代码。属外部 MySQL 依赖的时序问题，归数据库迁移任务的写域修（建议其在该依赖不就绪时 skip 并打印原因），本卡不改他人测试资产。
 
 ## 10. 残余与风险
 
@@ -157,7 +168,8 @@ $ python3 -c 'import sqlite3;c=sqlite3.connect("/tmp/migcron-fx/crontab.db");pri
 4. **只读打开不看 WAL**：源库有未合并 WAL 时最近写入读不到，已用警告如实说明（不尝试 checkpoint，避免改动源库）。
 5. **1Panel 表名依赖版本**：候选 `cronjobs` / `crons` / `cron_jobs` / `cronjob`；都没有时给「不是这张面板的任务库」并附探测记录。真实 1Panel 实例未在本机验证（本机无 1Panel，fixture 按 GORM 默认命名构造）。
 6. **并行写域**：同包另有 `siteimport_db.go` / `handlers_migrate_db.go`（数据库迁移任务）并发落地；本卡已把全部符号加 `cron*` 前缀，避免与 `sqliteTable`/`sqliteVarint`/`sqliteDecodeRecord` 等冲突（首次编译即撞到并已改名）。后续若对方新增同名 helper，需以对方文件为准调整本卡命名。
-7. **未跑的门禁**：本卡只按任务卡跑了 `go build ./...` + 包测试 + `node --check`；未跑 `make check` 全量 21 段（跨仓门禁与全仓 `-race` 属收口门禁，本卡不自行扩张范围）。
+7. **整包验收红点在并发任务**：`TestMigrateDBApplyE2EMySQL` 依赖本机 MySQL socket，整包跑偶发 `ERROR 2002`（见 §9）；剔除该用例后整包绿。若验收口径要求 `go test ./internal/core/httpapi/...` 必须全绿，需数据库迁移任务先修其 E2E 的外部依赖判定（本卡写域外）。
+8. **未跑的门禁**：本卡只按任务卡跑了 `go build ./...` + 包测试 + `node --check`；未跑 `make check` 全量 21 段（跨仓门禁与全仓 `-race` 属收口门禁，本卡不自行扩张范围）。
 
 ## 11. G-30 / G-01 / G-24 / G-19 合规
 
@@ -169,4 +181,6 @@ $ python3 -c 'import sqlite3;c=sqlite3.connect("/tmp/migcron-fx/crontab.db");pri
 ## 12. 提交
 
 - commit：见本文件同批次提交（`[agent:mig-cron] feat(httpapi): 计划任务迁移导入（宝塔/1Panel 只读解析 + cron.add 受控写入与回读）`），提交后回填 sha。
-- 提交范围：`internal/core/httpapi/siteimport_cron.go`、`internal/core/httpapi/handlers_migrate_cron.go`、`internal/core/httpapi/siteimport_cron_test.go`、`web/migrate-cron.js`、`.agents/verify/mig-cron.md`（精确路径，未 `git add .`，未 push、未 amend）。
+- **commit sha：`6556dcb`**（`[agent:mig-cron] feat(httpapi): 计划任务迁移导入…`，5 files changed, 3334 insertions）。新文件无法用 `git commit -- <path>`（未跟踪路径不被接受），按 `AGENTS.md` §3 的**临时索引**口径提交：`GIT_INDEX_FILE=/tmp/idx-* git read-tree HEAD` → `git update-index --add <5 个精确路径>` → `git commit -F`，未触碰共享暂存区。
+- 提交范围：`internal/core/httpapi/siteimport_cron.go`、`internal/core/httpapi/handlers_migrate_cron.go`、`internal/core/httpapi/siteimport_cron_test.go`、`web/migrate-cron.js`、`.agents/verify/mig-cron.md`（未 `git add .`，未 push、未 amend、未改他人文件）。
+- 本报告 sha 回填为第二次提交（`docs(verify): 回填 task-186 commit sha 与并发红点口径`）。
