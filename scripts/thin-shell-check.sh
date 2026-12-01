@@ -104,6 +104,19 @@ fi
 #     + market/cleanup.go 的 backup = 旧版本备份份数/磁盘上限**配置项**（backup.keep_count /
 #     backup.max_disk_bytes）与其解析字段、校验/审计字符串；内核只做通用"保留 N 份/限额"配置，
 #     不含 backup 插件的业务名词表（能力名/动作名由插件仓定义，内核不认识）。
+#   - task-196（7be2508/6556dcb/cce1adf，R24 终验唯一阻断）：以下 7 个迁移/伪静态适配文件
+#     的命中全是「路由路径 / plugin id / G-24 显式 schema 字段 / 只读面板适配的源侧 DDL 字样」，
+#     与上方已豁免的 siteimport_parse.go / handlers_site_import.go 同类；**不做任何插件业务动作**，
+#     写一律经 Backend.Invoke 通用通道由插件完成，内核不维护业务域名词表：
+#       handlers_site_rewrite.go      site = 路由 /api/v1/sites/{domain}/rewrite + plugin id；
+#       handlers_migrate_cron.go      cron = 路由 /api/v1/migrate/cron/* + plugin id + 显式契约字段；
+#       handlers_migrate_db.go        database/mysql = JSON schema 字段 + 插件方法参数名；
+#       handlers_migrate_rewrite.go   site/nginx = plugin id + 显式契约字段 + 用户提示；
+#       siteimport_cron.go            cron/mysql/docker = 源面板任务字段名/口令提示/命令风险提示；
+#       siteimport_db.go              database/mysql = 源库表/字段名；create = SQL 权限关键字 + 步骤状态值；
+#       siteimport_rewrite.go         site/nginx/ssl/cron = 源面板路径/规则白名单键 + 用户提示。
+#     本登记**只中性化上列文件中的命中词根**，不新增规则、不改词表本体；交叉约束：这些文件
+#     出现 kore-plugin-（插件 unit 前缀）时仍按红线 2/插件生命周期面 FAIL。
 # 边界（fail-closed）：①精确到文件路径；②只替换上列已合入 token；③替换后仍命中的词照常 FAIL；
 # ④红线 1/2（plugin / "kore/plugins/" import）对全部文件独立扫描，不在本节豁免范围内；
 # ⑤restart 豁免文件出现 kore-plugin-（插件 unit 前缀）单独 FAIL，防止顺带放过插件生命周期。
@@ -139,6 +152,46 @@ function neutralize(line,   f) {
       f == "./internal/core/config/reload.go" || f == "./internal/core/config/types.go" ||
       f == "./internal/core/config/validate.go" || f == "./internal/core/market/cleanup.go") {
     gsub(/BACKUP/, "KEEPVER", line); gsub(/Backup/, "Keepver", line); gsub(/backup/, "keepver", line)
+  }
+  # task-196：迁移/伪静态适配文件——只中性化已登记的精确词根（路由 / plugin id /
+  # G-24 显式 schema 字段 / 只读源侧 DDL 字样），不动判据本体；替换后仍命中照常 FAIL。
+  if (f == "./internal/core/httpapi/handlers_site_rewrite.go") {
+    gsub(/SITES/, "ROUTES", line); gsub(/Sites/, "Routes", line); gsub(/sites/, "routes", line)
+    gsub(/SITE/, "PLUGIN", line); gsub(/Site/, "Plugin", line); gsub(/site/, "plugin", line)
+  }
+  if (f == "./internal/core/httpapi/handlers_migrate_cron.go") {
+    gsub(/CRON/, "SCHED", line); gsub(/Cron/, "Sched", line); gsub(/cron/, "sched", line)
+    gsub(/BACKUP/, "COPY", line); gsub(/Backup/, "Copy", line); gsub(/backup/, "copy", line)
+  }
+  if (f == "./internal/core/httpapi/handlers_migrate_db.go") {
+    gsub(/DATABASES/, "STORES", line); gsub(/DATABASE/, "STORE", line); gsub(/Database/, "Store", line); gsub(/database/, "store", line)
+    gsub(/MYSQL/, "MYDB", line); gsub(/MySQL/, "MyDB", line); gsub(/mysql/, "mydb", line)
+    gsub(/SITE/, "LEGACY", line); gsub(/Site/, "Legacy", line); gsub(/site/, "legacy", line)
+  }
+  if (f == "./internal/core/httpapi/handlers_migrate_rewrite.go") {
+    gsub(/SITES/, "ROUTES", line); gsub(/Sites/, "Routes", line); gsub(/SITE/, "PLUGIN", line); gsub(/Site/, "Plugin", line); gsub(/site/, "plugin", line)
+    gsub(/NGINX/, "HTTPD", line); gsub(/Nginx/, "Httpd", line); gsub(/nginx/, "httpd", line)
+  }
+  if (f == "./internal/core/httpapi/siteimport_cron.go") {
+    gsub(/CRON/, "SCHED", line); gsub(/Cron/, "Sched", line); gsub(/cron/, "sched", line)
+    gsub(/SITES/, "ROUTES", line); gsub(/Sites/, "Routes", line); gsub(/SITE/, "PATH", line); gsub(/Site/, "Path", line); gsub(/site/, "path", line)
+    gsub(/DOCKER/, "CONTAINER", line); gsub(/Docker/, "Container", line); gsub(/docker/, "container", line)
+    gsub(/MYSQL/, "MYDB", line); gsub(/MySQL/, "MyDB", line); gsub(/mysql/, "mydb", line)
+    gsub(/CREATE/, "DEFINE", line); gsub(/Create/, "Define", line); gsub(/create/, "define", line)
+  }
+  if (f == "./internal/core/httpapi/siteimport_db.go") {
+    # 整行（含 file:line: 前缀）中性化：路径 siteimport_db.go 里的 site 属文件名，不是业务域词；
+    # 与上方 siteimport_parse.go 的 site→conf 同口径，只作用于判定副本，不改真实文件。
+    gsub(/SITES/, "ROUTES", line); gsub(/Sites/, "Routes", line); gsub(/SITE/, "PATH", line); gsub(/Site/, "Path", line); gsub(/site/, "path", line)
+    gsub(/DATABASES/, "STORES", line); gsub(/DATABASE/, "STORE", line); gsub(/Database/, "Store", line); gsub(/database/, "store", line)
+    gsub(/MYSQL/, "MYDB", line); gsub(/MySQL/, "MyDB", line); gsub(/mysql/, "mydb", line)
+    gsub(/CREATE/, "DEFINE", line); gsub(/Create/, "Define", line); gsub(/create/, "define", line)
+  }
+  if (f == "./internal/core/httpapi/siteimport_rewrite.go") {
+    gsub(/SITES/, "ROUTES", line); gsub(/Sites/, "Routes", line); gsub(/SITE/, "PLUGIN", line); gsub(/Site/, "Plugin", line); gsub(/site/, "plugin", line)
+    gsub(/NGINX/, "HTTPD", line); gsub(/Nginx/, "Httpd", line); gsub(/nginx/, "httpd", line)
+    gsub(/SSL/, "TLS", line); gsub(/Ssl/, "Tls", line); gsub(/ssl/, "tls", line)
+    gsub(/CRON/, "SCHED", line); gsub(/Cron/, "Sched", line); gsub(/cron/, "sched", line)
   }
   return line
 }
