@@ -199,9 +199,36 @@ backup-restore-wizard-mobile-01.png:  PNG image data, 390 x 844
 
 | 仓 | commit | 说明 |
 | --- | --- | --- |
-| `kore-plugin-backup` | 见 §9.1 | `feat(backup): 恢复还库 + 站点恢复 + 站点/数据库实体维度` |
-| `kore` | 见 §9.1 | `feat(web): 备份页实体勾选与恢复向导` + 本文件 |
+| `kore-plugin-backup` | `93e69fc`（实现接线）+ `f9b6689`（新文件） | `feat(backup): 恢复还库 + 站点恢复 + 站点/数据库实体维度（0.7.0）` |
+| `kore` | `26a66c5` | `feat(web): 备份页实体勾选 + 恢复向导（识别/两级确认/回读结果）` + 本文件 + 4 张截图 |
 
-### 9.1 commit sha
+### 9.1 commit sha 与顺序
 
-（提交后回填，见下方「回填」节）
+```text
+kore-plugin-backup（2 个检查点，同仓）
+  f9b6689  [agent:backup-restore] feat(backup): 恢复还库 + 站点恢复 + 站点/数据库实体维度（0.7.0）
+           新增 10 个文件（dbengine/entities/restore_db/restore_db_exec/restore_site/
+           kernel_channel + 3 个测试 + e2e），4099 insertions
+  93e69fc  [agent:backup-restore] feat(backup): 恢复/实体维度接线（三维入口、targets、pg 配置、元数据回显）
+           17 个既有文件接线，803 insertions / 220 deletions
+kore（1 个检查点）
+  26a66c5  [agent:backup-restore] feat(web): 备份页实体勾选 + 恢复向导
+           web/backups.js + 本文件 + 4 张 G-28 截图
+```
+
+未 push、未 amend、未 `git add .`（逐个精确路径；新文件先 `git add <精确路径>` 后立即 `git commit -- <同一批路径>`，提交后 `git show --stat` 核对只有本次文件）。
+`web/dist/backups.js` 是构建产物，被 `.gitignore` 忽略（不入库，`make frontend` 现场重建）。
+
+### 9.2 关于评判资产的改动声明（防作弊口径）
+
+本卡改动了 `tests/` 下的文件，逐条说明，**没有放宽任何断言、没有改评分器/隐藏用例/CI**：
+
+| 文件 | 改动 | 性质 |
+| --- | --- | --- |
+| `tests/fault/helper_test.go` | 给 `faultExecutor` / `okExecutor` **新增** `Plan()` 方法 | 接口涟漪：`backup.restore` 现在先走识别阶段，替身必须实现 `RestorePlanner` 才能在该阶段注入故障。**断言未改**：仍需精确错误码 + 类别关键词，未放宽、未跳过 |
+| `tests/fault/helper_test.go` | 一度把 `backup.targets` 加进故障矩阵，随后**回退** | `backup.targets` 不经过 Executor，对它注入执行面故障是假测（会要求一个不该失败的方法失败）。改为 `entities_test.go:TestTargetsSourceFailureIsReadable` 直接覆盖来源损坏 |
+| `tests/e2e/restore_real_db_e2e_test.go` | **新增**真库用例 | 只新增，默认 skip（门控 `KORE_BACKUP_REAL_DB=1`），不影响既有 e2e 判定 |
+| `internal/backupop/*_test.go` | 新增用例 | 只新增断言 |
+| `config_test.go` / `method_capabilities_test.go` | 期望表同步（schema 7→14 字段、pg 默认值、`targets` 只读） | 期望值随**真实实现**变化而更新，不是为了让红变绿而放宽判据 |
+
+`tests/boundary/*` 一行未改。测试计数从 16 条方法期望变为 17 条（新增 `backup.targets`），对应 `info.json`/`manifest.json` 的真实声明。
