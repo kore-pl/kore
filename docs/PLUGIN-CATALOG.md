@@ -52,6 +52,7 @@
 | `waf` | WAF | 生产级 | lazy | 8 MiB | `net:read` `net:write` `waf:read` | `site`(可选前置) | 与 `site` 内建反代二选一 | 64 | WAF/拦截日志 + L7 CC 限流 + UA/目录扫描/防盗链 | M4 | `kore-plugin-waf` |
 | `ssh-guard` | SSH 加固 | 基础级 | oneshot | 峰值 10 MiB | `system:admin` `system:read` | `firewall`(可选) | — | 32 | 失败封禁/配置审计 | M3 | `kore-plugin-ssh-guard` |
 | `integrity` | 文件完整性 | 基础级 | oneshot | 峰值 12 MiB | `integrity:read` `system:read` | — | — | 32 | 关键文件哈希基线 | M3 | `kore-plugin-integrity` |
+| `network` | 网络管理 | 生产级 | lazy | 6 MiB | `system:admin` `net:read` `net:write` | — | 与宿主 netplan / NetworkManager / systemd-networkd 配置共存（只读探测优先） | 16 | 网卡/地址/网关/DNS/路由 + 监听端口 + 连通性自检；写面产出可复核计划（断网保护 + 零侵入备份） | M5 | `kore-plugin-network` |
 
 ## 5. app 族
 
@@ -87,7 +88,7 @@
 | **生产级** | 19 | `site` `ssl` `runtime-php` `db-mysql` `file` `backup` `cron` `logs` `monitor` `firewall` `redis` `app-deploy` `runtime-node` `runtime-python` `db-postgres` `dns` `container` `waf` `service` | 边界用例 + 故障注入 + 完整错误处理；`tests/fault/` 必须存在 | 商店标「生产级」 |
 | **基础级** | 3 | `ssh-guard` `integrity` `sysconfig` | 核心路径可用；边界用例与高级配置延到 v1.1 | 商店标「基础级 · 边界能力 v1.1」 |
 
-> 口径澄清：索引中 `echo` 的 depth_level 为 `production`（0.1.7，与仓库 `info.json` 一致），但它是 M1 验证件、不参与 18 生产级 / 2 基础级评级；18/2 统计只数 20 个产品插件。**索引 / 仓库 `info.json` 的 `depth_level` 口径为 23 production / 1 basic（仅 `integrity`）；`echo` 计入 24 仓 depth 统计、不参与产品评级。**
+> 口径澄清：索引中 `echo` 的 depth_level 为 `production`（0.1.7，与仓库 `info.json` 一致），但它是 M1 验证件、不参与 18 生产级 / 2 基础级评级；18/2 统计只数 21 个产品插件。**索引 / 仓库 `info.json` 的 `depth_level` 口径为 24 production / 1 basic（仅 `integrity`）；`echo` 计入 25 仓 depth 统计、不参与产品评级。**（2026-12-01 新增 `network` 0.1.0 production）
 
 **升级判据**（基础级 → 生产级，两条都要满足）：① 边界用例覆盖（异常输入、并发、权限不足、资源耗尽各 ≥1 例并进 CI）；② 故障注入通过（`kill -9`、超时、磁盘满、cgroup 超限四类各 1 次，行为符合 `PLUGIN-CATALOG` §8 DoD）。等级不是永久标签，v1.1 目标是把剩余 2 个基础级（`ssh-guard` / `integrity`）升到生产级；`waf` 已按 [ADR-0070](./DECISIONS/0070-waf-product-grade-18-2.md) 升生产级（附 B1–B3 技术债）。
 
@@ -207,7 +208,7 @@
 
 ## 15. 开源信息
 
-20 个产品插件各自一个公开仓库，许可一律 MIT，**九件套齐备**（贡献指南 / 披露政策 / 行为准则 / AGENTS / PR 模板 / issue 模板三件 / CI）。仓库地址模板 `https://github.com/kore-pl/kore-plugin-<id>`（GitHub 镜像），**issue / PR 只在 Gitea 更新**：`https://gitea.iouf.cn/kore-pl/kore-plugin-<id>` 是唯一权威源（[ADR-0024](./DECISIONS/0024-repo-topology-and-gitea.md) 决策 B/D），把 `<id>` 换成下表第一列即可得到该仓入口。
+21 个产品插件各自一个公开仓库，许可一律 MIT，**九件套齐备**（贡献指南 / 披露政策 / 行为准则 / AGENTS / PR 模板 / issue 模板三件 / CI）。仓库地址模板 `https://github.com/kore-pl/kore-plugin-<id>`（GitHub 镜像），**issue / PR 只在 Gitea 更新**：`https://gitea.iouf.cn/kore-pl/kore-plugin-<id>` 是唯一权威源（[ADR-0024](./DECISIONS/0024-repo-topology-and-gitea.md) 决策 B/D），把 `<id>` 换成下表第一列即可得到该仓入口。
 
 | id | 仓库（GitHub 镜像） | 许可 | Issues（Gitea 权威源） | Releases（GitHub 镜像） | 维护状态 | 验证方式 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -231,6 +232,7 @@
 | `app-deploy` | <https://github.com/kore-pl/kore-plugin-app-deploy> | MIT | <https://gitea.iouf.cn/kore-pl/kore-plugin-app-deploy/issues> | <https://github.com/kore-pl/kore-plugin-app-deploy/releases> | 维护中 | `make check` 本地 + GitHub 手动/Gitea tag CI |
 | `dns` | <https://github.com/kore-pl/kore-plugin-dns> | MIT | <https://gitea.iouf.cn/kore-pl/kore-plugin-dns/issues> | <https://github.com/kore-pl/kore-plugin-dns/releases> | 维护中 | `make check` 本地 + GitHub 手动/Gitea tag CI |
 | `container` | <https://github.com/kore-pl/kore-plugin-container> | MIT | <https://gitea.iouf.cn/kore-pl/kore-plugin-container/issues> | <https://github.com/kore-pl/kore-plugin-container/releases> | 维护中 | `make check` 本地 + GitHub 手动/Gitea tag CI |
+| `network` | <https://github.com/kore-pl/kore-plugin-network> | MIT | <https://gitea.iouf.cn/kore-pl/kore-plugin-network/issues> | <https://github.com/kore-pl/kore-plugin-network/releases> | 维护中 | `make check` 本地 + GitHub 手动/Gitea tag CI |
 
 **`echo` 单列**：`kore-plugin-echo` 是 M1 验证件（Walking Skeleton），`depth_level=production`（0.1.7），**不参与产品评级**，也不计入 §6.1 的「18 生产级 / 2 基础级」。它有同样的九件套与 MIT 许可，仓库为 <https://github.com/kore-pl/kore-plugin-echo>，仅用于验证 `info.json` + `Makefile dist` + `CHANGELOG` 三件套与 `pluginapi` 调用链。
 
@@ -246,4 +248,4 @@
 | [OPEN-SOURCE.md](./OPEN-SOURCE.md) | 逐仓开源资产矩阵与九件套规范（§3 / §4） |
 | [CORE.md](./CORE.md) | `installer` / `market` / supervisor 的 lazy 配额仲裁规格 |
 
-> 目录的价值是让"对标"可执行，也让**预算可执行**：20 个插件里只有 3 个允许常驻。谁想让自己的插件常驻，先回答"它凭什么替代 site / monitor / cron 其中之一"。
+> 目录的价值是让"对标"可执行，也让**预算可执行**：21 个插件里只有 3 个允许常驻。谁想让自己的插件常驻，先回答"它凭什么替代 site / monitor / cron 其中之一"。
