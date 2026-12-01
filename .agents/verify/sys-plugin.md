@@ -168,7 +168,7 @@ i7-13700K/24 核、61.3 GiB 内存、三块分区用量），六个页签分别�
 
 | 文件 | 改动 |
 | --- | --- |
-| `web/app.js` | `SHELL_VIEWS` 增 `sysconfig: ['KoreSysconfig', '/assets/sysconfig.js', 'nav.sysconfig', '系统设置']`；`HUB_DEFS` 增一级入口 `{ id: 'sysconfig', label: '系统设置', render: shellView('sysconfig') }`（一级菜单 11 项 ≤ G-33 A6 的 ≤10 约束需复评，见 §10 残余） |
+| `web/app.js` | `SHELL_VIEWS` 增 `sysconfig: ['KoreSysconfig', '/assets/sysconfig.js', 'nav.sysconfig', '系统设置']`；`HUB_DEFS` 的 `settings` 分区增 tab `{ sub: 'sysconfig', label: '系统设置', labelKey: 'nav.sysconfig' }`（首版曾挂一级入口致 11 项超 A6，已改并入设置分区，见 §8.1） |
 | `web/embed.go` | **`//go:embed` 指令**追加 `dist/sysconfig.js`（首轮误改文档注释导致 404，已修正并以 `go list -f '{{.EmbedFiles}}'` 复验在册）；资产清单注释 69→70 |
 | `Makefile` | `WEB_SRC_FILES` 追加 `sysconfig.js` |
 | `web/i18n/zh-CN.js` / `en-US.js` | 增 `nav.sysconfig`（系统设置 / System Settings） |
@@ -182,21 +182,42 @@ i7-13700K/24 核、61.3 GiB 内存、三块分区用量），六个页签分别�
 > `server.go` 与 `handlers_sysconfig*.go` 未创建/未修改：新增视图不需要内核改动，这是 G-01「内核不维护业务域词表」的正确结果，
 > 不是漏做。已用 `git status internal/core/httpapi/` 确认零改动。
 
+## 8.1 G-33 产品可用性门禁（自查并修复）
+
+首版触发 3 类新违规，均已修复而非登记豁免：
+
+| 判据 | 首版状态 | 修复 |
+| --- | --- | --- |
+| A1 写操作零参数不得返回 E_INVALID | ❌ FAIL（`hostname.set` 零参数回 E_INVALID） | 写方法增加**零参数前置通道判定**：`{}`/null 先回 `E_UNSUPPORTED`+原因；有参数仍走「先校验再判通道」以保住注入面。新增 `TestWriteMethodsZeroParamZeroInvalid` / `TestReadMethodsZeroParamSucceed` |
+| A2 `info.json` 必填 presets | ❌ FAIL（缺 presets） | 增 3 个预设（改主机名 / 改时区 / 管理 Swap） |
+| A3 invalid 文案 ≥8 字且含请/应/需/例/如 | ❌ FAIL（6 处） | 全部改为自包含字面量（如「请把该字段写成字符串形式，例如 \"web-01\"」），不靠拼接凑长度 |
+
+复跑：`[FAIL] A[123] sysconfig` 计数 = **0**。
+
+**基线对照（关键）**：`git stash` 前后各跑一次 `usability-check`，FAIL 总数均为 **45**，且全部属 backup/redis/db-mysql/network/service
+等他人插件 —— 证明**本任务未新增任何 G-33 违规**（sysconfig 贡献 0）。这 45 条属存量，不在本卡写域。
+
 ## 9. commit sha
 
 | 仓库 | sha | 说明 |
 | --- | --- | --- |
-| `kore-plugin-sysconfig` | `PENDING-PLUGIN` | 首版：插件实现 + 九件套 + 测试 + dist |
-| `kore` | `PENDING-KORE` | 主壳接线 + 样式/i18n + 三份文档 + 本验收报告 + 截图 |
+| `kore-plugin-sysconfig` | `4074c6bc63a73eafb6a1db274575fe30c8b8335b` | 首版：插件实现（16 方法）+ 九件套 + 四类测试 + dist |
+| `kore` | `1a3d1fe617f586dd5c84c3c21e0f97beabce40ae` | 主壳接线 + 样式/i18n + 三份文档 + 本验收报告 + 4 张截图 |
+
+> 本报告自身随上面 `kore` 提交一并入库；回填 sha 的那次改动另有一条追加提交（不改写历史）。
+
+两仓各自单次提交，未 push、未 amend、未 `git add .`（全部精确路径）；
+提交前已核对 `git status`，**未夹带其他 agent 的在途改动**（`docs/PARITY-GAP.md`、`internal/core/httpapi/server.go`（network 插件）、`scripts/fault-test-cleanup.sh` 均为他人改动，排除在本提交外）。
 
 ## 10. 残余与已知限制（不掩盖）
 
 1. **写面未实现**（最重要）：受 ADR-0022 / ADR-0028 的受控表限制，需内核 owner 补形状与类别并新增 ADR。
    补齐清单已写进 `sysconfig.capabilities.blockers`、插件 `docs/DETAIL.md` §3、`FEATURE-PARITY`。
-2. **一级菜单 11 项**：G-33 A6 判据是「一级菜单 ≤10」。新增 `系统设置` 后为 11，**超出 1 项**。
-   本轮按用户「重点是管理，服务器管理」的明确要求加了一级入口；合规做法应是把 `系统设置` 并入既有
-   `设置` 分区（改 1 行 `HUB_DEFS`），但这会改变用户诉求的可见性。**留待 lead 裁决**，我不擅自改回。
+2. ~~一级菜单 11 项超 A6~~ **已修**：首版把 `系统设置` 挂成一级入口导致 11 项 > 10，`usability-check` A6 实测 FAIL；
+   已改为并入既有 `设置` 分区作为第二个 tab（`{ sub: 'sysconfig', label: '系统设置', labelKey: 'nav.sysconfig' }`），
+   复跑 A6 通过（一级菜单回到 10 项）。**代价**：入口深一层（设置 → 系统设置），需 lead 判断是否接受。
 3. **`nav.sysconfig` i18n 键**只加了 nav 层；页内文案走 `tr(key, 中文兜底)`，英文态未逐条补 en-US 键（回退中文，不露裸键）。
+   另：`i18n` 增量 3,028 B / 预算 3,072 B，**余量仅 44 B**——后续再加任何 nav 键都会撞线，需先拆分语言包。
 4. **截图未经人眼复核**（本机无视觉引擎）：已用 innerText 全文断言 + 五页签逐项断言 + 零 console error 替代，
    但「视觉美观度」这一项**未验证**。
 5. **NTP 三态**：只识别 systemd-timesyncd 标记；chrony/ntpd 同步状态不做 socket 查询，如实返回 `unknown`。
