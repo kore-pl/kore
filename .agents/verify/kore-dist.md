@@ -15,7 +15,7 @@
 | 包内容 | `tar -tzf` = `kore-0.1.15/` + `checksums.txt` + `kored`；解包 `sha256sum -c checksums.txt` = `kored: OK` |
 | release.sh dry-run | **exit 0**，`[ OK ] kore dist 已就绪 …（sidecar + release notes 资产表逐字一致）`，无 `[CMD]` 构建行 |
 | docs-check | **exit 0**（`5 pass, 1 warn, 0 fail`） |
-| 提交 | 主提交 `{{COMMIT_MAIN}}`（脚本 + notes + 本报告）；本报告回填提交见 `git log -1 -- .agents/verify/kore-dist.md`，不 amend |
+| 提交 | 主提交 `21145b0…`（完整 sha 见 §7）（脚本 + notes + 本报告）；本报告回填提交见 `git log -1 -- .agents/verify/kore-dist.md`，不 amend |
 
 ## 1. 基线（开工前实测）
 
@@ -168,8 +168,8 @@ GOCACHE=/tmp/gocache-kdist GOTMPDIR=/tmp/gotmp-kdist bash scripts/release.sh --d
 
 | 提交 | 内容 |
 | --- | --- |
-| `{{COMMIT_MAIN}}`（本行由回填提交写入） | `[agent:kore-dist] feat(release): 预置 0.1.15 瘦包与资产预检（task-122）`；`scripts/release.sh`、`docs/RELEASE-NOTES-0.1.15.md`、本报告 |
-| 回填提交 | 仅改本报告 `{{COMMIT_MAIN}}` 占位 → 提交 sha，不 amend |
+| `21145b02791a0ace87810f6ee14f0d7acc1b13cc` | `[agent:kore-dist] feat(release): 预置 0.1.15 瘦包与资产预检（task-122）`；`scripts/release.sh`、`docs/RELEASE-NOTES-0.1.15.md`、本报告 |
+| 回填提交 | 仅改本报告 §0/§7 的主提交 sha 占位 → 回填提交 sha，不 amend |
 
 - 提交用临时索引（`GIT_INDEX_FILE` + `git read-tree HEAD`）精确加入上述 3 个路径；**未 `git add .`、未 amend、未 push**；
 - `git show --stat` 只含写域 3 文件；`dist/kore-0.1.15.tar.gz` 与 `.sha256` 保持 untracked，未入库；
