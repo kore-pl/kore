@@ -16,15 +16,24 @@
   'use strict';
   var API = '/api/v1/invoke/db-mysql/';
   var DISCOVER = '/api/v1/invoke/discover/';
+  function newSqlTab(label) {
+    return { label: label || '', sql: '', result: null, error: '', busy: false,
+      resultHost: null, noticeHost: null, runStateHost: null };
+  }
   function fresh() {
-    return { instances: [], selected: '', status: null, dbs: [], result: null, loadError: '',
-      statusError: '', dbError: '', dbLoaded: false, queryError: '', busy: false, destroyed: false,
+    return { instances: [], selected: '', status: null, dbs: [], loadError: '',
+      statusError: '', dbError: '', dbLoaded: false, destroyed: false,
       discoveryState: 'loading', discovery: null, discoveryError: '',
       autoNotice: null, autoPending: false, selectedDb: '', includeSystem: false, l2Promise: null,
       execPromise: null, execPgPromise: null,
       dbType: 'mysql', instHint: '', container: null,
       l2UsersHost: null, l2UsersHandle: null, l2NoticeHost: null,
-      // 慢查询分析（db-mysql.slowlog）：阈值/条数只存预设档位，schema 空串=全部库。
+      // SQL 控制台多标签：每个标签独立保存 SQL / 结果 / 错误 / 执行状态；切换时只换活动标签。
+      sqlTabs: [newSqlTab('查询 1'), newSqlTab('查询 2'), newSqlTab('查询 3')],
+      sqlTabIndex: 0, sqlTextarea: null,
+      queryHistory: [], queryHistoryOpen: false,
+      // 慢查询分析：MySQL 走 digest 聚合，PostgreSQL 走 pg_stat_statements；阈值/条数只存预设档位，
+      // schema 空串=全部库（PG 下按数据库名过滤，后端契约如此）。
       slowlog: null, slowlogError: '', slowlogBusy: false, slowlogLoaded: false,
       slowlogSchema: '', slowlogMinMS: 500, slowlogLimit: 20, slowlogOpen: false,
       slowlogFormHost: null, slowlogMetaHost: null, slowlogHost: null,
@@ -122,6 +131,24 @@
   }
   function errHint(text) { return isPg() ? pgHintFor(text) : hintFor(text); }
   function fmtInt(n) { return typeof n === 'number' && isFinite(n) ? n.toLocaleString('zh-CN') : '—'; }
+  function fmtBytes(bytes) {
+    if (typeof bytes !== 'number' || !isFinite(bytes) || bytes < 0) return '不支持';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+    if (bytes < 1073741824) return (bytes / 1048576).toFixed(1) + ' MB';
+    return (bytes / 1073741824).toFixed(2) + ' GB';
+  }
+  function dbName(db) { return typeof db === 'string' ? db : (db && db.name) || ''; }
+  function dbSize(db) { return typeof db === 'string' ? null : (db && typeof db.size_bytes === 'number' ? db.size_bytes : null); }
+  function sortDbs(list) {
+    return list.slice().sort(function (a, b) {
+      var sa = dbSize(a), sb = dbSize(b);
+      if (sa !== null && sb !== null && sa !== sb) return sb - sa;
+      if (sa !== null && sb === null) return -1;
+      if (sa === null && sb !== null) return 1;
+      return String(dbName(a)).localeCompare(String(dbName(b)), 'zh-CN');
+    });
+  }
   function fmtPct(ratio) {
     return typeof ratio === 'number' && isFinite(ratio) && ratio >= 0 ? (ratio * 100).toFixed(1) + '%' : '—';
   }
@@ -184,7 +211,7 @@
   function l2Ctx() {
     return {
       instance: S.selected, isPg: isPg(), dbType: S.dbType, el: el, add: add, dbs: S.dbs.slice(),
-      selectedDb: S.selectedDb || (S.dbs.length ? S.dbs[0] : ''),
+      selectedDb: S.selectedDb || (S.dbs.length ? dbName(S.dbs[0]) : ''),
       invoke: invoke,
       errText: function (err) { return err && err.message ? err.message : String(err); },
       hint: function (text) { return hintFor(text); },
@@ -209,11 +236,23 @@
   // L2 的样式跟随 db.js（行布局在首屏绘制时就要生效），按选择器分组压到最少行数。
   var L2_CSS = '.db-toolbar{display:flex;align-items:center;gap:var(--kore-space-2);flex-wrap:wrap;padding:var(--kore-space-2) var(--kore-space-4) 0}' +
     '.db-toolbar .btn,.db-row-ops .btn,.db-l2-row-ops .btn{min-height:32px;padding:0 var(--kore-space-2);font-size:var(--kore-font-12)}' +
+    '.db-sql-tabs{display:flex;align-items:center;gap:var(--kore-space-1);flex-wrap:wrap;margin:0 var(--kore-space-4) var(--kore-space-2)}' +
+    '.db-sql-tab{min-height:32px;padding:0 var(--kore-space-3);border:1px solid var(--kore-border-1);background:var(--kore-bg-0);color:var(--kore-text-2);border-radius:var(--kore-radius-control);cursor:pointer}' +
+    '.db-sql-tab.is-active{border-color:var(--kore-info);color:var(--kore-info);background:var(--kore-info-bg,var(--kore-bg-1))}' +
+    '.db-sql-history{margin:0 var(--kore-space-4) var(--kore-space-2)}' +
+    '.db-sql-history-list{max-height:240px;overflow:auto;border:1px solid var(--kore-border-1);border-radius:var(--kore-radius-control)}' +
+    '.db-history-item{display:flex;align-items:center;justify-content:space-between;gap:var(--kore-space-2);width:100%;min-height:var(--kore-touch);padding:var(--kore-space-2) var(--kore-space-3);border:0;border-bottom:1px solid var(--kore-border-1);background:var(--kore-bg-0);color:var(--kore-text-1);text-align:left;cursor:pointer}' +
+    '.db-history-item:last-child{border-bottom:0}' +
+    '.db-history-sql{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:var(--kore-font-12)}' +
+    '.db-history-time{color:var(--kore-text-3);font-size:var(--kore-font-12);white-space:nowrap}' +
+    '.db-export-hint{min-height:var(--kore-touch);padding:var(--kore-space-1) var(--kore-space-3);color:var(--kore-text-3);font-size:var(--kore-font-12)}' +
     '@media (min-width:1024px){.db-db-panel .db-db-op{display:none}}' +
     '.db-sys-toggle{min-height:32px;gap:var(--kore-space-1);color:var(--kore-text-2);font-size:var(--kore-font-12)}' +
+    '.db-l2-users-table .db-l2-row-ops .btn{min-height:var(--kore-touch)}' +
     '.db-row{display:flex;align-items:center;gap:var(--kore-space-1);flex-wrap:wrap}' +
     '.db-row .db-db{flex:1 1 60px;width:auto;min-width:0}.db-row-ops{display:flex;gap:var(--kore-space-1);flex:0 0 auto}' +
     '.db-row .db-db-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.db-db-size{margin-left:var(--kore-space-2);color:var(--kore-text-3);font-size:var(--kore-font-12);font-variant-numeric:tabular-nums}' +
     '.db-l2-notice{margin:0 var(--kore-space-4) var(--kore-space-2);padding:var(--kore-space-2) var(--kore-space-3);' +
     'border-radius:var(--kore-radius-control);font-size:var(--kore-font-13);word-break:break-word}' +
     '.db-l2-notice.ok{color:var(--kore-success);border:1px solid var(--kore-success)}' +
@@ -264,6 +303,8 @@
     '.db-l2-files-table .db-l2-row-ops{white-space:nowrap}' +
     '.db-l2-file-time{color:var(--kore-text-3);white-space:nowrap}' +
     '@media (max-width:640px){.db-slow-table{display:block;overflow-x:auto}.db-slow-sql{max-width:18ch}' +
+    '.db-sql-tabs .btn,.db-sql-history .btn,.db-sql-ops .btn,.db-sql-tab{min-height:var(--kore-touch)}' +
+    '.db-history-item{flex-wrap:wrap;gap:var(--kore-space-1)}.db-history-sql{flex:1 1 100%;white-space:normal;word-break:break-all}' +
     '.db-l2-files{max-height:46vh}.db-l2-files-table thead{display:none}' +
     '.db-l2-files-table,.db-l2-files-table tbody,.db-l2-files-table tr,.db-l2-files-table td{display:block;width:auto}' +
     '.db-l2-files-table tr{padding:var(--kore-space-1) 0;border-top:1px solid var(--kore-border-1)}' +
@@ -589,11 +630,17 @@
     if (S.dbError) { S.dbHost.appendChild(notice(tr('db.db.error', '库列表读取失败：') + S.dbError)); return; }
     if (!S.dbLoaded) { add(S.dbHost, el('div', 'db-list-hint muted', tr('db.db.loading', '正在读取数据库…'))); return; }
     if (!S.dbs.length) { add(S.dbHost, el('div', 'db-list-hint muted', tr('db.db.emptyFiltered', '没有可展示的数据库（系统库已过滤）'))); return; }
-    S.dbs.forEach(function (name) {
+    var hasSize = S.dbs.some(function (db) { return dbSize(db) !== null; });
+    add(S.dbHost, el('p', 'db-pg-note', hasSize
+      ? '按容量从大到小排列；容量来自数据库元数据（只读）。'
+      : '当前连接未提供库容量统计（不支持），这里只列库名；可手动执行只读 SQL 查询容量。'));
+    sortDbs(S.dbs).forEach(function (db) {
+      var name = dbName(db), size = dbSize(db);
       var row = add(S.dbHost, el('div', 'db-row'));
       var main = add(row, el('button', 'db-db'));
       main.type = 'button';
-      add(main, el('span', 'db-db-name', name));
+      var label = add(main, el('span', 'db-db-name', name));
+      if (hasSize) add(label, el('span', 'db-db-size', size === null ? '容量不支持' : fmtBytes(size)));
       add(main, el('span', 'db-db-op', tr('db.db.showTables', 'SHOW TABLES')));
       on(main, function () { useDb(name); });
       var ops = add(row, el('div', 'db-row-ops'));
@@ -724,12 +771,118 @@
     renderResultInto(resultHost, S.structResult, tr('db.tables.structHint', '点表名查看列结构（只读）'));
   }
   function paintQueryNotice() {
-    if (!S.queryNoticeHost) return; S.queryNoticeHost.textContent = '';
-    if (S.queryError) S.queryNoticeHost.appendChild(notice(S.queryError));
+    var host = activeTab().noticeHost || S.queryNoticeHost;
+    if (!host) return; host.textContent = '';
+    if (activeTab().error) host.appendChild(notice(activeTab().error));
   }
   function paintRunState() {
-    if (!S.run) return; S.run.disabled = S.busy;
-    S.runState.textContent = S.busy ? tr('db.query.running', '执行中…') : '';
+    if (!S.run) return; S.run.disabled = activeTab().busy;
+    var host = activeTab().runStateHost || S.runState;
+    if (host) host.textContent = activeTab().busy ? tr('db.query.running', '执行中…') : '';
+  }
+  // ── SQL 控制台：多标签 / 历史 / 导出 ──
+  function activeTab() { return S.sqlTabs[S.sqlTabIndex] || S.sqlTabs[0]; }
+  function historyKey() { return 'kore.db.queryHistory.' + (isPg() ? 'postgres' : 'mysql'); }
+  function loadQueryHistory() {
+    try {
+      var list = JSON.parse(localStorage.getItem(historyKey()) || '[]');
+      S.queryHistory = Array.isArray(list) ? list.filter(function (x) {
+        return x && typeof x.sql === 'string' && typeof x.at === 'string';
+      }).slice(0, 50) : [];
+    } catch (e) { S.queryHistory = []; }
+  }
+  function saveQueryHistory() {
+    try { localStorage.setItem(historyKey(), JSON.stringify(S.queryHistory.slice(0, 50))); } catch (e) { /* 隐私模式忽略 */ }
+  }
+  function recordQuery(sql, database) {
+    S.queryHistory.unshift({ sql: sql, at: new Date().toISOString(), type: dbTitle(), database: database || '' });
+    S.queryHistory = S.queryHistory.slice(0, 50);
+    saveQueryHistory();
+  }
+  function csvCell(value) {
+    var text = value === null || value === undefined ? 'NULL' : String(value);
+    return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+  }
+  function serializeResult(format) {
+    var data = activeTab().result || {}, cols = data.columns || [], rows = data.rows || [];
+    if (format === 'json') return JSON.stringify(data, null, 2);
+    var lines = [cols.map(csvCell).join(',')];
+    rows.forEach(function (row) { lines.push(cols.map(function (c) { return csvCell(row ? row[c] : null); }).join(',')); });
+    return '\uFEFF' + lines.join('\r\n') + '\r\n';
+  }
+  function downloadResult(format) {
+    if (!activeTab().result) {
+      var noticeHost = activeTab().noticeHost || S.queryNoticeHost;
+      noticeHost.textContent = '';
+      noticeHost.appendChild(notice(tr('db.export.empty', '没有可导出的结果：请先执行一次查询。')));
+      return;
+    }
+    var ext = format === 'json' ? 'json' : 'csv';
+    var mime = format === 'json' ? 'application/json;charset=utf-8' : 'text/csv;charset=utf-8';
+    var blob = new Blob([serializeResult(format)], { type: mime });
+    var url = URL.createObjectURL(blob);
+    var a = el('a'); a.href = url; a.download = 'kore-query-' + Date.now() + '.' + ext;
+    a.style.display = 'none';
+    document.body.appendChild(a); a.click();
+    // 立即 remove 在部分浏览器会取消未开始的下载：延迟移除，URL 也在下载开始后再释放。
+    setTimeout(function () {
+      if (a.parentNode) a.parentNode.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 10000);
+  }
+  function paintSqlTabs() {
+    if (!S.sqlTabsHost) return;
+    S.sqlTabsHost.textContent = '';
+    S.sqlTabs.forEach(function (tab, i) {
+      var b = add(S.sqlTabsHost, el('button', 'db-sql-tab' + (i === S.sqlTabIndex ? ' is-active' : ''), tab.label));
+      b.type = 'button';
+      b.setAttribute('aria-pressed', i === S.sqlTabIndex ? 'true' : 'false');
+      on(b, function () { switchSqlTab(i); });
+      b.setAttribute('role', 'tab');
+    });
+  }
+  function switchSqlTab(index) {
+    if (index < 0 || index >= S.sqlTabs.length || index === S.sqlTabIndex) return;
+    if (S.sqlTextarea) activeTab().sql = S.sqlTextarea.value;
+    S.sqlTabs.forEach(function (tab, i) {
+      if (!tab.resultHost) return;
+      tab.resultHost.hidden = i !== index;
+      if (tab.noticeHost) tab.noticeHost.hidden = i !== index;
+    });
+    S.sqlTabIndex = index;
+    if (S.sqlTextarea) S.sqlTextarea.value = activeTab().sql;
+    S.queryHistoryOpen = false;
+    paintSqlTabs(); paintQueryNotice(); paintRunState(); paintResult(); paintHistory();
+  }
+  function paintHistory() {
+    if (!S.historyHost) return;
+    S.historyHost.textContent = '';
+    var toggle = add(S.historyHost, el('button', 'btn btn-ghost', tr('db.history.toggle', '查询历史') + '（' + S.queryHistory.length + '）'));
+    toggle.type = 'button';
+    toggle.setAttribute('aria-expanded', S.queryHistoryOpen ? 'true' : 'false');
+    on(toggle, function () { S.queryHistoryOpen = !S.queryHistoryOpen; paintHistory(); });
+    if (!S.queryHistoryOpen) return;
+    var list = add(S.historyHost, el('div', 'db-sql-history-list'));
+    if (!S.queryHistory.length) {
+      add(list, el('p', 'db-export-hint', tr('db.history.empty', '还没有历史：成功执行一次查询后会自动保存最近 50 条。')));
+      return;
+    }
+    S.queryHistory.forEach(function (item, i) {
+      var row = add(list, el('button', 'db-history-item'));
+      row.type = 'button';
+      add(row, el('span', 'db-history-sql', item.sql.replace(/\s+/g, ' ').slice(0, 120)));
+      add(row, el('span', 'db-history-time', new Date(item.at).toLocaleString('zh-CN') + (item.database ? ' · ' + item.database : '')));
+      row.title = item.sql + '\n\n点击把这条 SQL 放回当前标签，可再点「执行」重放。';
+      on(row, function () { replayHistory(i); });
+    });
+  }
+  function replayHistory(index) {
+    var item = S.queryHistory[index];
+    if (!item || !S.sqlTextarea) return;
+    activeTab().sql = item.sql;
+    S.sqlTextarea.value = item.sql;
+    S.queryHistoryOpen = false;
+    paintHistory(); S.sqlTextarea.focus();
   }
   // renderResultInto 把 query 结构化结果渲染进指定 host；paintResult 与表结构列信息共用同一渲染器。
   function renderResultInto(host, r, emptyText) {
@@ -763,12 +916,13 @@
     });
   }
   function paintResult() {
-    if (!S.resultHost) return;
-    renderResultInto(S.resultHost, S.result,
-      S.queryError ? tr('db.result.noRows', '查询未返回结果') : tr('db.result.hint', '执行 SQL 后在此查看结果'));
+    var tab = activeTab(), host = tab.resultHost || S.resultHost;
+    if (!host) return;
+    renderResultInto(host, tab.result,
+      tab.error ? tr('db.result.noRows', '查询未返回结果') : tr('db.result.hint', '执行 SQL 后在此查看结果'));
   }
-  // ── 慢查询分析（db-mysql.slowlog，仅 MySQL/MariaDB）──
-  // 数据来自 performance_schema 的 digest 聚合：只读、不改服务端状态。
+  // ── 慢查询分析：MySQL 走 performance_schema digest；PostgreSQL 走 pg_stat_statements ──
+  // 两域都只读，不改服务端状态；PG 扩展不可用时按后端 available=false + hint 给可操作提示。
   // 阈值与条数只给预设档位（手填任意数字容易拉出大结果集，后端上限 100 条）。
   var SLOWLOG_MIN_MS = [100, 500, 1000];
   var SLOWLOG_LIMITS = [10, 20, 50];
@@ -781,6 +935,10 @@
     var msg = String(text || '');
     if (/performance_schema/i.test(msg)) {
       return '慢查询统计需要数据库开启 performance_schema，见错误提示里的说明';
+    }
+    if (/pg_stat_statements/i.test(msg)) {
+      return '需要在 PostgreSQL 里启用 pg_stat_statements：以管理员执行 CREATE EXTENSION pg_stat_statements，' +
+        '确认 shared_preload_libraries 已包含 pg_stat_statements，然后重启数据库服务再点「分析」。';
     }
     if (/Access denied|denied for user|权限/i.test(msg)) {
       return '当前账号没有 performance_schema 的读取权限：请让 DBA 授予 SELECT ON performance_schema.* 后再试';
@@ -833,7 +991,7 @@
     add(schemaSel, el('option', null, tr('db.slow.allSchemas', '全部库'))).value = '';
     (S.dbs || []).forEach(function (db) {
       // S.dbs 统一存库名字符串（loadDbs 已把 PG 的对象形态压平）；这里仍兼容对象。
-      var name = typeof db === 'string' ? db : (db && db.name) || '';
+      var name = dbName(db);
       if (name) add(schemaSel, el('option', null, name)).value = name;
     });
     schemaSel.value = S.slowlogSchema || '';
@@ -873,6 +1031,27 @@
       return;
     }
     var data = S.slowlog || {};
+    // PG 慢查询字段与 MySQL digest 不同（query/total_time/mean/max/rows）：
+    // 这里归一成渲染层字段，保留两域各自后端契约，不改方法面。
+    if (isPg() && data.queries && data.queries.length) {
+      data.queries = data.queries.map(function (q) {
+        var normalized = {};
+        for (var key in q) if (Object.prototype.hasOwnProperty.call(q, key)) normalized[key] = q[key];
+        normalized.sql_text = q.sql_text || q.query || q.digest || '';
+        normalized.total_ms = q.total_ms !== undefined ? q.total_ms : q.total_time;
+        normalized.avg_ms = q.avg_ms !== undefined ? q.avg_ms : q.mean;
+        normalized.max_ms = q.max_ms !== undefined ? q.max_ms : q.max;
+        normalized.rows_examined_avg = q.rows_examined_avg !== undefined ? q.rows_examined_avg : q.rows;
+        return normalized;
+      });
+    }
+    // PG 在扩展不可用时返回 available=false：不能静默空白，也不能伪造数据。
+    if (isPg() && data.available === false) {
+      add(resultHost, el('p', 'db-slow-hint',
+        '慢查询统计尚不可用：需启用 pg_stat_statements 扩展并预加载后重启数据库服务。'));
+      add(resultHost, el('p', 'db-pg-note', data.hint || slowlogHintFor('pg_stat_statements')));
+      return;
+    }
     // 后端已按总耗时倒序，这里再排一次，保证表格顺序不依赖后端实现。
     var queries = (data.queries || []).slice().sort(function (a, b) {
       return (Number(b.total_ms) || 0) - (Number(a.total_ms) || 0);
@@ -911,15 +1090,16 @@
       add(resultHost, el('p', 'db-slow-raw', '有 ' + data.warnings.length + ' 行无法解析，已跳过（不影响其余结果）'));
     }
   }
-  // runSlowlog 调 db-mysql.slowlog：参数固定为 instance/schema/min_ms/limit。
+  // runSlowlog 复用现有 slowlog 方法：MySQL=digest 聚合，PostgreSQL=pg_stat_statements。
+  // 参数固定为 instance/schema/min_ms/limit，不改后端、不放宽白名单。
   function runSlowlog() {
-    if (!S.selected || S.slowlogBusy || isPg()) return;
+    if (!S.selected || S.slowlogBusy) return;
     var instance = S.selected;
     S.slowlogBusy = true; S.slowlogError = ''; S.slowlog = null; S.slowlogLoaded = false;
     paintSlowlog();
     var params = { instance: instance, min_ms: S.slowlogMinMS, limit: S.slowlogLimit };
     if (S.slowlogSchema) params.schema = S.slowlogSchema;
-    invoke('db-mysql.slowlog', params).then(function (data) {
+    invoke(methodFor('slowlog'), params).then(function (data) {
       if (S.destroyed || S.selected !== instance) return;
       S.slowlogBusy = false; S.slowlog = data; S.slowlogLoaded = true;
       paintSlowlog();
@@ -991,25 +1171,41 @@
     var sqlHead = add(sqlPanel, el('div', 'panel-head'));
     add(sqlHead, el('span', 'panel-title', tr('db.sql.title', 'SQL 控制台'))); add(sqlHead, el('span', 'panel-meta', tr('db.sql.shortcut', 'Ctrl+Enter 执行')));
     add(sqlPanel, el('p', 'db-readonly', isPg()
-      ? '仅支持 SELECT / SHOW / EXPLAIN / WITH（只读；查询在连接默认库执行）'
+      ? '仅支持 SELECT / SHOW / EXPLAIN / WITH（只读；选中库后查询在该库执行）'
       : '仅支持 SELECT / SHOW / DESCRIBE / EXPLAIN'));
-    S.sql = add(sqlPanel, el('textarea', 'db-sql'));
-    S.sql.rows = 5; S.sql.spellcheck = false;
-    S.sql.placeholder = isPg() ? 'SELECT version()' : 'SELECT * FROM kore_ui.demo LIMIT 20';
-    S.sql.setAttribute('aria-label', isPg()
+    S.sqlTabsHost = add(sqlPanel, el('div', 'db-sql-tabs'));
+    S.sqlTabsHost.setAttribute('role', 'tablist');
+    S.sqlTabsHost.setAttribute('aria-label', 'SQL 查询标签');
+    S.historyHost = add(sqlPanel, el('div', 'db-sql-history'));
+    loadQueryHistory();
+    S.sqlTextarea = add(sqlPanel, el('textarea', 'db-sql'));
+    S.sqlTextarea.rows = 5; S.sqlTextarea.spellcheck = false;
+    S.sqlTextarea.value = activeTab().sql;
+    S.sqlTextarea.placeholder = isPg() ? 'SELECT version()' : 'SELECT * FROM kore_ui.demo LIMIT 20';
+    S.sqlTextarea.setAttribute('aria-label', isPg()
       ? 'SQL 输入（仅支持 SELECT / SHOW / EXPLAIN / WITH）'
       : 'SQL 输入（仅支持 SELECT / SHOW / DESCRIBE / EXPLAIN）');
-    S.sql.addEventListener('keydown', function (ev) {
+    S.sqlTextarea.addEventListener('input', function () { activeTab().sql = S.sqlTextarea.value; });
+    S.sqlTextarea.addEventListener('keydown', function (ev) {
       if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); runQuery(); }
+    });
+    S.sqlTabs.forEach(function (tab, i) {
+      tab.noticeHost = add(sqlPanel, el('div', 'db-query-notice'));
+      tab.noticeHost.hidden = i !== S.sqlTabIndex;
+      tab.resultHost = add(sqlPanel, el('div', 'db-result'));
+      tab.resultHost.hidden = i !== S.sqlTabIndex;
     });
     var ops = add(sqlPanel, el('div', 'db-sql-ops'));
     S.run = add(ops, el('button', 'btn btn-primary', tr('db.action.run', '执行')));
     S.run.type = 'button';
     on(S.run, runQuery);
+    var csvBtn = add(ops, el('button', 'btn btn-ghost', '导出 CSV'));
+    csvBtn.type = 'button'; on(csvBtn, function () { downloadResult('csv'); });
+    var jsonBtn = add(ops, el('button', 'btn btn-ghost', '导出 JSON'));
+    jsonBtn.type = 'button'; on(jsonBtn, function () { downloadResult('json'); });
+    add(ops, el('span', 'db-export-hint', 'CSV 带 UTF-8 BOM，Excel 打开中文不乱码'));
     S.runState = add(ops, el('span', 'muted db-run-state', ''));
-    S.queryNoticeHost = add(sqlPanel, el('div', 'db-query-notice'));
-    S.resultHost = add(sqlPanel, el('div', 'db-result'));
-    paintQueryNotice(); paintRunState(); paintResult();
+    paintSqlTabs(); paintQueryNotice(); paintRunState(); paintResult(); paintHistory();
     // 表结构折叠区（C7）：不改一级导航、不新建 hub；点库→表名 chip→列结构。
     // 表名展示与结构查询都只走既有 query 通道；查询只读，标识符先过白名单。
     var tablesPanel = add(sqlPanel, el('details', 'db-tables'));
@@ -1019,16 +1215,18 @@
     S.tableListHost = add(tablesPanel, el('div'));
     S.structHost = add(tablesPanel, el('div', 'db-result'));
     paintTables(); paintStruct();
-    // 慢查询分析放在折叠区：不展开就不发查询；PG 无 db-mysql.slowlog，不渲染。
-    if (!isPg()) {
+    // 慢查询分析放在折叠区：不展开就不发查询；两域共用面板，但数据来源不同。
+    {
       var slow = add(host, el('details', 'panel db-l2-panel'));
       slow.open = !!S.slowlogOpen;
       var slowSum = add(slow, el('summary', 'db-l2-summary'));
       add(slowSum, el('span', 'panel-title', tr('db.slow.title', '慢查询分析')));
       S.slowlogMetaHost = add(slowSum, el('span', 'panel-meta', tr('db.slow.sortedBy', '按总耗时排序')));
-      add(slow, el('p', 'db-pg-note',
-        '基于 performance_schema 的 digest 聚合（只读）：需要 performance_schema=ON 且当前账号有读取权限；' +
-        '不读 slow_query_log 文件。'));
+      add(slow, el('p', 'db-pg-note', isPg()
+        ? '基于 pg_stat_statements 的聚合（只读）：需启用扩展并在 shared_preload_libraries 中预加载后重启数据库服务；' +
+          '不可用时页面会给出开启步骤。'
+        : '基于 performance_schema 的 digest 聚合（只读）：需要 performance_schema=ON 且当前账号有读取权限；' +
+          '不读 slow_query_log 文件。'));
       var slowBody = add(slow, el('div', 'db-l2-users'));
       S.slowlogFormHost = add(slowBody, el('div', 'db-slow-form'));
       S.slowlogHost = add(slowBody, el('div', 'db-slow-result'));
@@ -1088,8 +1286,11 @@
   }
   function selectInstance(name) {
     if (!name || S.selected === name) return;
-    S.selected = name; S.status = null; S.dbs = []; S.result = null; S.selectedDb = '';
-    S.statusError = ''; S.dbError = ''; S.queryError = ''; S.dbLoaded = false; S.busy = false;
+    S.selected = name; S.status = null; S.dbs = []; S.selectedDb = '';
+    S.sqlTabs.forEach(function (tab) { tab.result = null; tab.error = ''; tab.busy = false; });
+    S.sqlTabIndex = 0; S.queryHistoryOpen = false;
+    if (S.sqlTextarea) S.sqlTextarea.value = activeTab().sql;
+    S.statusError = ''; S.dbError = ''; S.dbLoaded = false;
     S.slowlog = null; S.slowlogError = ''; S.slowlogBusy = false; S.slowlogLoaded = false;
     S.slowlogSchema = '';
     S.tables = []; S.tableDb = ''; S.structResult = null; S.structError = ''; S.structLabel = '';
@@ -1099,28 +1300,31 @@
     loadDbs();
   }
   function useDb(name) {
-    if (!S.sql) return;
+    if (!S.sqlTextarea) return;
     S.selectedDb = name;
     // C7：点库后同步切换表结构区的库上下文（清掉上一库的表名/列结构），再复用既有 SHOW TABLES 查询。
     S.tableDb = name; S.tables = []; S.structResult = null; S.structError = ''; S.structLabel = '';
     paintTables(); paintStruct();
     if (!isSafeIdent(name)) {
       // 库名未过白名单：不发任何含该名称的 SQL，避免标识符注入。
-      S.sql.value = isPg() ? 'SELECT datname FROM pg_database WHERE false' : 'SHOW TABLES';
-      S.sql.focus();
+      activeTab().sql = isPg() ? 'SELECT datname FROM pg_database WHERE false' : 'SHOW TABLES';
+      S.sqlTextarea.value = activeTab().sql;
+      S.sqlTextarea.focus();
       return;
     }
     if (isPg()) {
       // PG 无跨库 USE：库由 invoke 的 database 参数切；此处预填的 SQL 只做库大小展示
       // （库名已过白名单，拼进单引号字面量），执行时 runQuery 会带上 database=name。
-      S.sql.value = "SELECT datname AS database, pg_size_pretty(pg_database_size(datname)) AS size " +
+      activeTab().sql = "SELECT datname AS database, pg_size_pretty(pg_database_size(datname)) AS size " +
         "FROM pg_database WHERE datname = '" + name + "'";
+      S.sqlTextarea.value = activeTab().sql;
       // 表列表按所选库的 pg_tables 查（database 参数切库），不再只看维护库 postgres。
       loadPgTables(name);
     } else {
-      S.sql.value = 'SHOW TABLES FROM ' + quoteIdent(name, false);
+      activeTab().sql = 'SHOW TABLES FROM ' + quoteIdent(name, false);
+      S.sqlTextarea.value = activeTab().sql;
     }
-    S.sql.focus();
+    S.sqlTextarea.focus();
     // 表列表直接复用这次 SHOW TABLES 的结果，不再发第二次查询。
     runQuery(function (data) {
       if (!isPg() && data) { S.tables = parseTableNames(data); paintTables(); }
@@ -1142,11 +1346,11 @@
     }, function () { /* 表列表失败只留空态，不阻断控制台 */ });
   }
   function runQuery(onSuccess) {
-    if (!S.selected || S.busy || !S.sql) return;
-    var sql = S.sql.value.trim();
-    if (!sql) { S.queryError = tr('db.query.emptyInput', '请输入 SQL 后再执行'); paintQueryNotice(); return; }
-    var instance = S.selected;
-    S.busy = true; S.queryError = ''; S.result = null;
+    if (!S.selected || activeTab().busy || !S.sqlTextarea) return;
+    var tab = activeTab(), sql = S.sqlTextarea.value.trim();
+    if (!sql) { tab.error = tr('db.query.emptyInput', '请输入 SQL 后再执行'); paintQueryNotice(); return; }
+    var instance = S.selected, tabIndex = S.sqlTabIndex;
+    tab.busy = true; tab.error = ''; tab.result = null;
     paintQueryNotice(); paintRunState(); paintResult();
     var params = { instance: instance, sql: sql };
     // PG：只读控制台也跟随所选库（plugin 侧白名单校验 database）；点库后 S.selectedDb 即目标库。
@@ -1154,13 +1358,14 @@
     if (isPg() && S.selectedDb) params.database = S.selectedDb;
     invoke(methodFor('query'), params).then(function (data) {
       if (S.destroyed || S.selected !== instance) return;
-      S.busy = false; S.result = data;
-      paintRunState(); paintResult();
+      tab.busy = false; tab.result = data;
+      recordQuery(sql, S.selectedDb);
+      if (S.sqlTabIndex === tabIndex) { paintRunState(); paintResult(); paintHistory(); }
       if (typeof onSuccess === 'function') onSuccess(data);
     }, function (err) {
       if (S.destroyed || S.selected !== instance) return;
-      S.busy = false; S.queryError = err.message;
-      paintRunState(); paintQueryNotice(); paintResult();
+      tab.busy = false; tab.error = err.message;
+      if (S.sqlTabIndex === tabIndex) { paintRunState(); paintQueryNotice(); paintResult(); }
     });
   }
   function loadStatus() {
@@ -1182,10 +1387,8 @@
     if (S.includeSystem) params.include_system = true;
     invoke(methodFor('databases'), params).then(function (data) {
       if (S.destroyed || S.selected !== name) return;
-      // MySQL 返回库名字符串数组，PostgreSQL 返回 [{name,size_bytes}]；这里统一成名字。
-      S.dbs = (data.databases || []).map(function (db) {
-        return typeof db === 'string' ? db : (db && db.name) || '';
-      }).filter(function (dbName) { return dbName; });
+      // MySQL 返回库名字符串数组，PostgreSQL 返回 [{name,size_bytes}]：保留原始对象以展示容量。
+      S.dbs = (data.databases || []).filter(function (db) { return !!dbName(db); });
       S.dbLoaded = true; paintDbs();
       if (S.slowlogFormHost) paintSlowlog();
     }, function (err) {
@@ -1195,7 +1398,7 @@
     });
   }
   function loadInstances(reset) {
-    if (reset) { S.selected = ''; S.status = null; S.dbs = []; S.dbLoaded = false; S.result = null; }
+    if (reset) { S.selected = ''; S.status = null; S.dbs = []; S.dbLoaded = false; S.sqlTabs.forEach(function (t) { t.result = null; t.error = ''; }); }
     S.loadError = '';
     paintInstances();
     invoke(methodFor('instances'), {}).then(function (data) {

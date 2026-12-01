@@ -112,7 +112,8 @@
         '.db-exec-table{width:100%;border-collapse:collapse;font-size:var(--kore-font-12)}' +
         '.db-exec-table th,.db-exec-table td{padding:var(--kore-space-1) var(--kore-space-2);' +
         'border-top:1px solid var(--kore-border-1);text-align:left;word-break:break-word}' +
-        '@media (max-width:640px){.db-exec-form textarea{min-height:120px}.db-exec-confirm .btn{min-height:44px}}';
+        '@media (max-width:640px){.db-exec-form textarea{min-height:120px}.db-exec-presets .btn,' +
+        '.db-exec-confirm .btn,.db-exec-form .btn{min-height:44px}}';
       document.head.appendChild(css);
     }
 
