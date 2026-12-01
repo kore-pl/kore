@@ -2,7 +2,7 @@
 
 > 状态: 已提交（`kore-plugin-monitor` `dada66f`）· 日期: 2026-12-01 · 执行: agent `monitor-real`
 > 仓: `/home/pt/Work/GolandProjects/kore-pl/kore-plugin-monitor`（只改 `tests/fault/**`）
-> 依据: [ADR-0072](../docs/DECISIONS/0072-fault-gate-b.md) §1.1 d / §6、`docs/PLUGIN-CATALOG.md:90` 四类口径、`scripts/fault-synthetic-pending.txt` 的 monitor 行
+> 依据: [ADR-0072](../../docs/DECISIONS/0072-fault-gate-b.md) §1.1 d / §6、`docs/PLUGIN-CATALOG.md:90` 四类口径、`scripts/fault-synthetic-pending.txt` 的 monitor 行
 > 环境: Linux `7.0.0-44-generic` · systemd 259（用户会话可达，`XDG_RUNTIME_DIR` / `DBUS_SESSION_BUS_ADDRESS` 齐）· cgroup v2 · Go 1.26.8 · `unshare -rm` + 64 KiB tmpfs 可用 · python3 可用
 
 ## 0. 结论
