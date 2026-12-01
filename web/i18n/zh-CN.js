@@ -15,14 +15,18 @@
   'nav.userCenter': '账户中心',
   'nav.terminal': '终端',
   'nav.db': '数据库',
+  'nav.dbTables': '表数据',
   'nav.logs': '日志',
   'nav.process': '进程',
+  'nav.service': '服务管理',
+  'nav.sysconfig': '系统设置',
   'nav.ssl': 'SSL',
   'nav.backup': '备份',
   'nav.redis': 'Redis',
   'nav.firewall': '防火墙',
   'nav.waf': 'Web 防火墙',
   'nav.dns': 'DNS 解析',
+  'nav.network': '网络管理',
   'nav.discover': '服务发现',
   'nav.sshguard': 'SSH 防护',
   'nav.runtimes': '运行环境',
@@ -74,5 +78,6 @@
   'store.uninstall.cancel': '取消',
   'store.uninstall.ok': '已卸载 {name}',
   'store.uninstall.absent': '该插件已不在，列表已同步',
+  
   };
 })(typeof window !== 'undefined' ? window : globalThis);

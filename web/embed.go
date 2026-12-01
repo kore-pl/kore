@@ -12,6 +12,7 @@
 // 才注入的子模块；
 // config-panel.js 是日志 / 备份页「设置」按需加载的通用配置面板；
 // monitor-cards.js 是 monitor.js 进入监控视图时才注入的卡片/表格渲染构件；
+// sysconfig.js 是「系统设置」视图（主机名/时区/Swap/hosts/内核参数/磁盘挂载，只读面可用、写面按闸门禁用）
 // search.js 是全局搜索命令面板（首次 Ctrl/Cmd+K 或点顶栏入口才注入）；
 // audit.js 是设置页「操作审计」tab（首次切到该 tab 才注入）；
 // alerts.js 是顶栏铃铛的告警中心（首屏后懒探测 / 点铃铛才注入）；
@@ -29,7 +30,7 @@ package web
 
 import "embed"
 
-// Dist 是主壳静态资源文件系统，包含以下69个精确路径：
+// Dist 是主壳静态资源文件系统，包含以下71个精确路径：
 //
 //	dist/index.html
 //	dist/app.js
@@ -54,14 +55,17 @@ import "embed"
 //	dist/db-l2.js
 //	dist/db-mysql.js
 //	dist/db-postgres.js
+//	dist/db-tables.js
 //	dist/logs.js
 //	dist/process.js
+//	dist/service.js
 //	dist/ssl.js
 //	dist/backups.js
 //	dist/redis.js
 //	dist/firewall.js
 //	dist/waf.js
 //	dist/dns.js
+//	dist/network.js
 //	dist/discover.js
 //	dist/sshguard.js
 //	dist/runtimes.js
@@ -100,8 +104,9 @@ import "embed"
 //	dist/log-alerts.js
 //	dist/user-center.js
 //	dist/plugins-view.js
+//	dist/sysconfig.js
 //
 // httpapi 用 embed.FS.ReadFile 按精确路径读取，不暴露子目录遍历面。
 //
-//go:embed dist/index.html dist/app.js dist/style.css dist/shell.js dist/i18n.js dist/i18n-zh-CN.js dist/i18n-en-US.js dist/store.js dist/files.js dist/files-l2.js dist/sites.js dist/site-edit.js dist/config-panel.js dist/tasks.js dist/monitor.js dist/monitor-cards.js dist/settings.js dist/security.js dist/terminal.js dist/db.js dist/db-l2.js dist/db-mysql.js dist/db-postgres.js dist/logs.js dist/process.js dist/ssl.js dist/backups.js dist/redis.js dist/firewall.js dist/waf.js dist/dns.js dist/sshguard.js dist/runtimes.js dist/integrity.js dist/container.js dist/appdeploy.js dist/discover.js dist/search.js dist/audit.js dist/alerts.js dist/credentials.js dist/onboarding.js dist/onboarding.css dist/theme.js dist/theme.css dist/shortcuts.js dist/health.js dist/calendar.js dist/batch.js dist/report.js dist/topology.js dist/snapshot.js dist/webhook.js dist/webhook.css dist/migrate.js dist/site-migrate.js dist/migrate-db.js dist/migrate-cron.js dist/migrate-rewrite.js dist/alert-rules.js dist/disk-analysis.js dist/fault-drill.js dist/macros.js dist/cert-lifecycle.js dist/config-drift.js dist/slow-query.js dist/log-alerts.js dist/user-center.js dist/plugins-view.js
+//go:embed dist/index.html dist/app.js dist/style.css dist/shell.js dist/i18n.js dist/i18n-zh-CN.js dist/i18n-en-US.js dist/store.js dist/files.js dist/files-l2.js dist/sites.js dist/site-edit.js dist/config-panel.js dist/tasks.js dist/monitor.js dist/monitor-cards.js dist/settings.js dist/security.js dist/terminal.js dist/db.js dist/db-l2.js dist/db-mysql.js dist/db-postgres.js dist/db-tables.js dist/logs.js dist/process.js dist/service.js dist/ssl.js dist/backups.js dist/redis.js dist/firewall.js dist/waf.js dist/dns.js dist/network.js dist/sshguard.js dist/runtimes.js dist/integrity.js dist/container.js dist/appdeploy.js dist/discover.js dist/search.js dist/audit.js dist/alerts.js dist/credentials.js dist/onboarding.js dist/onboarding.css dist/theme.js dist/theme.css dist/shortcuts.js dist/health.js dist/calendar.js dist/batch.js dist/report.js dist/topology.js dist/snapshot.js dist/webhook.js dist/webhook.css dist/migrate.js dist/site-migrate.js dist/migrate-db.js dist/migrate-cron.js dist/migrate-rewrite.js dist/alert-rules.js dist/disk-analysis.js dist/fault-drill.js dist/macros.js dist/cert-lifecycle.js dist/config-drift.js dist/slow-query.js dist/log-alerts.js dist/user-center.js dist/plugins-view.js dist/sysconfig.js
 var Dist embed.FS

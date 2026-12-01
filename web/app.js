@@ -1911,14 +1911,23 @@
     sites: ['KoreSites', '/assets/sites.js', 'nav.sites', '网站'],
     monitor: ['KoreMonitor', '/assets/monitor.js', 'nav.monitor', '监控'],
     db: ['KoreDb', '/assets/db.js', 'nav.db', '数据库'],
+    // 表数据管理（表浏览 / 行增删改 / 结构 / 索引 / 执行计划）：后端 db-mysql 与
+    // db-postgres 0.7.0 已有 10 个表操作方法，但 db.js 没接——本模块自包含补齐，
+    // 作为「数据库」分区内的第三个分区挂载，db.js 既有功能零改动。
+    'db-tables': ['KoreDbTables', '/assets/db-tables.js', 'nav.dbTables', '表数据'],
     redis: ['KoreRedis', '/assets/redis.js', 'nav.redis', 'Redis'],
     backup: ['KoreBackup', '/assets/backups.js', 'nav.backup', '备份'],
     logs: ['KoreLogs', '/assets/logs.js', 'nav.logs', '日志'],
     process: ['KoreProcess', '/assets/process.js', 'nav.process', '进程'],
+    // 服务管理（systemd 单元）：与「进程」同属运维域，挂在「监控」hub 的第 5 个 tab。
+    service: ['KoreService', '/assets/service.js', 'nav.service', '服务管理'],
     firewall: ['KoreFirewall', '/assets/firewall.js', 'nav.firewall', '防火墙'],
     waf: ['KoreWaf', '/assets/waf.js', 'nav.waf', 'Web 防火墙'],
     sshguard: ['KoreSshGuard', '/assets/sshguard.js', 'nav.sshguard', 'SSH 防护'],
     dns: ['KoreDns', '/assets/dns.js', 'nav.dns', 'DNS 解析'],
+    // 网络管理（net-plugin）：网卡/地址/路由/DNS/监听端口/连通性。
+    // 挂在「安全 → 网络边界」分区（与 firewall/waf/sshguard/dns 同组），一级菜单仍 10 项（G-33 A6）。
+    network: ['KoreNetwork', '/assets/network.js', 'nav.network', '网络管理'],
     ssl: ['KoreSsl', '/assets/ssl.js', 'nav.ssl', '证书'],
     integrity: ['KoreIntegrity', '/assets/integrity.js', 'nav.integrity', '完整性'],
     discover: ['KoreDiscover', '/assets/discover.js', 'nav.discover', '服务发现'],
@@ -1926,6 +1935,7 @@
     appdeploy: ['KoreAppDeploy', '/assets/appdeploy.js', 'nav.appdeploy', '应用部署'],
     container: ['KoreContainer', '/assets/container.js', 'nav.container', '容器'],
     terminal: ['KoreTerminal', '/assets/terminal.js', 'nav.terminal', '终端'],
+    sysconfig: ['KoreSysconfig', '/assets/sysconfig.js', 'nav.sysconfig', '系统设置'],
     // R22 新功能：统一在此登记懒加载子视图（一级菜单仍 10 项，G-33 A6）。
     // 每项 = [全局名, 脚本, i18n 键, 中文兜底]；视图文件由各卡交付，懒加载不进首屏。
     health: ['KoreHealth', '/assets/health.js', 'nav.health', '系统体检'],
@@ -2098,7 +2108,7 @@
     ] },
     // §2.1：3→2。慢查询并入「数据库」分区（KoreSlowQuery 仍在 tab 内可达）。
     { id: 'db', label: '数据库', views: [
-      { sub: 'db', label: '数据库', labelKey: 'nav.db', render: sectionView('db', sections('db', 'slowquery')) },
+      { sub: 'db', label: '数据库', labelKey: 'nav.db', render: sectionView('db', sections('db', 'db-tables', 'slowquery')) },
       { sub: 'redis' }
     ] },
     // §2.1：3→2。磁盘分析下沉到「监控」容量区（LEGACY_SUB 重定向，功能不删）。
@@ -2118,6 +2128,7 @@
         render: sectionView('monitor', sections('monitor', 'health', 'report', 'topology', 'disk-analysis')) },
       { sub: 'logs' },
       { sub: 'process' },
+      { sub: 'service' },
       { sub: 'alert', label: '告警', labelKey: 'nav.alert', render: sectionView('alert-rules', sections('alert-rules', 'fault-drill', 'log-alerts')) }
     ] },
     // §2.1：3→1。运维日历 / 操作宏并入「计划任务」分区，单 tab 不显示 tab 条。
@@ -2125,7 +2136,7 @@
     // §2.1：8→3。防火墙/WAF/SSH 防护/DNS → 网络边界分区；证书看板 → 证书分区；
     // 服务发现 → 完整性分区（监听面）。三个分区仍走各自既有视图模块。
     { id: 'security', label: '安全', views: [
-      { sub: 'network', label: '网络边界', labelKey: 'nav.networkBoundary', render: sectionView('firewall', sections('firewall', 'waf', 'sshguard', 'dns')) },
+      { sub: 'network', label: '网络边界', labelKey: 'nav.networkBoundary', render: sectionView('firewall', sections('firewall', 'waf', 'sshguard', 'dns', 'network')) },
       { sub: 'ssl', label: '证书', labelKey: 'nav.ssl', render: sectionView('ssl', sections('ssl', 'cert-lifecycle')) },
       { sub: 'integrity', label: '完整性', labelKey: 'nav.integrity', render: sectionView('integrity', sections('integrity', 'discover')) }
     ] },
@@ -2135,6 +2146,7 @@
     // §2.1：6→3。快照/迁移/漂移 → 配置治理分区；通知通道 → 设置分区；账户中心保留独立 tab。
     { id: 'settings', label: '设置', views: [
       { sub: 'settings', label: '设置', labelKey: 'nav.settings', render: sectionView('settings', sections('settings', 'webhook')) },
+      { sub: 'sysconfig', label: '系统设置', labelKey: 'nav.sysconfig' },
       { sub: 'user-center' },
       { sub: 'governance', label: '配置治理', labelKey: 'nav.governance', render: sectionView('snapshot', sections('snapshot', 'migrate', 'migrate-db', 'migrate-cron', 'migrate-rewrite', 'config-drift')) }
     ] }

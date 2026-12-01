@@ -7,7 +7,7 @@
 | 项 | 内容 |
 | --- | --- |
 | 读者 | lead 拆任务、插件作者、red-team 审依赖与配额、scribe 对外说明 |
-| 作用 | 定义 v1 的 20 个插件：生命周期、预估 RSS、能力、依赖、冲突、pids、对标、里程碑、仓库名 |
+| 作用 | 定义 v1 的 22 个插件：生命周期、预估 RSS、能力、依赖、冲突、pids、对标、里程碑、仓库名 |
 | 不作用 | 不写 `info.json` 字段级 schema（见 DATA-MODEL.md）、不写协议（见 PLUGIN-PROTOCOL.md）、不写预设组合（见 [SCENARIOS.md](./SCENARIOS.md)） |
 | 硬预算 | **同时常驻 ≤3**、常驻合计 **≤24 MiB**、单常驻 **≤12 MiB**、插件包 **≤15 MiB**、lazy 空闲 300 s 退出、冷启动 p95 ≤300 ms |
 | 口径 | 插件 = 独立仓库 `kore-plugin-<id>`；内核内置 `installer` / `market` **不是插件**，不计入 |
@@ -39,8 +39,10 @@
 | `file` | 文件管理 | 生产级 | oneshot | 峰值 12 MiB | `file:read` `file:write` `system:read` | — | — | 32 | 在线编辑/上传/解压/权限 | M2 | `kore-plugin-file` |
 | `cron` | 计划任务（写宿主调度条目） | 生产级 | lazy | 4 MiB（峰值） | `system:admin` `system:read` | — | 只管理 `kore:` 前缀条目；不接管宿主其它任务 | 32 | cron + 执行日志 | M2 | `kore-plugin-cron` |
 | `logs` | 日志查看 | 生产级 | lazy | 6 MiB | `system:read` | — | — | 64 | 日志分类/过滤/下载 | M2 | `kore-plugin-logs` |
-| `monitor` | 监控与告警 | 生产级 | resident | 6 MiB | `system:read` `net:write`(webhook) | — | — | 64 | CPU/内存/磁盘/告警 | M3 | `kore-plugin-monitor` |
+| `monitor` | 监控与告警 | 生产级 | resident | 6 MiB | `system:read` `system:admin`（0.7.0 起告警通道写入走 admin；`net:write` 未在 info.json 声明，见验收报告残余 R2） | — | — | 64 | CPU/内存/磁盘/告警 + 告警规则/通知通道/事件历史/留存管理（当前 0.7.0：17 方法） | M3 | `kore-plugin-monitor` |
 | `backup` | 备份 | 生产级 | oneshot | 峰值 16 MiB | `backup:read` `backup:write` `system:read` `net:write`(S3) | `db-*`(可选) | 同目标目录并发冲突 | 32 | 本地 + S3 备份 | M2 | `kore-plugin-backup` |
+| `sysconfig` | 系统设置（主机名/时区/Swap/hosts/内核参数/磁盘挂载） | 基础级 | lazy | 6 MiB | `system:read` `system:admin` | — | — | 16 | 系统设置（无同类插件；对标 BT/1Panel 的「系统」设置页） | M3 | `kore-plugin-sysconfig` |
+| `service` | 服务管理（systemd 单元） | 生产级 | lazy | 6 MiB | `system:read` | — | — | 16 | 服务列表/详情/日志/配置/开机自启/保护名单（当前 0.1.0：14 方法；写面 7 个方法如实返回 `E_UNSUPPORTED`，见 FEATURE-PARITY） | M3 | `kore-plugin-service` |
 
 ## 4. sec 族
 
@@ -64,9 +66,9 @@
 | 生命周期 | 数量 | 插件 |
 | --- | --- | --- |
 | `resident` | **2** | `site`(10) `monitor`(6) → 合计 **16 MiB（目标 ≤19.2，余量 8.0）** |
-| `lazy`（默认） | 12 | `cron` `runtime-php` `runtime-node` `runtime-python` `db-mysql` `db-postgres` `redis` `logs` `firewall` `waf` `dns` `container` |
+| `lazy`（默认） | 14 | `cron` `runtime-php` `runtime-node` `runtime-python` `db-mysql` `db-postgres` `redis` `logs` `firewall` `waf` `dns` `container` `sysconfig` `service` |
 | `oneshot` | 6 | `ssl` `file` `backup` `ssh-guard` `integrity` `app-deploy` |
-| 合计 | **20** | 常驻 **2 / 20 = 10%**，其余 lazy/oneshot 按需 |
+| 合计 | **22** | 常驻 **2 / 22 = 9.1%**，其余 lazy/oneshot 按需 |
 
 **每个里程碑的同时常驻数**（硬门禁 ≤3）：
 
@@ -82,8 +84,8 @@
 
 | 等级 | 数量 | 插件 | 要求 | 用户可见 |
 | --- | --- | --- | --- | --- |
-| **生产级** | 18 | `site` `ssl` `runtime-php` `db-mysql` `file` `backup` `cron` `logs` `monitor` `firewall` `redis` `app-deploy` `runtime-node` `runtime-python` `db-postgres` `dns` `container` `waf` | 边界用例 + 故障注入 + 完整错误处理；`tests/fault/` 必须存在 | 商店标「生产级」 |
-| **基础级** | 2 | `ssh-guard` `integrity` | 核心路径可用；边界用例与高级配置延到 v1.1 | 商店标「基础级 · 边界能力 v1.1」 |
+| **生产级** | 19 | `site` `ssl` `runtime-php` `db-mysql` `file` `backup` `cron` `logs` `monitor` `firewall` `redis` `app-deploy` `runtime-node` `runtime-python` `db-postgres` `dns` `container` `waf` `service` | 边界用例 + 故障注入 + 完整错误处理；`tests/fault/` 必须存在 | 商店标「生产级」 |
+| **基础级** | 3 | `ssh-guard` `integrity` `sysconfig` | 核心路径可用；边界用例与高级配置延到 v1.1 | 商店标「基础级 · 边界能力 v1.1」 |
 
 > 口径澄清：索引中 `echo` 的 depth_level 为 `production`（0.1.7，与仓库 `info.json` 一致），但它是 M1 验证件、不参与 18 生产级 / 2 基础级评级；18/2 统计只数 20 个产品插件。**索引 / 仓库 `info.json` 的 `depth_level` 口径为 23 production / 1 basic（仅 `integrity`）；`echo` 计入 24 仓 depth 统计、不参与产品评级。**
 

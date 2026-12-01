@@ -2588,3 +2588,75 @@ button:disabled, .btn:disabled {
   .rt-table.rt-table .rt-row-btns .btn { flex: 1 1 auto; min-height: var(--kore-touch); }
 }
 
+
+/* ── 系统设置（web/sysconfig.js）────────────────────────────────────────
+   本视图复用主壳既有 .panel / .kore-hub-tabs 结构，只补本页特有的网格、
+   只读提示条、容量条与表格密度。触摸目标统一走 --kore-touch（44px），
+   手机断点下表格改为卡片式堆叠，不横向滚动。 */
+.kore-sysconfig { display: block; }
+.kore-sysconfig .kore-view-head { margin-bottom: 12px; }
+.kore-sysconfig-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+@media (min-width: 900px) { .kore-sysconfig-grid { grid-template-columns: 1fr 1fr; } }
+
+/* 只读提示条：写能力未就绪时置顶，黄底 + 明确说「不伪装成可用」 */
+.kore-sysconfig-banner {
+  border: 1px solid #d9b44a; background: #fdf6e3; color: #6b4e00;
+  border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; line-height: 1.6;
+}
+.kore-sysconfig-banner strong { display: block; margin-bottom: 4px; font-size: 13px; }
+.kore-sysconfig-banner p { margin: 0; }
+
+.kore-sysconfig .kore-sub { margin: 14px 0 6px; font-size: 13px; font-weight: 600; }
+.kore-sysconfig .kore-hint { margin: 8px 0 0; font-size: 12px; color: #8a6d1f; line-height: 1.6; }
+.kore-sysconfig .kore-empty { margin: 8px 0; font-size: 13px; color: var(--kore-muted, #6b7280); }
+.kore-sysconfig .kore-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+
+/* 键值表：左列固定宽度标签，右列值可换行 */
+.kore-sysconfig .kore-kv { width: 100%; border-collapse: collapse; font-size: 13px; }
+.kore-sysconfig .kore-kv th {
+  text-align: left; font-weight: 500; color: var(--kore-muted, #6b7280);
+  padding: 6px 10px 6px 0; width: 38%; vertical-align: top; white-space: nowrap;
+}
+.kore-sysconfig .kore-kv td { padding: 6px 0; word-break: break-word; }
+
+/* 数据表：紧凑密度，表头吸顶不必要（表格不长），保留横向可滚兜底 */
+.kore-sysconfig .kore-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 4px; }
+.kore-sysconfig .kore-table th {
+  text-align: left; font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--kore-border, #e5e7eb);
+  white-space: nowrap;
+}
+.kore-sysconfig .kore-table td { padding: 6px 8px; border-bottom: 1px solid var(--kore-border, #f1f2f4); }
+.kore-sysconfig .kore-table tr.kore-managed td { background: #f6f8ff; }
+
+/* 容量条：宽度按百分比，>85% 转红提示 */
+.kore-sysconfig .kore-meter { margin: 4px 0 2px; }
+.kore-sysconfig .kore-meter-track {
+  height: 8px; border-radius: 4px; background: var(--kore-border, #e5e7eb); overflow: hidden;
+}
+.kore-sysconfig .kore-meter-fill { height: 100%; background: #3b82f6; transition: width .2s ease; }
+.kore-sysconfig .kore-meter-fill.kore-meter-high { background: #dc2626; }
+.kore-sysconfig .kore-meter-label { display: block; margin-top: 4px; font-size: 12px; color: var(--kore-muted, #6b7280); }
+
+/* 输入控件：与主壳一致，触摸目标 44px */
+.kore-sysconfig .kore-input {
+  width: 100%; box-sizing: border-box; margin-top: 8px; padding: 8px 10px;
+  min-height: var(--kore-touch); border: 1px solid var(--kore-border, #d1d5db); border-radius: 6px;
+  font-size: 14px; background: #fff;
+}
+.kore-sysconfig .kore-input:disabled { background: #f3f4f6; color: #9ca3af; cursor: not-allowed; }
+
+/* 手机断点：表格转卡片式（每条记录一块，标签在左值在右），避免横向滚动 */
+@media (max-width: 640px) {
+  .kore-sysconfig .kore-table, .kore-sysconfig .kore-table thead,
+  .kore-sysconfig .kore-table tbody, .kore-sysconfig .kore-table tr,
+  .kore-sysconfig .kore-table th, .kore-sysconfig .kore-table td { display: block; width: auto; }
+  .kore-sysconfig .kore-table thead { position: absolute; left: -9999px; }
+  .kore-sysconfig .kore-table tr {
+    border: 1px solid var(--kore-border, #e5e7eb); border-radius: 6px; margin-bottom: 8px; padding: 6px 8px;
+  }
+  .kore-sysconfig .kore-table td { border: 0; padding: 3px 0; }
+  .kore-sysconfig .kore-table td::before {
+    content: attr(data-label); display: inline-block; min-width: 84px; color: var(--kore-muted, #6b7280);
+  }
+  .kore-sysconfig .kore-kv th { white-space: normal; width: 42%; }
+}

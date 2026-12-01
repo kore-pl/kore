@@ -16,14 +16,18 @@
     'nav.userCenter': 'Account Center',
     'nav.terminal': 'Terminal',
     'nav.db': 'Databases',
+    'nav.dbTables': 'Table Data',
     'nav.logs': 'Logs',
     'nav.process': 'Processes',
+    'nav.service': 'Services',
+    'nav.sysconfig': 'System Settings',
     'nav.ssl': 'SSL',
     'nav.backup': 'Backups',
     'nav.redis': 'Redis',
     'nav.firewall': 'Firewall',
     'nav.waf': 'Web Firewall',
     'nav.dns': 'DNS',
+    'nav.network': 'Network',
     'nav.discover': 'Discover',
     'nav.sshguard': 'SSH Guard',
     'nav.runtimes': 'Runtimes',
@@ -878,5 +882,6 @@
     'runtimes.ext.py.fieldHint': 'Separate multiple packages with spaces or commas; never installed into host site-packages',
     'runtimes.ext.py.fieldLabel': 'Extensions to install',
     'runtimes.ext.py.installNote': 'Extensions go only to the isolated prefix in the plugin state directory; on failure check the network or mirror source.',
+  
   };
 })(typeof window !== 'undefined' ? window : globalThis);
