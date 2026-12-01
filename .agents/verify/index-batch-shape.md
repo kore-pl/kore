@@ -141,6 +141,12 @@ kore-plugins  05bb6439590d174f49eb652b13a746db40780d7f
 kore          4c9dff6aa7fb3d32df8c6ebda8519d33ddf2b289
               [agent:index-batch-shape] docs(parity): 回写 db-postgres 0.7.0/redis 0.7.0/firewall 0.5.0 版本与能力
               3 files changed, 10 insertions(+), 10 deletions(-)
+
+kore          aee9f7f6cd7713c9db86ab6ab71f78f6bd84d341
+              [agent:index-batch-shape] docs(verify): 补 index-batch-shape 三方对照与门禁验收报告
+              1 file changed, 150 insertions(+)
+
+> 注：kore 仓两份提交之间（`4c9dff6` → `aee9f7f`）有并发 agent 的提交落在中间（`6f39494` monitor-alerts、`3c1ed2f`/`ba6dd64` oom-cleanup-r25、`e9dce96` monitor-alerts），均未碰我写域内的文件；我的两个提交都仍在 HEAD 历史链上，未 amend/reset。
 ```
 
 两仓均 `git add` 精确指定文件；均未 push、未 amend。git diff 只含写域内文件（写域核对见 §2）。
