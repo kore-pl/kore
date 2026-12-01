@@ -528,7 +528,7 @@
       cwSaved = r && typeof r.text === 'string' ? r.text : '';
       cwText.value = cwSaved;
       var bits = [cwSaved ? '已启用 ' + (r.lines || 0) + ' 行' : '当前未启用自定义规则'];
-      if (r && r.inc_path) bits.push('规则文件 ' + r.inc_path + '（class ' + (r.inc_class || '') + '）');
+      if (r && r.vhost_path) bits.push('落点 ' + r.vhost_path + ' 的内联受管块（WAF include 之后、root 之前）');
       if (r && r.root_location) bits.push('规则自带 location /：默认静态处理已让位');
       if (r && r.enabled === false) bits.push('站点已停用，规则仍可编辑');
       cwMeta.textContent = bits.join(' · ');
@@ -545,7 +545,7 @@
       status.textContent = '正在保存自定义伪静态…';
       status.className = 'site-edit-status muted';
       ctx.invoke('site.rewrite.set', { domain: domain, text: text }).then(function (r) {
-        cwPaint({ text: text, lines: r.lines, inc_path: r.inc_path, inc_class: r.inc_class, root_location: r.root_location, enabled: true });
+        cwPaint({ text: text, lines: r.lines, vhost_path: r.vhost_path, root_location: r.root_location, enabled: true });
         var msg = '已保存自定义伪静态：' + r.lines + ' 行' + info(r) +
           (r.proxy_cleared ? '；已自动清除反向代理（同槽位互斥）' : '');
         status.textContent = msg;
@@ -553,7 +553,7 @@
       }, function (err) {
         var hint = ctx.hintFor('保存伪静态规则', err);
         cwShowError('保存失败：' + ctx.errText(err) + (hint ? ' ' + hint : ''));
-        status.textContent = '自定义伪静态未保存：vhost 与规则文件已回滚到改动前，页面上的文字没有丢，改完可再存';
+        status.textContent = '自定义伪静态未保存：vhost 已回滚到改动前，页面上的文字没有丢，改完可再存';
         status.className = 'site-edit-status row-note-fail';
       });
     });
@@ -565,7 +565,7 @@
     });
     action(cwOps, '清空规则', 'btn-ghost', 'rewrite-custom-clear', function () {
       run('清空自定义伪静态', ctx.invoke('site.rewrite.remove', { domain: domain }), function (r) {
-        return (r.removed ? '已删除规则文件与 vhost 受管块' : '本来就没有自定义规则') + (r.changed ? '' : '（vhost 未变更）');
+        return (r.removed ? '已从 vhost 受管块移除自定义规则' : '本来就没有自定义规则') + (r.changed ? '' : '（vhost 未变更）');
       });
     });
     ctx.invoke('site.rewrite.get', { domain: domain }).then(cwPaint, function (err) {

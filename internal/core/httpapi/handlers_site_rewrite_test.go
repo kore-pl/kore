@@ -60,13 +60,13 @@ func (f *rewriteFakeBackend) Invoke(_ context.Context, plugin, method string,
 	return f.result, nil
 }
 
-// newRewriteTestServer 造一个装配了伪静态路由的 Server（调用点见 handler 文件头）。
+// newRewriteTestServer 造一个装配了伪静态路由的 Server。
+// task-190 起接线在 New() 内（server.go 的 registerSiteRewrite()），这里不再重复注册
+// ——重复注册同 pattern 会让 ServeMux 直接 panic。
 func newRewriteTestServer(t *testing.T, backend Backend, opts Options) *Server {
 	t.Helper()
 	opts.Backend = backend
-	srv := New(opts, nil)
-	srv.registerSiteRewrite()
-	return srv
+	return New(opts, nil)
 }
 
 // TestSiteRewriteRoutesProxyToPlugin 覆盖三个方法的转发与参数形状。
@@ -273,7 +273,6 @@ func TestSiteRewriteRequiresSessionAndAdmin(t *testing.T) {
 // TestSiteRewriteBackendMissing 覆盖后端未装配时不得 200。
 func TestSiteRewriteBackendMissing(t *testing.T) {
 	srv := New(Options{}, nil)
-	srv.registerSiteRewrite()
 	rec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/sites/example.com/rewrite", nil))
 	if rec.Code != http.StatusInternalServerError {
