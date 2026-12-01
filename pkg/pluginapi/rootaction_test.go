@@ -411,8 +411,13 @@ func TestRootCommandAllowlist(t *testing.T) {
 	// ssh-guard 0.2.x 声明所必需（形状锁到 status/banip/unbanip）。
 	// `ipset` 按 lead 裁决**不进表**：插件只用 nft，未使用的特权面一律不开
 	// （见 ADR-0022「被否决的选项」与 .agents/LOG/DECISIONS.md 同日条目）。
+	// ADR-0073 追加宿主机管理面 9 个命令：hostnamectl / timedatectl / sysctl / mount /
+	// umount / swapon / swapoff / ip / nmcli（service / sysconfig / network 三插件写能力
+	// 所需，每命令只开放固定子命令 + 强形状参数；未使用的 netplan/networkctl 不进表）。
 	want := []string{"chmod", "chown", "crontab", "dig", "docker", "fail2ban-client",
-		"iptables", "nginx", "nft", "resolvectl", "systemctl", "ufw", "unbound-control"}
+		"hostnamectl", "ip", "iptables", "mount", "nginx", "nft", "nmcli", "resolvectl",
+		"swapoff", "swapon", "sysctl", "systemctl", "timedatectl", "ufw", "umount",
+		"unbound-control"}
 	if len(pluginapi.RootCommandAllowlist) != len(want) {
 		t.Fatalf("白名单数量 = %d，期望 %d", len(pluginapi.RootCommandAllowlist), len(want))
 	}

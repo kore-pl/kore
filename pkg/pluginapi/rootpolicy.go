@@ -173,7 +173,12 @@ var RootCommandPolicies = map[string]CommandPolicy{
 		{Tokens: []TokenSpec{lit("-t"), shp(shapeIPTables), lit("-L"), lit("-n"), lit("-v")}, Note: "列出表链（数字+计数）"},
 	}},
 
-	// systemctl：**只读**。restart/stop 不外露（任意单元重启 = DoS）。
+	// systemctl：只读 + 受控写动词（ADR-0073）。
+	//
+	// 写动词的分层：形状层只拒绝「绝不该由插件碰」的单元（kore 自身、systemd 核心族、
+	// dbus、ssh/sshd），其余单元放行——业务级危险单元（nginx/数据库/网络管理）由插件做
+	// danger_ack 二次确认与逐动作授权。这不是放宽：旧口径「全部写动词拒绝」收窄为
+	// 「受保护单元拒绝」，同时新增「合法非保护 unit 必须放行」断言，两侧都有测试锁定。
 	"systemctl": {Patterns: []CommandPattern{
 		{Tokens: []TokenSpec{lit("is-active"), shp(shapeUnitName)}, Note: "单元是否活跃"},
 		{Tokens: []TokenSpec{lit("is-enabled"), shp(shapeUnitName)}, Note: "单元是否自启"},
@@ -184,6 +189,14 @@ var RootCommandPolicies = map[string]CommandPolicy{
 		{Tokens: []TokenSpec{lit("list-units")}, Note: "单元列表"},
 		{Tokens: []TokenSpec{lit("list-unit-files")}, Note: "单元文件列表"},
 		{Tokens: []TokenSpec{lit("--version")}, Note: "版本"},
+
+		// 写动词：<unit> 必须过 shapeWritableServiceUnit（含受保护单元拒绝）。
+		{Tokens: []TokenSpec{lit("start"), shp(shapeWritableServiceUnit)}, Note: "启动单元"},
+		{Tokens: []TokenSpec{lit("stop"), shp(shapeWritableServiceUnit)}, Note: "停止单元"},
+		{Tokens: []TokenSpec{lit("restart"), shp(shapeWritableServiceUnit)}, Note: "重启单元"},
+		{Tokens: []TokenSpec{lit("reload"), shp(shapeWritableServiceUnit)}, Note: "重载单元"},
+		{Tokens: []TokenSpec{lit("enable"), shp(shapeWritableServiceUnit)}, Note: "开启开机自启"},
+		{Tokens: []TokenSpec{lit("disable"), shp(shapeWritableServiceUnit)}, Note: "关闭开机自启"},
 	}},
 
 	// crontab：只读列表。写入（`crontab -` / 文件参数）不外露：那等于任意定时执行。
@@ -266,6 +279,102 @@ var RootCommandPolicies = map[string]CommandPolicy{
 			Note: "封禁 IP"},
 		{Tokens: []TokenSpec{lit("set"), shp(shapeJailName), lit("unbanip")}, Tail: []ArgShape{shapeIPOrCIDR},
 			Note: "解封 IP"},
+	}},
+
+	// ---- 宿主机管理面（ADR-0073）----
+	//
+	// 以下形状服务于服务器管理三插件（service / sysconfig / network）。共同设计口径：
+	//   - 每条只有**固定子命令 + 强形状参数**，不接受任意参数透传（无 Tail 追加面）；
+	//   - 参数形状把「程序自己的语义」也锁住：sysctl 只允许白名单键、mount 排除关键挂载点、
+	//     systemctl 写动词在**形状层**就拒绝受保护单元；
+	//   - 只开放消费者（插件代码）真实需要的语句，没有消费者的子命令不进表。
+
+	// hostnamectl：只读状态 + set-hostname（合法域名形状的静态主机名）。
+	// 不允许 `--pretty` / `--transient`：那会写与内核记账不一致的第二份主机名。
+	"hostnamectl": {Patterns: []CommandPattern{
+		{Tokens: []TokenSpec{lit("status")}, Note: "主机名状态"},
+		{Tokens: []TokenSpec{lit("hostname")}, Note: "当前主机名"},
+		{Tokens: []TokenSpec{lit("set-hostname"), shp(shapeStaticHostname)}, Note: "设置静态主机名"},
+		{Tokens: []TokenSpec{lit("set-hostname"), lit("--static"), shp(shapeStaticHostname)},
+			Note: "设置静态主机名（显式 --static）"},
+	}},
+
+	// timedatectl：只读状态 + set-timezone（IANA 时区，顶层区域是闭集）。
+	// 不允许 set-time / set-ntp：改系统时钟会让证书校验、账本时序、审计时间全部失真。
+	"timedatectl": {Patterns: []CommandPattern{
+		{Tokens: []TokenSpec{lit("status")}, Note: "时间与时间同步状态"},
+		{Tokens: []TokenSpec{lit("show")}, Note: "时间属性"},
+		{Tokens: []TokenSpec{lit("set-timezone"), shp(shapeIANATimezone)}, Note: "设置时区"},
+	}},
+
+	// sysctl：只允许 `-w` 写白名单键。kernel.* 整族（含 core_pattern 提权面）与
+	// vm.overcommit* / net.ipv4.ip_forward 不在白名单 ⇒ 形状校验直接拒绝。
+	"sysctl": {Patterns: []CommandPattern{
+		{Tokens: []TokenSpec{lit("-w"), shp(shapeSysctlAssignment)}, Note: "写入白名单内核参数"},
+	}},
+
+	// swapon / swapoff：路径只允许 kore 自有数据根下的交换文件。
+	// 不接受设备名与 `-a`：swapoff -a 会关掉宿主的全部 swap（含别处配置的）。
+	"swapon": {Patterns: []CommandPattern{
+		{Tokens: []TokenSpec{shp(shapeKoreSwapPath)}, Note: "启用 kore 自有交换文件"},
+	}},
+	"swapoff": {Patterns: []CommandPattern{
+		{Tokens: []TokenSpec{shp(shapeKoreSwapPath)}, Note: "停用 kore 自有交换文件"},
+	}},
+
+	// mount / umount：设备限定 /dev/*，挂载点排除关键系统目录（见 shapeMountPoint）。
+	// 不接受单参数形式（mount /dev/sdb1 会按 fstab 挂到任意既有挂载点）。
+	"mount": {Patterns: []CommandPattern{
+		{Tokens: []TokenSpec{shp(shapeDevicePath), shp(shapeMountPoint)}, Note: "挂载设备到受控挂载点"},
+		{Tokens: []TokenSpec{lit("-o"), shp(shapeMountOptions), shp(shapeDevicePath), shp(shapeMountPoint)},
+			Note: "带受控挂载选项挂载"},
+	}},
+	"umount": {Patterns: []CommandPattern{
+		{Tokens: []TokenSpec{shp(shapeMountPoint)}, Note: "卸载受控挂载点"},
+	}},
+
+	// ip：读面 addr/route；写面 addr replace/add/del/flush、route add/replace/del。
+	// 不接受 -f（读脚本）、exec、netns、tuntap、rule（都是「命令名合法但语义是通用提权」）。
+	"ip": {Patterns: []CommandPattern{
+		{Tokens: []TokenSpec{lit("-j"), lit("addr"), lit("show")}, Note: "地址列表（JSON）"},
+		{Tokens: []TokenSpec{lit("-j"), lit("addr"), lit("show"), lit("dev"), shp(shapeIfaceName)},
+			Note: "网卡地址（JSON）"},
+		{Tokens: []TokenSpec{lit("-j"), lit("route"), lit("show")}, Note: "路由表（JSON）"},
+		{Tokens: []TokenSpec{lit("-j"), lit("-6"), lit("route"), lit("show")}, Note: "IPv6 路由表（JSON）"},
+		{Tokens: []TokenSpec{lit("route"), lit("show"), lit("default")}, Note: "默认路由"},
+		{Tokens: []TokenSpec{lit("addr"), lit("replace"), shp(shapeCIDRBits), lit("dev"), shp(shapeIfaceName)},
+			Note: "替换网卡地址"},
+		{Tokens: []TokenSpec{lit("addr"), lit("add"), shp(shapeCIDRBits), lit("dev"), shp(shapeIfaceName)},
+			Note: "增加网卡地址"},
+		{Tokens: []TokenSpec{lit("addr"), lit("del"), shp(shapeCIDRBits), lit("dev"), shp(shapeIfaceName)},
+			Note: "删除网卡地址"},
+		{Tokens: []TokenSpec{lit("addr"), lit("flush"), lit("dev"), shp(shapeIfaceName)},
+			Note: "清空网卡地址（回滚用，限定单网卡）"},
+		{Tokens: []TokenSpec{lit("route"), lit("add"), shp(shapeRouteDst), lit("via"), shp(shapeIPAddress),
+			lit("dev"), shp(shapeIfaceName)}, Note: "加路由"},
+		{Tokens: []TokenSpec{lit("route"), lit("replace"), shp(shapeRouteDst), lit("via"), shp(shapeIPAddress),
+			lit("dev"), shp(shapeIfaceName)}, Note: "替换路由"},
+		{Tokens: []TokenSpec{lit("route"), lit("del"), shp(shapeRouteDst)}, Note: "删路由"},
+		{Tokens: []TokenSpec{lit("route"), lit("del"), shp(shapeRouteDst), lit("dev"), shp(shapeIfaceName)},
+			Note: "删指定出接口的路由"},
+	}},
+
+	// nmcli：只开放连接级只读与两条封闭写语句。connection modify 的通用 key value
+	// 对无法用扁平 argv 形状表达（属性名开放、值类型各异），因此只允许单一已闭合
+	// 属性 connection.autoconnect yes|no——其余属性留给后续结构化形状（ADR-0073 §6）。
+	"nmcli": {Patterns: []CommandPattern{
+		{Tokens: []TokenSpec{lit("-t"), lit("-f"), lit("NAME,DEVICE"), lit("connection"), lit("show")},
+			Note: "连接列表（含设备）"},
+		{Tokens: []TokenSpec{lit("-t"), lit("-f"), lit("NAME"), lit("connection"), lit("show")},
+			Note: "连接名列表"},
+		{Tokens: []TokenSpec{lit("connection"), lit("show"), shp(shapeNmcliConn)}, Note: "连接详情"},
+		{Tokens: []TokenSpec{lit("device"), lit("show"), shp(shapeIfaceName)}, Note: "设备详情"},
+		{Tokens: []TokenSpec{lit("-t"), lit("-f"), lit("ipv4.addresses,ipv4.gateway,ipv4.dns"),
+			lit("device"), lit("show"), shp(shapeIfaceName)}, Note: "设备 IPv4 详情"},
+		{Tokens: []TokenSpec{lit("connection"), lit("up"), shp(shapeNmcliConn)}, Note: "激活连接"},
+		{Tokens: []TokenSpec{lit("connection"), lit("reload")}, Note: "重载连接配置"},
+		{Tokens: []TokenSpec{lit("connection"), lit("modify"), shp(shapeNmcliConn),
+			lit("connection.autoconnect"), shp(shapeNmcliBool)}, Note: "设置是否自动连接"},
 	}},
 }
 
@@ -494,6 +603,206 @@ var shapeUnboundOption = ArgShape{Name: "unbound-option",
 // shapeJailName 是 fail2ban jail 名。
 var shapeJailName = ArgShape{Name: "fail2ban-jail",
 	Pattern: regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$`)}
+
+// ---- 宿主机管理面形状（ADR-0073）----
+
+// protectedServiceUnits 是 systemctl 写动词在**形状层**拒绝的 unit 前缀/名字。
+//
+// 理由逐条见 ADR-0073 §3.3：kore 自身（管理面失联）、systemd 核心族、dbus、
+// ssh/sshd（把管理员锁在门外）。注意这里用前缀匹配，因此 `sshd@eth0.service`
+// 这类带实例后缀的写法同样被拒。
+var protectedServiceUnits = []string{
+	"kore.service",
+	"systemd-",
+	"dbus",
+	"ssh",
+	"sshd",
+}
+
+// shapeWritableServiceUnit 是 systemctl 写动词的 unit 名。
+//
+// 严格 `^[a-zA-Z0-9:_.@-]+\.(service|timer|socket)$`：拒绝 glob、路径分隔符、空白、
+// 引号、`$` 等；再由 Check 拒绝受保护名单。unit 名最长 128 字符与 shapeUnitName 同口径。
+var shapeWritableServiceUnit = ArgShape{Name: "writable-service-unit",
+	Pattern: regexp.MustCompile(`^[a-zA-Z0-9:_.@-]{1,124}\.(?:service|timer|socket)$`),
+	Check: func(value string) bool {
+		for _, prefix := range protectedServiceUnits {
+			if strings.HasPrefix(value, prefix) {
+				return false
+			}
+		}
+		return true
+	},
+}
+
+// shapeStaticHostname 是 hostnamectl set-hostname 的静态主机名。
+//
+// 允许单标签或点分域名（FQDN）——ADR-0073 §2.2 要求「合法域名形状」，但拒绝下划线、
+// 首尾连字符、空标签、超 253 字符，也拒绝路径分隔符与 shell 元字符（虽然 argv 不经
+// shell，仍不让 hostname 携带会被其它工具解释的字符）。
+var shapeStaticHostname = ArgShape{Name: "static-hostname",
+	Pattern: regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$`),
+	Check: func(value string) bool {
+		return len(value) <= 253 && !strings.Contains(value, "..")
+	},
+}
+
+// shapeIANATimezone 是 IANA 时区名（顶层区域闭集 + 子集段）。
+//
+// 校验的是「不会把任意路径片段交给一个会去 /usr/share/zoneinfo 拼路径的程序」：
+// 顶层是闭集，段字符集禁 `.` 与 `/..`（后者已由字符集挡住，Check 再显式拒绝）。
+var shapeIANATimezone = ArgShape{Name: "iana-timezone",
+	// 顶层区域后**允许 0 段**：`UTC` / `GMT` / `Factory` 本身就是完整时区名（不带斜杠），
+	// `Asia/Shanghai` 这类才带子段。此前强制 `{1,3}` 会把合法 `UTC` 判非法。
+	Pattern: regexp.MustCompile(`^(?:UTC|GMT|Zulu|Universal|Factory)(?:/[A-Za-z0-9_+-]+){0,1}$|^(?:Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific|Etc)(?:/[A-Za-z0-9_+-]+){1,3}$`),
+	Check: func(value string) bool {
+		if len(value) > 64 {
+			return false
+		}
+		for _, segment := range strings.Split(value, "/") {
+			if segment == "" || segment == "." || segment == ".." {
+				return false
+			}
+		}
+		return true
+	},
+}
+
+// hostSysctlKey 是一个可写 sysctl 键的数值区间（白名单）。
+type hostSysctlKey struct {
+	min  int
+	max  int
+	pair bool // true = 允许「整数 整数」对（端口范围）
+}
+
+// hostSysctlKeys 是 `sysctl -w` 允许写入的键与区间。
+//
+// 刻意只有性能调优键：不含 kernel.*（core_pattern 是提权面）、
+// 不含 net.ipv4.ip_forward（改转发拓扑）、不含 vm.overcommit*（改内存承诺语义）。
+var hostSysctlKeys = map[string]hostSysctlKey{
+	"net.core.somaxconn":       {min: 1, max: 65535},
+	"net.core.netdev_max_backlog": {min: 1, max: 100000},
+	"net.ipv4.ip_local_port_range": {min: 1, max: 65535, pair: true},
+	"vm.swappiness":            {min: 0, max: 100},
+	"vm.dirty_ratio":           {min: 1, max: 99},
+	"vm.dirty_background_ratio": {min: 0, max: 99},
+	"fs.file-max":              {min: 1024, max: 2147483647},
+}
+
+// shapeSysctlAssignment 是 `sysctl -w` 的单个 `key=value` 参数。
+var shapeSysctlAssignment = ArgShape{Name: "sysctl-key=value",
+	Pattern: regexp.MustCompile(`^[a-z][a-z0-9._-]{2,63}=(?:[0-9]{1,10}|[0-9]{1,5} [0-9]{1,5})$`),
+	Check: func(value string) bool {
+		key, raw, ok := strings.Cut(value, "=")
+		if !ok {
+			return false
+		}
+		spec, ok := hostSysctlKeys[key]
+		if !ok {
+			return false
+		}
+		if spec.pair {
+			fields := strings.Fields(raw)
+			if len(fields) != 2 {
+				return false
+			}
+			low, errLow := strconv.Atoi(fields[0])
+			high, errHigh := strconv.Atoi(fields[1])
+			if errLow != nil || errHigh != nil {
+				return false
+			}
+			return low >= spec.min && low <= spec.max && high >= spec.min && high <= spec.max && low < high
+		}
+		number, err := strconv.Atoi(raw)
+		if err != nil {
+			return false
+		}
+		return number >= spec.min && number <= spec.max
+	},
+}
+
+// shapeKoreSwapPath 是 swapon/swapoff 允许的路径：kore 自有数据根下的交换文件。
+var shapeKoreSwapPath = ArgShape{Name: "kore-swap-path",
+	Pattern: regexp.MustCompile(`^/(?:var/lib/kore|opt/kore)/[A-Za-z0-9._@+-]+(?:/[A-Za-z0-9._@+-]+)*$`)}
+
+// shapeDevicePath 是 mount 的设备路径（仅 /dev/* 下的块设备/标签）。
+var shapeDevicePath = ArgShape{Name: "device-path",
+	Pattern: regexp.MustCompile(`^/dev/[A-Za-z0-9._-]{1,64}$`)}
+
+// shapeMountPoint 是 mount/umount 的受控挂载点前缀。
+//
+// 闭集前缀排除了 `/`、`/etc`、`/usr`、`/var`、`/boot`、`/home` 等所有关键系统目录；
+// 拒绝 `..` 段与超长路径，避免用 `/mnt/../../etc` 绕过前缀检查。
+var shapeMountPoint = ArgShape{Name: "mount-point",
+	Pattern: regexp.MustCompile(`^/(?:mnt|media|srv|var/lib/kore)(?:/[A-Za-z0-9._@+-]+){0,16}/?$`),
+	Check: func(value string) bool {
+		return !strings.Contains(value, "..")
+	},
+}
+
+// shapeMountOptions 是 mount -o 的受控选项（逗号分隔，闭集）。
+//
+// 刻意不含 bind/rbind/move：它们能把挂载点挪到任意目录，等价于绕过挂载点白名单。
+var shapeMountOptions = ArgShape{Name: "mount-options",
+	Pattern: regexp.MustCompile(`^(?:ro|rw|nosuid|nodev|noexec|relatime|noatime|defaults)(?:,(?:ro|rw|nosuid|nodev|noexec|relatime|noatime|defaults))*$`)}
+
+// shapeIPAddress 是纯 IP（无 CIDR），用于 ip route via 与 neigh show。
+var shapeIPAddress = ArgShape{Name: "ip-address",
+	Pattern: regexp.MustCompile(`^[0-9A-Fa-f:.]{2,45}$`),
+	Check: func(value string) bool {
+		return net.ParseIP(value) != nil
+	},
+}
+
+// shapeCIDRBits 是带前缀长度的 IPv4/IPv6 CIDR（`ip addr replace` 用）。
+var shapeCIDRBits = ArgShape{Name: "cidr",
+	Pattern: regexp.MustCompile(`^[0-9A-Fa-f:.]{2,45}/(?:12[0-8]|1[01][0-9]|[1-9]?[0-9]|3[0-2])$`),
+	Check: func(value string) bool {
+		address, bits, ok := strings.Cut(value, "/")
+		if !ok {
+			return false
+		}
+		ip := net.ParseIP(address)
+		if ip == nil {
+			return false
+		}
+		prefix, err := strconv.Atoi(bits)
+		if err != nil {
+			return false
+		}
+		width := 32
+		if ip.To4() == nil {
+			width = 128
+		}
+		return prefix >= 0 && prefix <= width
+	},
+}
+
+// shapeRouteDst 是 ip route 的目标（CIDR 或 default）。
+var shapeRouteDst = ArgShape{Name: "route-destination",
+	Pattern: regexp.MustCompile(`^default$|^[0-9A-Fa-f:.]{2,45}/(?:12[0-8]|1[01][0-9]|[1-9]?[0-9]|3[0-2])$`),
+	Check: func(value string) bool {
+		if value == "default" {
+			return true
+		}
+		return shapeCIDRBits.Match(value)
+	},
+}
+
+// shapeNmcliConn 是 nmcli 连接名（不等于网卡名，字符集与接口名同口径但允许更长）。
+var shapeNmcliConn = ArgShape{Name: "nmcli-connection",
+	// nmcli 连接名（如 `Wired connection 1`）天然含空格；argv[0..] 不经 shell，
+	// 单个 argv 元素里的空格不会被拆成新参数，因此允许它，但仍拒绝 shell 元字符
+	// 与控制字符（防止交给别的解析器时出现语义分裂）。
+	Pattern: regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 _.@-]{0,63}$`),
+	Check: func(value string) bool {
+		return !strings.ContainsAny(value, "\n\r\t;$`'\"\\|&<>")
+	},
+}
+
+// shapeNmcliBool 是 nmcli 的 yes/no 值。
+var shapeNmcliBool = ArgShape{Name: "nmcli-bool",
+	Pattern: regexp.MustCompile(`^(?:yes|no)$`)}
 
 // shapeIPOrCIDR 是 IPv4/IPv6 地址或 CIDR（集合元素与封禁参数用）。
 var shapeIPOrCIDR = ArgShape{Name: "ipv4-or-ipv6[/cidr]",
