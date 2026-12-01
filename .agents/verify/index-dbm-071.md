@@ -132,7 +132,7 @@ fc2c054 [agent:index-dbm-071] chore(index): 收录 db-mysql 0.7.1 并重签
 
 # kore
 $ git rev-parse HEAD
-<见 §7，提交后回填>
+42503f17c6a374e186d5631ebc7a4e10f07eb8b1
 ```
 
 - 两仓各**一次**提交；均精确 `git add`，未 `git add .`、未 `--amend`、未 push（按任务要求）。
