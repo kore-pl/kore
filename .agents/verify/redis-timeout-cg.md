@@ -128,6 +128,8 @@ diff 视角：
 
 理由：理由字段如实反映「五类已真、只剩方法级矩阵合成」；期限不变；未新增/删除条目，门禁仍为 WARN（不是放行）。
 
+**建议行已实跑校验**（把清单复制到 `/tmp/pending-126.txt` 改 redis 行，再用 `FAULT_SYNTHETIC_PENDING_FILE=/tmp/pending-126.txt bash scripts/presets-check.sh` 跑，真实清单未动）：`presets-check: 8 pass, 20 warn, 0 fail`，redis 仍 WARN 且门禁回显的理由就是上面这行，无「陈旧条目」告警。
+
 ## 8. 残余与边界（不藏）
 
 1. **「context 100ms」未按卡面字面落**：redis 生产无 runner、`timeout_s` 是整秒且最小 1s（`config.go:37`、`types.go:96`），100ms 只能自证 harness。已用生产可表达的最小 1s 落真（§2）。若产品要求 100ms 级真实超时，需先改生产契约（毫秒级 timeout 或 context 入口）——本卡写域不含生产代码。
