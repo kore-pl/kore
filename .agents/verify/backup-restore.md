@@ -127,7 +127,7 @@ SITE a.test ok False files 3 cfg True http 0
 | `go test -tags e2e -count=1 ./tests/e2e/` | 0 | ok（真库用例默认 skip） |
 | `make dist` ×2 | 0 | 见 §4.1，两次同 sha |
 | `node --check web/backups.js`（主壳） | 0 | 无输出 |
-| `make frontend`（主壳） | 0 | 首屏 86470 B ≤ 307200 B；i18n 增量 2981 B ≤ 3072 B |
+| `make frontend`（主壳） | 0 | 首屏 87674 B ≤ 307200 B（余量 219526）；i18n 增量 2995 B ≤ 3072 B（余量 77）。注：本轮首次测得 86470 / 2981，收尾复测为 87674 / 2995，差值来自同工作区其它 agent 对其它视图的并发改动，非本卡文件；两次都达标 |
 | `scripts/ui-shot.sh`（双端） | 0 | 见 §5 |
 
 ### 4.1 dist（两次同 sha）
