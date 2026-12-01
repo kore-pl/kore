@@ -461,6 +461,8 @@ func New(opts Options, transport platform.Transport) *Server {
 	// 均在各自 handlers_*.go 内实现 register*，本卡只补调用，不写 handlers.go 的 routes()（并行写域）。
 	server.registerMigrateDB()
 	server.registerMigrateCron()
+	// 伪静态迁移（task-194）：与上面两组迁移页签同策略独立注册。
+	server.registerMigrateRewrite()
 	server.registerFirewallV6()
 	// 账户与安全中心（会话列表/踢下线/登录记录/账户总览）：同策略独立注册。
 	server.registerSecurityCenterRoutes()

@@ -32,6 +32,7 @@
     'nav.appdeploy': 'App Deploy',
     'nav.migrateDb': 'Database migration',
     'nav.migrateCron': 'Cron migration',
+    'nav.migrateRewrite': 'Rewrite rules migration',
     'nav.group.ops': 'Operations',
     'nav.group.biz': 'Services',
     'nav.group.res': 'Resources',

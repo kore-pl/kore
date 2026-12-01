@@ -1940,6 +1940,8 @@
     'migrate-db': ['KoreMigrateDB', '/assets/migrate-db.js', 'nav.migrateDb', '数据库迁移'],
     // KoreMigrateCron 只导出 mount，走上面声明的 KoreMigrateCronView 适配器（render 契约）。
     'migrate-cron': ['KoreMigrateCronView', '/assets/migrate-cron.js', 'nav.migrateCron', '计划任务迁移'],
+    // 伪静态迁移（task-194）：模块直接导出 render，按壳契约登记，无需适配器。
+    'migrate-rewrite': ['KoreMigrateRewrite', '/assets/migrate-rewrite.js', 'nav.migrateRewrite', '伪静态迁移'],
     webhook: ['KoreWebhook', '/assets/webhook.js', 'nav.webhook', '通知通道'],
     // 账户与安全中心（用户中心）：账户状态总览 / 会话管理 / 登录记录 / 快捷动作，
     // 挂在「设置」hub 的第二个 tab（默认 tab 仍是常规设置，A7 主流程不变）。
@@ -2134,7 +2136,7 @@
     { id: 'settings', label: '设置', views: [
       { sub: 'settings', label: '设置', labelKey: 'nav.settings', render: sectionView('settings', sections('settings', 'webhook')) },
       { sub: 'user-center' },
-      { sub: 'governance', label: '配置治理', labelKey: 'nav.governance', render: sectionView('snapshot', sections('snapshot', 'migrate', 'migrate-db', 'migrate-cron', 'config-drift')) }
+      { sub: 'governance', label: '配置治理', labelKey: 'nav.governance', render: sectionView('snapshot', sections('snapshot', 'migrate', 'migrate-db', 'migrate-cron', 'migrate-rewrite', 'config-drift')) }
     ] }
   ];
 
