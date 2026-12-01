@@ -1,0 +1,178 @@
+[
+  {
+    "url": "**/api/v1/invoke/ssl/ssl.list",
+    "status": 200,
+    "body": {
+      "count": 2,
+      "certs": [
+        {
+          "domain": "www.kore.local",
+          "domains": ["www.kore.local"],
+          "file": "www.kore.local.crt",
+          "not_before": "2026-11-01T00:00:00Z",
+          "not_after": "2027-01-30T00:00:00Z",
+          "days_left": 60,
+          "issuer": "Let's Encrypt",
+          "subject": "www.kore.local",
+          "serial": "3f2a91c4",
+          "key_type": "ecdsa",
+          "key_bits": 256,
+          "chain_length": 2,
+          "fingerprint_sha256": "9f2c1d4b8a7e6f5d4c3b2a1908f7e6d5c4b3a2918f7e6d5c4b3a2918f7e6d5c4",
+          "self_signed": false,
+          "source": "acme",
+          "expired": false,
+          "expiring_soon": false
+        },
+        {
+          "domain": "api.kore.local",
+          "domains": ["api.kore.local"],
+          "file": "api.kore.local.crt",
+          "not_before": "2026-11-20T00:00:00Z",
+          "not_after": "2027-02-18T00:00:00Z",
+          "days_left": 79,
+          "issuer": "Let's Encrypt",
+          "subject": "api.kore.local",
+          "serial": "7b1e04d2",
+          "key_type": "ecdsa",
+          "key_bits": 256,
+          "chain_length": 2,
+          "fingerprint_sha256": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809",
+          "self_signed": false,
+          "source": "acme",
+          "expired": false,
+          "expiring_soon": false
+        }
+      ],
+      "storage": {
+        "cert_dir": "/opt/kore/data/ssl",
+        "meta_dir": "/opt/kore/data/plugin-data/ssl",
+        "portable": true,
+        "system_paths": [],
+        "hint": "元数据已 portable；证书/私钥在系统路径供 web server 读取"
+      }
+    }
+  },
+  {
+    "url": "**/api/v1/invoke/ssl/ssl.deploy.status",
+    "status": 200,
+    "body": {
+      "count": 2,
+      "issued": 0,
+      "deployed": 1,
+      "failed": 1,
+      "records": [
+        {
+          "cert": "www.kore.local",
+          "state": "deployed",
+          "attempts": 0,
+          "max_attempts": 5,
+          "last_deployed_at": "2026-12-01T03:00:12Z",
+          "alert_raised": false,
+          "sites": [
+            {
+              "site": "www.kore.local",
+              "state": "deployed",
+              "https_port": 443,
+              "cert_path": "/opt/kore/data/ssl/www.kore.local.crt",
+              "key_path": "/opt/kore/data/ssl/www.kore.local.key",
+              "serial": "3f2a91c4",
+              "fingerprint_sha256": "9f2c1d4b8a7e6f5d4c3b2a1908f7e6d5c4b3a2918f7e6d5c4b3a2918f7e6d5c4",
+              "observed_serial": "3f2a91c4",
+              "observed_fingerprint_sha256": "9f2c1d4b8a7e6f5d4c3b2a1908f7e6d5c4b3a2918f7e6d5c4b3a2918f7e6d5c4",
+              "reachable": true,
+              "matched": true,
+              "reloaded": true,
+              "checked_at": "2026-12-01T03:00:12Z"
+            }
+          ],
+          "updated_at": "2026-12-01T03:00:12Z"
+        },
+        {
+          "cert": "api.kore.local",
+          "state": "deploy_failed",
+          "attempts": 2,
+          "max_attempts": 5,
+          "next_retry_at": "2026-12-01T23:18:00Z",
+          "last_attempt_at": "2026-12-01T21:18:00Z",
+          "last_error": "握手取到的证书仍是旧证书：盘上指纹 1a2b3c4d5e6f7081…，站点返回 5e6f7081a2b3c4d5…",
+          "alert_raised": false,
+          "sites": [
+            {
+              "site": "api.kore.local",
+              "state": "deploy_failed",
+              "https_port": 443,
+              "cert_path": "/opt/kore/data/ssl/api.kore.local.crt",
+              "key_path": "/opt/kore/data/ssl/api.kore.local.key",
+              "serial": "7b1e04d2",
+              "fingerprint_sha256": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809",
+              "observed_serial": "90aa11bb",
+              "observed_fingerprint_sha256": "5e6f7081a2b3c4d5a6b7c8d9e0f1a2b35e6f7081a2b3c4d5a6b7c8d9e0f1a2b3",
+              "reachable": true,
+              "matched": false,
+              "reloaded": false,
+              "reason": "握手取到的证书仍是旧证书：盘上指纹 1a2b3c4d5e6f7081…，站点返回 5e6f7081a2b3c4d5…",
+              "next_step": "执行步骤里的 nginx-reload（或点『部署到站点』）；仍不生效时检查站点配置的证书指令是否指向 /opt/kore/data/ssl/api.kore.local.crt",
+              "checked_at": "2026-12-01T21:18:00Z"
+            }
+          ],
+          "steps": [
+            {
+              "kind": "site_bind_ssl",
+              "plugin": "site",
+              "method": "site.bindSSL",
+              "params": { "domain": "api.kore.local", "cert_path": "/opt/kore/data/ssl/api.kore.local.crt", "key_path": "/opt/kore/data/ssl/api.kore.local.key", "force_https": true, "tls_port": 443 },
+              "reason": "对齐站点证书路径（幂等）：vhost 已指向同一路径时 site 会短路，不会产生无意义写入"
+            },
+            {
+              "kind": "site_root_action",
+              "plugin": "site",
+              "action_id": "nginx-reload",
+              "reason": "让 nginx 重新加载证书文件：续期只覆盖文件，不 reload 就还在用旧证书（假成功根因）"
+            }
+          ],
+          "updated_at": "2026-12-01T21:18:00Z"
+        }
+      ],
+      "retry": { "attempts": 0, "max_attempts": 5, "next_retry_at": "2026-12-01T23:18:00Z", "last_error": "握手取到的证书仍是旧证书", "exhausted": false, "backoff_seconds": 7200 },
+      "recommended_task": { "name": "ssl-deploy-retry", "plugin": "ssl", "method": "ssl.deploy.retry", "params": {}, "schedule": "*/15 * * * *" },
+      "storage": { "cert_dir": "/opt/kore/data/ssl", "meta_dir": "/opt/kore/data/plugin-data/ssl", "portable": true, "system_paths": [], "hint": "" },
+      "hint": "有站点未生效：执行 steps 里的 nginx-reload 后重新 apply；下次自动重试时间见 retry.next_retry_at"
+    }
+  },
+  {
+    "url": "**/api/v1/invoke/ssl/ssl.expiring",
+    "status": 200,
+    "body": { "expiring": [], "checked": 2 }
+  },
+  {
+    "url": "**/api/v1/invoke/ssl/ssl.bind.list",
+    "status": 200,
+    "body": {
+      "count": 2,
+      "bindings": [
+        { "cert": "www.kore.local", "site": "www.kore.local", "cert_path": "/opt/kore/data/ssl/www.kore.local.crt", "key_path": "/opt/kore/data/ssl/www.kore.local.key", "cert_exists": true, "created_at": "2026-11-01T00:00:00Z", "updated_at": "2026-12-01T03:00:12Z" },
+        { "cert": "api.kore.local", "site": "api.kore.local", "cert_path": "/opt/kore/data/ssl/api.kore.local.crt", "key_path": "/opt/kore/data/ssl/api.kore.local.key", "cert_exists": true, "created_at": "2026-11-20T00:00:00Z", "updated_at": "2026-12-01T21:18:00Z" }
+      ],
+      "hint": "site.bindSSL 的 cert_path / key_path 直接取本条的这两个字段"
+    }
+  },
+  {
+    "url": "**/api/v1/invoke/ssl/ssl.acme.builtin.status",
+    "status": 200,
+    "body": {
+      "cert_dir": "/opt/kore/data/ssl",
+      "cert_dir_source": "install-dir",
+      "ca": "letsencrypt",
+      "directory_url": "https://acme-v02.api.letsencrypt.org/directory",
+      "staging": false,
+      "auto_renew": true,
+      "days_before": 30,
+      "account_exists": true,
+      "key_type": "ecdsa256",
+      "presets": [],
+      "last_audit": [],
+      "hint": "自动续期已开启；续期结果见 last_audit 与 <证书目录>/acme/audit.jsonl"
+    }
+  }
+]

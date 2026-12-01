@@ -33,7 +33,8 @@
       httpsDomain: null, httpsAutoNote: null, httpsStatus: null, httpsStatusHost: null,
       httpsCheckBtn: null, httpsBtnOn: null, httpsBtnOff: null, httpsUserEdited: false,
       bindings: null, bindCert: null, bindSite: null, bindNote: null, bindSubmit: null,
-      bindHost: null, bindResult: null, bindResultHost: null };
+      bindHost: null, bindResult: null, bindResultHost: null,
+      deploy: null, deployHost: null, deploySummary: null, deployMsg: null };
   }
   var S = fresh();
   function el(tag, cls, text) {
@@ -147,7 +148,7 @@
     var table = add(scroll, el('table', 'ssl-table'));
     table.setAttribute('aria-label', 'TLS 证书列表');
     var htr = add(add(table, el('thead')), el('tr'));
-    ['域名', '有效期至', '剩余', 'issuer', '密钥', '标签', '链', '指纹', '操作'].forEach(function (label) {
+    ['域名', '有效期至', '剩余', 'issuer', '密钥', '标签', '链', '指纹', '部署', '重试', '操作'].forEach(function (label) {
       add(htr, el('th', null, label));
     });
     var body = add(table, el('tbody'));
@@ -173,6 +174,17 @@
       chain.dataset.label = '链';
       var fp = cert.fingerprint_sha256 || '', fpCell = add(tr, el('td')); fpCell.dataset.label = '指纹';
       var code = add(fpCell, el('code', 'ssl-fp', fp ? fp.slice(0, 16) + '…' : '—')); code.title = fp;
+      var depCell = add(tr, el('td')); depCell.dataset.label = '部署';
+      var dep = deployOf(cert.domain);
+      if (dep) {
+        add(depCell, el('span', 'ssl-deploy-state ' + (DEPLOY_TONE[dep.state] || ''),
+          DEPLOY_LABEL[dep.state] || dep.state || '—'));
+      } else {
+        add(depCell, el('span', 'muted', '未部署'));
+      }
+      var retryCell = add(tr, el('td', 'ssl-deploy-retrycell')); retryCell.dataset.label = '重试';
+      add(retryCell, el('span', dep ? retryText(dep) : '—'));
+      if (dep && dep.last_error) retryCell.title = dep.last_error;
       var ops = add(tr, el('td', 'cell-ops ssl-ops')); ops.dataset.label = '操作';
       var v = add(ops, el('button', 'btn btn-ghost', '验证')); v.type = 'button';
       on(v, function () { S.verifyHost.value = cert.domain || ''; verify(); });
@@ -181,6 +193,9 @@
       var st = add(ops, el('button', 'btn btn-ghost', '设置自动续期')); st.type = 'button';
       st.title = '创建内核任务：每天 03:00 检查，到期前 30 天才重签';
       on(st, function () { setupRenew(cert.domain, st); });
+      var dp = add(ops, el('button', 'btn btn-ghost', '部署到站点')); dp.type = 'button';
+      dp.title = '把这张证书铺到已绑定站点并 reload，然后回读 TLS 确认真的生效';
+      on(dp, function () { deployCert(cert.domain, false, dp); });
     });
   }
   // ---- 证书归属登记（ssl.bind.list / bind.set / bind.remove）----
@@ -252,6 +267,148 @@
     });
     add(host, el('p', 'field-hint', (data.hint || '') + '（共 ' + (data.count || rows.length) + ' 条）'));
   }
+  // ---- 部署到站点（0.9.0：续期后必须回读确认，不再"续期成功就算完"）----
+  // 三态来自服务端：issued（已签发未部署）/ deployed（握手指纹与盘上一致）/
+  // deploy_failed（尝试过但没生效）。前端只呈现事实，不自行推断"应该成功了"。
+  var DEPLOY_LABEL = {
+    issued: '已签发 · 未部署',
+    deployed: '已部署生效',
+    deploy_failed: '部署失败'
+  };
+  var DEPLOY_TONE = { issued: 'warn', deployed: 'ok', deploy_failed: 'fail' };
+  function deployOf(cert) {
+    var recs = (S.deploy && S.deploy.records) || [];
+    for (var i = 0; i < recs.length; i++) {
+      if (recs[i].cert === cert) return recs[i];
+    }
+    return null;
+  }
+  function retryText(rec) {
+    if (!rec) return '—';
+    var attempts = typeof rec.attempts === 'number' ? rec.attempts : 0;
+    var max = typeof rec.max_attempts === 'number' ? rec.max_attempts : 5;
+    if (rec.state === 'deployed') return '已生效';
+    if (rec.alert_raised) return '已停用（' + attempts + '/' + max + ' 次，超上限）';
+    var text = attempts + '/' + max + ' 次';
+    if (rec.next_retry_at) text += ' · 下次 ' + fmtTime(rec.next_retry_at);
+    return text;
+  }
+  function loadDeploy() {
+    return invoke('ssl.deploy.status', {}).then(function (data) {
+      if (S.destroyed) return;
+      S.deploy = data || {}; paintDeploy(); paintCerts();
+    }, function (err) {
+      if (S.destroyed) return;
+      S.deploy = { __error: errText(err) }; paintDeploy(); paintCerts();
+    });
+  }
+  // paintDeploy：顶部三态汇总 + 待执行步骤 + 逐条失败原因与「怎么办」。
+  function paintDeploy() {
+    if (!S.deployHost) return;
+    var host = S.deployHost; host.textContent = '';
+    var data = S.deploy;
+    if (!data) { add(host, el('span', 'muted', '正在读取部署状态…')); return; }
+    if (data.__error) {
+      add(host, el('div', 'row-note-fail', '读取部署状态失败：' + data.__error +
+        '。点「刷新」重试；若插件版本低于 0.9.0，部署编排不可用（续期只换证书文件、站点不会自动加载）。'));
+      return;
+    }
+    var box = add(host, el('div', 'ssl-deploy-summary'));
+    var has = (data.count || 0) > 0;
+    add(box, el('span', 'ssl-deploy-chip is-ok', '已生效 ' + (data.deployed || 0)));
+    add(box, el('span', 'ssl-deploy-chip is-warn', '待部署 ' + (data.issued || 0)));
+    add(box, el('span', 'ssl-deploy-chip is-fail', '失败 ' + (data.failed || 0)));
+    if (data.retry && data.retry.next_retry_at) {
+      add(box, el('span', 'ssl-deploy-chip', '下次自动重试 ' + fmtTime(data.retry.next_retry_at)));
+    }
+    if (data.retry && data.retry.alert) {
+      add(box, el('span', 'ssl-deploy-chip is-fail', '告警：已超重试上限'));
+    }
+    var recs = data.records || [];
+    recs.forEach(function (rec) {
+      var row = add(host, el('div', 'ssl-deploy-row'));
+      var head = add(row, el('div', 'ssl-deploy-head'));
+      add(head, el('code', 'ssl-verify-host', rec.cert || '—'));
+      add(head, el('span', 'ssl-deploy-state ' + (DEPLOY_TONE[rec.state] || ''), DEPLOY_LABEL[rec.state] || rec.state || '—'));
+      add(head, el('span', 'ssl-deploy-retry', '重试 ' + retryText(rec)));
+      if (rec.last_error) add(head, el('span', 'ssl-deploy-err', '原因：' + rec.last_error));
+      (rec.sites || []).forEach(function (site) {
+        var line = add(row, el('div', 'ssl-deploy-site'));
+        add(line, el('span', 'ssl-deploy-site-name', site.site || '—'));
+        add(line, el('span', 'ssl-deploy-state ' + (DEPLOY_TONE[site.state] || ''),
+          DEPLOY_LABEL[site.state] || site.state || '—'));
+        if (site.observed_fingerprint_sha256) {
+          var fp = add(line, el('code', 'ssl-fp', '站点 ' + String(site.observed_fingerprint_sha256).slice(0, 16) + '…'));
+          fp.title = site.observed_fingerprint_sha256;
+        }
+        if (site.reason) add(line, el('span', 'ssl-deploy-err', site.reason));
+        if (site.next_step) add(line, el('span', 'ssl-deploy-next', '怎么办：' + site.next_step));
+      });
+      // 待执行步骤：只有服务端没执行 reload 时才有；每步都可被站点页原样执行。
+      var steps = rec.steps || [];
+      if (steps.length) {
+        var sd = add(row, el('details', 'ssl-deploy-steps'));
+        add(sd, el('summary', null, '待执行 ' + steps.length + ' 步（经 site 受控通道）'));
+        var list = add(sd, el('ol', 'ssl-deploy-step-list'));
+        steps.forEach(function (step) {
+          var li = add(list, el('li', null,
+            step.kind === 'site_root_action'
+              ? '调用 site 的 root 动作 ' + (step.action_id || '') + '（让 nginx 重新加载证书）'
+              : '调用 ' + (step.method || 'site.bindSSL') + '（对齐站点证书路径，幂等）'));
+          add(li, el('div', 'field-hint', step.reason || ''));
+        });
+        add(sd, el('p', 'field-hint',
+          '执行完这些步骤后点「部署到站点」重新回读：只有握手取到的证书指纹与盘上一致，才会显示「已部署生效」。'));
+      }
+      var ops = add(row, el('div', 'ssl-deploy-ops'));
+      var again = add(ops, el('button', 'btn btn-ghost', '部署到站点')); again.type = 'button';
+      on(again, function () { deployCert(rec.cert, false, again); });
+      if (rec.state === 'deploy_failed') {
+        var retry = add(ops, el('button', 'btn btn-ghost', '立即重试')); retry.type = 'button';
+        retry.title = '忽略退避窗口立刻重试（服务端仍会回读确认）';
+        on(retry, function () { deployCert(rec.cert, true, retry); });
+      }
+    });
+    if (!recs.length) {
+      var empty = add(host, el('div', 'panel-empty empty-state'));
+      add(empty, el('p', 'empty-state-text',
+        '还没有部署记录：续期成功后会自动尝试部署；也可以先在上方登记证书归属，再点证书行的「部署到站点」。'));
+    }
+    add(host, el('p', 'field-hint', data.hint || ''));
+    if (data.recommended_task && data.recommended_task.method) {
+      add(host, el('p', 'field-hint',
+        '建议把重试交给内核调度（替代等次日 24h）：' + data.recommended_task.method +
+        '，周期 ' + (data.recommended_task.schedule || '') +
+        '。插件不能自建任务，需在任务页创建。'));
+    }
+  }
+  function setDeployMsg(text, tone) {
+    if (!S.deployMsg) return;
+    S.deployMsg.textContent = text || '';
+    S.deployMsg.className = 'ssl-status ' + (tone === 'fail' ? 'is-fail' : tone === 'ok' ? 'is-ok' : 'muted');
+  }
+  // deployCert 调部署编排并如实转述三态：只有 deployed 才说"已生效"。
+  function deployCert(cert, force, btn) {
+    if (!cert) return;
+    if (btn) btn.disabled = true;
+    setDeployMsg('正在部署 ' + cert + ' 并回读站点实际证书…');
+    invoke('ssl.deploy.apply', { name: cert, force: !!force }).then(function (r) {
+      if (btn) btn.disabled = false;
+      if (S.destroyed) return;
+      if (r.state === 'deployed') {
+        setDeployMsg('已确认 ' + cert + ' 在 ' + (r.deployed || 0) + ' 个站点生效（TLS 握手指纹与盘上一致）', 'ok');
+      } else if (r.state === 'issued') {
+        setDeployMsg('证书已签发，但还没有绑定站点：先登记证书归属，再用 sites 指定站点部署', '');
+      } else {
+        setDeployMsg('部署未生效：' + ((r.record && r.record.last_error) || r.hint || '原因见下方'), 'fail');
+      }
+      loadDeploy(); load(true);
+    }, function (err) {
+      if (btn) btn.disabled = false;
+      if (!S.destroyed) setDeployMsg('部署请求失败：' + errText(err), 'fail');
+    });
+  }
+
   function paintBindResult() {
     if (!S.bindResultHost) return;
     var host = S.bindResultHost; host.textContent = '';
@@ -766,9 +923,14 @@
         return;
       }
       var backup = info.backup_path ? '；旧证书已备份到 ' + info.backup_path : '';
+      // 0.9.0：续期只说明"文件换好了"，站点是否生效看外层部署编排的回读结论。
       setStatus('已续期 ' + domain + '，新指纹 ' + (info.fingerprint_sha256 || '—') +
-        '（有效期至 ' + fmtTime(info.not_after) + '）' + backup, 'ok');
+        '（有效期至 ' + fmtTime(info.not_after) + '）' + backup +
+        '。正在部署到站点并回读确认…', 'ok');
       load(true); loadExpiry();
+      // 续期后立即部署：服务端会在续期回调里就尝试一次，这里再触发一次以拿到最新结论
+      // （幂等：已生效时不会重复 reload）。
+      deployCert(domain, false, null);
     }, function (err) {
       if (!S.destroyed) setStatus('续期失败：' + errText(err), 'fail');
     });
@@ -839,6 +1001,11 @@
 
     // 证书归属登记（0.4.0 后端已实现、此前前端无入口）：证书 → 站点一对一，
     // 只在本插件登记并给出 site.bindSSL 载荷；实际绑定由网站页完成。
+    // 部署到站点（0.9.0）：续期只换文件、不 reload 就是假成功，所以单列一块说清"到底生效没有"。
+    var deploy = panel(root, '部署到站点', '续期后自动编排 · 回读 TLS 确认真正生效');
+    S.deployMsg = add(deploy, el('div', 'ssl-status muted')); S.deployMsg.setAttribute('role', 'status');
+    S.deployHost = add(deploy, el('div', 'ssl-deploy-host'));
+
     var bind = panel(root, '证书归属（站点绑定）', '登记后到网站页完成实际绑定');
     S.bindHost = add(bind, el('div', 'ssl-certs'));
     var bindForm = add(bind, el('form', 'ssl-form'));
@@ -995,7 +1162,7 @@
     if (!container) return null;
     S = fresh(); container.textContent = '';
     var root = add(container, el('section', 'ssl'));
-    build(root); load(false); loadExpiry(); loadBuiltinStatus(); loadACME(); loadBindings();
+    build(root); load(false); loadExpiry(); loadBuiltinStatus(); loadACME(); loadBindings(); loadDeploy();
     return { destroy: function () { S.destroyed = true; S.keyPEM = ''; } };
   }
   window.KoreSsl = { render: render };

@@ -2078,6 +2078,30 @@ button:disabled, .btn:disabled {
 .ssl-verify-host { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .ssl-verify-days { font-variant-numeric: tabular-nums; }
 .ssl-verify-issuer { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 部署到站点（0.9.0）：三态汇总、逐条失败原因与「怎么办」、待执行步骤 */
+.ssl-deploy-host { display: flex; flex-direction: column; gap: var(--kore-space-2); }
+.ssl-deploy-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--kore-space-2); }
+.ssl-deploy-chip { padding: 2px var(--kore-space-2); border: 1px solid var(--kore-border-2); border-radius: var(--kore-radius-container); font-size: var(--kore-font-12); color: var(--kore-text-2); }
+.ssl-deploy-chip.is-ok { color: var(--kore-success); border-color: currentColor; }
+.ssl-deploy-chip.is-warn { color: var(--kore-warning); border-color: currentColor; }
+.ssl-deploy-chip.is-fail { color: var(--kore-danger); border-color: currentColor; }
+.ssl-deploy-row { border: 1px solid var(--kore-border-1); border-radius: var(--kore-radius-container); padding: var(--kore-space-2) var(--kore-space-3); display: flex; flex-direction: column; gap: var(--kore-space-1); }
+.ssl-deploy-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--kore-space-2); }
+.ssl-deploy-state { font-size: var(--kore-font-12); padding: 1px 6px; border-radius: var(--kore-radius-container); border: 1px solid currentColor; white-space: nowrap; }
+.ssl-deploy-state.ok { color: var(--kore-success); }
+.ssl-deploy-state.warn { color: var(--kore-warning); }
+.ssl-deploy-state.fail { color: var(--kore-danger); }
+.ssl-deploy-retry, .ssl-deploy-retrycell { font-size: var(--kore-font-12); color: var(--kore-text-3); font-variant-numeric: tabular-nums; }
+.ssl-deploy-err { font-size: var(--kore-font-12); color: var(--kore-danger); }
+.ssl-deploy-next { font-size: var(--kore-font-12); color: var(--kore-text-2); }
+.ssl-deploy-site { display: flex; flex-wrap: wrap; align-items: center; gap: var(--kore-space-2); padding-left: var(--kore-space-3); }
+.ssl-deploy-site-name { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--kore-font-12); }
+.ssl-deploy-steps { font-size: var(--kore-font-12); }
+.ssl-deploy-step-list { margin: var(--kore-space-1) 0 0; padding-left: 20px; }
+.ssl-deploy-ops { display: flex; flex-wrap: wrap; gap: var(--kore-space-2); }
+.ssl-deploy-ops .btn { min-height: var(--kore-touch); }
+.ssl-status.is-ok { color: var(--kore-success); }
+.ssl-status.is-fail { color: var(--kore-danger); }
 .ssl-table-host, .bak-table-host { overflow-x: auto; }
 .ssl-table, .bak-table { width: 100%; border-collapse: collapse; font-size: var(--kore-font-13); }
 .ssl-table { min-width: 1000px; }
