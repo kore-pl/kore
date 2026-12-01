@@ -127,8 +127,8 @@ size    size_bytes=1468459（包内声明）/ 实际 1468457
 
 | 文件 | 实测尺寸 | 大小 | sha256 前 16 |
 | --- | --- | --- | --- |
-| `.agents/verify/screenshots/sysconfig-desktop-01.png` | **1440×900** | 104,438 B | （见下 `sha256sum`） |
-| `.agents/verify/screenshots/sysconfig-mobile-01.png` | **390×844** | 70,169 B | — |
+| `.agents/verify/screenshots/sysconfig-desktop-01.png` | **1440×900** | 104,438 B | `8260fad739e621c0` |
+| `.agents/verify/screenshots/sysconfig-mobile-01.png` | **390×844** | 70,169 B | `18d77a734c331c5e` |
 | `.agents/verify/screenshots/sysconfig-desktop-full-01.png` | 1440×1006（full-page 补充） | 111,409 B | — |
 | `.agents/verify/screenshots/sysconfig-mobile-full-01.png` | 390×1696（full-page 补充） | 93,655 B | — |
 
