@@ -5,6 +5,9 @@
    available=false（非系统管理员）时真实写按钮禁用，但保留只读状态与可操作降级提示。
    一键启用/停用带 SSH 放行强校验：默认入站非放行且未放行 SSH 端口时，启用前强警告并要求确认，
    防止把自己锁在外面；SSH 保护同时在前端提示与服务端拦截两层生效。
+   0.5.0 起补齐产品形态：端口转发（forwardList/Add/Delete，含环检测与目标校验）、
+   规则测试（ruleTest，模拟源 IP+端口→命中链，不改真实防火墙）、导入导出与差异同步
+   （rulesExport/rulesImport/rulesSync，import 增量合并 + 冲突逐条列出，sync 只报不改）。
    IP 名单自 0.3.x 起支持 IPv4 与 IPv6（v4 → allow4/deny4 + ip saddr，v6 → allow6/deny6 + ip6 saddr）：
    预览前先做本地语法校验，并尝试主壳 POST /api/v1/firewall/ip/validate 拿权威归一化值
    （端点未接线时静默退回本地校验，插件仍是最终裁决者）。 */
@@ -22,7 +25,17 @@
       // IP 名单与防爆破（竞品条目 5）
       ipRules: [], ipLoaded: false, ipError: '', ipBusy: false,
       ipPreview: null, ipPending: null, ipErrorText: '', ipRemoveTarget: null,
-      brute: { enabled: false, threshold: 5, ban_min: 10 }, bruteDirty: false, bruteMsg: '' };
+      brute: { enabled: false, threshold: 5, ban_min: 10 }, bruteDirty: false, bruteMsg: '',
+      // 端口转发（F4）：列表 / 新增 / 删除 + 目标校验提示
+      fwdRules: [], fwdLoaded: false, fwdError: '', fwdBusy: false,
+      fwdPlane: { ready: false, backend: 'nft', reason: '' }, fwdLocalAddrs: [],
+      fwdPreview: null, fwdPending: null, fwdErrorText: '', fwdRemove: null, fwdNotice: '',
+      // 规则测试：源 IP + 端口 → 命中链
+      testSrc: '203.0.113.7', testPort: '', testProto: 'tcp', testBusy: false,
+      testResult: null, testError: '',
+      // 导入导出 / 差异同步
+      ioBundle: '', ioBusy: false, ioResult: null, ioError: '',
+      syncResult: null, syncBusy: false, syncError: '' };
   }
   var S = fresh();
   function el(tag, cls, text) {
@@ -723,6 +736,426 @@
     });
   }
 
+  // ==== 端口转发（F4）：本机端口 → 目标地址:端口 ====
+  // 用户流程（≤3 点击）：填本地端口 + 目标 → 预览命令 → 确认执行。
+  // 目标校验在**发请求前**做一遍本地预校验（回环/未指定/组播/带端口写法），
+  // 服务端仍会再校验一次（插件是最终裁决者）；数据面未就绪时如实展示原因。
+  function isLoopbackOrInvalidTarget(raw) {
+    var value = String(raw || '').trim();
+    if (!value) return '请填写目标 IP（如 10.0.0.5 / 2001:db8::5）：不支持主机名';
+    if (/^127\./.test(value)) return '目标不能是本机回环地址 127.x：请填写目标机器的真实地址';
+    if (value === '::1') return '目标不能是本机回环地址 ::1：请填写目标机器的真实地址';
+    if (value === '0.0.0.0' || value === '::') return '目标不能是未指定地址，请填写真实地址';
+    if (value.indexOf(':') < 0 && !isDottedQuad(value)) return '目标必须是 IP 字面量（如 10.0.0.5），不支持主机名';
+    if (value.indexOf(':') >= 0 && value.split(':').length === 2 && value.indexOf('.') >= 0) {
+      return '目标不要带端口（如 10.0.0.5:80），端口请填在「目标端口」里';
+    }
+    if (value.indexOf(':') >= 0 && !parseIPv6(value)) return 'IPv6 地址不合法（如 2001:db8::5）';
+    return '';
+  }
+  function paintFwdPlane() {
+    if (!S.fwdPlaneHost) return;
+    S.fwdPlaneHost.textContent = '';
+    var plane = S.fwdPlane || {};
+    if (plane.ready) {
+      var okBox = add(S.fwdPlaneHost, el('div', 'fw-callout-text'));
+      okBox.textContent = '数据面就绪：规则将写入 kore 自有 nat 表 kore_fw_nat（只管理 kore: 注释段，不动宿主其它转发规则）。';
+      return;
+    }
+    var box = add(S.fwdPlaneHost, el('div', 'fw-callout-warn fw-root-guide'));
+    add(box, el('div', 'fw-callout-title', '端口转发当前不可执行'));
+    add(box, el('p', 'fw-callout-text', plane.reason ||
+      '数据面未就绪：端口转发需要以 root 运行 kored 且本机有 nftables。'));
+    var p2 = add(box, el('p', 'fw-callout-text'));
+    var link = add(p2, el('a', 'fw-perm-link', '查看运行手册'));
+    link.href = RUNBOOK_PRIV; link.target = '_blank'; link.rel = 'noopener noreferrer';
+    add(p2, el('span', null, ' 了解提权与 nat 链约束。'));
+  }
+  function fwdTargetHint() {
+    if (!S.fwdTargetHint) return;
+    var message = isLoopbackOrInvalidTarget(S.fwdTarget ? S.fwdTarget.value : '');
+    if (!message) {
+      var local = (S.fwdLocalAddrs || []);
+      var value = String((S.fwdTarget ? S.fwdTarget.value : '') || '').trim();
+      message = local.indexOf(value) >= 0
+        ? '注意：该地址是本机地址，转发会把流量打回本机；若目标端口与本地端口相同会成环，服务端会拒绝。'
+        : '';
+    }
+    S.fwdTargetHint.textContent = message;
+    S.fwdTargetHint.className = 'fw-preview-hint' + (message && message.indexOf('注意') !== 0 ? ' fw-hint-bad' : '');
+  }
+  function loadForward() {
+    S.fwdLoaded = false; S.fwdError = ''; paintForward();
+    invoke('firewall.forwardList', {}).then(function (data) {
+      if (S.destroyed) return;
+      S.fwdRules = data.rules || []; S.fwdPlane = data.data_plane || S.fwdPlane;
+      S.fwdLocalAddrs = data.local_addrs || []; S.fwdLoaded = true;
+      paintForward(); paintFwdPlane(); fwdTargetHint();
+    }, function (err) {
+      if (S.destroyed) return;
+      S.fwdError = failureText(err, '读取端口转发'); S.fwdLoaded = true; paintForward();
+    });
+  }
+  function paintForward() {
+    if (!S.fwdHost) return;
+    S.fwdHost.textContent = '';
+    if (S.fwdError) { S.fwdHost.appendChild(notice(S.fwdError)); return; }
+    if (!S.fwdLoaded) { add(S.fwdHost, el('div', 'muted fw-loading', '正在读取端口转发…')); return; }
+    if (!S.fwdRules.length) {
+      S.fwdHost.appendChild(window.KoreUI.emptyBlock({
+        title: '还没有端口转发规则',
+        text: '端口转发把本机的一个端口映射到另一台机器的端口（如把公网 8080 转到内网 10.0.0.5:80）。填好上面的表单，先预览命令再确认执行。',
+        label: '重新读取转发规则', onClick: loadForward
+      }));
+      return;
+    }
+    var scroll = add(S.fwdHost, el('div', 'fw-rules-scroll'));
+    var table = add(scroll, el('table', 'fw-table'));
+    var htr = add(add(table, el('thead')), el('tr'));
+    ['序号', '本机端口', '协议', '转发到', '备注', '创建时间', '操作'].forEach(function (t) { add(htr, el('th', null, t)); });
+    var tbody = add(table, el('tbody'));
+    S.fwdRules.forEach(function (rule, idx) {
+      var tr = add(tbody, el('tr'));
+      function cell(label, cls, text) { var c = add(tr, el('td', cls || null, text)); c.dataset.label = label; return c; }
+      cell('序号', 'fw-index', '#' + (idx + 1));
+      cell('本机端口', 'fw-port', String(rule.local_port));
+      cell('协议', null, rule.proto || 'tcp');
+      cell('转发到', 'fw-from', (rule.target_addr || '') + ':' + (rule.target_port || ''));
+      cell('备注', 'fw-comment', rule.comment || '');
+      cell('创建时间', 'fw-port', String(rule.created_at || '').replace('T', ' ').slice(0, 19));
+      var td = cell('操作', 'fw-ops');
+      var del = add(td, el('button', 'btn fw-danger', '删除')); del.type = 'button';
+      del.disabled = S.fwdBusy;
+      on(del, function () { startFwdRemove(rule); });
+    });
+    paintFwdRemove();
+  }
+  function startFwdAdd() {
+    if (S.fwdBusy) return;
+    var localPort = Math.trunc(Number(S.fwdLocalPort.value));
+    var targetPort = Math.trunc(Number(S.fwdTargetPort.value));
+    var target = String(S.fwdTarget.value || '').trim();
+    if (!isFinite(localPort) || localPort < 1 || localPort > 65535) {
+      S.fwdErrorText = '本机端口必须是 1–65535 的整数'; S.fwdPreview = null; S.fwdPending = null; paintFwdPreview(); return;
+    }
+    if (!isFinite(targetPort) || targetPort < 1 || targetPort > 65535) {
+      S.fwdErrorText = '目标端口必须是 1–65535 的整数'; S.fwdPreview = null; S.fwdPending = null; paintFwdPreview(); return;
+    }
+    var bad = isLoopbackOrInvalidTarget(target);
+    if (bad) { S.fwdErrorText = bad; S.fwdPreview = null; S.fwdPending = null; paintFwdPreview(); return; }
+    S.fwdErrorText = ''; S.fwdPreview = null; S.fwdPending = null; S.fwdBusy = true;
+    var params = { local_port: localPort, proto: S.fwdProto.value, target_addr: target,
+      target_port: targetPort, comment: String(S.fwdComment.value || '').trim(), dry_run: true };
+    invoke('firewall.forwardAdd', params).then(function (data) {
+      if (S.destroyed) return;
+      S.fwdBusy = false;
+      if (data.applied === false && data.note) {
+        // 幂等命中：同目标规则已存在，直接告知，不再走确认。
+        S.fwdNotice = data.note; paintFwdNotice(); paintFwdPreview(); return;
+      }
+      S.fwdPreview = data; S.fwdPending = params; paintFwdPreview();
+    }, function (err) {
+      if (S.destroyed) return;
+      S.fwdBusy = false; S.fwdErrorText = failureText(err, '预览'); paintFwdPreview();
+    });
+  }
+  function paintFwdPreview() {
+    if (!S.fwdPreviewHost) return;
+    S.fwdPreviewHost.textContent = '';
+    if (!S.fwdPreview) {
+      if (S.fwdErrorText) S.fwdPreviewHost.appendChild(notice(S.fwdErrorText));
+      return;
+    }
+    var box = add(S.fwdPreviewHost, el('div', 'fw-preview'));
+    add(box, el('div', 'fw-preview-title', '将执行的命令（预览，尚未执行）'));
+    add(box, el('pre', 'fw-cmd', (S.fwdPreview.command || []).join(' ') || '（无命令）'));
+    add(box, el('p', 'fw-preview-note', '确认后才会真正下发到 kore 自有 nat 表；只管理 kore: 注释段，不动宿主其它转发规则。'));
+    if ((S.fwdPreview.data_plane || {}).reason) {
+      add(box, el('p', 'fw-preview-note', S.fwdPreview.data_plane.reason));
+    }
+    var ops = add(box, el('div', 'fw-ops'));
+    var ok = add(ops, el('button', 'btn btn-primary', '确认执行')); ok.type = 'button';
+    var cancel = add(ops, el('button', 'btn btn-ghost', '取消')); cancel.type = 'button';
+    on(ok, function () { execFwdAdd(ok); });
+    on(cancel, function () { S.fwdPreview = null; S.fwdPending = null; S.fwdErrorText = ''; paintFwdPreview(); });
+    if (S.fwdErrorText) S.fwdPreviewHost.appendChild(notice(S.fwdErrorText));
+  }
+  function execFwdAdd(btn) {
+    if (!S.fwdPending || S.fwdBusy) return;
+    S.fwdBusy = true; btn.disabled = true;
+    var params = {}; Object.keys(S.fwdPending).forEach(function (key) { params[key] = S.fwdPending[key]; });
+    params.dry_run = false; params.confirm = 'confirm';  // 两级确认：预览之后显式回填
+    invoke('firewall.forwardAdd', params).then(function (data) {
+      if (S.destroyed) return;
+      S.fwdBusy = false;
+      S.fwdNotice = data.note || ('已添加转发 ' + (data.rule ? (data.rule.proto + '/' + data.rule.local_port +
+        ' → ' + data.rule.target_addr + ':' + data.rule.target_port) : ''));
+      S.fwdPreview = null; S.fwdPending = null; S.fwdErrorText = '';
+      paintFwdNotice(); paintFwdPreview(); loadForward();
+    }, function (err) {
+      if (S.destroyed) return;
+      S.fwdBusy = false; S.fwdErrorText = failureText(err, '执行'); paintFwdPreview();
+    });
+  }
+  function startFwdRemove(rule) {
+    if (S.fwdBusy) return;
+    S.fwdErrorText = '';
+    invoke('firewall.forwardDelete', { id: rule.id, dry_run: true }).then(function (data) {
+      if (S.destroyed) return;
+      S.fwdRemove = { rule: rule, preview: data }; paintFwdRemove();
+    }, function (err) {
+      if (S.destroyed) return;
+      S.fwdErrorText = failureText(err, '删除预览'); paintFwdPreview();
+    });
+  }
+  function paintFwdRemove() {
+    if (!S.fwdRemoveHost) return;
+    S.fwdRemoveHost.textContent = '';
+    if (!S.fwdRemove) return;
+    var rule = S.fwdRemove.rule, box = add(S.fwdRemoveHost, el('div', 'fw-preview fw-delete-confirm'));
+    add(box, el('div', 'fw-preview-title', '将删除转发：本机 ' + rule.proto + '/' + rule.local_port +
+      ' → ' + rule.target_addr + ':' + rule.target_port));
+    add(box, el('p', 'fw-preview-note', (S.fwdRemove.preview || {}).note || '确认后按 kore: 注释在宿主 nat 表定位并删除。'));
+    var ops = add(box, el('div', 'fw-ops'));
+    var ok = add(ops, el('button', 'btn fw-danger', '确认删除')); ok.type = 'button';
+    var cancel = add(ops, el('button', 'btn btn-ghost', '取消')); cancel.type = 'button';
+    on(cancel, function () { S.fwdRemove = null; paintFwdRemove(); });
+    on(ok, function () {
+      S.fwdBusy = true; ok.disabled = true;
+      invoke('firewall.forwardDelete', { id: rule.id, dry_run: false, confirm: 'confirm' }).then(function () {
+        if (S.destroyed) return;
+        S.fwdBusy = false; S.fwdNotice = '已删除转发 ' + rule.proto + '/' + rule.local_port;
+        S.fwdRemove = null; paintFwdRemove(); paintFwdNotice(); loadForward();
+      }, function (err) {
+        if (S.destroyed) return;
+        S.fwdBusy = false; S.fwdErrorText = failureText(err, '执行删除'); paintFwdPreview();
+      });
+    });
+  }
+  function paintFwdNotice() {
+    if (!S.fwdNoticeHost) return;
+    S.fwdNoticeHost.textContent = '';
+    if (S.fwdNotice) S.fwdNoticeHost.appendChild(notice(S.fwdNotice, true));
+  }
+
+  // ==== 规则测试（ruleTest）：源 IP + 目标端口 → 命中哪条规则 ====
+  // 纯推演：后端只读规则并按真实数据面顺序判定（kore 名单 → 宿主端口规则 → 默认策略），
+  // 不执行任何写命令。前端把命中链逐步展开，让用户看清"为什么放行/拒绝"。
+  function runRuleTest() {
+    if (S.testBusy) return;
+    var sourceIP = String(S.testSource.value || '').trim();
+    var port = Math.trunc(Number(S.testPort.value));
+    var local = localIPCheck(sourceIP);
+    if (!local.ok) { S.testError = local.message; S.testResult = null; paintRuleTest(); return; }
+    if (!isFinite(port) || port < 1 || port > 65535) {
+      S.testError = '目标端口必须是 1–65535 的整数'; S.testResult = null; paintRuleTest(); return;
+    }
+    S.testBusy = true; S.testError = ''; paintRuleTest();
+    invoke('firewall.ruleTest', { source_ip: local.normalized, target_port: port, proto: S.testProto.value })
+      .then(function (data) {
+        if (S.destroyed) return;
+        S.testBusy = false; S.testResult = data; paintRuleTest();
+      }, function (err) {
+        if (S.destroyed) return;
+        S.testBusy = false; S.testError = failureText(err, '规则测试'); paintRuleTest();
+      });
+  }
+  function decisionTone(decision) {
+    if (decision === 'allow') return 'ok';
+    if (decision === 'deny' || decision === 'reject') return 'warn';
+    return 'na';
+  }
+  function decisionText(decision) {
+    if (decision === 'allow') return '放行';
+    if (decision === 'deny') return '拒绝';
+    if (decision === 'reject') return '拒绝（回应不可达）';
+    return '无法判定';
+  }
+  function paintRuleTest() {
+    if (!S.testHost) return;
+    S.testHost.textContent = '';
+    if (S.testError) { S.testHost.appendChild(notice(S.testError)); return; }
+    if (S.testBusy) { add(S.testHost, el('div', 'muted fw-loading', '正在推演判定…')); return; }
+    if (!S.testResult) {
+      add(S.testHost, el('p', 'fw-callout-text',
+        '填写来源 IP 与目标端口，点「开始测试」看会命中哪条规则。测试只读取规则做推演，不会改动真实防火墙。'));
+      return;
+    }
+    var r = S.testResult;
+    var summary = add(S.testHost, el('div', 'fw-status-body'));
+    var top = add(summary, el('div', 'fw-status-top'));
+    add(top, el('span', 'fw-backend', '判定结果'));
+    top.appendChild(chip(decisionTone(r.decision), decisionText(r.decision)));
+    var grid = add(summary, el('div', 'fw-stats'));
+    [['判定阶段', r.stage || '—'], ['命中规则', r.matched_rule || '（无规则命中）'],
+      ['默认入站策略', r.default_in || '不可读'], ['已求值规则', String(r.evaluated || 0)]].forEach(function (item) {
+      var cell = add(grid, el('div', 'fw-stat'));
+      add(cell, el('span', 'fw-stat-label', item[0])); add(cell, el('span', 'fw-stat-value', item[1]));
+    });
+    if ((r.notes || []).length) {
+      var notes = add(S.testHost, el('ul', 'fw-test-notes'));
+      r.notes.forEach(function (text) { add(notes, el('li', null, text)); });
+    }
+    var chain = r.chain || [];
+    if (chain.length) {
+      var scroll = add(S.testHost, el('div', 'fw-rules-scroll'));
+      var table = add(scroll, el('table', 'fw-table'));
+      var htr = add(add(table, el('thead')), el('tr'));
+      ['阶段', '序号', '规则', '动作', '是否命中', '说明'].forEach(function (t) { add(htr, el('th', null, t)); });
+      var tbody = add(table, el('tbody'));
+      chain.forEach(function (step) {
+        var tr = add(tbody, el('tr'));
+        function cell(label, cls, text) { var c = add(tr, el('td', cls || null, text)); c.dataset.label = label; return c; }
+        cell('阶段', 'fw-index', step.stage === 'kore_iplist' ? 'kore 名单' : '宿主规则');
+        cell('序号', 'fw-index', step.index ? '#' + step.index : '—');
+        cell('规则', 'fw-from', step.rule || '');
+        cell('动作', 'fw-action ' + actionKls(step.action), step.action || '');
+        cell('是否命中', null, step.matched ? '命中' : '未命中');
+        cell('说明', 'fw-comment', step.reason || '');
+      });
+    }
+    add(S.testHost, el('p', 'fw-preview-hint',
+      '推演口径：kore 白/黑名单（nft 表，优先级先于宿主规则）→ 宿主端口规则首条命中即终止 → 默认入站策略。' +
+      '不确定的字段按「不匹配」处理并在说明里写明，不会把拿不准当成放行。'));
+  }
+
+  // ==== 导入 / 导出 / 差异同步（F6）====
+  function doExport(format) {
+    if (S.ioBusy) return;
+    S.ioBusy = true; S.ioError = ''; paintIO();
+    invoke('firewall.rulesExport', { format: format || 'json' }).then(function (data) {
+      if (S.destroyed) return;
+      S.ioBusy = false; S.ioResult = data;
+      S.ioBundle = format === 'text' ? (data.text || '') : (data.json || '');
+      paintIO();
+    }, function (err) {
+      if (S.destroyed) return;
+      S.ioBusy = false; S.ioError = failureText(err, '导出'); paintIO();
+    });
+  }
+  function doImport(dryRun) {
+    if (S.ioBusy) return;
+    var bundle = String(S.ioBundleArea.value || '').trim();
+    if (!bundle) { S.ioError = '请先把导出的 JSON 粘贴到下面的文本框'; paintIO(); return; }
+    S.ioBusy = true; S.ioError = ''; paintIO();
+    var params = { bundle: bundle, dry_run: !!dryRun };
+    if (!dryRun) params.confirm = 'confirm';  // 两级确认：先 dry_run 看冲突，再确认执行
+    invoke('firewall.rulesImport', params).then(function (data) {
+      if (S.destroyed) return;
+      S.ioBusy = false; S.ioResult = data; paintIO();
+      if (data.applied) { loadForward(); loadIPList(); loadRules(); }
+    }, function (err) {
+      if (S.destroyed) return;
+      S.ioBusy = false; S.ioError = failureText(err, dryRun ? '校验导入' : '执行导入'); paintIO();
+    });
+  }
+  function doSync() {
+    if (S.syncBusy) return;
+    S.syncBusy = true; S.syncError = '';
+    if (S.syncHost) S.syncHost.textContent = '';
+    paintSync();
+    invoke('firewall.rulesSync', {}).then(function (data) {
+      if (S.destroyed) return;
+      S.syncBusy = false; S.syncResult = data; paintSync();
+    }, function (err) {
+      if (S.destroyed) return;
+      S.syncBusy = false; S.syncError = failureText(err, '差异比对'); paintSync();
+    });
+  }
+  function paintIO() {
+    if (!S.ioHost) return;
+    S.ioHost.textContent = '';
+    if (S.ioError) S.ioHost.appendChild(notice(S.ioError));
+    var r = S.ioResult;
+    if (!r) return;
+    if (r.imported !== undefined) {
+      // 导入结果
+      var box = add(S.ioHost, el('div', 'fw-status-body'));
+      var top = add(box, el('div', 'fw-status-top'));
+      add(top, el('span', 'fw-backend', r.dry_run ? '导入校验（未执行）' : '导入结果'));
+      top.appendChild(chip(r.dry_run ? 'na' : 'ok', r.dry_run ? '仅校验' : (r.applied ? '已写入' : '无变更')));
+      var grid = add(box, el('div', 'fw-stats'));
+      [['待导入/已导入', String(r.imported || 0)], ['已跳过（已存在）', String(r.skipped || 0)],
+        ['冲突', String((r.conflicts || []).length)]].forEach(function (item) {
+        var cell = add(grid, el('div', 'fw-stat'));
+        add(cell, el('span', 'fw-stat-label', item[0])); add(cell, el('span', 'fw-stat-value', item[1]));
+      });
+      var conflicts = r.conflicts || [];
+      if (conflicts.length) {
+        var scroll = add(S.ioHost, el('div', 'fw-rules-scroll'));
+        var table = add(scroll, el('table', 'fw-table'));
+        var htr = add(add(table, el('thead')), el('tr'));
+        ['类型', '条目', '原因'].forEach(function (t) { add(htr, el('th', null, t)); });
+        var tbody = add(table, el('tbody'));
+        conflicts.forEach(function (item) {
+          var tr = add(tbody, el('tr'));
+          function cell(label, cls, text) { var c = add(tr, el('td', cls || null, text)); c.dataset.label = label; return c; }
+          cell('类型', 'fw-index', item.kind || '');
+          cell('条目', 'fw-from', item.item || '');
+          cell('原因', 'fw-comment', item.reason || '');
+        });
+      }
+      (r.notes || []).forEach(function (text) { add(S.ioHost, el('p', 'fw-preview-hint', text)); });
+      return;
+    }
+    // 导出结果
+    var out = add(S.ioHost, el('div', 'fw-status-body'));
+    var head = add(out, el('div', 'fw-status-top'));
+    add(head, el('span', 'fw-backend', '导出结果'));
+    head.appendChild(chip('ok', '共 ' + ((r.stats || {}).total || 0) + ' 条'));
+    var stats = add(out, el('div', 'fw-stats'));
+    [['端口规则', String((r.stats || {}).port_rules || 0)], ['IP 规则', String((r.stats || {}).ip_rules || 0)],
+      ['端口转发', String((r.stats || {}).forward_rules || 0)]].forEach(function (item) {
+      var cell = add(stats, el('div', 'fw-stat'));
+      add(cell, el('span', 'fw-stat-label', item[0])); add(cell, el('span', 'fw-stat-value', item[1]));
+    });
+    add(S.ioHost, el('p', 'fw-preview-hint', '导出只包含 kore 管理的规则段（kore: 注释），不含宿主自有规则。'));
+    (r.notes || []).forEach(function (text) { add(S.ioHost, el('p', 'fw-preview-hint', text)); });
+  }
+  function paintSync() {
+    if (!S.syncHost) return;
+    S.syncHost.textContent = '';
+    if (S.syncError) { S.syncHost.appendChild(notice(S.syncError)); return; }
+    if (S.syncBusy) { add(S.syncHost, el('div', 'muted fw-loading', '正在比对差异…')); return; }
+    var r = S.syncResult;
+    if (!r) {
+      add(S.syncHost, el('p', 'fw-callout-text',
+        '把 kore 记录的规则与宿主实际规则做差异比对。差异只报告、不自动修改，避免误改线上规则。'));
+      return;
+    }
+    var box = add(S.syncHost, el('div', 'fw-status-body'));
+    var top = add(box, el('div', 'fw-status-top'));
+    add(top, el('span', 'fw-backend', '差异比对结果'));
+    top.appendChild(chip(r.consistent ? 'ok' : 'warn', r.consistent ? '一致' : (r.diffs || []).length + ' 处差异'));
+    var grid = add(box, el('div', 'fw-stats'));
+    [['缺失（kore 有、宿主无）', String((r.counts || {}).missing || 0)],
+      ['孤儿（宿主有、kore 无）', String((r.counts || {}).orphan || 0)],
+      ['漂移（两边不一致）', String((r.counts || {}).drift || 0)]].forEach(function (item) {
+      var cell = add(grid, el('div', 'fw-stat'));
+      add(cell, el('span', 'fw-stat-label', item[0])); add(cell, el('span', 'fw-stat-value', item[1]));
+    });
+    var diffs = r.diffs || [];
+    if (diffs.length) {
+      var scroll = add(S.syncHost, el('div', 'fw-rules-scroll'));
+      var table = add(scroll, el('table', 'fw-table'));
+      var htr = add(add(table, el('thead')), el('tr'));
+      ['类型', '段', '条目', '期望值', '实际值', '说明'].forEach(function (t) { add(htr, el('th', null, t)); });
+      var tbody = add(table, el('tbody'));
+      diffs.forEach(function (item) {
+        var tr = add(tbody, el('tr'));
+        function cell(label, cls, text) { var c = add(tr, el('td', cls || null, text)); c.dataset.label = label; return c; }
+        cell('类型', 'fw-index', item.kind || '');
+        cell('段', null, item.segment || '');
+        cell('条目', 'fw-from', item.item || '');
+        cell('期望值', 'fw-comment', item.declared || '—');
+        cell('实际值', 'fw-comment', item.actual || '—');
+        cell('说明', 'fw-comment', item.detail || '');
+      });
+    }
+    (r.notes || []).forEach(function (text) { add(S.syncHost, el('p', 'fw-preview-hint', text)); });
+    add(S.syncHost, el('p', 'fw-preview-hint', '本面板只读：不会修改宿主规则。要修复差异请手工调整对应规则。'));
+  }
+
   function render(container) {
     if (!container) return null;
     S = fresh(); container.textContent = '';
@@ -815,10 +1248,100 @@
     add(bruteOps, el('span', 'fw-preview-hint', '保存即生效，无需重启。',));
     var ipRulesPanel = panel('当前 IP 规则', ''); add(S.root, ipRulesPanel.panel);
     S.ipRulesHost = add(ipRulesPanel.panel, el('div', 'fw-rules'));
+    // ---- 端口转发（F4）----
+    var fwdP = panel('端口转发', '本机端口 → 目标地址:端口'); add(S.root, fwdP.panel);
+    S.fwdNoticeHost = add(fwdP.panel, el('div', 'redis-notice-host'));
+    add(fwdP.panel, el('p', 'fw-callout-text',
+      '把本机的一个端口映射到另一台机器的端口（TCP/UDP）。规则写入 kore 自有 nat 表，只管理 kore: 注释段，不动宿主其它转发。' +
+      '目标禁止回环与本机自身端口成环。'));
+    S.fwdPlaneHost = add(fwdP.panel, el('div'));
+    var fwdForm = add(fwdP.panel, el('div', 'fw-form'));
+    S.fwdLocalPort = el('input', 'fw-input'); S.fwdLocalPort.type = 'number';
+    S.fwdLocalPort.min = '1'; S.fwdLocalPort.max = '65535'; S.fwdLocalPort.placeholder = '8080';
+    S.fwdProto = el('select', 'fw-select');
+    [['tcp', 'tcp'], ['udp', 'udp']].forEach(function (o) {
+      var opt = el('option', null, o[1]); opt.value = o[0]; S.fwdProto.appendChild(opt);
+    });
+    S.fwdTarget = el('input', 'fw-input'); S.fwdTarget.type = 'text';
+    S.fwdTarget.placeholder = '10.0.0.5（目标 IP，不支持主机名）'; S.fwdTarget.maxLength = 64;
+    S.fwdTargetPort = el('input', 'fw-input'); S.fwdTargetPort.type = 'number';
+    S.fwdTargetPort.min = '1'; S.fwdTargetPort.max = '65535'; S.fwdTargetPort.placeholder = '80';
+    S.fwdComment = el('input', 'fw-input'); S.fwdComment.type = 'text';
+    S.fwdComment.placeholder = '备注（可选，如 web）'; S.fwdComment.maxLength = 64;
+    [['本机端口', S.fwdLocalPort], ['协议', S.fwdProto], ['目标 IP', S.fwdTarget],
+      ['目标端口', S.fwdTargetPort], ['备注（可选）', S.fwdComment]].forEach(function (f) {
+      var label = add(fwdForm, el('label', 'fw-field'));
+      add(label, el('span', 'fw-label', f[0])); add(label, f[1]);
+    });
+    S.fwdTargetHint = add(fwdForm, el('span', 'fw-preview-hint', ''));
+    S.fwdTarget.addEventListener('input', fwdTargetHint);
+    var fwdOps = add(fwdP.panel, el('div', 'fw-form-ops'));
+    var fwdPreviewBtn = add(fwdOps, el('button', 'btn btn-primary', '预览命令')); fwdPreviewBtn.type = 'button';
+    on(fwdPreviewBtn, startFwdAdd);
+    add(fwdOps, el('span', 'fw-preview-hint', '预览只构造命令，确认后才真正下发。'));
+    S.fwdPreviewHost = add(fwdP.panel, el('div', 'fw-preview-host'));
+    S.fwdRemoveHost = add(fwdP.panel, el('div', 'fw-delete-host'));
+    var fwdListPanel = panel('当前转发规则', ''); add(S.root, fwdListPanel.panel);
+    var fwdRefresh = add(fwdListPanel.meta, el('button', 'btn btn-ghost', '刷新')); fwdRefresh.type = 'button';
+    on(fwdRefresh, loadForward);
+    S.fwdHost = add(fwdListPanel.panel, el('div', 'fw-rules'));
+
+    // ---- 规则测试（ruleTest）----
+    var testP = panel('规则测试', '模拟源 IP + 端口 → 命中判定'); add(S.root, testP.panel);
+    add(testP.panel, el('p', 'fw-callout-text',
+      '给定来源 IP 与目标端口，看会命中哪条规则、最终放行还是拒绝，并列出完整命中链。' +
+      '测试只读取规则做推演，不会执行任何写命令、不改真实防火墙。'));
+    var testForm = add(testP.panel, el('div', 'fw-form'));
+    S.testSource = el('input', 'fw-input'); S.testSource.type = 'text';
+    S.testSource.placeholder = '203.0.113.7'; S.testSource.maxLength = 64; S.testSource.value = '203.0.113.7';
+    S.testPort = el('input', 'fw-input'); S.testPort.type = 'number';
+    S.testPort.min = '1'; S.testPort.max = '65535'; S.testPort.placeholder = '22';
+    S.testProto = el('select', 'fw-select');
+    [['tcp', 'tcp'], ['udp', 'udp']].forEach(function (o) {
+      var opt = el('option', null, o[1]); opt.value = o[0]; S.testProto.appendChild(opt);
+    });
+    [['来源 IP', S.testSource], ['目标端口', S.testPort], ['协议', S.testProto]].forEach(function (f) {
+      var label = add(testForm, el('label', 'fw-field'));
+      add(label, el('span', 'fw-label', f[0])); add(label, f[1]);
+    });
+    var testOps = add(testP.panel, el('div', 'fw-form-ops'));
+    var testBtn = add(testOps, el('button', 'btn btn-primary', '开始测试')); testBtn.type = 'button';
+    on(testBtn, runRuleTest);
+    add(testOps, el('span', 'fw-preview-hint', '只推演，不改规则。'));
+    S.testHost = add(testP.panel, el('div', 'fw-test-host'));
+
+    // ---- 导入 / 导出 / 差异同步（F6）----
+    var ioP = panel('规则导入 / 导出 / 差异比对', '只导出 kore 段；导入增量合并；同步只报不改');
+    add(S.root, ioP.panel);
+    add(ioP.panel, el('p', 'fw-callout-text',
+      '导出把 kore 管理的规则段（端口规则、IP 名单、端口转发）打包成 JSON，便于备份或迁移到另一台机器。' +
+      '导入只新增缺失项、不覆盖已有规则，冲突会逐条列出。差异比对用于发现「界面有、宿主没有」的分叉。'));
+    var ioOps = add(ioP.panel, el('div', 'fw-ops')); ioOps.style.padding = '8px 16px';
+    var exportJSON = add(ioOps, el('button', 'btn btn-primary', '导出 JSON')); exportJSON.type = 'button';
+    on(exportJSON, function () { doExport('json'); });
+    var exportText = add(ioOps, el('button', 'btn btn-ghost', '导出文本')); exportText.type = 'button';
+    on(exportText, function () { doExport('text'); });
+    var importCheck = add(ioOps, el('button', 'btn btn-ghost', '校验导入（不改）')); importCheck.type = 'button';
+    on(importCheck, function () { doImport(true); });
+    var importRun = add(ioOps, el('button', 'btn fw-danger', '确认导入')); importRun.type = 'button';
+    on(importRun, function () { doImport(false); });
+    var syncBtn = add(ioOps, el('button', 'btn btn-ghost', '比对差异')); syncBtn.type = 'button';
+    on(syncBtn, doSync);
+    S.ioBundleArea = el('textarea', 'fw-input fw-bundle'); S.ioBundleArea.rows = 6;
+    S.ioBundleArea.placeholder = '导出后 JSON 会填到这里；从别的机器迁移时把对方的 JSON 粘贴进来，再点「校验导入」';
+    var ioLabel = add(ioP.panel, el('label', 'fw-field')); ioLabel.style.padding = '0 16px';
+    add(ioLabel, el('span', 'fw-label', '规则包（JSON）')); add(ioLabel, S.ioBundleArea);
+    S.ioHost = add(ioP.panel, el('div', 'fw-io-host'));
+    S.syncHost = add(ioP.panel, el('div', 'fw-sync-host'));
+
     // fail-closed：状态回来前先禁用表单，避免"打开就能填、点提交才知道没权限"。
     setFormLocked(true);
     paintStatus(); paintRules(); paintPreview(); paintSwitch(); loadStatus(); loadRules();
     paintBrute(); paintIPRules(); paintIPPreview(); paintIPRemove(); paintIPNotice(); loadIPList();
+    // 0.5.0 新面板：首屏即可见（转发列表 / 规则测试说明 / 导入导出说明），
+    // 数据在渲染后异步拉取，避免阻塞首屏。
+    paintForward(); paintFwdPreview(); paintFwdRemove(); paintFwdNotice(); paintFwdPlane();
+    paintRuleTest(); paintIO(); paintSync(); loadForward();
     return { destroy: function () { S.destroyed = true; } };
   }
   window.KoreFirewall = { render: render };
