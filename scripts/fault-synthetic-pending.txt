@@ -18,7 +18,7 @@
 # discover / process / terminal（支撑件）与 ssh-guard（产品基础级、depth=production）
 # 由同一检测面命中，一并登记，避免「同一门禁两套口径」。
 app-deploy|2026-12-01|v1.1|四类方法级注入共用 apop.NewFaultError(kind)；artifact_test.go 的真实只读数据根仅旁证，不覆盖四类命名用例
-backup|2026-12-01|v1.1|四类共用 backupop.NewFaultError(kind)，只验证 classify() 映射，无真实 SIGKILL/ENOSPC/cgroup 写入
+backup|2026-12-01|v1.1|kill/disk/cgroup 真实注入已落地（真实子进程 kill -9、64 KiB tmpfs 真实内核 ENOSPC、systemd 用户 scope MemoryMax=32M+MemorySwapMax=0+OOMPolicy=continue 真实内核 OOM，均由 KORE_REAL_FAULT=1 门控）；残留合成为超时用例与 12 方法×四类 backupop.NewFaultError(kind) 协议码映射，只证明 classify() 映射、不证明超时真实性
 container|2026-12-01|v1.1|四类共用 containerop.NewFaultError(kind)，无真实物理故障
 cron|2026-12-01|v1.1|四类共用 Store.InjectFault(croncore.Fault*) 测试钩子，无真实 SIGKILL/ENOSPC/cgroup 写入
 db-mysql|2026-12-01|v1.1|kill/disk/timeout/cgroup 四类真实注入均已落地（真实子进程 kill -9、100ms context 超时+SIGKILL 回收、64 KiB tmpfs 真实 ENOSPC、systemd 用户 scope MemoryMax=32M+MemorySwapMax=0 真实内核 OOM，均由 KORE_REAL_FAULT=1 门控）；残留合成为 13 方法×四类的 mysqlop.NewFaultError(kind) 方法级映射用例，只证明协议码映射、不证明四类真实性
@@ -34,6 +34,6 @@ runtime-node|2026-12-01|v1.1|四类共用 nodeop.NewFaultError(kind)，无真实
 runtime-php|2026-12-01|v1.1|四类共用 phpop.NewFaultError(kind)，无真实物理故障
 runtime-python|2026-12-01|v1.1|四类共用 pyop.NewFaultError(kind)；pip_kill_recovery_test 也走 NewFaultError
 ssh-guard|2026-12-01|v1.1|disk 为 UDS 桩回 507 合成 ENOSPC；cgroup 仅 pids.max 真实 + synthetic OOM 分支；kill/timeout 真实（产品基础级，非 18 产品）
-ssl|2026-12-01|v1.1|四类通过 certs.FaultKind 构造注入（KORE_FAULT 同源）；仅 timeout_test.go 真实 TLS 握手超时为旁证
+ssl|2026-12-01|v1.1|kill/disk 仍为 certs.FaultKind 构造注入；cgroup 已真实注入（systemd 用户 scope MemoryMax=32M+MemorySwapMax=0 内跑真实 SelfSign，内核 OOM killer SIGKILL 内存子进程，memory.events oom_kill=1，scope 无残留）；timeout 已真实注入（真实 TLS 握手超时 + 真实慢上游 10s 生产预算），两类均由 KORE_REAL_FAULT=1 门控
 terminal|2026-12-01|v1.1|四类共用 Manager.InjectFault(terminal.Fault*) 测试钩子；kill_test.go 的真实 SIGKILL 杀 shell 为旁证（支撑件，非 18 产品）
 waf|2026-12-01|v1.1|四类均已真实覆盖：kill（真实 SIGKILL）、超时（真实子进程 sleep 5 + context 100ms 到点杀进程并回收）、磁盘满（真实 /dev/full ENOSPC）、cgroup（真实 MemoryMax=32M OOM），均由 KORE_REAL_FAULT=1 门控用例覆盖；仍为合成的只剩四方法级 NewFaultError 注入（ADR-0070 B1）
