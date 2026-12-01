@@ -129,6 +129,13 @@ KORE_PG_E2E=1 KORE_PG_DOCKER_CONTAINER=kore-pg-tableops-e2e KORE_PG_E2E_PORT=160
 
 ## 9. 提交
 
-- 分支：`develop`
-- 提交者标识：`[agent:dbpg-finish]`
-- `git diff` 仅含本仓（`kore-plugin-db-postgres`）；未 push、未 amend、未 `git add .`。
+| 仓 | 分支 | commit sha | 说明 |
+| --- | --- | --- | --- |
+| `kore-plugin-db-postgres` | `develop` | **`03bc06c1c6655e978937e51c0ba547c593434d40`** | 22 文件 / +2655 −13；含 task-194 遗留实现 + 7 处修复 + E2E |
+| `kore` | `main` | **`8a925e7`** | 本验收文档（1 文件 / +134） |
+
+- 提交者标识：`[agent:dbpg-finish]`（两仓均带 `-s` DCO 签名）。
+- 插件仓提交后 `git status` 干净；`git diff` 仅含本仓。
+- 未 push、未 amend、未 `git add .`；两仓均用精确路径提交，未夹带他人改动
+  （`kore` 仓当时另有 `web/firewall.js` / `web/redis.js` 等他人未提交改动，未被带入）。
+- 提交后从干净树复跑：`go build` / `go test` / `go vet` / `gofmt` 全绿，`make dist` 第三次仍为同一 sha。
