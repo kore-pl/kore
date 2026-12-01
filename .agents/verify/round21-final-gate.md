@@ -274,4 +274,93 @@ fields4_all: True | deadline_v1.1_all: True | workdir_vs_HEAD_clean: True
 | 文件 | `.agents/verify/round21-final-gate.md`（仅此一个） |
 | 提交信息 | `[agent:final-gate-r21b] docs(verify): task-174 round21 最终门禁独立验收（聚合门禁全绿 + 八仓七绿/runtime-node P1 + pending 八行逐字闭环）` |
 | 方式 | `git add .agents/verify/round21-final-gate.md` 后**同一次调用内零间隔** `git commit -m "…" -- .agents/verify/round21-final-gate.md`（G-12 规则②；untracked 文件不被路径限定 commit 接受，R20 §9 已实证） |
+
+---
+
+## 10. §修复后复跑（task-176 / r21-reverify · 2026-12-01）
+
+> 状态：**修复后 PASS（代码与门禁面）** · 归属：`[agent:r21-reverify]`（独立 verifier，非 rnode-real / 非 final-gate-r21b，G-09）
+> 修复面引用：`[rnode-fix.md](./rnode-fix.md)`（task-175）——修复提交 `55928df`（kore-plugin-runtime-node develop，仅 `tests/fault/real_cgroup_test.go`）；修前 P1 flaky 6 跑 4 败（§4.2）→ 修后 **46 连跑（`-count=6` 6/6 + `-count=40` 40/40）零失败**（rnode-fix §3）。
+> 执行契约：`tests/fault/**` 只运行零改动；本节为**追加**，原文 §0–§9 零改动；不 push / 不 amend / 不 `git add .`。
+
+### 10.1 复跑环境与起止
+
+| 项 | 值 |
+| --- | --- |
+| 命令（主判） | `mkdir -p /tmp/gotmp-r21b && GOCACHE=/tmp/gocache-r21b GOTMPDIR=/tmp/gotmp-r21b make check`（GOCACHE 事先不存在 → 冷缓存单跑） |
+| 起止 | 2026-12-01 17:07:52 – 17:13:56 +08，**364s**；起止 HEAD 均 `432e7c4`（复跑窗口内零代码改动、无并发提交） |
+| 工具链 | `go1.26.8 linux/amd64` · 内核 `7.0.0-44-generic` · cgroup v2 |
+| 证据口径 | 以本轮独立输出为准；rnode-fix 报告只作对照（对照结果见 §10.4/§10.6） |
+
+### 10.2 make check 21 段逐段摘要（EXIT=0、`[FAIL]`=0、末行 `[OK] 门禁全部通过`）
+
+| # | 段 | 关键输出 | 结果 |
+| ---: | --- | --- | --- |
+| 1 | docs-check | `5 pass, 1 warn, 0 fail`（行数越界 11 份，既有 WARN） | 通过 |
+| 2 | 依赖白名单+兼容基线 | `[OK] 兼容基线通过（构建参数已钉死）`；`dep-check: 2 pass, 0 fail`；第三方 2/3（bbolt / yaml.v3）+ 同仓 `pkg/pluginapi`（replace => ./） | 通过 |
+| 3 | 薄壳边界 | `thin-shell-check: 4 pass, 0 fail（扫描 211 个可执行 .go 文件）`；业务域/动作词 0 命中 | 通过 |
+| 4 | repo-check | 5 pass（无插件代码 / import / 旧 SDK / 索引 / submodule） | 通过 |
+| 5 | canonical-check | `15 pass, 0 warn, 0 fail`；规则 6 copy-consistency exit 0 | 通过 |
+| 6 | log-check | 台账存在；DECISIONS 131 / DISPATCH 98 条 ≥10 | 通过 |
+| 7 | wt-check | `4 pass, 0 warn` | 通过 |
+| 8 | oss-check | `8 pass, 0 warn, 0 fail` | 通过 |
+| 9 | case-check | `27 pass, 1 warn, 0 fail`（URL owner 大写既有 WARN） | 通过 |
+| 10 | frontend 首屏（阻断） | 首屏 84974/307200 B（余量 222226）；无漂移（≤基线+5% 89222）；i18n 增量 2941/3072（余量 131）；dist 无 map/.vite/字体 | 通过 |
+| 11 | 零侵入（ADR-0023） | 隔离根实测，FAIL=0 | 通过 |
+| 12 | secret-check | 0 FAIL / 5 WARN（grep 正则模式片段，既有） | 通过 |
+| 13 | 插件仓开源资产（25 仓） | `汇总: 25 pass / 0 warn / 0 fail` | 通过 |
+| 14 | store-check（WARN 级） | `24 pass, 0 fail, 0 warn`；DIST 243 一致 / 0 缺件跳过 / 27 未收录跳过；`DIST_SHA_DIFF` / `DOC_VERSION_DRIFT` = 0 | 通过（0 WARN） |
+| **15** | **presets-check（阻断）** | **`8 pass, 20 warn, 0 fail`**；depth_level 不一致 0；判据② 实跑 23 仓 **PASS 23 / 0（32.6s）**；判据① 实跑 23 仓 **PASS 23 / 0（35.5s）** | **通过（20 WARN）** |
+| 16 | 公钥单一真源 + market | 两端公钥一致 `3e461a07…d2df1c0`；`market/plugins.js 与索引逐字节一致（24 个插件）` | 通过 |
+| 17 | 交叉编译（G-16 阻断） | 五目标全仓 `go build ./...` + kored 五产物全过（exit 0，17314ms） | 通过 |
+| 18 | race 门禁（阻断） | 有边界用例 24 仓 · `-race` 真跑通过 24 仓 | 通过 |
+| 19 | 全仓 `-race`（阻断） | `[OK] 全仓 -race 通过（17 个包，84s，零 DATA RACE）` | 通过 |
+| 20 | usability-check（WARN 级） | `0 pass, 502 warn, 0 fail, 195 unverified（24 插件 / 10 一级菜单 / 3 视图）`（与 R18–R20 基线一致） | 通过（WARN） |
+| 21 | `pkg/pluginapi` `-race`（阻断） | `[OK] pkg/pluginapi 全量 -race 通过（2 个包，2s，零 DATA RACE）` | 通过 |
+
+### 10.3 重点第 15 段（presets 8/20/0）
+
+- `make check` 第 15 段与独立复跑 `bash scripts/presets-check.sh`（**rc=0，54s**）均为 `8 pass, 20 warn, 0 fail`，一致。
+- WARN 数 20 = pending 数据行数 20，一一对应；八目标仓（file / runtime-node / runtime-php / runtime-python / ssh-guard / discover / process / terminal）的理由回显与 `scripts/fault-synthetic-pending.txt` 对应行**逐字一致**（本轮独立 python 比对：`ECHO-EXACT` 8/8 = True，含 `）: {id}: 合成故障已登记（期限 v1.1，登记 2026-12-01；理由：{reason}）: ` 完整片段匹配）；其余 12 条为既有段落账照常回显。
+
+### 10.4 runtime-node 复跑（修复后）
+
+环境 `GOWORK=off GOCACHE=/tmp/gocache-r21b GOTMPDIR=/tmp/gotmp-r21b`，仓 HEAD = `55928df`（修复提交在位）：
+
+| 模式 | 命令 | rc | 计数 | 耗时 |
+| --- | --- | ---: | --- | ---: |
+| 默认 skip | `go test ./tests/fault/...`（KORE_REAL_FAULT 未设） | **0** | 包级 `ok … 1.246s` | 1.2s |
+| 全量真跑 | `KORE_REAL_FAULT=1 go test -count=1 -v ./tests/fault/...` | **0** | **RUN 32 / PASS 12 / SKIP 0 / FAIL 0** | 121s |
+
+- 对照修前（§4.1/§4.2）：真跑 rc=1 / PASS 11 / FAIL 1（RUN 同为 32）→ **修后 PASS 12 / FAIL 0，P1 flaky 未复现**；RUN 数 32 两轮一致（用例面无增减）。
+- 稳定性证据链：rnode-fix §3 的 46 连跑（6+40）零失败 + rnode-fix 全量真跑（12/12）+ 本轮独立复跑全量真跑（12 PASS）——修后该用例累计 **48 次执行零失败**（46 + 2 次全量真跑中各执行 1 次），形态 B 零复现。
+
+### 10.5 独立门禁 4 条（独立进程逐条 rc）
+
+| # | 门禁 | rc | 关键输出 | 耗时 |
+| ---: | --- | ---: | --- | ---: |
+| 1 | docs-check | **0** | `5 pass, 1 warn, 0 fail`；`结果: 门禁通过（1 WARN 不阻断）` | 12s |
+| 2 | store-check | **0** | `24 pass, 0 fail, 0 warn`；DIST 243 一致 / 0 缺件跳过 / 27 索引未收录跳过 | 1s |
+| 3 | copy-consistency-check | **0** | `23 pass, 0 warn, 0 skip, 0 fail` | <1s |
+| 4 | presets-check | **0** | `8 pass, 20 warn, 0 fail`；判据①② 23/23 真跑 | 54s |
+
+### 10.6 修前 → 修后总评变化
+
+| 项 | 修前（§0/§4.2） | 修后（本轮复跑） |
+| --- | --- | --- |
+| runtime-node 真跑 | rc=1 / FAIL 1（P1 flaky，6 跑 4 败） | **rc=0 / PASS 12 / FAIL 0**（+ rnode-fix 46 连跑零失败） |
+| P1-① | 未闭环（回派 rnode-real） | **闭环**：修复提交 `55928df` + 独立复验 rc=0 |
+| P1-②（发布链） | 未闭环（11/24 404、tag 止于 v0.1.13、271 未推） | **顺延**（本轮无发版动作；kore 当前 ahead 273，含本轮报告提交） |
+| make check | 21/21 EXIT=0（337s/282s） | 21/21 EXIT=0（364s 冷缓存） |
+| 独立门禁 | 9 条 ×2 = 18 调用 rc=0 | 本轮 4 条（docs/store/copy/presets）逐条 rc=0 |
+
+**最终总评（改为）：修复后 PASS（代码与门禁面）**——kore 聚合门禁 21/21 全绿（EXIT=0）、独立门禁 4 条逐条 rc=0、回归面修后全绿（runtime-node P1 flaky 由 `55928df` 修复并经独立复跑验证 rc=0，RUN 32 / PASS 12 / FAIL 0）；发布链 P1-② 与 P2/P3 技术债照旧顺延，不影响本判定。
+
+### 10.7 提交
+
+| 项 | 值 |
+| --- | --- |
+| 文件 | `.agents/verify/round21-final-gate.md`（仅追加本节 §10，原文 §0–§9 零改动） |
+| 提交信息 | `[agent:r21-reverify] docs(verify): task-176 round21 修复后复验（make check 21/21 EXIT=0 364s + 第15段 presets 8/20/0 + runtime-node 真跑 rc=0 RUN32/PASS12 + 独立门禁 4 条 rc=0；总评改修复后 PASS）` |
+| 方式 | 文件已 tracked，`git commit -m "…" -- .agents/verify/round21-final-gate.md` 一步到位（G-12 规则①）；不 push / 不 amend / 不 `git add .` |
 | 提交后核对 | `git show --name-only` 仅本文件；HEAD 前移 1；未 push、未 amend、未 reset/rebase |
