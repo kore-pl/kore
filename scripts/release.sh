@@ -103,6 +103,43 @@ PY
 
 sidecar_sha() { awk 'NR==1{print $1}' "$1"; }
 
+# kore 瘦包就绪判定（预检 4/7 与序列 A 共用同一口径）：
+#   tar + sidecar 存在且 sidecar sha == 包体 sha → 0，并导出 KORE_SHA / KORE_SIZE；
+#   缺文件（含 sidecar 缺失）→ 1；sha 不一致 → 2。
+kore_pkg_meta() { # <version>
+  local ver="$1" tar="$WS/kore/dist/kore-$ver.tar.gz" sc="$WS/kore/dist/kore-$ver.tar.gz.sha256"
+  [ -f "$tar" ] && [ -f "$sc" ] || return 1
+  KORE_SHA="$(sha256sum "$tar" | awk '{print $1}')"
+  [ "$(sidecar_sha "$sc")" = "$KORE_SHA" ] || return 2
+  KORE_SIZE="$(stat -c%s "$tar")"
+  return 0
+}
+
+# release notes 资产表读取：docs/RELEASE-NOTES-<ver>.md 中 `dist/kore-<ver>.tar.gz`
+# 行必须同时含 64 位 sha256 与十进制 size；输出 "<sha> <size>"，无表返回 1。
+kore_notes_meta() { # <version>
+  local notes="$WS/kore/docs/RELEASE-NOTES-$1.md"
+  [ -f "$notes" ] || return 1
+  python3 - "$notes" "$1" <<'PY'
+import re
+import sys
+
+text = open(sys.argv[1], encoding="utf-8").read()
+row_re = re.compile(r"dist/kore-%s\.tar\.gz(?!\.sha256)" % re.escape(sys.argv[2]))
+sha_re = re.compile(r"[0-9a-f]{64}")
+for line in text.splitlines():
+    if not line.lstrip().startswith("|") or not row_re.search(line):
+        continue
+    cells = [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
+    shas = [c for c in cells if sha_re.fullmatch(c)]
+    sizes = [c.replace(",", "") for c in cells if c.replace(",", "").isdigit()]
+    if shas and sizes:
+        print(shas[0], sizes[0])
+        sys.exit(0)
+sys.exit(1)
+PY
+}
+
 # 选择与顺序：canonical 顺序 kore → waf → site → index，与 --only 书写顺序无关
 SELECTED=()
 if [ -n "$ONLY_SPEC" ]; then
@@ -203,14 +240,24 @@ for t in "${CODE_TARGETS[@]}"; do
   d="$(repo_of "$t")"; ver="${VER[$t]}"; tag="v$ver"
   tar="$d/dist/$t-$ver.tar.gz"
   if [ "$t" = "kore" ]; then
-    if [ -f "$tar" ]; then
-      [ -f "$tar.sha256" ] || die "kore dist 缺 sidecar: $tar.sha256"
-      want="$(sidecar_sha "$tar.sha256")"
-      got="$(sha256sum "$tar" | awk '{print $1}')"
-      [ "$want" = "$got" ] || die "kore dist sha 与 sidecar 不一致（dist=$got sidecar=$want）"
-      ok "kore dist 就绪 sha=${got:0:8} size=$(stat -c%s "$tar")（内核不进索引，无索引对照）"
+    # 资产已存在：sha 与 sidecar 逐字比对，size/sha 与 release notes 资产表比对；
+    # 缺失（tar 或 sidecar）才在序列 A 走构建分支（dry-run 只打印）。
+    rc=0
+    kore_pkg_meta "$ver" || rc=$?
+    if [ "$rc" -eq 0 ]; then
+      if notes="$(kore_notes_meta "$ver")"; then
+        nsha="${notes%% *}"; nsize="${notes##* }"
+        [ "$nsha" = "$KORE_SHA" ] || die "kore dist sha 与 release notes 资产表不一致（dist=$KORE_SHA notes=$nsha）"
+        [ "$nsize" = "$KORE_SIZE" ] || die "kore dist size 与 release notes 资产表不一致（dist=$KORE_SIZE notes=$nsize）"
+        ok "kore dist 已就绪 sha=${KORE_SHA:0:8} size=$KORE_SIZE（sidecar + release notes 资产表逐字一致）"
+      else
+        warn "release notes 无资产表记录（docs/RELEASE-NOTES-$ver.md）→ 本轮跳过 notes sha/size 对照"
+        ok "kore dist 已就绪 sha=${KORE_SHA:0:8} size=$KORE_SIZE（sidecar 自洽；内核不进索引，无索引对照）"
+      fi
+    elif [ "$rc" -eq 2 ]; then
+      die "kore dist sha 与 sidecar 不一致（dist=$KORE_SHA sidecar=$(sidecar_sha "$tar.sha256")）"
     else
-      warn "kore dist 缺失: dist/kore-$ver.tar.gz → 真实执行时在序列 A 构建（dry-run 不写盘）"
+      warn "kore dist 缺失: dist/kore-$ver.tar.gz（或 sidecar 缺失）→ 真实执行时在序列 A 构建（dry-run 不写盘）"
     fi
     continue
   fi
@@ -339,16 +386,15 @@ fi
 # ---------------------------------------------------------------- 执行序列
 prepare_kore_pkg() {
   local ver="$1" pkgdir="$WS/kore/dist/kore-$ver" tar="$WS/kore/dist/kore-$ver.tar.gz"
-  if [ -f "$tar" ] && [ -f "$tar.sha256" ] && \
-     [ "$(sidecar_sha "$tar.sha256")" = "$(sha256sum "$tar" | awk '{print $1}')" ]; then
-    ok "kore 包已就绪: dist/kore-$ver.tar.gz"
+  if kore_pkg_meta "$ver"; then
+    ok "kore 包已就绪: dist/kore-$ver.tar.gz sha=${KORE_SHA:0:8} size=$KORE_SIZE B"
     return 0
   fi
-  warn "kore 包缺失 → 真实执行时构建（dry-run 仅打印）"
-  printf '  [CMD ] rm -rf -- %q\n' "$pkgdir"
+  warn "kore 包缺失或 sidecar 不一致 → 走构建分支（dry-run 仅打印，不写盘）"
   printf '  [CMD ] make -C %q build BIN=%q\n' "$WS/kore" "dist/kore-$ver/kored"
   printf '  [CMD ] ( cd %q && sha256sum kored > checksums.txt )\n' "$pkgdir"
-  printf '  [CMD ] tar -czf %q -C %q %q\n' "$tar" "$WS/kore/dist" "kore-$ver"
+  printf '  [CMD ] ( cd %q && tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=%s -cf - %q | gzip -9n > %q )\n' \
+    "$WS/kore/dist" "'u+rwX,go+rX'" "kore-$ver" "kore-$ver.tar.gz"
   printf '  [CMD ] ( cd %q && sha256sum %q > %q )\n' "$WS/kore/dist" "kore-$ver.tar.gz" "kore-$ver.tar.gz.sha256"
   PLANS=$((PLANS + 1))
   if [ "$REAL" -eq 1 ]; then
@@ -356,9 +402,18 @@ prepare_kore_pkg() {
     rm -rf -- "$pkgdir"
     make -C "$WS/kore" build BIN="dist/kore-$ver/kored"
     ( cd "$pkgdir" && sha256sum kored > checksums.txt )
-    tar -czf "$tar" -C "$WS/kore/dist" "kore-$ver"
+    ( cd "$WS/kore/dist" && tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode='u+rwX,go+rX' \
+        -cf - "kore-$ver" | gzip -9n > "kore-$ver.tar.gz" )
     ( cd "$WS/kore/dist" && sha256sum "kore-$ver.tar.gz" > "kore-$ver.tar.gz.sha256" )
-    ok "kore 包构建完成: $(sha256sum "$tar" | awk '{print $1}') / $(stat -c%s "$tar") B"
+    kore_pkg_meta "$ver" || die "kore 包构建后自检失败: dist/kore-$ver.tar.gz 与 sidecar 不一致"
+    if notes="$(kore_notes_meta "$ver")"; then
+      nsha="${notes%% *}"; nsize="${notes##* }"
+      [ "$nsha" = "$KORE_SHA" ] || die "构建产物 sha 与 release notes 资产表不一致（dist=$KORE_SHA notes=$nsha），先回填资产表再发版"
+      [ "$nsize" = "$KORE_SIZE" ] || die "构建产物 size 与 release notes 资产表不一致（dist=$KORE_SIZE notes=$nsize），先回填资产表再发版"
+    else
+      warn "release notes 无资产表记录：构建后未做 sha/size 对照（建议回填 docs/RELEASE-NOTES-$ver.md）"
+    fi
+    ok "kore 包构建完成: sha=$KORE_SHA size=$KORE_SIZE B"
   fi
 }
 

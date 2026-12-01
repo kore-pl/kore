@@ -114,7 +114,18 @@ P1 把「http 级算布尔、server 级短路返回」拆成三个内容策略�
 - `make dist` 两打 / 干净树复现：`waf 0.9.0` 与 `site 0.10.2` 从各自 HEAD 重新打包 sha 与仓库内 dist、索引记录逐字一致；
 - `kill -9` 真机 E2E、WAF CC / P1 真机 E2E 的完整时间线与命令见 `.agents/verify/` 下对应报告。
 
-## 7. 相关文档
+## 7. 发布资产
+
+| 资产 | 路径 | size (bytes) | sha256 |
+| --- | --- | ---: | --- |
+| kore 0.1.15 瘦包（仅 `kored` + `checksums.txt`） | `dist/kore-0.1.15.tar.gz` | 5194805 | `b525448f39e3a5a4929f383a0e43e980d269178838ed12cdecae63715c8f776b` |
+
+- 包内 `checksums.txt`：`402454a7762a38cfb6631f0df98d06d9ff5fc6133287215199d108a23b2924c0  kored`；解包后 `sha256sum -c checksums.txt` = `kored: OK`，内嵌版本串 `kored 0.1.15`。
+- 构建口径（与 `Makefile` 同源）：`CGO_ENABLED=0 GOAMD64=v1 GOFLAGS="" GOWORK=off go build -trimpath -buildvcs=false -ldflags="-s -w -X main.version=0.1.15"`；隔离 `GOCACHE` / `GOTMPDIR`，不覆盖运行中的 `bin/kored`（G-29）。
+- 打包归一化：`tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner` + `gzip -9n`；同一 HEAD 两次构建 `kored` 与 `.tar.gz` sha 均逐字一致。
+- sidecar `dist/kore-0.1.15.tar.gz.sha256`（90 B）内容为本行 sha，`sha256sum -c` = OK；`scripts/release.sh --dry-run` 会同时比对 sidecar 与本表 sha/size，不一致即 `exit 1`。
+
+## 8. 相关文档
 
 - [CHANGELOG](../CHANGELOG.md) · [RELEASE](RELEASE.md) · [PLUGIN-CATALOG](PLUGIN-CATALOG.md) · [PARITY-GAP](PARITY-GAP.md)
 - [ADR-0062](DECISIONS/0062-nginx-waf-conf-d-category.md) · [ADR-0068](DECISIONS/0068-nginx-waf-v2-p1-rules.md) · [ADR-0070](DECISIONS/0070-waf-product-grade-18-2.md) · [ADR-0071](DECISIONS/0071-supervisor-backoff-retry.md)
