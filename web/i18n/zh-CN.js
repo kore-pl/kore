@@ -29,6 +29,8 @@
   'nav.integrity': '完整性',
   'nav.container': '容器',
   'nav.appdeploy': '应用部署',
+  'nav.migrateDb': '数据库迁移',
+  'nav.migrateCron': '计划任务迁移',
   'nav.group.ops': '运维',
   'nav.group.biz': '业务',
   'nav.group.res': '资源',

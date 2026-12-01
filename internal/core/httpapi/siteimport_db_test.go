@@ -653,8 +653,8 @@ func (b *fakeMigrateDBBackend) Invoke(ctx context.Context, plugin, method string
 	}
 }
 
-// newMigrateDBTestServer 组装仅装配 fake Backend 的服务器，并手动挂上本模块路由
-// （server.go 的 New() 里那一行 s.registerMigrateDB() 的接法见验收报告）。
+// newMigrateDBTestServer 组装仅装配 fake Backend 的服务器；路由由 New() 内的
+// registerMigrateDB() 统一挂载（task-192 接线），测试不再手动重复注册（否则同 pattern panic）。
 func newMigrateDBTestServer(t *testing.T) (*Server, *fakeMigrateDBOps) {
 	t.Helper()
 	ops := newFakeMigrateDBOps()
@@ -666,7 +666,6 @@ func newMigrateDBTestServer(t *testing.T) (*Server, *fakeMigrateDBOps) {
 		},
 	}
 	srv := New(Options{Version: "0.1.0-test", Backend: backend}, nil)
-	srv.registerMigrateDB()
 	return srv, ops
 }
 
@@ -798,6 +797,11 @@ func waitDockerReady(t *testing.T, cid string, args ...string) {
 // mysql:8 的 entrypoint 会先起一个临时实例做初始化、再重启正式实例：`mysqladmin ping`
 // 在临时实例阶段就会成功，直接开始建库会撞上重启窗口。等日志里出现第二次
 // "ready for connections" 才是真的稳定可用。
+//
+// 注意：X Plugin 也会打印 "X Plugin ready for connections"，用裸 "ready for connections"
+// 会把临时实例的两行（mysqld + X Plugin）凑成 2 次、在临时实例关停窗口里误判就绪
+// （mysql:8 的 8.4.x 镜像稳定复现：建库成功后建账号撞 socket 不存在）。marker 必须
+// 收窄到 "mysqld: ready for connections"，两次分别来自临时实例与正式实例。
 func waitDockerLogCount(t *testing.T, cid, marker string, want int) {
 	t.Helper()
 	deadline := time.Now().Add(120 * time.Second)
@@ -955,7 +959,7 @@ func TestMigrateDBApplyE2EMySQL(t *testing.T) {
 	cid := dockerRunDetached(t, "mysql:8", []string{"MYSQL_ALLOW_EMPTY_PASSWORD=yes"})
 	waitDockerReady(t, cid, "mysqladmin", "ping", "-uroot", "--silent")
 	// 初始化实例与正式实例各打一次 ready：等第二次才是真正可写。
-	waitDockerLogCount(t, cid, "ready for connections", 2)
+	waitDockerLogCount(t, cid, "mysqld: ready for connections", 2)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	ops := e2eMySQLOps{cid: cid}

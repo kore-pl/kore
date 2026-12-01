@@ -30,6 +30,8 @@
     'nav.integrity': 'Integrity',
     'nav.container': 'Containers',
     'nav.appdeploy': 'App Deploy',
+    'nav.migrateDb': 'Database migration',
+    'nav.migrateCron': 'Cron migration',
     'nav.group.ops': 'Operations',
     'nav.group.biz': 'Services',
     'nav.group.res': 'Resources',

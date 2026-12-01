@@ -8,11 +8,10 @@ import (
 	"testing"
 )
 
-// TestRegisterFirewallV6Route 验证接线函数把端点注册到预期路径（handlers.go 补一行
-// s.registerFirewallV6() 后，测试通过 mux 直接命中，不需要真鉴权中间件）。
+// TestRegisterFirewallV6Route 验证 New() 的接线把端点注册到预期路径（task-192 起
+// registerFirewallV6() 由 New() 统一调用，测试不再手动重复注册，否则 ServeMux 会因同 pattern 冲突 panic）。
 func TestRegisterFirewallV6Route(t *testing.T) {
 	server := newTestServer()
-	server.registerFirewallV6()
 	request := httptest.NewRequest(http.MethodPost, firewallIPValidatePath, strings.NewReader(`{"ip":"2001:db8::1"}`))
 	_, pattern := server.mux.Handler(request)
 	if pattern != "POST "+firewallIPValidatePath {
@@ -24,7 +23,6 @@ func TestRegisterFirewallV6Route(t *testing.T) {
 // 归一化值；IPv4 仍按 ipv4 返回，不会被误标成 v6。
 func TestHandleFirewallIPValidateIPv6(t *testing.T) {
 	server := newTestServer()
-	server.registerFirewallV6()
 	cases := []struct {
 		name       string
 		ip         string
@@ -111,7 +109,6 @@ func TestValidateFirewallIPFamily(t *testing.T) {
 // TestHandleFirewallIPValidateRejectsBadJSON 请求体不是 JSON 时回 400 E_INVALID，不 panic。
 func TestHandleFirewallIPValidateRejectsBadJSON(t *testing.T) {
 	server := newTestServer()
-	server.registerFirewallV6()
 	recorder := httptest.NewRecorder()
 	server.mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, firewallIPValidatePath, strings.NewReader("not-json")))
 	if recorder.Code != http.StatusBadRequest {

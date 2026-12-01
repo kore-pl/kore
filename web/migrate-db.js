@@ -137,11 +137,14 @@
     document.head.appendChild(style);
   }
 
-  function panel(title, meta) {
+  // panel(parent, title, meta)：建面板并挂到 parent；全部调用点都是三参形态，
+  // 早期实现漏了 parent 形参，导致表单/结果区挂在游离节点上（接线后整页只剩标题）。
+  function panel(parent, title, meta) {
     var host = el('section', 'panel');
     var head = add(host, el('div', 'panel-head'));
     add(head, el('span', 'panel-title', title));
     if (meta) add(head, el('span', 'panel-meta', meta));
+    if (parent) parent.appendChild(host);
     return host;
   }
 

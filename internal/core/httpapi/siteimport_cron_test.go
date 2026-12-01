@@ -652,10 +652,10 @@ func (b *cronFakeBackend) Invoke(_ context.Context, plugin, method string, param
 }
 
 // newMigrateCronServer 装配只含迁移路由的测试实例（鉴权未装配，走 admin 口径）。
+// 路由由 New() 内的 registerMigrateCron() 统一挂载（task-192 接线），测试不再重复注册。
 func newMigrateCronServer(t *testing.T, backend Backend) (*Server, func(method, path string, body any) (int, []byte)) {
 	t.Helper()
 	srv := New(Options{Version: "0.1.0-test", Backend: backend}, nil)
-	srv.registerMigrateCron()
 	return srv, func(method, path string, body any) (int, []byte) {
 		var reader *bytes.Reader
 		if body != nil {
