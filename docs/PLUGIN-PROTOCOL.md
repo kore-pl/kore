@@ -174,7 +174,7 @@
 | file_write | object | 否 | **受控文件写声明**（ADR-0052 裁决 A）：`{prefix_class, mode, content_policy, max_bytes?}`，见 §3.1.3.2。与 `argv` **互斥**（写文件不执行外部命令，声明了 `file_write` 还带 `argv` 直接拒绝）；出现时必须 `writes_host=true`、`target` 必须**逐字等于**类别目录（账本要能对上真实写入路径）；`timeout_s` 可省略。类别由内核定义，插件不能自报目录/后缀 |
 | file_delete | object | 否 | **受控删除声明**（ADR-0053）：`{prefix_class}`，见 §3.1.3.3。与 `argv` **互斥**、与 `file_write` **不可同时声明**（一个动作只能有一种文件语义）；出现时必须 `writes_host=true`、`target` 必须**逐字等于**类别目录、**不得声明静态 `purge_op`**（回滚信息由内核按备份路径运行时生成）；`timeout_s` 可省略 |
 
-**受控命令形状**（协议常量，唯一实现在 `pkg/pluginapi/rootpolicy.go`，决策见 [ADR-0022](DECISIONS/0022-root-command-shapes.md)）：`nginx` `ufw` `iptables` `systemctl` `crontab` `chmod` `chown` `docker` `nft` `resolvectl` `unbound-control` `dig` `fail2ban-client`（13 个）。**未使用的命令不进表**：每多一个命令就多一条被误用路径，`ipset` 因无消费者已被移除（ADR-0022）。白名单单位不是命令名而是**语句形状**——只给命令名、不给子命令与参数形状等于放行任意 argv。
+**受控命令形状**（协议常量，唯一实现在 `pkg/pluginapi/rootpolicy.go`，决策见 [ADR-0022](DECISIONS/0022-root-command-shapes.md) 与 [ADR-0073](DECISIONS/0073-host-admin-root-surface.md)）：`nginx` `ufw` `iptables` `systemctl` `crontab` `chmod` `chown` `docker` `nft` `resolvectl` `unbound-control` `dig` `fail2ban-client`（ADR-0022 的 13 个），以及 ADR-0073 为服务器管理三插件追加的 `hostnamectl` `timedatectl` `sysctl` `mount` `umount` `swapon` `swapoff` `ip` `nmcli`（9 个），**合计 22 个**。**未使用的命令不进表**：每多一个命令就多一条被误用路径，`ipset` 因无消费者已被移除（ADR-0022），`netplan` / `networkctl` 因无受控形状落地也尚未进表（ADR-0073 §6）。白名单单位不是命令名而是**语句形状**——只给命令名、不给子命令与参数形状等于放行任意 argv。
 
 #### 3.1.3.1 形状校验（两层）
 
@@ -187,7 +187,8 @@
 - **`kore_` 命名空间**：`nft` 表名（以及将来任何集合后端）必须 `kore_` 前缀；不许操作宿主的 `filter` / `nat` 等表。
 - **批处理**：一条动作可含多条语句（独立 `;` 元素分隔，≤8 句，花括号内的 `;` 不切分），**只有最后一条语句可带追加参数**。
 - **表达式字符集**：`nft` 表达式 token 禁 `;`、引号、反引号、`$`、空白、换行，首字符不得是 `-`（挡住 `-f <脚本>`）；允许 `|` `&` `{}` `()` 是因为 nft 表达式需要，且 argv 不经 shell。
-- **只读优先**：`iptables` / `systemctl` / `docker` / `crontab` 目前只开放只读子命令；`chmod` 只允许三位八进制（**无 setuid/setgid/sticky**）且路径限定 kore 自有目录。写操作要等真实消费者出现再按形状补齐并更新 ADR-0022。
+- **只读优先**：`iptables` / `docker` / `crontab` 只开放只读子命令；`chmod` 只允许三位八进制（**无 setuid/setgid/sticky**）且路径限定 kore 自有目录。`systemctl` 在 [ADR-0073](DECISIONS/0073-host-admin-root-surface.md) 起开放 6 个受控写动词（`start`/`stop`/`restart`/`reload`/`enable`/`disable` + `<unit>`），unit 必须严格匹配 `^[a-zA-Z0-9:_.@-]+\.(service|timer|socket)$`，且形状层拒绝保护名单 `kore.service` / `systemd-*` / `dbus*` / `ssh*` / `sshd*`；其余写操作要等真实消费者出现再按形状补齐并更新 ADR。
+- **宿主机管理面**（ADR-0073）：9 个新命令全部**固定子命令 + 强形状参数、无 Tail 追加面**；`sysctl` 只接受白名单键与区间值（拒 `kernel.*` 提权面）、`mount` 设备与挂载点均在闭集内（拒 `/` `/etc` 与 `-o bind`）、`swapon`/`swapoff` 仅 kore 数据路径（拒 `-a`）、`ip` 拒 `-f`/`netns`/`link set down`、`nmcli` 只开放已闭合属性。插件被攻破可停宿主任意**非保护**业务服务是本 ADR 明确保留的风险，由保护名单 + 审计 + 两级确认 + 逐动作授权缓解，详见 ADR-0073 §4/§5。
 
 **SDK 自检（`pkg/pluginapi` v0.1.2 起）**：公开 SDK 提供 `pluginapi.RootAction` 与 `pluginapi.ValidateRootAction`。插件应在自己的测试里读 `info.json` 的 `root_actions`，逐条调用 `ValidateRootAction`，失败即测试失败（样例见 `pkg/pluginapi/rootaction_test.go`）——不要手写一份 schema，也不要用跨仓 `replace`（G-17 禁止）；清单与代码的漂移应在插件 CI 暴露，而不是等用户安装时才报错。**形状表变更（ADR-0022）需要 SDK 新版本（v0.1.3+）**：插件钉的 SDK 尚未包含某命令时，自检应显式 skip 并写明「需要 pluginapi ≥ 该版本」，不得改写成本地宽松校验。
 
@@ -211,8 +212,11 @@
   | `nginx.waf.server.d`（ADR-0068） | `/etc/nginx/conf.d/` | `.inc` / `0644` / `root:root` | `kore-<plugin>-` | `nginx.waf.server.v1` | 8 KiB |
   | `nginx.site.v2.conf.d`（ADR-0068） | `/etc/nginx/conf.d/` | `.conf` / `0644` / `root:root` | `kore-<plugin>-` | `nginx.vhost.v2` | 256 KiB |
   | `sshd.config.d`（ADR-0060） | `/etc/ssh/sshd_config.d/` | `.conf` / `0644` / `root:root` | `kore-<plugin>-` | `sshd.dropin.v1` | 256 KiB（插件可自我收紧，如 64 KiB） |
+  | `sysctl.conf.d` / `host.sysctl.d`（ADR-0073） | `/etc/sysctl.d/` | `.conf` / `0644` / `root:root` | `kore-<plugin>-` | `host.sysctl.v1` | 16 KiB |
 
   路径逃逸防护（单层文件名 / `..` / 路径分隔符 / 后缀 / 插件前缀 / `path.Clean` 复核 / 内核禁软链 + 属主复核）两类**完全共用**，`target` 必须逐字等于上表类别目录。
+
+  **ADR-0073 的收窄说明**：`/etc/sysctl.d/` 本就在 ADR-0028 的 `AllowedPrefixesV1` 内，`sysctl.conf.d` / `host.sysctl.d` 两个名字共享同一目录、后缀、属主与内容策略，不扩大内核写白名单。`/etc/hosts` 与 `/etc/fstab` 是**固定单文件**，现有 `FileWriteClass` 按「目录 + 后缀 + 插件名前缀」建模、执行面只做整文件原子替换，无法表达「单文件 + 受控块合并」；强行给 `/etc/` 造类别还会把任意 `/etc/*.conf` 纳入全局白名单（实打实的放宽）。因此本轮**不落地**这两个类别，插件侧继续返回 `E_UNSUPPORTED`；落地前须先扩 `internal/core/filewrite` 模型并另开 ADR（见 ADR-0073 §3.4/§6）。
 - **内容 allowlist（`nginx.vhost.v1`，实现 `pkg/pluginapi/nginxconf.go`，手写解析、零第三方依赖）**：conf.d 片段会被 **root master** 解析，ADR-0052 §2 实测 `log_format`+`access_log` 能让 root 创建 `/etc/cron.d/*`、写 `/etc/ld.so.preload`；`root /;` 可经 HTTP 读任意 worker 可读文件；而 `nginx -t` 对这些配置**全部 exit 0**（root 下"测试"本身就会打开目标文件）——**校验禁止依赖 `nginx -t`**，只能对文本纯解析。
   - **结构**：顶层只允许 `server{}`（`http`/`stream`/`events`/顶层指令一律拒绝）；`location` 只在 `server` 内；`if` 只在 `location` 内且条件只允许 `(!-e $request_filename)`（伪静态模板所需，体内只允许 `rewrite`）；`location` 不嵌套；嵌套深度 ≤4、指令数 ≤2048。
   - **指令 allowlist（23 条叶子 + 3 种块）**：`server` `location` `if`（块）+ `listen` `server_name` `root` `alias` `index` `auth_basic` `auth_basic_user_file` `try_files` `return` `rewrite` `proxy_pass` `proxy_set_header` `proxy_http_version` `fastcgi_pass` `fastcgi_index` `fastcgi_param` `ssl_certificate` `ssl_certificate_key` `ssl_protocols` `ssl_ciphers` `ssl_prefer_server_ciphers` `ssl_session_cache` `ssl_session_timeout`。**不在表内一律拒绝**（指令名大小写敏感，`ACCESS_LOG` 同样拒绝）。

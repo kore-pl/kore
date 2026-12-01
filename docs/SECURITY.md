@@ -416,6 +416,12 @@ Tier A 与 Tier B 的隔离能力**不是同一量级**，必须在文档与 UI 
 - **不可回滚动作**（防火墙 / IP 与路由 / 服务重启 / 包卸载 / 删备份 / 容器删除）需一次性 `confirm` 令牌二次确认：`GET .../confirm-token` 只允许管理会话签发（插件 bearer 不得自签），令牌 5 分钟有效、绑定 `plugin_id + action_id`、单次核销、进程重启即失效。一次一确认，不批量静默执行。
 - **调用方边界**：管理会话需 `system:admin`；插件经 `KORE_PLUGIN_TOKEN` bearer 只能调用**自己**声明的动作，且该插件必须已获 `system:admin`；插件 token 只在进程存活期有效（spawn 注入、退出即清），比较用常量时间。插件永远不会拿到 root，也不会执行 sudo/setuid。
 
+### 15.1.1 宿主机管理面的受控写（ADR-0073）
+
+[ADR-0073](./DECISIONS/0073-host-admin-root-surface.md) 在**不新增任何提权机制**的前提下，把受控命令形状表从 13 扩到 22：`hostnamectl` / `timedatectl` / `sysctl` / `mount` / `umount` / `swapon` / `swapoff` / `ip` / `nmcli`，并给 `systemctl` 增加 6 个写动词（`<unit>` 严格形状 + 形状层保护名单 `kore.service` / `systemd-*` / `dbus*` / `ssh*` / `sshd*`）。全部是「固定子命令 + 强形状参数、无 Tail 追加面」，仍走 §15.1 已实现的 root-action 通道（审计 fail-closed + 逐动作授权 + 不可回滚动作一次性 confirm）。
+
+**新增风险必须明示**：插件被攻破后可 `systemctl stop <任意非保护业务服务>`（如 postgresql / nginx / docker）造成业务中断；保护名单只挡基础设施与 kore 自身，**不挡业务服务**。缓解是四层：保护名单（形状层）→ 审计（begin/end + 真实 argv）→ 两级确认（UI 二次确认 + irreversible 令牌）→ 逐动作授权（`root_actions` 启用时逐条确认，不是「插件获得 systemctl 权限」）。文件写面只新增 `/etc/sysctl.d/kore-*.conf`（该目录本就在 ADR-0028 白名单内，内容策略 `host.sysctl.v1` 逐行拒绝非白名单键/注入）；`/etc/hosts` 与 `/etc/fstab` 是固定单文件，现有 file_write 模型不支持，本轮**不开放**（详见 ADR-0073 §3.4）。
+
 ### 15.2 降级矩阵（低权下逐能力核对；完整表见 ADR-0018「实现记录」）
 
 | 插件 | 动作 | 低权可用性 | 失效时的正确行为 | 证据 |
