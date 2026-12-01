@@ -210,7 +210,7 @@ $ bash scripts/ui-shot.sh --scene migrate-rewrite \
 | --- | --- | --- |
 | `GOCACHE=/tmp/gocache-migrw GOTMPDIR=/tmp/gotmp-migrw go build ./...` | 0 | 无输出 |
 | `… go test -count=1 ./internal/core/httpapi/...` | 0 | `ok … 21.343s` |
-| `… go test -run 'TestMigrateRewrite\|TestScanRewriteImport\|TestValidateMigrateRewrite\|TestNormalizeRewriteText'` | 0 | 8 个 Test / 15 个危险面 + 2 个回滚子测试全 PASS |
+| `… go test -run 'TestMigrateRewrite\|TestScanRewriteImport\|TestValidateMigrateRewrite\|TestNormalizeRewriteText'` | 0 | 11 个 Test / 15 个危险面 + 2 个回滚子测试全 PASS |
 | `KORE_E2E_NGINX=1 … go test -run TestMigrateRewriteNginxE2E -v` | 0 | `PASS (2.63s)`，真 nginx 301 / rewrite |
 | `node --check web/migrate-rewrite.js` | 0 | — |
 | `make frontend` | 0 | 85864 B 首屏；i18n 增量 2981 B |
