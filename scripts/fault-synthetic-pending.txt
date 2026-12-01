@@ -25,9 +25,9 @@ db-mysql|2026-12-01|v1.1|kill/disk/timeout/cgroup 四类真实注入均已落地
 db-postgres|2026-12-01|v1.1|kill/disk/cgroup 真实（真实子进程 kill -9、64 KiB tmpfs 真实 ENOSPC、docker postgres:16 停机、systemd-run --user --scope MemoryMax=32M + MemorySwapMax=0 + OOMPolicy=continue 真实内核 OOM，均由 KORE_REAL_FAULT=1 门控；fault_test.go 的 SIGKILL/不回 hello 真超时本就真实）；四方法级注入仍为 pgop.NewFaultError(kind)，inject_test.go 的 TestCgroupLimitFault 保留协议码映射
 discover|2026-12-01|v1.1|四类共用 probe.NewFaultError(kind)，无真实物理故障（支撑件，非 18 产品）
 file|2026-12-01|v1.1|四类共用 fileop.NewFaultError(kind)，无真实物理故障
-firewall|2026-12-01|v1.1|四类共用 fwop.NewFaultError(kind)，无真实物理故障
+firewall|2026-12-01|v1.1|kill/disk 已真实注入（生产 execRunner 启动 ufw 替身被外部真实 SIGKILL、64 KiB tmpfs 打满后生产 iplist 持久化写触发内核 ENOSPC），EPERM 已真实注入（非特权真实 iptables 内核拒绝 + 只读执行文件 EACCES，均 E_NEED_ROOT），三类均由 KORE_REAL_FAULT=1 门控；timeout/cgroup 仍为 fwop.NewFaultError(kind)，四方法级协议码矩阵仍合成
 logs|2026-12-01|v1.1|四类方法级断言用 logic.Fault* 合成旗标；同文件真实 SIGKILL(sleep)、/dev/full、context 仅旁证，不命中插件
-monitor|2026-12-01|v1.1|四类共用 monitor.NewFaultError(kind)，无真实物理故障
+monitor|2026-12-01|v1.1|kill/disk/cgroup 真实注入已落地（真实 sh 替身被外部 kill -9、64 KiB tmpfs 真实内核 ENOSPC 打历史落盘、systemd 用户 scope MemoryMax=32M+MemorySwapMax=0+OOMPolicy=continue 真实内核 OOM，均由 KORE_REAL_FAULT=1 门控）；残留合成为超时用例与 2 方法（system/processes）×四类 monitor.NewFaultError(kind) 方法级协议码映射，只证明 classify() 映射、不证明物理真实性
 process|2026-12-01|v1.1|四类共用 procfs.NewFaultError(kind)，无真实物理故障（支撑件，非 18 产品）
 redis|2026-12-01|v1.1|kill（真实子进程 SIGKILL）、容器停机（docker redis:7 stop）、磁盘满（真实 64 KiB tmpfs ENOSPC，目标为 plugincfg 配置写入路径）、超时（真实慢上游子进程 5s 延迟回复 vs 生产 timeout_s=1 到点 i/o timeout）、cgroup（systemd-run --user --scope -p MemoryMax=32M 真实内核 OOM SIGKILL，--collect 无残留 scope）均已由 KORE_REAL_FAULT=1 门控用例覆盖；仍为合成的只剩 19 方法级 NewFaultError 矩阵
 runtime-node|2026-12-01|v1.1|四类共用 nodeop.NewFaultError(kind)，无真实物理故障
