@@ -98,7 +98,7 @@ bbolt 全局单写事务串行。`L = λW`：拒绝吞吐 λ 在并发 1/4/16 �
 
 ### 3.3 API 端点与版本契约
 
-- **不新增 HTTP 端点**：无新路由（`/api/v1/audit` 等不变），内核端点计数仍 73（`AGENTS.md` §6 / `CORE.md` §2.4）。
+- **不新增 HTTP 端点**：无新路由（`/api/v1/audit` 等不变），内核端点计数不变（当前真值 **94 = 87 业务 + 7 store**，task-197 按实际注册重算；`AGENTS.md` §6 / `CORE.md` §2.4 与 §12.2）。
 - **不新增配置端点**：④的 `audit.max_records` 走既有配置加载路径（冷加载，重启生效，与其余 `audit.*` 一致），`SIGHUP` 报 ignored。
 - **`requires_kore` 上界不受影响**：见 §5.1。
 

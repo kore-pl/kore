@@ -134,7 +134,7 @@ withAuth(Bearer 且非 root-action 路径)
 | `PUT /api/v1/security/tokens/{id}` | 不存在 | **新增**：body `{password, allowed_cidrs}`；`allowed_cidrs` 用 `*[]string` 表达三态：缺省 = 不改、空数组 = 清除绑定、非空 = 规范化后替换。非法 → 400 `E_INVALID`。改当前口令（与创建同口径，因这是安全敏感变更）；id 不存在 → 400 `E_INVALID`。响应回 `TokenView` |
 | `DELETE /api/v1/security/tokens/{id}` | 已实现，幂等 | 不变 |
 
-所有变更要求有效会话 + CSRF（现有 `withAuth` / `withCSRF`），绑定字段不参与明文凭据回显；请求体上限沿用 `decodeSecurityBody` 的 1 MiB。新增路由使 CORE.md 端点计数 72 → 73（实施时同步，见 §6.1）。
+所有变更要求有效会话 + CSRF（现有 `withAuth` / `withCSRF`），绑定字段不参与明文凭据回显；请求体上限沿用 `decodeSecurityBody` 的 1 MiB。新增路由使 CORE.md 端点计数 72 → 73（R27 实施时口径，实施时同步，见 §6.1；端点真值已于 task-197 按 `internal/core/httpapi/*.go` 实际注册重算为 **94 = 87 业务 + 7 store**，见 [CORE.md](./CORE.md) §12.2）。
 
 ### 4.2 CLI 判定
 
@@ -166,7 +166,7 @@ withAuth(Bearer 且非 root-action 路径)
 | 文件 | 需同步的点 |
 | --- | --- |
 | [SECURITY.md](./SECURITY.md) §3.6 第 153 行表格 | 「token 无 IP/UA 绑定」改为「token 可选 `allowed_cidrs`（IPv4/IPv6 CIDR + 单 IP，≤16 条）；未配置 = 不限制；UDS 走 SO_PEERCRED 豁免、仅认 TCP 对端、不读 XFF」；残余风险保留 UA 未绑定 |
-| [CORE.md](./CORE.md) §2.6（auth 模块，约 59 行）与 §2.4 端点清单（约 64 行） | 增token 绑定规则与新 `PUT /security/tokens/{id}`；端点计数 72 → 73，同步两处数字，避免再次出现「70/63」漂移 |
+| [CORE.md](./CORE.md) §2.6（auth 模块，约 59 行）与 §2.4 端点清单（约 64 行） | 增token 绑定规则与新 `PUT /security/tokens/{id}`；端点计数 72 → 73（R27 实施时 +1；现真值为 94 = 87 业务 + 7 store，task-197 重算），同步两处数字，避免再次出现「70/63」漂移 |
 | [DATA-MODEL.md](./DATA-MODEL.md) §5 存储桶表（约 168 行起） | `meta` bucket 增 `security.token.<id>` 行，value schema 写明 `allowed_cidrs?: string[]`（omitempty、缺省不限制、≤16 条）；说明不升 schema 版本 |
 | 本设计文档 | 实施完成后追加「实现复核」小节：落地 commit、门禁输出、与本文的偏差及原因 |
 
