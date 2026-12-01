@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # scripts/release.sh — kore 多仓发布一键化（默认 dry-run，零写入）
 #
-# target: kore + 11 插件仓 + index（索引仓序列恒最后）
-#   插件: site / waf / dns / ssh-guard / container / db-postgres / runtime-node /
-#         runtime-python / db-mysql / redis / app-deploy（仓目录 ../kore-plugin-<id>）
-#   顺序: kore → site → waf → dns → ssh-guard → container → db-postgres →
-#         runtime-node → runtime-python → db-mysql → redis → app-deploy → index
-#   （未纳入 target 集的插件需要发版时，先扩 TARGETS_ALL 与 docs/RELEASE.md §6.1 覆盖表）
+# target: kore + 15 插件仓 + index（索引仓序列恒最后，共 17 个 target）
+#   插件: site / waf / dns / ssh-guard / monitor / ssl / backup / network /
+#         container / db-postgres / runtime-node / runtime-python / db-mysql /
+#         redis / app-deploy（仓目录 ../kore-plugin-<id>）
+#   顺序: kore → site → waf → dns → ssh-guard → monitor → ssl → backup → network →
+#         container → db-postgres → runtime-node → runtime-python → db-mysql →
+#         redis → app-deploy → index
+#   （未纳入 target 集的插件需要发版时，先扩 TARGETS_ALL 与 docs/RELEASE.md §6.0 覆盖表）
 # 默认只预演：打印每一步将执行的完整命令与前置校验结果；不 tag / 不 push / 不建 release。
 # 真实执行：--yes（必须同时给 --version=... 显式版本断言；tracked 工作树必须干净）。
 # 每仓步骤：前置（干净树/HEAD/tag 不存在/dist sha+size 与索引一致/URL 预检）
@@ -29,7 +31,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WS="$(cd "$ROOT/.." && pwd)"
 IDX="$WS/kore-plugins"
 
-TARGETS_ALL=(kore site waf dns ssh-guard container db-postgres runtime-node runtime-python db-mysql redis app-deploy index)
+TARGETS_ALL=(kore site waf dns ssh-guard monitor ssl backup network container db-postgres runtime-node runtime-python db-mysql redis app-deploy index)
 REAL=0
 ONLY_SPEC=""
 SKIP_PUSH=0
@@ -141,16 +143,16 @@ sys.exit(1)
 PY
 }
 
-# 选择与顺序：canonical 顺序 kore → site → waf → dns → ssh-guard → container →
-# db-postgres → runtime-node → runtime-python → db-mysql → redis → app-deploy → index，
-# 与 --only 书写顺序无关
+# 选择与顺序：canonical 顺序 kore → site → waf → dns → ssh-guard → monitor → ssl →
+# backup → network → container → db-postgres → runtime-node → runtime-python →
+# db-mysql → redis → app-deploy → index，与 --only 书写顺序无关
 SELECTED=()
 if [ -n "$ONLY_SPEC" ]; then
   IFS=',' read -r -a _only <<< "$ONLY_SPEC"
   for want in "${_only[@]}"; do
     case "$want" in
-      kore|site|waf|dns|ssh-guard|container|db-postgres|runtime-node|runtime-python|db-mysql|redis|app-deploy|index) ;;
-      *) die "非法 --only 值: $want（合法值 kore|site|waf|dns|ssh-guard|container|db-postgres|runtime-node|runtime-python|db-mysql|redis|app-deploy|index）" ;;
+      kore|site|waf|dns|ssh-guard|monitor|ssl|backup|network|container|db-postgres|runtime-node|runtime-python|db-mysql|redis|app-deploy|index) ;;
+      *) die "非法 --only 值: $want（合法值 kore|site|waf|dns|ssh-guard|monitor|ssl|backup|network|container|db-postgres|runtime-node|runtime-python|db-mysql|redis|app-deploy|index）" ;;
     esac
   done
   for t in "${TARGETS_ALL[@]}"; do
