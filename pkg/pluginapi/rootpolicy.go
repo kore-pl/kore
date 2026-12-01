@@ -22,6 +22,14 @@ import (
 //  2. **追加参数**（运行时由插件进程给出，视为不可信）必须逐位匹配该 pattern 的
 //     Tail 形状，长度也要对上；Tail 为空表示该动作**禁止任何追加参数**。
 //
+// 两层是**同一形状体系的两半**，不是「先松后紧」：Tail 的每一项都是一个具名
+// ArgShape（与 Tokens 里用的完全同一批，含结构化 Check），因此放行的是「已经
+// 定义过合法形状的那个位置」，不是「任意值」。典型的错口径是把 Tail 当成
+// 「允许追加」开关——那会把 `systemctl start <任意 unit>` 变成通用提权（ADR-0022
+// 红线）。ADR-0073 增补（2026-12-02）为宿主机管理面补 Tail 的判据即：
+// 声明部分只保留**动词固定头**，用户值全部落在带形状的 Tail 上；受保护 unit、
+// hostname 正则、CIDR 复核、sysctl 键白名单等既有语义校验在 Tail 上**原样复用**。
+//
 // 分隔符：声明 argv 里独立的 `;` 元素把语句切成多段（nft 一条命令可含多条语句），
 // 每段都要匹配某个语句 pattern，**只有最后一段**可携带追加参数。这样
 // `nft flush chain … ; add rule … drop` 这类批处理不会被追加参数改写。
@@ -83,6 +91,15 @@ func lit(value string) TokenSpec { return TokenSpec{Literal: value} }
 
 // shp 构造「匹配形状」约束。
 func shp(shape ArgShape) TokenSpec { return TokenSpec{Shape: shape} }
+
+// kwShape 返回「逐字等于 word」的 ArgShape。
+//
+// 用于 Tail：Tail 的元素类型是 ArgShape 而非 TokenSpec，而 `ip route add <dst> via <ip>
+// dev <iface>` 这类语句的关键字（via / dev / -o）落在追加段里，必须同样被锁成字面量——
+// 否则追加段里能塞任意 token，形状就形同虚设。
+func kwShape(word string) ArgShape {
+	return ArgShape{Name: "keyword:" + word, Pattern: regexp.MustCompile(`^` + regexp.QuoteMeta(word) + `$`)}
+}
 
 // matches 报告 token 是否满足本约束。
 func (s TokenSpec) matches(token string) bool {
@@ -197,6 +214,31 @@ var RootCommandPolicies = map[string]CommandPolicy{
 		{Tokens: []TokenSpec{lit("reload"), shp(shapeWritableServiceUnit)}, Note: "重载单元"},
 		{Tokens: []TokenSpec{lit("enable"), shp(shapeWritableServiceUnit)}, Note: "开启开机自启"},
 		{Tokens: []TokenSpec{lit("disable"), shp(shapeWritableServiceUnit)}, Note: "关闭开机自启"},
+
+		// 写动词（ADR-0073 增补 2026-12-02）：**声明固定头 + unit 走 Tail**。
+		//
+		// 为什么必须有这一组：内核执行路径是「声明 argv + 运行期追加参数」
+		// （internal/core/privilege/service.go 的 ValidateRootAppendedArgv），插件在
+		// info.json 里只能写死声明部分，unit 由用户/插件在运行期决定。只有上面那组
+		// 「unit 在声明里」的形状时，插件要么把 unit 写死（不是实现），要么只能声明
+		// `systemctl start`——而它不匹配任何形状、安装期就被拒。结果就是写能力名义
+		// 开放、实际不可用。
+		//
+		// 安全面不放松：Tail 复用**同一个** shapeWritableServiceUnit，受保护 unit
+		// （kore.service / systemd-* / dbus* / ssh* / sshd*）在形状层照样拒绝。
+		// 这不是「允许追加」，是「给追加的那个位置定义了合法形状」。
+		{Tokens: []TokenSpec{lit("start")}, Tail: []ArgShape{shapeWritableServiceUnit},
+			Note: "启动单元（unit 走追加参数）"},
+		{Tokens: []TokenSpec{lit("stop")}, Tail: []ArgShape{shapeWritableServiceUnit},
+			Note: "停止单元（unit 走追加参数）"},
+		{Tokens: []TokenSpec{lit("restart")}, Tail: []ArgShape{shapeWritableServiceUnit},
+			Note: "重启单元（unit 走追加参数）"},
+		{Tokens: []TokenSpec{lit("reload")}, Tail: []ArgShape{shapeWritableServiceUnit},
+			Note: "重载单元（unit 走追加参数）"},
+		{Tokens: []TokenSpec{lit("enable")}, Tail: []ArgShape{shapeWritableServiceUnit},
+			Note: "开启开机自启（unit 走追加参数）"},
+		{Tokens: []TokenSpec{lit("disable")}, Tail: []ArgShape{shapeWritableServiceUnit},
+			Note: "关闭开机自启（unit 走追加参数）"},
 	}},
 
 	// crontab：只读列表。写入（`crontab -` / 文件参数）不外露：那等于任意定时执行。
@@ -244,6 +286,13 @@ var RootCommandPolicies = map[string]CommandPolicy{
 		{Tokens: []TokenSpec{lit("flush-caches")}, Note: "刷新缓存"},
 		{Tokens: []TokenSpec{lit("dns"), shp(shapeIfaceName)}, Note: "链路 DNS"},
 		{Tokens: []TokenSpec{lit("domain"), shp(shapeIfaceName)}, Note: "链路域"},
+
+		// ADR-0073 增补（2026-12-02）：`resolvectl dns <iface> <server...>` 的
+		// 服务器列表由用户在运行期给（network 插件 dns.set 的每链路形态）。
+		// 服务器走 shapeDNSServerList（仅 IP/CIDR 列表），无法写入任意主机名；
+		// 网卡走 shapeIfaceName。
+		{Tokens: []TokenSpec{lit("dns"), shp(shapeIfaceName)},
+			Tail: []ArgShape{shapeDNSServerList}, Note: "设置链路 DNS 上游（server 走追加）"},
 	}},
 
 	// unbound-control：只读统计 + 区域/缓存刷新；不改配置（set_option 不外露）。
@@ -297,6 +346,11 @@ var RootCommandPolicies = map[string]CommandPolicy{
 		{Tokens: []TokenSpec{lit("set-hostname"), shp(shapeStaticHostname)}, Note: "设置静态主机名"},
 		{Tokens: []TokenSpec{lit("set-hostname"), lit("--static"), shp(shapeStaticHostname)},
 			Note: "设置静态主机名（显式 --static）"},
+
+		// ADR-0073 增补：声明 `hostnamectl set-hostname`，hostname 走 Tail。
+		// 复用 shapeStaticHostname（域名形状 + 长度/.. 复核），不放宽。
+		{Tokens: []TokenSpec{lit("set-hostname")}, Tail: []ArgShape{shapeStaticHostname},
+			Note: "设置静态主机名（hostname 走追加参数）"},
 	}},
 
 	// timedatectl：只读状态 + set-timezone（IANA 时区，顶层区域是闭集）。
@@ -305,21 +359,33 @@ var RootCommandPolicies = map[string]CommandPolicy{
 		{Tokens: []TokenSpec{lit("status")}, Note: "时间与时间同步状态"},
 		{Tokens: []TokenSpec{lit("show")}, Note: "时间属性"},
 		{Tokens: []TokenSpec{lit("set-timezone"), shp(shapeIANATimezone)}, Note: "设置时区"},
+
+		// ADR-0073 增补：声明固定头，时区走 Tail（复用 shapeIANATimezone，闭集顶层区域）。
+		{Tokens: []TokenSpec{lit("set-timezone")}, Tail: []ArgShape{shapeIANATimezone},
+			Note: "设置时区（tz 走追加参数）"},
 	}},
 
 	// sysctl：只允许 `-w` 写白名单键。kernel.* 整族（含 core_pattern 提权面）与
 	// vm.overcommit* / net.ipv4.ip_forward 不在白名单 ⇒ 形状校验直接拒绝。
 	"sysctl": {Patterns: []CommandPattern{
 		{Tokens: []TokenSpec{lit("-w"), shp(shapeSysctlAssignment)}, Note: "写入白名单内核参数"},
+
+		// ADR-0073 增补：声明 `sysctl -w`，`<key>=<value>` 走 Tail。
+		// 复用 shapeSysctlAssignment ⇒ 键白名单与逐键数值区间在追加路径上同样生效。
+		{Tokens: []TokenSpec{lit("-w")}, Tail: []ArgShape{shapeSysctlAssignment},
+			Note: "写入白名单内核参数（k=v 走追加参数）"},
 	}},
 
 	// swapon / swapoff：路径只允许 kore 自有数据根下的交换文件。
 	// 不接受设备名与 `-a`：swapoff -a 会关掉宿主的全部 swap（含别处配置的）。
 	"swapon": {Patterns: []CommandPattern{
 		{Tokens: []TokenSpec{shp(shapeKoreSwapPath)}, Note: "启用 kore 自有交换文件"},
+		// ADR-0073 增补：声明零参数，路径走 Tail（仍是 kore 数据根闭集）。
+		{Tokens: nil, Tail: []ArgShape{shapeKoreSwapPath}, Note: "启用 kore 自有交换文件（路径走追加参数）"},
 	}},
 	"swapoff": {Patterns: []CommandPattern{
 		{Tokens: []TokenSpec{shp(shapeKoreSwapPath)}, Note: "停用 kore 自有交换文件"},
+		{Tokens: nil, Tail: []ArgShape{shapeKoreSwapPath}, Note: "停用 kore 自有交换文件（路径走追加参数）"},
 	}},
 
 	// mount / umount：设备限定 /dev/*，挂载点排除关键系统目录（见 shapeMountPoint）。
@@ -328,9 +394,18 @@ var RootCommandPolicies = map[string]CommandPolicy{
 		{Tokens: []TokenSpec{shp(shapeDevicePath), shp(shapeMountPoint)}, Note: "挂载设备到受控挂载点"},
 		{Tokens: []TokenSpec{lit("-o"), shp(shapeMountOptions), shp(shapeDevicePath), shp(shapeMountPoint)},
 			Note: "带受控挂载选项挂载"},
+
+		// ADR-0073 增补：设备/挂载点由用户在运行期选择，声明段只留固定头。
+		// 形状与声明版**完全同一批**（/dev/* 与挂载点闭集前缀），末尾 `..` 复核照旧。
+		{Tokens: nil, Tail: []ArgShape{shapeDevicePath, shapeMountPoint},
+			Note: "挂载设备到受控挂载点（参数走追加）"},
+		{Tokens: []TokenSpec{lit("-o")}, Tail: []ArgShape{shapeMountOptions, shapeDevicePath, shapeMountPoint},
+			Note: "带受控挂载选项挂载（参数走追加）"},
 	}},
 	"umount": {Patterns: []CommandPattern{
 		{Tokens: []TokenSpec{shp(shapeMountPoint)}, Note: "卸载受控挂载点"},
+		// ADR-0073 增补：挂载点走 Tail（仍是同一 shapeMountPoint，-a/-R 依旧无形状可匹配）。
+		{Tokens: nil, Tail: []ArgShape{shapeMountPoint}, Note: "卸载受控挂载点（路径走追加）"},
 	}},
 
 	// ip：读面 addr/route；写面 addr replace/add/del/flush、route add/replace/del。
@@ -357,6 +432,44 @@ var RootCommandPolicies = map[string]CommandPolicy{
 		{Tokens: []TokenSpec{lit("route"), lit("del"), shp(shapeRouteDst)}, Note: "删路由"},
 		{Tokens: []TokenSpec{lit("route"), lit("del"), shp(shapeRouteDst), lit("dev"), shp(shapeIfaceName)},
 			Note: "删指定出接口的路由"},
+
+		// ADR-0073 增补（2026-12-02）：读写两面的用户值（CIDR / 网关 / 网卡）走 Tail。
+		//
+		// 声明段只保留「子命令 + 固定关键字」，关键字（dev / via / up / down）用
+		// kwShape 锁成字面量——追加段因此不能改写语义，也不能塞进 `-f` 之类开关。
+		// 形状复用 shapeCIDRBits / shapeIPAddress / shapeIfaceName（含前缀长度复核）。
+		{Tokens: []TokenSpec{lit("addr"), lit("replace")},
+			Tail: []ArgShape{shapeCIDRBits, kwShape("dev"), shapeIfaceName},
+			Note: "替换网卡地址（CIDR/网卡走追加）"},
+		{Tokens: []TokenSpec{lit("addr"), lit("add")},
+			Tail: []ArgShape{shapeCIDRBits, kwShape("dev"), shapeIfaceName},
+			Note: "增加网卡地址（CIDR/网卡走追加）"},
+		{Tokens: []TokenSpec{lit("addr"), lit("del")},
+			Tail: []ArgShape{shapeCIDRBits, kwShape("dev"), shapeIfaceName},
+			Note: "删除网卡地址（CIDR/网卡走追加）"},
+		{Tokens: []TokenSpec{lit("addr"), lit("flush"), lit("dev")},
+			Tail: []ArgShape{shapeIfaceName}, Note: "清空网卡地址（网卡走追加）"},
+		{Tokens: []TokenSpec{lit("route"), lit("add")},
+			Tail: []ArgShape{shapeRouteDst, kwShape("via"), shapeIPAddress, kwShape("dev"), shapeIfaceName},
+			Note: "加路由（目标/网关/网卡走追加）"},
+		{Tokens: []TokenSpec{lit("route"), lit("replace")},
+			Tail: []ArgShape{shapeRouteDst, kwShape("via"), shapeIPAddress, kwShape("dev"), shapeIfaceName},
+			Note: "替换路由（目标/网关/网卡走追加）"},
+		{Tokens: []TokenSpec{lit("route"), lit("del")}, Tail: []ArgShape{shapeRouteDst},
+			Note: "删路由（目标走追加）"},
+		{Tokens: []TokenSpec{lit("route"), lit("del")},
+			Tail: []ArgShape{shapeRouteDst, kwShape("dev"), shapeIfaceName},
+			Note: "删指定出接口的路由（目标/网卡走追加）"},
+
+		// `ip link set <dev> up|down`：ADR-0073 §2.2 原口径「拒 link set down（断网 DoS
+		// 且无消费者）」，但 network 插件确有消费者（write.go:253-274 的网卡启停与回滚），
+		// 且它的语义是「受控网卡启停」而非「任意断网」：网卡名走 shapeIfaceName 且
+		// up/down 用 kwShape 锁成闭集，无法表达 `ip link set dev x type ...` 之类的
+		// 拓扑改写。ADR-0073 §6 复审条件 2 要求开放此项时必须重开 ADR——已在本轮
+		// ADR 增补节登记（§2.3）。
+		{Tokens: []TokenSpec{lit("link"), lit("set"), lit("dev")},
+			Tail: []ArgShape{shapeIfaceName, shapeLinkState},
+			Note: "网卡启停（网卡/up|down 走追加）"},
 	}},
 
 	// nmcli：只开放连接级只读与两条封闭写语句。connection modify 的通用 key value
@@ -375,6 +488,30 @@ var RootCommandPolicies = map[string]CommandPolicy{
 		{Tokens: []TokenSpec{lit("connection"), lit("reload")}, Note: "重载连接配置"},
 		{Tokens: []TokenSpec{lit("connection"), lit("modify"), shp(shapeNmcliConn),
 			lit("connection.autoconnect"), shp(shapeNmcliBool)}, Note: "设置是否自动连接"},
+
+		// ADR-0073 增补（2026-12-02）：连接名 / 设备名 / 已闭合属性值走 Tail。
+		// 属性名仍是字面量（kwShape）——封闭属性集不变，只是值改由运行期给。
+		{Tokens: []TokenSpec{lit("connection"), lit("up")}, Tail: []ArgShape{shapeNmcliConn},
+			Note: "激活连接（连接名走追加）"},
+		{Tokens: []TokenSpec{lit("connection"), lit("show")}, Tail: []ArgShape{shapeNmcliConn},
+			Note: "连接详情（连接名走追加）"},
+		{Tokens: []TokenSpec{lit("device"), lit("show")}, Tail: []ArgShape{shapeIfaceName},
+			Note: "设备详情（网卡走追加）"},
+		{Tokens: []TokenSpec{lit("connection"), lit("modify")},
+			Tail: []ArgShape{shapeNmcliConn, kwShape("connection.autoconnect"), shapeNmcliBool},
+			Note: "设置是否自动连接（连接名/值走追加）"},
+		{Tokens: []TokenSpec{lit("connection"), lit("modify")},
+			Tail: []ArgShape{shapeNmcliConn, kwShape("ipv4.method"), shapeNmcliMethod},
+			Note: "设置 IPv4 方法（auto|manual|disabled）"},
+		{Tokens: []TokenSpec{lit("connection"), lit("modify")},
+			Tail: []ArgShape{shapeNmcliConn, kwShape("ipv4.addresses"), shapeCIDRBits},
+			Note: "设置 IPv4 地址（单 CIDR）"},
+		{Tokens: []TokenSpec{lit("connection"), lit("modify")},
+			Tail: []ArgShape{shapeNmcliConn, kwShape("ipv4.gateway"), shapeIPAddress},
+			Note: "设置 IPv4 网关"},
+		{Tokens: []TokenSpec{lit("connection"), lit("modify")},
+			Tail: []ArgShape{shapeNmcliConn, kwShape("ipv4.dns"), shapeDNSServerList},
+			Note: "设置 IPv4 DNS（逗号分隔的 IP 列表）"},
 	}},
 }
 
@@ -803,6 +940,39 @@ var shapeNmcliConn = ArgShape{Name: "nmcli-connection",
 // shapeNmcliBool 是 nmcli 的 yes/no 值。
 var shapeNmcliBool = ArgShape{Name: "nmcli-bool",
 	Pattern: regexp.MustCompile(`^(?:yes|no)$`)}
+
+// shapeNmcliMethod 是 nmcli 的 ipv4.method 闭集。
+//
+// 只允许三值：`link-local` / `shared` / `auto` 之外的取值会改写 NM 的连接语义
+// （shared 会起 dnsmasq 开热点），因此按 ADR-0073「只开放已闭合属性」的口径封闭。
+var shapeNmcliMethod = ArgShape{Name: "nmcli-ipv4-method",
+	Pattern: regexp.MustCompile(`^(?:auto|manual|disabled)$`)}
+
+// shapeLinkState 是 `ip link set` 允许的链路状态（闭集，只有 up / down）。
+//
+// 刻意只有这两个：`ip link set` 的其余形态（`type ...` / `master ...` / `mtu ...`）
+// 能改写网络拓扑，属 ADR-0073 §2.2 明确拒绝的面。
+var shapeLinkState = ArgShape{Name: "link-state",
+	Pattern: regexp.MustCompile(`^(?:up|down)$`)}
+
+// shapeDNSServerList 是 DNS 上游列表：单个 IP 或逗号分隔的 1..4 个 IP。
+//
+// 上限 4 与 network 插件的 maxDNSUpstreams 一致（types.go:102）；只接受 IP（不是
+// 主机名）——DNS 上游写主机名会让解析形成自依赖，且主机名形状远宽于 IP。
+var shapeDNSServerList = ArgShape{Name: "dns-server-list",
+	Pattern: regexp.MustCompile(`^[0-9A-Fa-f:.]{2,45}(?:,[0-9A-Fa-f:.]{2,45}){0,3}$`),
+	Check: func(value string) bool {
+		parts := strings.Split(value, ",")
+		if len(parts) == 0 || len(parts) > 4 {
+			return false
+		}
+		for _, part := range parts {
+			if net.ParseIP(part) == nil {
+				return false
+			}
+		}
+		return true
+	}}
 
 // shapeIPOrCIDR 是 IPv4/IPv6 地址或 CIDR（集合元素与封禁参数用）。
 var shapeIPOrCIDR = ArgShape{Name: "ipv4-or-ipv6[/cidr]",

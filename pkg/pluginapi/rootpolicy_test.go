@@ -257,7 +257,10 @@ func TestRootCommandPoliciesWellFormed(t *testing.T) {
 		}
 		seen := make(map[string]struct{}, len(policy.Patterns))
 		for index, pattern := range policy.Patterns {
-			if len(pattern.Tokens) == 0 {
+			// Tokens 与 Tail **同时为空**才是「空语句」（匹配任意，等于放行一切）。
+			// Tokens 空而 Tail 非空是合法形态：mount / umount / swapon / swapoff 没有
+			// 子命令关键字，第一个参数就是设备/路径，只能靠 Tail 承载（ADR-0073 §2.3）。
+			if len(pattern.Tokens) == 0 && len(pattern.Tail) == 0 {
 				t.Errorf("%s 的形状[%d]为空（空语句无意义）", name, index)
 			}
 			key := fmt.Sprintf("%v|%v", pattern.Tokens, pattern.Tail)
