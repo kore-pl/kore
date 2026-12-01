@@ -155,4 +155,28 @@ TMP=0
 
 ## 8. commit 清单
 
-（提交后回填）
+全部 `git commit -s`（签 DCO），精确 `git add <file>`，未 push、未 amend、未 `git add .`。
+
+| 仓库 | commit | 分支 |
+| --- | --- | --- |
+| kore | `e038bd6` | main |
+| kore-plugin-dns | `4d170ef` | develop |
+| kore-plugin-echo | `f84312a` | main |
+| kore-plugin-firewall | `fcaea36` | main |
+| kore-plugin-container | `a971083` | develop |
+| kore-plugin-cron | `61d07ec` | develop |
+| kore-plugin-db-mysql | `4026a33` | develop |
+| kore-plugin-file | `3a9c099` | develop |
+| kore-plugin-monitor | `ce0f916` | develop |
+| kore-plugin-redis | `4f61efe` | develop |
+| kore-plugin-ssh-guard | `432ecd5` | develop |
+| kore-plugin-waf | `d828b35` | develop |
+
+提交后核对（`git show --stat`）：每个提交只含 `tests/fault/**`（kore 含 `scripts/fault-test-cleanup.sh` + 本报告），无夹带他人改动。
+
+### 提交后观察到的并发写入（未提交，留给对应 owner）
+
+- `kore-plugin-firewall/tests/fault/real_cgroup_test.go`：文件 mtime 22:40:53，晚于我的提交 22:40:07；diff 为 wrapper 增加 `--quiet --collect`。
+- `kore-plugin-container/tests/fault/real_cgroup_test.go`：文件 mtime 22:42:34，晚于我的提交 22:40:15；diff 为替身脚本增加 `--collect`（两处）。
+
+两处均为其他 agent 的在途改动，**我不替他人提交**；我的提交已包含 `--unit` 命名与收尾，与这些改动方向一致（`--collect` 回收 cgroup + 我的 `reset-failed` 清记账，正好互补）。
