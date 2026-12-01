@@ -80,6 +80,11 @@ cleanup_tmp() {
     '/tmp/waf-e2e-bin-*'
     '/tmp/reg-fault-*'
     '/tmp/logs-fault-*'
+    # ui-shot.sh 起的隔离 kored 实例（config/state/run/log 全落 /tmp）。
+    # 脚本自带 trap 收尾；这里兜底 SIGKILL / 宿主重启后没走到 trap 的残留。
+    '/tmp/kore-ui-shot.*'
+    # dbui E2E 隔离实例：早期观察到的 /tmp/dbui-e2e.* 形态，同样按已知前缀兜底。
+    '/tmp/dbui-e2e.*'
   )
   local total=0 removed=0 skipped=0
   for pat in "${patterns[@]}"; do
@@ -107,10 +112,37 @@ cleanup_tmp() {
   echo "临时项合计: $total（已删 $removed / 跳过 $skipped）"
 }
 
+# cleanup_orphan_isolation 杀掉仍指向已删临时目录的隔离 kored 孤儿进程。
+# 判据严格：exe 路径必须落在 /tmp/kore-ui-shot.* 或 /tmp/dbui-e2e.* 下，
+# 且是 kored —— 绝不碰 system.slice/kore.service 主实例，也不碰其它进程。
+cleanup_orphan_isolation() {
+  echo "=== 隔离实例孤儿进程清理 ==="
+  local found=0
+  local pid exe
+  for pid in $(pgrep -f 'kored' 2>/dev/null || true); do
+    exe=$(readlink -f "/proc/$pid/exe" 2>/dev/null || true)
+    case "$exe" in
+      /tmp/kore-ui-shot.*|/tmp/dbui-e2e.*) ;;
+      *) continue ;;
+    esac
+    found=$((found + 1))
+    if [ "$DRY_RUN" -eq 1 ]; then
+      echo "[dry-run] kill -TERM $pid（$exe）"
+      continue
+    fi
+    kill -TERM "$pid" 2>/dev/null || true
+    for _ in $(seq 1 25); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+    kill -KILL "$pid" 2>/dev/null || true
+    echo "  已终止隔离实例 pid=$pid（$exe）"
+  done
+  [ "$found" -eq 0 ] && echo "  无孤儿隔离实例"
+  return 0
+}
+
 case "$MODE" in
-  all)   cleanup_units; cleanup_tmp ;;
+  all)   cleanup_units; cleanup_tmp; cleanup_orphan_isolation ;;
   units) cleanup_units ;;
-  tmp)   cleanup_tmp ;;
+  tmp)   cleanup_tmp; cleanup_orphan_isolation ;;
   unit)  cleanup_one_unit ;;
 esac
 
