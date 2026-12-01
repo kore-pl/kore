@@ -40,7 +40,7 @@
 | `cron` | 计划任务（写宿主调度条目） | 生产级 | lazy | 4 MiB（峰值） | `system:admin` `system:read` | — | 只管理 `kore:` 前缀条目；不接管宿主其它任务 | 32 | cron + 执行日志 | M2 | `kore-plugin-cron` |
 | `logs` | 日志查看 | 生产级 | lazy | 6 MiB | `system:read` | — | — | 64 | 日志分类/过滤/下载 | M2 | `kore-plugin-logs` |
 | `monitor` | 监控与告警 | 生产级 | resident | 6 MiB | `system:read` `system:admin`（0.7.0 起告警通道写入走 admin；`net:write` 未在 info.json 声明，见验收报告残余 R2） | — | — | 64 | CPU/内存/磁盘/告警 + 告警规则/通知通道/事件历史/留存管理（当前 0.7.0：17 方法） | M3 | `kore-plugin-monitor` |
-| `backup` | 备份 | 生产级 | oneshot | 峰值 16 MiB | `backup:read` `backup:write` `system:read` `net:write`(S3) | `db-*`(可选) | 同目标目录并发冲突 | 32 | 本地 + S3 备份 | M2 | `kore-plugin-backup` |
+| `backup` | 备份（打包/校验 + **恢复还库**含快照回滚 + 站点实体恢复 + **实体维度备份**） | 生产级 | oneshot | 峰值 16 MiB | `system:admin`（`backup.targets` 为 `system:read`；`net:write` 未在 info.json 声明，S3 按 G-11 不做，见验收报告残余 R2） | `db-*`(可选) | 同目标目录并发冲突 | 32 | 本地备份 + 恢复（站点/数据库实体维度，当前 0.7.0：17 方法） | M2 | `kore-plugin-backup` |
 | `sysconfig` | 系统设置（主机名/时区/Swap/hosts/内核参数/磁盘挂载） | 基础级 | lazy | 6 MiB | `system:read` `system:admin` | — | — | 16 | 系统设置（无同类插件；对标 BT/1Panel 的「系统」设置页） | M3 | `kore-plugin-sysconfig` |
 | `service` | 服务管理（systemd 单元） | 生产级 | lazy | 6 MiB | `system:read` | — | — | 16 | 服务列表/详情/日志/配置/开机自启/保护名单（当前 0.1.0：14 方法；写面 7 个方法如实返回 `E_UNSUPPORTED`，见 FEATURE-PARITY） | M3 | `kore-plugin-service` |
 
