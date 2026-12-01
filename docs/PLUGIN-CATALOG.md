@@ -28,7 +28,7 @@
 
 | id | 名称 | 等级 | lifecycle | 预估 RSS | capabilities | 依赖 | 冲突 | pids | 对标 | 里程碑 | 仓库 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `db-mysql` | MySQL/MariaDB 管理 | 生产级 | lazy | 8 MiB | `db-mysql:read` `db-mysql:write` `system:read` | — | 同实例端口冲突 | 32 | MySQL 管理/慢查询 | M3 | `kore-plugin-db-mysql` |
+| `db-mysql` | MySQL/MariaDB 管理 | 生产级 | lazy | 8 MiB | `db-mysql:read` `db-mysql:write` `system:read` | — | 同实例端口冲突 | 32 | MySQL/MariaDB 管理 + 表数据/表结构/索引/EXPLAIN（当前 0.7.1：26 方法；MySQL 8.4.13 + MariaDB 11.8.10 双服务端审计修复） | M3 | `kore-plugin-db-mysql` |
 | `db-postgres` | PostgreSQL 管理 | 生产级 | lazy | 8 MiB | `db-postgres:read` `db-postgres:write` `system:read` | — | 同实例端口冲突 | 32 | PostgreSQL 管理 + 表数据/表结构/索引/EXPLAIN（当前 0.7.0：31 方法） | M3 | `kore-plugin-db-postgres` |
 | `redis` | Redis 管理 | 生产级 | lazy | 6 MiB | `redis:read` `redis:write` | — | 同实例端口冲突 | 32 | Redis 管理/键扫描 + 逻辑库/结构化 Key 编辑（当前 0.7.0：30 方法） | M3 | `kore-plugin-redis` |
 
