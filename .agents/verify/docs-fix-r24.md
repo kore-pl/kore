@@ -212,8 +212,9 @@ $ git diff --stat
 
 ### 4.2 提交
 
-- 提交：`<SHA-TBD>`（`[agent:docs-fix-r24]`，精确路径 `git commit -m ... -- <5 个文件>`）
-- 未 push、未 amend、未 `git add .`（G-12 / 提交原子性：一步到位 `-- <paths>`）。
+- 提交：`7c65f98d84beb3deac8aeec493aa0420cffa9fa8`（短 sha `7c65f98`），`[agent:docs-fix-r24]`，`5 files changed, 229 insertions(+), 5 deletions(-)`；`git show --stat` 核对 5 个文件全部在写域内（`docs/CORE.md` 4 行、`README.md` 2 行、`AGENTS.md` 2 行、`ux-wording-go.md` 2 行、本报告新增）。
+- 未 push、未 amend、未 `git add .`（G-12 / 提交原子性：`git add` 新文件后同一指令内立即 `git commit -m ... -- <5 个精确路径>` 一步到位）。
+- 本报告的 sha 回填为追加提交（同 `874c73e` 先例），不改写历史。
 
 ## 5. 残余与边界
 
