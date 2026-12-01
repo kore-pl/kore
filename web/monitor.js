@@ -147,7 +147,33 @@
     '.mon-alert-critical{border-left-color:var(--kore-danger)}',
     '.mon-alert-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
     '.mon-alert-val{margin-left:auto;font-size:13px;font-variant-numeric:tabular-nums}',
-    '.mon-alert-hint{margin:6px 0 0;font-size:12px;line-height:1.6;color:var(--kore-text-2)}'
+    '.mon-alert-hint{margin:6px 0 0;font-size:12px;line-height:1.6;color:var(--kore-text-2)}',
+    /* 告警工作流（通道 / 规则 / 事件 / 留存）：四块面板共用同一套表单与表格骨架。 */
+    '.mon-wf-body{padding:10px 16px 14px;display:flex;flex-direction:column;gap:12px}',
+    '.mon-wf-note{margin:0;font-size:12px;line-height:1.6;color:var(--kore-text-3)}',
+    '.mon-wf-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 12px}',
+    '.mon-wf-field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--kore-text-2);min-width:104px}',
+    '.mon-wf-field > span{white-space:nowrap}',
+    '.mon-wf-field input,.mon-wf-field select{min-height:44px;padding:0 10px;font-size:13px;box-sizing:border-box}',
+    '.mon-wf-field input[type="checkbox"]{min-height:0;width:20px;height:20px}',
+    '.mon-wf-actions{display:flex;flex-wrap:wrap;gap:8px}',
+    '.mon-wf-actions .btn{min-height:44px}',
+    '.mon-wf-table{width:100%;min-width:640px;border-collapse:collapse;font-size:13px}',
+    '.mon-wf-table th{text-align:left;padding:8px 10px;font-weight:400;font-size:12px;color:var(--kore-text-2);border-bottom:1px solid var(--kore-border-2);white-space:nowrap}',
+    '.mon-wf-table td{padding:8px 10px;border-top:1px solid var(--kore-border-2);vertical-align:middle}',
+    '.mon-wf-table tbody tr:first-child td{border-top:0}',
+    '.mon-wf-table .btn{min-height:44px;padding:0 12px;font-size:12px}',
+    '.mon-wf-tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;border:1px solid var(--kore-border-2)}',
+    '.mon-wf-tag.on{border-color:var(--kore-success);color:var(--kore-success)}',
+    '.mon-wf-tag.off{color:var(--kore-text-3)}',
+    '.mon-wf-tag.warn{border-color:var(--kore-warning);color:var(--kore-warning)}',
+    '.mon-wf-tag.fail{border-color:var(--kore-danger);color:var(--kore-danger)}',
+    '.mon-wf-tag.ok{border-color:var(--kore-success);color:var(--kore-success)}',
+    '.mon-wf-msg{margin:0;font-size:12px;line-height:1.6;border-radius:4px;padding:8px 10px;background:var(--kore-bg-0)}',
+    '.mon-wf-msg.err{color:var(--kore-danger);border-left:3px solid var(--kore-danger)}',
+    '.mon-wf-msg.ok{color:var(--kore-success);border-left:3px solid var(--kore-success)}',
+    '.mon-wf-msg:empty{display:none}',
+    '@media (max-width:640px){.mon-wf-field{min-width:0;flex:1 1 46%}.mon-wf-field input,.mon-wf-field select{width:100%}}'
   ].join('\n');
 
   function el(tag, cls, text) {
@@ -1022,6 +1048,490 @@
     return p;
   }
 
+  /* ---------- 告警工作流：通道 / 规则 / 事件 / 留存（monitor 0.7.0） ----------
+     四块面板都是「读一次 → 渲染 → 用户动作后再读一次」，不引入轮询（G-19）。
+     每个写动作失败都在面板内给「怎么办」，不弹 alert、不静默吞错。
+     凭据只显示 has_credential 徽标：后端从不回显，前端也不缓存用户输入。 */
+
+  /* 通用小工具：字段容器（label + input/select）。 */
+  function wfField(label, control) {
+    var box = el('label', 'mon-wf-field');
+    add(box, el('span', null, label));
+    add(box, control);
+    return box;
+  }
+  function wfInput(type, value, placeholder) {
+    var input = el('input');
+    input.type = type || 'text';
+    if (value !== undefined && value !== null) input.value = String(value);
+    if (placeholder) input.placeholder = placeholder;
+    return input;
+  }
+  function wfSelect(options, value) {
+    var select = el('select');
+    options.forEach(function (opt) {
+      var node = add(select, el('option', null, opt.label));
+      node.value = opt.value;
+      if (opt.value === value) node.selected = true;
+    });
+    return select;
+  }
+  function wfTag(text, tone) {
+    var tag = el('span', 'mon-wf-tag' + (tone ? ' ' + tone : ''));
+    tag.textContent = text;
+    return tag;
+  }
+  /* 面板内提示条：ok / err 两种；空文本即隐藏（CSS :empty）。 */
+  function wfSay(host, text, tone) {
+    host.textContent = text || '';
+    host.className = 'mon-wf-msg' + (tone ? ' ' + tone : '');
+  }
+  function wfError(err, action) {
+    var message = err && err.message ? err.message : '未知错误';
+    return action + '失败：' + message + '。请点「重新加载」重试；若提示状态目录未设置，请由内核启动插件后再试。';
+  }
+
+  /* ---------- 通知通道面板 ---------- */
+  function channelPanel() {
+    var panel = S.C.panel('通知通道', null, 'mon-wf-body');
+    var body = panel.body;
+    add(body, el('p', 'mon-wf-note',
+      '只有你在这里配置并启用后，告警触发时才会向该地址推送一条消息；未启用时零对外连接。' +
+      '地址与密钥只存本机（文件权限 0600），页面只显示脱敏后的主机名。'));
+
+    var form = add(body, el('div', 'mon-wf-row'));
+    var kind = wfSelect([
+      { value: 'webhook', label: 'Webhook' },
+      { value: 'email', label: '邮件（SMTP）' },
+      { value: 'wecom', label: '企业微信机器人' },
+      { value: 'dingtalk', label: '钉钉机器人' },
+      { value: 'feishu', label: '飞书机器人' }
+    ], 'webhook');
+    var name = wfInput('text', '', '例如：运维群机器人');
+    var url = wfInput('url', '', 'https://…');
+    var host = wfInput('text', '', 'smtp.example.com');
+    var port = wfInput('number', '', '465');
+    var from = wfInput('email', '', 'ops@example.com');
+    var to = wfInput('text', '', 'a@example.com,b@example.com');
+    var secret = wfInput('password', '', '密钥/授权码（不回显）');
+    add(form, wfField('类型', kind));
+    add(form, wfField('名称', name));
+    var urlField = add(form, wfField('Webhook 地址', url));
+    var hostField = add(form, wfField('SMTP 主机', host));
+    var portField = add(form, wfField('端口', port));
+    var fromField = add(form, wfField('发件人', from));
+    var toField = add(form, wfField('收件人', to));
+    var secretField = add(form, wfField('凭据', secret));
+
+    /* 类型切换：Webhook 类只显示地址与凭据；邮件显示 SMTP 五项。 */
+    function paintForm() {
+      var isEmail = kind.value === 'email';
+      [urlField, secretField].forEach(function (node) { node.hidden = isEmail; });
+      [hostField, portField, fromField, toField].forEach(function (node) { node.hidden = !isEmail; });
+      secretField.hidden = isEmail;
+    }
+    kind.addEventListener('change', paintForm);
+    paintForm();
+
+    var actions = add(body, el('div', 'mon-wf-actions'));
+    var saveBtn = add(actions, el('button', 'btn', '保存通道'));
+    saveBtn.type = 'button';
+    var msg = add(body, el('p', 'mon-wf-msg'));
+    var listBox = add(body, el('div', 'mon-scroll'));
+    var table = add(listBox, el('table', 'mon-wf-table'));
+    var thead = add(table, el('thead'));
+    var headRow = add(thead, el('tr'));
+    ['名称', '类型', '地址', '状态', '凭据', '操作'].forEach(function (title) {
+      add(headRow, el('th', null, title));
+    });
+    var tbody = add(table, el('tbody'));
+
+    function reload() {
+      invoke('notifyChannelList', {}).then(function (d) {
+        var rows = Array.isArray(d && d.channels) ? d.channels : [];
+        tbody.textContent = '';
+        if (!rows.length) {
+          var emptyRow = add(tbody, el('tr'));
+          var cell = add(emptyRow, el('td'));
+          cell.colSpan = 6;
+          add(cell, el('p', 'mon-wf-note',
+            '还没有通知通道。选一种类型、填好地址后点「保存通道」，再用「发送测试」确认能收到——收不到就先别启用。'));
+          return;
+        }
+        rows.forEach(function (row) {
+          var tr = add(tbody, el('tr'));
+          add(add(tr, el('td')), el('span', null, row.name || row.id));
+          add(add(tr, el('td')), el('span', 'mon-mono', row.kind));
+          add(add(tr, el('td')), el('span', 'mon-mono', row.masked_url || (row.host ? row.host + ':' + row.port : '—')));
+          var stateCell = add(tr, el('td'));
+          add(stateCell, wfTag(row.enabled ? '已启用' : '未启用', row.enabled ? 'on' : 'off'));
+          var credCell = add(tr, el('td'));
+          add(credCell, wfTag(row.has_credential ? '已配置凭据' : '无凭据', row.has_credential ? 'ok' : 'off'));
+          var opCell = add(tr, el('td'));
+          var ops = add(opCell, el('div', 'mon-wf-actions'));
+          var testBtn = add(ops, el('button', 'btn btn-ghost', '发送测试'));
+          testBtn.type = 'button';
+          on(testBtn, function () { testChannel(row.id, testBtn, msg); });
+          var toggleBtn = add(ops, el('button', 'btn btn-ghost', row.enabled ? '停用' : '启用'));
+          toggleBtn.type = 'button';
+          on(toggleBtn, function () { toggleChannel(row, toggleBtn, msg, reload); });
+        });
+      }, function (err) {
+        wfSay(msg, wfError(err, '读取通知通道'), 'err');
+      });
+    }
+
+    function testChannel(id, button, say) {
+      button.disabled = true;
+      button.textContent = '发送中…';
+      wfSay(say, '');
+      invoke('notifyTest', { id: id }).then(function (d) {
+        button.disabled = false; button.textContent = '发送测试';
+        var delivery = (d && d.delivery) || {};
+        if (delivery.sent) {
+          wfSay(say, '测试消息已发出（第 ' + delivery.attempts + ' 次尝试成功）。没收到就看垃圾箱或群机器人是否被移出群。', 'ok');
+          return;
+        }
+        var reason = delivery.reason || '未给出原因';
+        wfSay(say, (delivery.skipped ? '已跳过：' : '发送失败：') + reason, delivery.skipped ? '' : 'err');
+      }, function (err) {
+        button.disabled = false; button.textContent = '发送测试';
+        wfSay(say, wfError(err, '发送测试'), 'err');
+      });
+    }
+
+    function toggleChannel(row, button, say, after) {
+      button.disabled = true;
+      invoke('notifyChannelSet', { id: row.id, enabled: !row.enabled }).then(function () {
+        after();
+      }, function (err) {
+        button.disabled = false;
+        wfSay(say, wfError(err, row.enabled ? '停用通道' : '启用通道'), 'err');
+      });
+    }
+
+    on(saveBtn, function () {
+      var isEmail = kind.value === 'email';
+      var params = { kind: kind.value };
+      if (name.value.trim()) params.name = name.value.trim();
+      if (isEmail) {
+        params.host = host.value.trim();
+        var portValue = parseInt(port.value, 10);
+        if (isFinite(portValue)) params.port = portValue;
+        params.from = from.value.trim();
+        params.to = to.value.split(',').map(function (v) { return v.trim(); }).filter(Boolean);
+        if (secret.value) params.secret = secret.value;
+      } else {
+        params.url = url.value.trim();
+        if (secret.value) params.secret = secret.value;
+      }
+      saveBtn.disabled = true;
+      invoke('notifyChannelSet', params).then(function (d) {
+        saveBtn.disabled = false;
+        secret.value = '';
+        var warn = d && Array.isArray(d.warnings) && d.warnings.length ? ' ' + d.warnings[0] : '';
+        wfSay(msg, (d && d.created ? '通道已创建。' : '通道已保存。') + warn, 'ok');
+        reload();
+      }, function (err) {
+        saveBtn.disabled = false;
+        wfSay(msg, wfError(err, '保存通道'), 'err');
+      });
+    });
+
+    reload();
+    return panel;
+  }
+
+  /* ---------- 告警规则面板 ---------- */
+  function rulePanel() {
+    var panel = S.C.panel('告警规则', null, 'mon-wf-body');
+    var body = panel.body;
+    add(body, el('p', 'mon-wf-note',
+      '规则按「监控项 + 比较符 + 阈值」判定；持续时长内只触发一次（去抖），静默期内不重复提醒。' +
+      '每次进入监控页刷新时评估一次，不需要常驻定时器。'));
+
+    var form = add(body, el('div', 'mon-wf-row'));
+    var name = wfInput('text', '', '例如：CPU 持续偏高');
+    var metric = wfSelect([
+      { value: 'cpu', label: 'CPU 使用率' },
+      { value: 'mem', label: '内存使用率' },
+      { value: 'disk', label: '磁盘使用率' },
+      { value: 'load', label: '负载（load1）' }
+    ], 'cpu');
+    var operator = wfSelect([
+      { value: '>=', label: '≥ 大于等于' },
+      { value: '>', label: '> 大于' },
+      { value: '<=', label: '≤ 小于等于' },
+      { value: '<', label: '< 小于' },
+      { value: '==', label: '= 等于' }
+    ], '>=');
+    var threshold = wfInput('number', '90', '90');
+    var duration = wfInput('number', '0', '0');
+    var silence = wfInput('number', '300', '300');
+    add(form, wfField('规则名称', name));
+    add(form, wfField('监控项', metric));
+    add(form, wfField('比较符', operator));
+    add(form, wfField('阈值', threshold));
+    add(form, wfField('持续时长（秒）', duration));
+    add(form, wfField('静默期（秒）', silence));
+
+    var actions = add(body, el('div', 'mon-wf-actions'));
+    var saveBtn = add(actions, el('button', 'btn', '保存规则'));
+    saveBtn.type = 'button';
+    add(actions, el('span', 'mon-wf-note', '持续时长 0 = 命中即触发；静默期表示触发后多久内不再重复提醒。'));
+    var msg = add(body, el('p', 'mon-wf-msg'));
+    var listBox = add(body, el('div', 'mon-scroll'));
+    var table = add(listBox, el('table', 'mon-wf-table'));
+    var headRow = add(add(table, el('thead')), el('tr'));
+    ['名称', '条件', '持续/静默', '状态', '操作'].forEach(function (title) {
+      add(headRow, el('th', null, title));
+    });
+    var tbody = add(table, el('tbody'));
+
+    function reload() {
+      invoke('alertRuleList', {}).then(function (d) {
+        var rows = Array.isArray(d && d.rules) ? d.rules : [];
+        tbody.textContent = '';
+        if (!rows.length) {
+          var cell = add(add(tbody, el('tr')), el('td'));
+          cell.colSpan = 5;
+          add(cell, el('p', 'mon-wf-note',
+            '还没有告警规则。选一个监控项、填一个阈值（比如 CPU ≥ 90）后点「保存规则」，Kore 就会在超过阈值时记一条告警事件。'));
+          return;
+        }
+        rows.forEach(function (row) {
+          var tr = add(tbody, el('tr'));
+          add(add(tr, el('td')), el('span', null, row.name || row.id));
+          add(add(tr, el('td')), el('span', 'mon-mono',
+            (METRIC_LABEL[row.metric] || row.metric) + ' ' + row.operator + ' ' + row.threshold));
+          add(add(tr, el('td')), el('span', null,
+            (row.duration_s || 0) + 's / ' + (row.silence_s || 0) + 's'));
+          var stateCell = add(tr, el('td'));
+          add(stateCell, wfTag(row.enabled ? '已启用' : '已停用', row.enabled ? 'on' : 'off'));
+          var opCell = add(tr, el('td'));
+          var ops = add(opCell, el('div', 'mon-wf-actions'));
+          var toggle = add(ops, el('button', 'btn btn-ghost', row.enabled ? '停用' : '启用'));
+          toggle.type = 'button';
+          on(toggle, function () {
+            toggle.disabled = true;
+            invoke('alertRuleSet', { id: row.id, metric: row.metric, enabled: !row.enabled }).then(reload, function (err) {
+              toggle.disabled = false;
+              wfSay(msg, wfError(err, '切换规则状态'), 'err');
+            });
+          });
+          var del = add(ops, el('button', 'btn btn-ghost', '删除'));
+          del.type = 'button';
+          on(del, function () {
+            del.disabled = true;
+            invoke('alertRuleDelete', { id: row.id }).then(function () {
+              reload();
+              wfSay(msg, '规则已删除，对应历史事件仍保留在「告警事件」里。', 'ok');
+            }, function (err) {
+              del.disabled = false;
+              wfSay(msg, wfError(err, '删除规则'), 'err');
+            });
+          });
+        });
+      }, function (err) {
+        wfSay(msg, wfError(err, '读取告警规则'), 'err');
+      });
+    }
+
+    on(saveBtn, function () {
+      var params = { metric: metric.value, operator: operator.value, enabled: true };
+      if (name.value.trim()) params.name = name.value.trim();
+      var thr = parseFloat(threshold.value);
+      if (!isFinite(thr)) { wfSay(msg, '阈值请填一个数字，例如 90。', 'err'); return; }
+      params.threshold = thr;
+      var dur = parseInt(duration.value, 10);
+      params.duration_s = isFinite(dur) && dur >= 0 ? dur : 0;
+      var sil = parseInt(silence.value, 10);
+      params.silence_s = isFinite(sil) && sil >= 0 ? sil : 0;
+      saveBtn.disabled = true;
+      invoke('alertRuleSet', params).then(function (d) {
+        saveBtn.disabled = false;
+        var warn = d && Array.isArray(d.warnings) && d.warnings.length ? ' ' + d.warnings[0] : '';
+        name.value = ''; 
+        wfSay(msg, '规则已保存。' + warn, 'ok');
+        reload();
+      }, function (err) {
+        saveBtn.disabled = false;
+        wfSay(msg, wfError(err, '保存规则'), 'err');
+      });
+    });
+
+    reload();
+    return panel;
+  }
+
+  /* ---------- 告警事件面板 ---------- */
+  function eventPanel() {
+    var panel = S.C.panel('告警事件', null, 'mon-wf-body');
+    var body = panel.body;
+    add(body, el('p', 'mon-wf-note',
+      '这里保留最近的事件（触发值 / 时间 / 状态 / 处置），超过上限自动丢弃最旧的。' +
+      '「确认」表示这条已经有人看过：同一规则在恢复前不会再重复提醒。'));
+
+    var actions = add(body, el('div', 'mon-wf-actions'));
+    var statusFilter = wfSelect([
+      { value: '', label: '全部状态' },
+      { value: 'firing', label: '未处理（firing）' },
+      { value: 'acked', label: '已确认（acked）' },
+      { value: 'failed', label: '通知失败（failed）' }
+    ], '');
+    actions.appendChild(wfField('筛选', statusFilter));
+    var reloadBtn = add(actions, el('button', 'btn btn-ghost', '重新加载'));
+    reloadBtn.type = 'button';
+    var msg = add(body, el('p', 'mon-wf-msg'));
+    var listBox = add(body, el('div', 'mon-scroll'));
+    var table = add(listBox, el('table', 'mon-wf-table'));
+    var headRow = add(add(table, el('thead')), el('tr'));
+    ['时间', '规则 / 通道', '触发值', '状态', '处置', '操作'].forEach(function (title) {
+      add(headRow, el('th', null, title));
+    });
+    var tbody = add(table, el('tbody'));
+
+    var STATUS_LABEL = { firing: '未处理', acked: '已确认', resolved: '已恢复', failed: '通知失败' };
+    var STATUS_TONE = { firing: 'warn', acked: 'ok', resolved: 'ok', failed: 'fail' };
+
+    function reload() {
+      invoke('alertEventList', { limit: 50, status: statusFilter.value || undefined }).then(function (d) {
+        var rows = Array.isArray(d && d.events) ? d.events : [];
+        tbody.textContent = '';
+        if (!rows.length) {
+          var cell = add(add(tbody, el('tr')), el('td'));
+          cell.colSpan = 6;
+          add(cell, el('p', 'mon-wf-note',
+            '还没有告警事件。配好规则后，资源持续超过阈值时这里会出现一条记录；' +
+            '通知发送失败也会记在这里（状态为「通知失败」），并附可读原因。'));
+          return;
+        }
+        rows.forEach(function (row) {
+          var tr = add(tbody, el('tr'));
+          add(add(tr, el('td')), el('span', 'mon-ts', row.at || '—'));
+          add(add(tr, el('td')), el('span', null, row.rule_name || row.rule_id || '—'));
+          add(add(tr, el('td')), el('span', 'mon-mono',
+            row.metric === 'notify' ? (row.reason || '—') : (row.value + ' / ' + row.operator + ' ' + row.threshold)));
+          add(add(tr, el('td')), wfTag(STATUS_LABEL[row.status] || row.status, STATUS_TONE[row.status] || ''));
+          add(add(tr, el('td')), el('span', 'mon-wf-note',
+            row.acked_at ? ('已确认于 ' + row.acked_at + (row.silence_s ? '，静默 ' + row.silence_s + ' 秒' : '')) : '—'));
+          var opCell = add(tr, el('td'));
+          if (row.status === 'firing') {
+            var ack = add(opCell, el('button', 'btn btn-ghost', '确认'));
+            ack.type = 'button';
+            on(ack, function () {
+              ack.disabled = true;
+              invoke('alertAck', { event_id: row.id, silence_s: 300 }).then(function () {
+                reload();
+                wfSay(msg, '已确认这条告警，5 分钟内同一规则不再重复提醒。', 'ok');
+              }, function (err) {
+                ack.disabled = false;
+                wfSay(msg, wfError(err, '确认告警'), 'err');
+              });
+            });
+          } else {
+            add(opCell, el('span', 'mon-wf-note', '—'));
+          }
+        });
+      }, function (err) {
+        wfSay(msg, wfError(err, '读取告警事件'), 'err');
+      });
+    }
+
+    statusFilter.addEventListener('change', reload);
+    on(reloadBtn, reload);
+    reload();
+    return panel;
+  }
+
+  /* ---------- 留存设置面板 ---------- */
+  function retentionPanel() {
+    var panel = S.C.panel('留存设置', null, 'mon-wf-body');
+    var body = panel.body;
+    add(body, el('p', 'mon-wf-note',
+      '历史曲线是固定点数的环形缓冲（上限 720 点）：采样间隔 × 点数决定能回看多久。' +
+      '要留更久就调大采样间隔或调小频率，保存后会告诉你实际能留多少小时。'));
+
+    var form = add(body, el('div', 'mon-wf-row'));
+    var interval = wfInput('number', '', '60');
+    var days = wfInput('number', '', '1');
+    add(form, wfField('采样间隔（秒）', interval));
+    add(form, wfField('保留天数', days));
+    var actions = add(body, el('div', 'mon-wf-actions'));
+    var saveBtn = add(actions, el('button', 'btn', '保存留存设置'));
+    saveBtn.type = 'button';
+    var msg = add(body, el('p', 'mon-wf-msg'));
+    var summary = add(body, el('p', 'mon-wf-note', ''));
+    var advice = add(body, el('p', 'mon-wf-note mon-wf-advice', ''));
+
+    function paint(d) {
+      var settings = (d && d.settings) || {};
+      var estimate = (d && d.estimate) || {};
+      var usage = (d && d.usage) || {};
+      interval.value = settings.sample_interval_s || '';
+      days.value = settings.retention_days || '';
+      summary.textContent =
+        '按当前设置：每 ' + (settings.sample_interval_s || '-') + ' 秒采样，保留 ' +
+        (settings.retention_days || '-') + ' 天，环形缓冲 ' + (settings.effective_points || '-') +
+        ' 点，约 ' + (estimate.estimated_human || '-') + '，实际可回看约 ' +
+        (typeof estimate.actual_kept_hours === 'number' ? estimate.actual_kept_hours.toFixed(1) : '-') + ' 小时。' +
+        ' 当前已占用：历史 ' + (usage.history_human || '0 B') + '（' + (usage.history_points || 0) + ' 点）、' +
+        '告警文件 ' + (usage.alerts_human || '0 B') + '（' + (usage.alert_events || 0) + ' 条事件），' +
+        '合计 ' + (usage.total_human || '0 B') + '。' +
+        (usage.state_dir_writable === false ? ' 注意：状态目录不可写，设置无法保存。' : '');
+      advice.textContent = estimate.advice || '';
+      advice.className = 'mon-wf-advice ' + (estimate.truncated ? 'mon-wf-msg' : 'mon-wf-note');
+    }
+
+    function reload() {
+      invoke('retentionGet', {}).then(paint, function (err) {
+        wfSay(msg, wfError(err, '读取留存设置'), 'err');
+      });
+    }
+
+    on(saveBtn, function () {
+      var params = {};
+      var iv = parseInt(interval.value, 10);
+      var dd = parseInt(days.value, 10);
+      if (isFinite(iv)) params.sample_interval_s = iv;
+      if (isFinite(dd)) params.retention_days = dd;
+      if (!params.sample_interval_s && !params.retention_days) {
+        wfSay(msg, '请至少填采样间隔或保留天数再保存。', 'err');
+        return;
+      }
+      saveBtn.disabled = true;
+      invoke('retentionSet', params).then(function (d) {
+        saveBtn.disabled = false;
+        paint(d);
+        wfSay(msg, '留存设置已保存，下一次采样起生效。', 'ok');
+      }, function (err) {
+        saveBtn.disabled = false;
+        wfSay(msg, wfError(err, '保存留存设置'), 'err');
+      });
+    });
+
+    reload();
+    return panel;
+  }
+
+  /* 本跳触发的规则事件在顶部提示（不弹窗、不自动滚动到事件面板：
+     用户可能正在拖曲线，抢焦点是坏体验）。通知失败也在同一行说明可去看事件列表。 */
+  function noteWorkflow(workflow) {
+    if (!workflow) return null;
+    var fired = Array.isArray(workflow.fired) ? workflow.fired : [];
+    var deliveries = Array.isArray(workflow.deliveries) ? workflow.deliveries : [];
+    if (!fired.length) return null;
+    var failed = deliveries.filter(function (d) { return d && !d.sent && !d.skipped; }).length;
+    var text = '本次刷新触发 ' + fired.length + ' 条告警规则（已记入「告警事件」面板）';
+    if (deliveries.length) {
+      text += '，通知成功 ' + (deliveries.length - failed) + ' 条';
+      if (failed) text += '、失败 ' + failed + ' 条（失败原因见事件列表）';
+    } else {
+      text += '；这些规则未绑定已启用的通知通道，因此没有对外推送';
+    }
+    return el('span', failed ? 'mon-fail' : 'mon-degraded', text);
+  }
+
   /* ---------- 插件数据：全部卡片 + 磁盘/网络/温度/进程 ---------- */
   function paintPlugin(d) {
     var C = S.C;
@@ -1038,6 +1548,11 @@
     S.panels.appendChild(S.rangePanel);
     S.panels.appendChild(C.diskPanel(d || {}));
     S.panels.appendChild(C.netPanel(d || {}));
+    /* 告警工作流四块面板：只在插件模式下挂载（降级态没有这些方法可调）。 */
+    S.panels.appendChild(rulePanel());
+    S.panels.appendChild(eventPanel());
+    S.panels.appendChild(channelPanel());
+    S.panels.appendChild(retentionPanel());
     var temp = C.panel('温度', null, 'mon-temp');
     S.panels.appendChild(temp);
 
@@ -1138,9 +1653,14 @@
              失败静默；随后照常渲染告警面板，用户仍能在页面上看到同一批告警。 */
           bridgeAlerts(d && d.alerts);
           setSource();
-          /* 降级逐项可见：命令不可读时后端写 warnings，不在界面上伪造读数。 */
+          /* 顶部提示条合并三件事：本跳触发的告警、降级项、部分指标不可用。
+             合并成一次 notice() 调用，避免后写的覆盖先写的（用户看不到触发摘要）。 */
+          var lines = [];
+          var firedLine = noteWorkflow(d && d.workflow);
+          if (firedLine) lines.push(firedLine);
           var degraded = Array.isArray(d && d.warnings) ? d.warnings : [];
-          notice(degraded.length ? [el('span', 'mon-degraded', '部分指标不可用：' + degraded[0])] : []);
+          if (degraded.length) lines.push(el('span', 'mon-degraded', '部分指标不可用：' + degraded[0]));
+          notice(lines);
           paintPlugin(d || {});
           finish(gen);
           loadProcs();
