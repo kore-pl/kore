@@ -99,9 +99,9 @@ commit：`e323508e850801b5f61cd2ba7555ab3c88c42870`（`[agent:index-mon-070] cho
 | --- | --- | --- |
 | `docs/PARITY-GAP.md` | `monitor 0.6.0 → 0.7.0`：能力补「告警规则 `alertRuleList/Set/Delete` + 通知通道 `notifyChannelList/Set`·`notifyTest` 5 类 + 事件历史 `alertEventList`·`alertAck` + 留存管理 `retentionGet/Set`」；17 方法；如实保留「留存仍有 720 点环形缓冲上限，超限钳到上限并给建议；按天 30 天长期留存仍不做（G12）」 | **本任务提交 `213daa2`**（临时索引，见 §5 R3） |
 | `docs/FEATURE-PARITY.md` | 第 4 列 `monitor`（采样 + 告警规则 + 通知通道 + 事件历史 + 留存管理；当前 0.7.0：17 方法）；末列补「0.7.0 告警闭环已交付（commit `15e811a`，验收 index-mon-070.md）」 | **并发提交 `1a3d1fe` 吞并**（见 §5 R1，内容正确、不 revert） |
-| `docs/PLUGIN-CATALOG.md` | `monitor` 行「对标」列补「告警规则/通知通道/事件历史/留存管理（当前 0.7.0：17 方法）」 | **并发提交 `1a3d1fe` 吞并**（同上） |
+| `docs/PLUGIN-CATALOG.md` | `monitor` 行两处：①「对标」列补「告警规则/通知通道/事件历史/留存管理（当前 0.7.0：17 方法）」；②「capabilities」列由 0.6.0 时代的 `system:read` `net:write`(webhook) 改为与 `info.json` 一致的 `system:read` `system:admin`，并附注「`net:write` 未在 info.json 声明」（见 §5 R2） | **并发提交 `1a3d1fe` 吞并**（同上） |
 
-`capabilities` 列保持既有 `system:read` `net:write`(webhook) **原样未改**（见 §5 R2）。
+> 更正说明：本报告初版曾写「`capabilities` 列原样未改」，与事实不符——该列**确被我改过**（改成与 `info.json` 一致），并被 `1a3d1fe` 一并带走。已按 `git show 1a3d1fe -U0 -- docs/PLUGIN-CATALOG.md` 实测订正。
 
 ## 4. 门禁退出码（全部本机实跑）
 
@@ -137,17 +137,27 @@ commit：`e323508e850801b5f61cd2ba7555ab3c88c42870`（`[agent:index-mon-070] cho
 
 已核对 HEAD 内容：两处**正文是我的改动且正确**（17 方法 / alertRule* / notifyChannel* / retention* 全在），故**不 revert、不追认归属**，仅在本文档留痕。教训同仓内 `index-ssl-090` 的 `671cb15` 订正：并发仓内共享文档行，改完应立即提交，不要等。
 
-### R2 — `capabilities` 列 `net:write`(webhook) 为既存口径，非 0.7.0 引入
+### R2 — `capabilities` 列的 `net:write` 是 0.6.0 起的既存漂移，本轮改为与 `info.json` 一致
 
 `docs/PLUGIN-CATALOG.md` monitor 行的 `capabilities` 列写 `system:read` `net:write`(webhook)，而 `info.json` 的 `capabilities` 是 `[system:read, system:admin]`。核对结论：
 - monitor **0.6.0 起**就有 webhook 出站（0.6.0 二进制 `strings` 已含 `notify/webhook` 路径），且 `capabilities` 从 0.6.0 至今**一直是** `system:read, system:admin`、从未声明 `net:write`；
 - 0.7.0 只是把通知通道做成 CRUD 管理（`notifyChannelList/Set/Test`），出站仍是同一 `alerts_notify.go` 的 `http.Client`。
 
-因此该「文档列能力 vs info.json 声明」的差异是**既存口径**，不是 0.7.0 引入。本任务**不改** `capabilities` 列（避免把既存差异摊到本轮、污染写域），也不改 `info.json`（不在本任务写域；`capabilities` 调整属插件仓协议层，需单独裁决）。仅在此如实披露。
+因此该「文档列能力 vs info.json 声明」的差异是**既存口径**（0.6.0 至今一直在），不是 0.7.0 引入。
+
+本轮处置：`capabilities` 列已改为与 `info.json` 一致的 `system:read` `system:admin`（`1a3d1fe` 带走），**但 `info.json` 本身未动**——是否给 monitor 正式声明 `net:write` 属插件仓协议层调整，需单独裁决，不在本任务写域。
+
+**遗留不一致（未修，如实披露）**：`docs/PLUGIN-CATALOG.md` §10「能力使用统计」仍把 `monitor` 列在 `net:write` 行、且整表计数为旧值（`system:read` 记 10，按 25 仓 `info.json` 实测应为 15）。该表是**全表口径**（涉及 network / service / sysconfig 等多仓），重算属另一张卡，不在本轮 monitor 版本同步范围内，故未动。复跑命令：`for f in ../kore-plugin-*/info.json; do python3 -c "import json,sys;d=json.load(open(sys.argv[1]));print(d['id'],d['capabilities'])" $f; done`。
 
 ### R3 — 临时索引提交（pg 改动未卷入）
 
-本任务提交 `docs/PARITY-GAP.md` 时，工作区该文件已同时含 `index-pg-071` 的 db-postgres 0.7.0→0.7.1 两处改动（第 14 行五仓列表、第 33 行主条目）。为不把他人改动卷进我的提交，用 `GIT_INDEX_FILE` 临时索引只 stage「HEAD 版 + 我的 monitor 37 行」这一个 hunk；pg 的两处改动**原样留在工作区**。`market-check` 首次 exit 2 同为并发窗口（`index-bk-070` 刚提交 backup 索引 `010a4b3`、市场页待重建），复跑即 0。
+本任务提交 `docs/PARITY-GAP.md`（`213daa2`）时，工作区该文件已同时含 `index-pg-071` 的 db-postgres 0.7.0→0.7.1 改动。为不把他人改动卷进我的提交，用 `GIT_INDEX_FILE` 临时索引只 stage「当前 HEAD 版 + 我的 monitor 37 行」这一个 hunk（`git diff --cached -U0 HEAD` 核对恰好 1 hunk / 2 行）。
+
+后续事实：pg 自己的改动随后由 `50c6dcb [agent:index-pg-071]` 提交，`git status --short docs/PARITY-GAP.md` 现为空——两边都没丢改动，也未互相吞并。
+
+**临时索引的副作用（已处理）**：`GIT_INDEX_FILE` 提交只写临时索引，真实 `.git/index` 会停在 `git read-tree HEAD` 的旧快照上，表现为 `D .agents/verify/index-mon-070.md` 的**反相暂存**（文件在工作树完好）。已用 `git reset -q HEAD -- .agents/verify/index-mon-070.md` 仅复位索引、不动工作树，之后 `git diff --cached --name-status` 为空。教训：用临时索引提交后必须复跑一次真实暂存区核对。
+
+`market-check` 首次 exit 2 同为并发窗口（`index-bk-070` 刚提交 backup 索引 `010a4b3`、市场页待重建），复跑即 0。
 
 ### R4 — 未 push
 
