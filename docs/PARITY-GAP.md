@@ -41,15 +41,15 @@
 | 木马 / 文件完整性 | integrity 0.6.1 | 基础级 | 已交付：哈希基线 / 校验 / 恢复 / 周期检查；不做病毒特征库 | `../kore-plugin-integrity/methods.go:54` |
 | 备份（本地） | backup 0.6.0 | 生产级 | 已交付：创建 / 恢复 / 校验 / 保留 / 下载 / 入站上传 / 任务 / 定时；S3 与异地不做（G-11） | `../kore-plugin-backup/internal/backupop/call.go:60` |
 | 日志查看分析 | logs 0.5.5 | 生产级 | 已交付：来源 / tail / 检索 / 统计 / 跟随 / 轮转 / 聚合 / 清理 | `../kore-plugin-logs/methods.go:545` |
-| 一键部署应用 | app-deploy 0.4.2 | 生产级 | 已交付：模板 / 部署 / 上传 / 升级 / 启停 / 日志 / 回滚 | `../kore-plugin-app-deploy/internal/apop/call.go:80` |
+| 一键部署应用 | app-deploy 0.4.3 | 生产级 | 已交付：模板 / 部署 / 上传 / 升级 / 启停 / 日志 / 回滚；0.4.3 解压 ENOSPC 改 `E_INTERNAL` 并给可操作提示 | `../kore-plugin-app-deploy/internal/apop/call.go:80` |
 | DNS | dns 0.5.4 | 生产级 | 部分交付：区域与记录 CRUD；zone 增删 / DNSSEC 刻意不做（C5）；边界用例 19 用例 / 802 行已补 | `../kore-plugin-dns/methods.go:84`；`.agents/verify/repo-prep.md` |
-| 容器管理 | container 0.6.2 | 生产级 | 部分交付：list / inspect / logs / start / stats / exec / health；compose 编排不做（C6）；边界用例 + G-33 A1 回归已补 | `../kore-plugin-container/internal/containerop/call.go:84`；`.agents/verify/repo-prep.md` |
+| 容器管理 | container 0.6.3 | 生产级 | 部分交付：list / inspect / logs / start / stats / exec / health；compose 编排不做（C6）；边界用例 + G-33 A1 回归已补；0.6.3 补齐 docker 连接失败 5 类文案并收紧 fault 断言 | `../kore-plugin-container/internal/containerop/call.go:84`；`.agents/verify/repo-prep.md` |
 
 合计：**22 / 22 域有承载插件**，其中产品分级为生产级 20、基础级 2（`ssh-guard` / `integrity`）；**边界用例 24/24 仓齐备且全部已跟踪**（G03 闭环：`tests/fault/` 与 `tests/boundary/` 均 24/24；`integrity` 的 `tests/boundary/` 已由提交 `4462883` 入库，不再依赖工作树未跟踪目录，见 §1.2）；**生产级收录账见 G10（索引 23/1、仓库 23/1，仅 `integrity` 仍 basic，其升级属另一裁决）**。
 
 ### 1.2 仓库、索引与门禁对账
 
-- **24 / 24 仓在索引中**：`../kore-plugins/index/plugins.json` 共 24 条。**索引版本 ↔ 仓库 `info.json` 版本：24 一致 / 0 在途**（`dns` 0.5.4、`container` 0.6.2、`db-postgres` 0.6.1、`runtime-node` 0.4.2、`runtime-python` 0.5.1 均已收录）。复跑见 §4，本卡现场输出 24 行全 `OK`。
+- **24 / 24 仓在索引中**：`../kore-plugins/index/plugins.json` 共 24 条。**索引版本 ↔ 仓库 `info.json` 版本：24 一致 / 0 在途**（`dns` 0.5.4、`container` 0.6.3、`db-postgres` 0.6.1、`runtime-node` 0.4.2、`runtime-python` 0.5.1 均已收录）。复跑见 §4，本卡现场输出 24 行全 `OK`。
 - **`depth_level` 两个镜头现已同值**：**已发布索引 23 production / 1 basic**、**仓库 `info.json` 现场 23 production / 1 basic**，两侧 basic 均只剩 `integrity`。`waf` / `echo` 为 production；`dns` / `container` / `db-postgres` / `runtime-node` / `runtime-python` 五仓已升 production 且索引已收录（索引三批：`.agents/verify/index-batch-a.md` / `index-batch-b.md` / `index-batch-c.md`）。**24/24 一致，`scripts/depth-level-pending.txt` 为空，`make presets-check` 的 G-20 depth 一致性 0 条不一致、判据①② 23/23 满足，当前无 FAIL**。
 - **G-20 判据物**：`tests/fault/` 24 / 24 仓有；`tests/boundary/` 24 / 24 仓有且均已入库（G03 闭环；runtime-node / runtime-python 见 §4 现场目录探测与 `rn-prod.md` / `rp-prod.md`，dns 见 `repo-prep.md`，integrity 0.6.1 见 `ws-cleanup.md` 与提交 `4462883`）。口径注记：G-20 判据①只约束 production 仓（23 仓），`integrity` 仍为 basic，其边界用例属额外覆盖，不改变判据① 23/23 的口径。
 - **内核侧**：`internal/core/` 15 个包、HTTP API 73 端点（66 业务 + 7 store）、8 个场景预设；单实例主壳**空载 14.50 MiB（14,852 KiB，60s 中位）**、**满载 14.70 MiB（15,052 KiB）**、单二进制 **12.90 MiB（13,525,154 B，构建自 `aea2404`，固定 sha256 `343373ba…`）**（`.agents/verify/resource-full-load.md` §3/§4）；**首屏 59,709 B gzip 是 2026-11-23 时点值（未复测），不是当前实测**。

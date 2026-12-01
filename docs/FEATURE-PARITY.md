@@ -1,4 +1,4 @@
-> 状态: draft · 归属: architect · 更新: 2026-11-30 · 里程碑: M2
+> 状态: draft · 归属: architect · 更新: 2026-12-01 · 里程碑: M2
 
 # FEATURE-PARITY — 对标宝塔 / 1Panel 专业版的能力矩阵
 
@@ -43,9 +43,9 @@
 | 木马/文件完整性 | 有（专业版查杀） | 部分 | `integrity`（关键文件哈希基线 + 变更告警） | 基础级 | M3 | 不做病毒特征库（无云端、无二进制样本库）；做"文件被改"而不是"文件是病毒" |
 | 备份（本地） | 有（含云存储 / 上传还原 / 跨面板迁移） | 有（含对象存储） | `backup`（本地备份，已交付） | 生产级 | M2 | **本地备份已交付**（tar.gz 打包/恢复/校验 + 定时/保留/下载/进度/维度，前端已接：`../web/backups.js` 1398 行、`../web/app.js:2304/2489`、G-28 双端 `../.agents/verify/backup-redis-ui.md`）；**S3/对象存储按 G-11 明确不做**（`../kore-plugin-backup/README.md:6`）；索引 0.6.0 共 16 个方法、含 `backup.upload`（`../kore-plugin-backup/internal/backupop/call.go:47`、`upload.go:125`：4 MiB 分块导入 + 隐藏暂存 + create-only 落盘）但无 S3，异地走外部同步工具。真差距收敛为「跨面板迁移」，非写 UI 能补 |
 | 日志查看分析 | 有（分类 + 检索） | 有（日志中心） | `logs`（按来源分流 + 关键字过滤） | 生产级 | M2 | 不做全文索引引擎；做"按文件 tail + 过滤 + 下载"，避免引入搜索服务 |
-| 一键部署应用 | 有（应用商店） | 有（应用商店） | `app-deploy`（WordPress/Laravel/Next.js 模板） | 生产级 | M4 | 模板是"脚本 + 变量表单"，不是容器编排；失败可回滚 |
+| 一键部署应用 | 有（应用商店） | 有（应用商店） | `app-deploy`（WordPress/Laravel/Next.js 模板） | 生产级 | M4 | 模板是"脚本 + 变量表单"，不是容器编排；失败可回滚。**dist / 索引已同步（当前 `app-deploy` 0.4.3，production）**：0.4.3 解压 ENOSPC 改 `E_INTERNAL` 并给可操作提示 |
 | DNS | 有（自建 DNS） | 部分 | `dns`（区域/记录管理，转发到宿主 named 或 CoreDNS） | 生产级 | M4 | 不内置权威 DNS 服务；管理宿主已装实例。**当前 `dns` 0.5.4（production）**：边界用例 5 文件 / 19 用例 / 802 行已补（`.agents/verify/repo-prep.md`）；zone 增删 / DNSSEC 仍刻意不做（C5） |
-| 容器管理 | 有（Docker 面板） | 有（容器为核心） | `container`（可选插件，Docker/Podman） | 生产级 | M4 | 可选、默认不装；与"不做容器化底座"不冲突——它是被管理对象，不是运行底座。**当前 `container` 0.6.2（production）**：边界用例 + G-33 A1 回归已补（`.agents/verify/repo-prep.md`） |
+| 容器管理 | 有（Docker 面板） | 有（容器为核心） | `container`（可选插件，Docker/Podman） | 生产级 | M4 | 可选、默认不装；与"不做容器化底座"不冲突——它是被管理对象，不是运行底座。**当前 `container` 0.6.3（production）**：边界用例 + G-33 A1 回归已补（`.agents/verify/repo-prep.md`）；0.6.3 补齐 docker 连接失败 5 类文案并收紧 fault 断言 |
 | 多用户权限 | 有（角色/子账号） | 有（团队） | **不做**：单管理员 + `audit` 审计 | 不做 | 不做 | 多租户是非目标；子账号会引入权限矩阵与数据分区，破单实例模型 |
 | 软件商店 | 有（官方 + 第三方） | 有（官方商店） | 内核内置 `market`（索引缓存 + 显式刷新） | 内核内置 | M2 | 无账号、无审核、无代管包；索引是静态 JSON，安装包来自插件仓库 release |
 | 场景预设 | 无（逐个装） | 无（逐个装） | 内核 `installer`（8 个预设） | 内核内置 | M2 | 首装按场景一次装齐；见 [SCENARIOS.md](./SCENARIOS.md) |
