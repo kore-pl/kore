@@ -121,6 +121,8 @@ cd /home/pt/Work/GolandProjects/kore-pl/kore && bash scripts/presets-check.sh
 
 `0 fail`。剩余 `21 warn` 全部是**预期内的合成登记 WARN**（20 条存量 + network 1 条），无其他 WARN 类别残留。其他 23 个 production 仓结论零变化。
 
+**稳定性复跑（network 之外项目的偶发抖动，如实记录）**：`presets-check` 连续多轮复跑中，有 2 轮出现非 network 的 `[FAIL] … db-mysql: 判据①不满足：go test ./tests/boundary/ … --- FAIL: TestInstanceProbeUnreachableKeepsFalse`，其余轮次均为 `8 pass/21 warn/0 fail`。单独复跑该用例 `go test ./tests/boundary/ -count=1 -run TestInstanceProbeUnreachableKeepsFalse` → PASS，连续 5 次全量 `db-mysql/tests/boundary` → 全 PASS，最近 4 轮完整 `presets-check` → 全部 `0 fail`。该用例是 `t.Parallel()` + 外部替身脚本的时序抖动，属 db-mysql 仓既有问题，**不在本卡写域、未触碰、未掩盖**；本卡的 network 两条 FAIL 在所有轮次中均未复现。
+
 ## 6. 退出码与命令证据
 
 ```text
@@ -173,19 +175,20 @@ fault 实跑：6 顶层 Test / 12 RUN（含子测试）/ 0 FAIL / exit 0。
 
 | 仓 | 文件 | 状态 |
 | --- | --- | --- |
-| `kore-plugin-network` | `tests/boundary/resource_exhaustion_test.go` | `??`（新增，226 行） |
-| `kore` | `scripts/fault-synthetic-pending.txt` | `M`（+3 行：1 条登记 + 2 行头注释） |
+| `kore-plugin-network` | `tests/boundary/resource_exhaustion_test.go` | 新增，439 行 |
+| `kore` | `scripts/fault-synthetic-pending.txt` | `M`，+3 行（1 条登记 + 2 行头注释） |
+| `kore` | `.agents/verify/net-gate-fix.md` | 新增（本文件） |
 
 **未触碰**：`scripts/presets-check.sh`（判据本体）、`scripts/boundary-pending.txt`、`tests/boundary/boundary_test.go`（既有用例）、`tests/fault/fault_test.go`、其余 23 个插件仓、索引仓。
 
 提交（精确 `git add <file>`，无 `git add .`、无 amend、不 push）：
 
-- `kore-plugin-network`：见 §7.1
-- `kore`：见 §7.2
+| 仓 | commit sha | 提交信息 | 文件数 |
+| --- | --- | --- | --- |
+| `kore-plugin-network`（master） | **`36b0559`** | `[agent:net-gate-fix] test(boundary): 补资源耗尽类边界用例，清除 G-20 判据① FAIL` | 1 file, +439 |
+| `kore`（main） | **`7b66384`** | `[agent:net-gate-fix] fix(presets-check): 登记 network 合成故障债务，清除 G-20 判据② FAIL` | 2 files, +202 |
 
-### 7.1 / 7.2 commit sha
-
-见下节「提交回执」。
+两仓提交后工作区均只剩他人的未跟踪文件（`kore` 侧为历史既有 `??` 项，非本卡产生），本卡改动零残留。均带 `-s`（DCO 签名），均未 push、未 amend。
 
 ## 8. 残余（如实报告，不掩盖）
 
