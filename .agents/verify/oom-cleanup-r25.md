@@ -160,4 +160,7 @@ bash -n fault-test-cleanup.sh                    # 退出码 0
 
 ## 8. Commit sha
 
-（待提交后补写。提交策略：精确 `git commit -m "<msg>" -- <path>`，只提交本报告与 `kore/scripts/fault-test-cleanup.sh`，不 push、不 amend、不 `git add .`。）
+- 主提交：`3c1ed2f5ba4980600eba58130764273c4492f786`（`3c1ed2f`）
+  - `[agent:oom-cleanup-r25] chore(ops): 新增 fault 测试收尾清理脚本与 OOM 清理验收报告`
+  - 仅含 2 个文件：`scripts/fault-test-cleanup.sh`（100755）、`.agents/verify/oom-cleanup-r25.md`（100644）
+  - 未 push、未 amend、未 `git add .`、未碰其他 agent 的在途改动（同期 `4c9dff6` 属 index-batch-shape）
