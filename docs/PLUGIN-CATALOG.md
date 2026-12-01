@@ -29,8 +29,8 @@
 | id | 名称 | 等级 | lifecycle | 预估 RSS | capabilities | 依赖 | 冲突 | pids | 对标 | 里程碑 | 仓库 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `db-mysql` | MySQL/MariaDB 管理 | 生产级 | lazy | 8 MiB | `db-mysql:read` `db-mysql:write` `system:read` | — | 同实例端口冲突 | 32 | MySQL 管理/慢查询 | M3 | `kore-plugin-db-mysql` |
-| `db-postgres` | PostgreSQL 管理 | 生产级 | lazy | 8 MiB | `db-postgres:read` `db-postgres:write` `system:read` | — | 同实例端口冲突 | 32 | PostgreSQL 管理 | M3 | `kore-plugin-db-postgres` |
-| `redis` | Redis 管理 | 生产级 | lazy | 6 MiB | `redis:read` `redis:write` | — | 同实例端口冲突 | 32 | Redis 管理/键扫描 | M3 | `kore-plugin-redis` |
+| `db-postgres` | PostgreSQL 管理 | 生产级 | lazy | 8 MiB | `db-postgres:read` `db-postgres:write` `system:read` | — | 同实例端口冲突 | 32 | PostgreSQL 管理 + 表数据/表结构/索引/EXPLAIN（当前 0.7.0：31 方法） | M3 | `kore-plugin-db-postgres` |
+| `redis` | Redis 管理 | 生产级 | lazy | 6 MiB | `redis:read` `redis:write` | — | 同实例端口冲突 | 32 | Redis 管理/键扫描 + 逻辑库/结构化 Key 编辑（当前 0.7.0：30 方法） | M3 | `kore-plugin-redis` |
 
 ## 3. ops 族
 
@@ -46,7 +46,7 @@
 
 | id | 名称 | 等级 | lifecycle | 预估 RSS | capabilities | 依赖 | 冲突 | pids | 对标 | 里程碑 | 仓库 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `firewall` | 防火墙与端口 | 生产级 | lazy | 6 MiB | `system:admin` | — | 只改 `kore:` 注释段 | 32 | 防火墙/端口放行 + IPv4/IPv6 名单（当前 0.4.0：root_actions 19） | M3 | `kore-plugin-firewall` |
+| `firewall` | 防火墙与端口 | 生产级 | lazy | 6 MiB | `system:admin` | — | 只改 `kore:` 注释段 | 32 | 防火墙/端口放行 + IPv4/IPv6 名单 + 端口转发/规则测试（当前 0.5.0：22 方法，root_actions 19） | M3 | `kore-plugin-firewall` |
 | `waf` | WAF | 生产级 | lazy | 8 MiB | `net:read` `net:write` `waf:read` | `site`(可选前置) | 与 `site` 内建反代二选一 | 64 | WAF/拦截日志 + L7 CC 限流 + UA/目录扫描/防盗链 | M4 | `kore-plugin-waf` |
 | `ssh-guard` | SSH 加固 | 基础级 | oneshot | 峰值 10 MiB | `system:admin` `system:read` | `firewall`(可选) | — | 32 | 失败封禁/配置审计 | M3 | `kore-plugin-ssh-guard` |
 | `integrity` | 文件完整性 | 基础级 | oneshot | 峰值 12 MiB | `integrity:read` `system:read` | — | — | 32 | 关键文件哈希基线 | M3 | `kore-plugin-integrity` |
