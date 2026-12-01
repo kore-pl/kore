@@ -1,11 +1,14 @@
 /* kore 主壳 · Redis 管理（web/redis.js）——零框架 / 零 CDN / 无外链。
    调用形态：POST /api/v1/invoke/redis/redis.<action>（插件 id 与业务域名一致，
    方法段写完整限定名；裸动词只是插件侧兼容，不得依赖）。
-   数据：redis.instances / redis.info / redis.keys / redis.get / redis.delete
-        + 运维四方法 redis.persistence / redis.memory / redis.slowlog / redis.keyInfo
-        + 键管理三方法 redis.rename / redis.move / redis.copy（本轮接入）。
-   交互：键表行点开先看「键详情」（类型/编码/TTL/内存，keyInfo，O(1)），
-   点「读取值」才真正 redis.get——不再对未知键盲目取值；连接配置复用通用面板。
+   数据：redis.instances / redis.info
+        + 逻辑库与分类型键管理（redis 0.7.0）：dbList / dbSelect / keyScan / keyValue /
+          keySet / keyDelete / keyTtl / keyRename
+        + 运维四方法 redis.persistence / redis.memory / redis.slowlog / redis.keyInfo。
+   交互：顶部 DB0–DB15 逻辑库选择器（带各库键数）→ 键表按库 + 类型过滤 + 分页；
+   点键打开「键详情」：分类型结构化表格（string/hash/list/set/zset），可直接改值并
+   整体保存（keySet replace），TTL 一键 1h/1d/7d/永久；批量删除走 keyDelete。
+   与旧版差异：键空间相关调用一律显式带 db，不再依赖连接配置里的默认库。
    本视图新增样式（redis-ops-* / redis-detail-* / redis-slow-*）随视图注入，
    不改 style.css；界面只把键名/类型/值写 textContent，不拼 HTML。 */
 (function () {
@@ -20,6 +23,15 @@
       slowlog: null, slowlogError: '', slowlogLoaded: false, keyInfo: null, keyInfoError: '',
       busy: false, destroyed: false, discoveryState: 'loading', discovery: null, discoveryError: '',
       autoNotice: null, autoPending: false,
+      // 逻辑库（DB0–DB15）：dbs 是各库键数，db 是当前选中的库；键空间调用都显式带 db。
+      dbs: [], db: 0, dbLoading: false, dbError: '', dbTotalKeys: 0, dbConfigured: 0, dbPanel: null, dbHost: null,
+      // 键表：类型过滤 + 分页（keyScan 的 page/page_size），totalInDB 是该库 DBSIZE 总数。
+      keyTypeFilter: '', page: 1, pageSize: 50, totalInDB: 0, hasMore: false,
+      // 结构化值编辑（keySet）：编辑态数据 + 保存态反馈。
+      edit: null, editBusy: false, editError: '', editNotice: '',
+      // 清库（redis.dbFlush）：confirm 勾选 + 逐字短语 + 审计说明。
+      flushPanel: null, flushHost: null, flushConfirm: false, flushText: '', flushNote: '',
+      flushBusy: false, flushError: '', flushNotice: '',
       // 写入键（redis.set）：类型/键/文本/行数据/TTL 预设；值按类型由 buildSetValue 组装。
       setKey: '', setType: 'string', setText: '', setTTL: 0, setBusy: false, setError: '', setNotice: '',
       setFormHost: null, setResultHost: null, writePanel: null,
@@ -389,25 +401,100 @@
     S.delBtn.disabled = S.busy || !n;
     S.delBtn.textContent = n ? tr('redis.btn.deleteSelPrefix', '删除选中（') + n + '）' : tr('redis.btn.deleteSel', '删除选中');
   }
+  // paintKeyFooter 渲染服务端分页条：后端 keyScan 返回一页 + total(DBSIZE)，这里只做翻页。
   function paintKeyFooter() {
     if (!S.keysMoreHost) return;
     S.keysMoreHost.textContent = '';
     if (!S.keysLoaded || S.keysError) return;
-    var total = S.totalKeys, unknown = total <= 0;
-    if (unknown) total = S.keys.length;
-    var shown = Math.min(S.shown, S.keys.length);
     var row = add(S.keysMoreHost, el('div', 'db-auto-actions redis-key-more'));
-    add(row, el('span', 'muted', (unknown && S.truncated ? tr('redis.footer.shown', '已显示 ') + fmtInt(shown) + tr('redis.footer.atLeast', ' / 至少 ') + fmtInt(total)
-      : tr('redis.footer.shown', '已显示 ') + fmtInt(shown) + tr('redis.footer.of', ' / 共 ') + fmtInt(total)) + tr('redis.delete.keys', ' 个键')));
-    var canMore = S.shown < total && (S.shown < S.keys.length || S.truncated);
-    if (canMore) {
-      var more = add(row, el('button', 'btn btn-ghost', S.loadingMore ? tr('redis.btn.loading', '加载中…') : tr('redis.btn.loadMore', '加载更多')));
-      more.type = 'button'; more.disabled = S.loadingMore;
-      on(more, loadMoreKeys);
-    } else if (S.truncated && S.totalKeys > S.keys.length) {
-      add(row, el('span', 'muted', tr('redis.footer.limitReached', '（已达查询上限，可调大「上限」后重新查询）')));
+    var total = S.totalInDB;
+    add(row, el('span', 'muted', tr('redis.footer.page', '第 ') + S.page + tr('redis.footer.pageOf', ' 页 · DB') + S.db +
+      ' 共 ' + fmtInt(total) + tr('redis.delete.keys', ' 个键') +
+      (S.keyTypeFilter ? tr('redis.footer.filtered', '（已按类型过滤：') + S.keyTypeFilter + '）' : '')));
+    var prev = add(row, el('button', 'btn btn-ghost', tr('redis.btn.prevPage', '上一页')));
+    prev.type = 'button'; prev.disabled = S.page <= 1;
+    on(prev, function () { if (S.page > 1) { S.page--; loadKeys(); } });
+    var next = add(row, el('button', 'btn btn-ghost', tr('redis.btn.nextPage', '下一页')));
+    next.type = 'button';
+    // hasMore 由后端给：本页已满且库里还有更多键；空页或未满即到底。
+    next.disabled = !S.hasMore && S.keys.length < S.pageSize;
+    on(next, function () { if (!next.disabled) { S.page++; loadKeys(); } });
+    if (S.truncated) add(row, el('span', 'muted', tr('redis.footer.scanLimit', '（本次扫描已达上限，可缩小匹配模式）')));
+  }
+  // ── 逻辑库（DB0–DB15）选择器 ───────────────────────────────────────────────
+  // 后端是无状态短连接，「选库」不是一个会话状态，而是后续每个键空间调用显式携带 db。
+  // 因此这里只维护前端的 S.db，并在切换时重新拉 dbSelect / keyScan。
+  function loadDBs() {
+    var name = S.selected; if (!name) return;
+    S.dbLoading = true; S.dbError = ''; paintDBBar();
+    invoke('redis.dbList', { instance: name }).then(function (data) {
+      if (S.destroyed || S.selected !== name) return;
+      S.dbLoading = false;
+      S.dbs = data.databases || [];
+      S.dbTotalKeys = data.total_keys || 0;
+      S.dbConfigured = data.configured_databases || 0;
+      // 首次加载：默认落到配置里的库（服务端返回的 default_db），没有就 0。
+      if (typeof data.default_db === 'number' && data.default_db >= 0 && data.default_db <= 15) {
+        if (!S.dbTouched) S.db = data.default_db;
+      }
+      // 默认库可能刚被改（首次加载落到配置的 db）：清库面板文案与键表都要跟着换库，
+      // 否则「清空 DB0」会指向一个不是当前选中库的目标——这是危险动作，必须同源。
+      paintDBBar(); paintDBFlush();
+    }, function (err) {
+      if (S.destroyed || S.selected !== name) return;
+      S.dbLoading = false; S.dbError = err.message; paintDBBar();
+    });
+  }
+  function dbKeyCount(index) {
+    for (var i = 0; i < S.dbs.length; i++) if (S.dbs[i] && S.dbs[i].index === index) return S.dbs[i].keys || 0;
+    return null;
+  }
+  function paintDBBar() {
+    var host = S.dbHost; if (!host) return;
+    S.dbPanel.hidden = !S.selected;
+    host.textContent = '';
+    if (!S.selected) return;
+    var bar = add(host, el('div', 'redis-dbbar'));
+    add(bar, el('span', 'redis-db-label', tr('redis.db.label', '逻辑库')));
+    var list = add(bar, el('div', 'redis-db-list'));
+    list.setAttribute('role', 'tablist');
+    for (var index = 0; index <= 15; index++) {
+      (function (db) {
+        var active = db === S.db, count = dbKeyCount(db);
+        var chip = el('button', 'redis-db-chip' + (active ? ' is-active' : ''), 'DB' + db);
+        chip.type = 'button';
+        chip.setAttribute('role', 'tab');
+        chip.setAttribute('aria-selected', active ? 'true' : 'false');
+        // 键数作为副标题：让人一眼看出哪个库有数据，不必逐个点开试。
+        if (count !== null) chip.appendChild(el('span', 'redis-db-count', ' · ' + fmtInt(count)));
+        var aria = 'DB' + db + (count === null ? '' : ' · ' + fmtInt(count) + tr('redis.delete.keys', ' 个键'));
+        chip.setAttribute('aria-label', aria);
+        if (count !== null) chip.title = aria;
+        on(chip, function () { selectDB(db); });
+        list.appendChild(chip);
+      })(index);
+    }
+    if (S.dbLoading) add(bar, el('span', 'muted', tr('redis.db.loading', '正在读取各库键数…')));
+    else if (S.dbError) add(bar, el('span', 'redis-db-error', tr('redis.db.fail', '读取库信息失败：') + S.dbError));
+    else {
+      var tail = tr('redis.db.summary', '共 ') + fmtInt(S.dbTotalKeys) + tr('redis.db.summaryKeys', ' 个键');
+      if (S.dbConfigured > 0 && S.dbConfigured !== 16) {
+        tail += tr('redis.db.configured', '（服务端 databases=') + S.dbConfigured + '）';
+      }
+      add(bar, el('span', 'redis-db-summary', tail));
     }
   }
+  function selectDB(db) {
+    if (!S.selected || db === S.db) return;
+    S.db = db; S.dbTouched = true;
+    S.keys = []; S.keysLoaded = false; S.keysError = ''; S.checked = Object.create(null);
+    S.activeKey = null; S.keyInfo = null; S.value = null; S.valueAsked = false;
+    S.edit = null; S.editError = ''; S.editNotice = '';
+    S.page = 1; S.totalInDB = 0; S.hasMore = false;
+    paintDBBar(); paintKeys(); paintKeyDetail(); paintValue(); paintDBFlush();
+    loadKeys();
+  }
+
   function paintKeys() {
     if (!S.keysHost) return;
     S.keysHost.textContent = '';
@@ -425,8 +512,8 @@
       paintKeyFooter();
       return;
     }
-    // 只渲染前 shown 行：键空间可能有数千个键，全量渲染会让页面长到十几屏。
-    var rows = S.keys.slice(0, S.shown);
+    // 服务端已分页：这里只渲染当前这一页（≤ pageSize 行），不做客户端截断。
+    var rows = S.keys;
     var scroll = add(S.keysHost, el('div', 'redis-key-host')), table = add(scroll, el('table', 'redis-table'));
     var htr = add(add(table, el('thead')), el('tr'));
     var checkAll = add(add(htr, el('th', 'redis-check-cell')), el('input', 'redis-check'));
@@ -460,33 +547,6 @@
       row.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); loadKeyDetail(entry); } });
     });
     paintKeyFooter();
-  }
-  // loadMoreKeys：每次 +step；已加载的行用完且后端还有剩余时，按更大 limit 重新拉取。
-  // 「上限」输入框仍是初始上限，加载更多在此基础上按需上调，不静默丢数据。
-  function loadMoreKeys() {
-    if (S.loadingMore) return;
-    var next = S.shown + S.step;
-    if (next <= S.keys.length) { S.shown = next; paintKeys(); return; }
-    if (!S.truncated) { S.shown = Math.min(next, S.keys.length); paintKeys(); return; }
-    var name = S.selected; if (!name) return;
-    var want = Math.min(10000, Math.max(next, S.keys.length + S.step, S.limit));
-    if (want <= S.keys.length) {
-      S.shown = S.keys.length; paintKeyFooter();
-      return;
-    }
-    S.loadingMore = true; paintKeyFooter();
-    invoke('redis.keys', { instance: name, pattern: S.pattern, limit: want }).then(function (data) {
-      if (S.destroyed || S.selected !== name) return;
-      S.loadingMore = false;
-      S.keys = data.keys || []; S.scanned = data.scanned || 0; S.truncated = !!data.truncated;
-      S.keysLoaded = true; S.shown = Math.min(next, S.keys.length);
-      var keep = Object.create(null);
-      S.keys.forEach(function (e) { if (S.checked[e.key]) keep[e.key] = true; });
-      S.checked = keep; paintKeys();
-    }, function (err) {
-      if (S.destroyed || S.selected !== name) return;
-      S.loadingMore = false; S.keysError = err.message; paintKeys();
-    });
   }
   // ── 运维面板：4 张指标卡（persistence/memory/slowlog）+ 慢查询表 + 键详情侧栏 ──
   var OPS_SLOWLOG_WINDOW_S = 86400; // 指标卡口径：最近 24h 慢查询条数
@@ -625,6 +685,7 @@
     if (!S.selected) return;
     S.activeKey = entry; S.keyInfo = null; S.keyInfoError = '';
     S.value = null; S.valueError = ''; S.valueAsked = false;
+    S.edit = null; S.editError = ''; S.editNotice = ''; S.editBusy = false;
     S.keyMgrTarget = ''; S.keyMgrError = ''; S.keyMgrNotice = ''; S.keyMgrConfirm = false;
     paintKeys(); paintKeyDetail(); paintValue();
     var name = S.selected;
@@ -635,6 +696,35 @@
       if (S.destroyed || S.selected !== name) return;
       S.keyInfoError = err.message; paintKeyDetail();
     });
+    // 结构化值随详情一起加载：分类型面板要拿到真实数据才能渲染表格/编辑行。
+    loadStructuredValue(entry.key);
+  }
+  // loadStructuredValue 走 redis.keyValue（带 db）：返回分类型结构化值，用于表格化展示。
+  function loadStructuredValue(key) {
+    var name = S.selected; if (!name || !key) return;
+    S.valueAsked = true; S.value = null; S.valueError = ''; S.edit = null; paintValue();
+    invoke('redis.keyValue', { instance: name, db: S.db, key: key }).then(function (data) {
+      if (S.destroyed || S.selected !== name || !S.activeKey || S.activeKey.key !== key) return;
+      S.value = data; S.edit = buildEditModel(data); paintValue();
+    }, function (err) {
+      if (!S.destroyed && S.selected === name) { S.valueError = err.message; paintValue(); }
+    });
+  }
+  // buildEditModel 把结构化值转成可编辑模型：string→text，hash/zset→键值行，list/set→元素行。
+  function buildEditModel(value) {
+    if (!value) return null;
+    var model = { type: value.type, text: '', rows: [] };
+    if (value.type === 'string') { model.text = value.string_value === null || value.string_value === undefined ? '' : String(value.string_value); return model; }
+    if (value.type === 'hash') {
+      (value.hash || []).forEach(function (f) { model.rows.push({ left: f.field, right: f.value }); });
+      return model;
+    }
+    if (value.type === 'zset') {
+      (value.zset || []).forEach(function (z) { model.rows.push({ left: z.member, right: z.score }); });
+      return model;
+    }
+    (value.list || value.set || []).forEach(function (item) { model.rows.push({ left: item, right: '' }); });
+    return model;
   }
   function paintKeyDetail() {
     if (!S.detailHost) return;
@@ -759,7 +849,8 @@
         S.keyMgrError = tr('redis.mgr.targetSame', '目标键不能与源键相同'); S.keyMgrNotice = ''; paintKeyManage(); return;
       }
       if (S.keyMgrOp === 'rename') {
-        method = 'redis.rename'; params.new_key = target;
+        // 同库重命名走 keyRename（显式 db，与键表所选库一致）；跨库仍用 move。
+        method = 'redis.keyRename'; params.db = S.db; params.new_key = target;
         if (S.keyMgrConfirm) { params.nx = false; params.confirm = true; }
       } else {
         method = 'redis.copy'; params.dest = target;
@@ -808,26 +899,140 @@
     });
     return table;
   }
+  // paintValue 渲染分类型结构化键面板：表格化（不是一段 raw 文本）+ 行内新增/删除 + 整体保存。
+  // 保存走 redis.keySet（带 db + replace:true），语义是「用当前表格内容整体替换该键」。
   function paintValue() {
     if (!S.valueHost) return;
     S.valueHost.textContent = '';
     if (!S.activeKey) return;
-    if (!S.valueAsked) { add(S.valueHost, el('div', 'muted redis-loading', tr('redis.value.notRead', '未读取值——点上方「读取值」查看内容。'))); return; }
-    if (S.valueError) { S.valueHost.appendChild(notice(tr('redis.err.valueFail', '读取值失败：') + S.valueError)); return; }
+    if (!S.valueAsked) { add(S.valueHost, el('div', 'muted redis-loading', tr('redis.value.notRead', '正在读取键值…'))); return; }
+    if (S.valueError) { S.valueHost.appendChild(notice(tr('redis.err.valueFail', '读取值失败：') + S.valueError + '。怎么办：' + hintFor(S.valueError))); return; }
     if (!S.value) { add(S.valueHost, el('div', 'muted redis-loading', tr('redis.status.valueLoading', '正在读取值…'))); return; }
-    var v = S.value, value = v.value;
-    if (v.type === 'string') add(S.valueHost, el('pre', 'redis-value-pre', typeof value === 'string' ? value : (value == null ? tr('redis.value.empty', '（空值）') : JSON.stringify(value))));
-    else if (v.type === 'hash') {
-      var keys = value && typeof value === 'object' ? Object.keys(value).sort() : [];
-      add(S.valueHost, keys.length ? valueTable([tr('redis.col.field', '字段'), tr('redis.col.value', '值')], keys.map(function (k) { return [k, value[k]]; })) : el('div', 'panel-empty', tr('redis.value.emptyHash', '（空 hash）')));
-    } else if (v.type === 'list' || v.type === 'set') {
-      var arr = Array.isArray(value) ? value : [], rows = v.type === 'list' ? arr.map(function (x, i) { return [i, x]; }) : arr.map(function (x) { return [x]; });
-      add(S.valueHost, arr.length ? valueTable(v.type === 'list' ? ['#', tr('redis.col.value', '值')] : [tr('redis.col.member', '成员')], rows) : el('div', 'panel-empty', tr('redis.value.emptyPrefix', '（空 ') + v.type + '）'));
-    } else if (v.type === 'zset') {
-      var zs = Array.isArray(value) ? value : [];
-      add(S.valueHost, zs.length ? valueTable([tr('redis.col.member', '成员'), tr('redis.col.score', '分值')], zs.map(function (x) { return [x.member, x.score]; })) : el('div', 'panel-empty', tr('redis.value.emptyZset', '（空 zset）')));
-    } else add(S.valueHost, el('pre', 'redis-value-pre', JSON.stringify(value, null, 2)));
-    if (v.truncated) add(S.valueHost, el('div', 'db-truncated', tr('redis.value.truncated', '集合类最多显示前 100 项')));
+    var v = S.value, edit = S.edit;
+    var head = add(S.valueHost, el('div', 'redis-val-head'));
+    add(head, el('span', 'redis-val-type', v.type));
+    add(head, el('span', 'redis-val-meta', tr('redis.value.length', '共 ') + fmtInt(v.length) + tr('redis.value.items', ' 项') +
+      ' · ' + (v.persistent ? tr('redis.ttl.never', '永不过期') : tr('redis.value.ttl', 'TTL ') + fmtTTL(v.ttl_s))));
+    if (v.truncated) add(head, el('span', 'db-truncated', tr('redis.value.truncated', '集合类最多显示前 100 项')));
+
+    if (!edit) { add(S.valueHost, el('div', 'muted', tr('redis.value.noEdit', '该类型暂不支持可视化编辑，仅展示。'))); return; }
+
+    if (v.type === 'string') {
+      var wrap = add(S.valueHost, el('label', 'redis-field redis-val-string'));
+      add(wrap, el('span', 'redis-label', tr('redis.value.stringLabel', '字符串值')));
+      var area = add(wrap, el('textarea', 'redis-input redis-set-text'));
+      area.rows = 4; area.spellcheck = false; area.value = edit.text;
+      area.addEventListener('input', function () { edit.text = area.value; });
+    } else {
+      paintEditTable(v.type, edit);
+    }
+    var ops = add(S.valueHost, el('div', 'redis-actions'));
+    if (v.type !== 'string') {
+      var addRow = add(ops, el('button', 'btn btn-ghost', tr('redis.value.addRow', '＋ 新增一行')));
+      addRow.type = 'button';
+      on(addRow, function () {
+        edit.rows.push({ left: '', right: v.type === 'zset' ? '0' : '' });
+        paintValue();
+      });
+    }
+    var save = add(ops, el('button', 'btn btn-primary', S.editBusy ? tr('redis.btn.saving', '保存中…') : tr('redis.value.save', '保存修改')));
+    save.type = 'button'; save.disabled = !!S.editBusy;
+    on(save, saveStructuredValue);
+    add(S.valueHost, el('p', 'redis-set-note', tr('redis.value.saveNote', '保存会用表格内容整体替换该键（先删后建），不做增量合并。')));
+    if (S.editError) S.valueHost.appendChild(notice(tr('redis.err.writeFail', '保存失败：') + S.editError + '。怎么办：' + redisWriteHint(S.editError)));
+    if (S.editNotice) S.valueHost.appendChild(notice(S.editNotice, true));
+  }
+  // paintEditTable 按类型渲染可编辑表格：hash/zset 两列，list/set 单列 + 序号。
+  function paintEditTable(type, edit) {
+    var labels = {
+      hash: [tr('redis.col.field', '字段'), tr('redis.col.value', '值')],
+      zset: [tr('redis.col.member', '成员'), tr('redis.col.score', '分值')],
+      list: ['#', tr('redis.col.value', '值')],
+      set: ['#', tr('redis.col.member', '成员')]
+    }[type] || ['', ''];
+    var scroll = add(S.valueHost, el('div', 'redis-key-host'));
+    var table = add(scroll, el('table', 'redis-table redis-edit-table'));
+    var htr = add(add(table, el('thead')), el('tr'));
+    add(htr, el('th', null, labels[0]));
+    add(htr, el('th', null, labels[1]));
+    add(htr, el('th', 'redis-edit-ops', tr('redis.col.actions', '操作')));
+    var tbody = add(table, el('tbody'));
+    if (!edit.rows.length) {
+      var empty = add(tbody, el('tr')), cell = add(empty, el('td', 'panel-empty', tr('redis.value.emptyRows', '（空）点「＋ 新增一行」开始编辑')));
+      cell.colSpan = 3;
+      return;
+    }
+    edit.rows.forEach(function (row, index) {
+      var tr_ = add(tbody, el('tr'));
+      var leftCell = add(tr_, el('td'));
+      if (type === 'list' || type === 'set') add(leftCell, el('span', 'redis-edit-index', index + 1));
+      else {
+        var leftInput = add(leftCell, el('input', 'redis-input redis-edit-input'));
+        leftInput.value = row.left; leftInput.spellcheck = false;
+        leftInput.setAttribute('aria-label', labels[0] + ' ' + (index + 1));
+        leftInput.addEventListener('input', function () { row.left = leftInput.value; });
+      }
+      var rightCell = add(tr_, el('td'));
+      if (type === 'list' || type === 'set') {
+        var valInput = add(rightCell, el('input', 'redis-input redis-edit-input'));
+        valInput.value = row.left; valInput.spellcheck = false;
+        valInput.setAttribute('aria-label', labels[1] + ' ' + (index + 1));
+        valInput.addEventListener('input', function () { row.left = valInput.value; });
+      } else {
+        var rightInput = add(rightCell, el('input', 'redis-input redis-edit-input'));
+        rightInput.value = row.right; rightInput.spellcheck = false;
+        rightInput.setAttribute('aria-label', labels[1] + ' ' + (index + 1));
+        rightInput.addEventListener('input', function () { row.right = rightInput.value; });
+      }
+      var del = add(add(tr_, el('td', 'redis-edit-ops')), el('button', 'btn btn-ghost redis-edit-del', tr('redis.btn.remove', '删除')));
+      del.type = 'button';
+      on(del, function () { edit.rows.splice(index, 1); paintValue(); });
+    });
+  }
+  // saveStructuredValue 把编辑模型组装成 redis.keySet 的 value 形状并整体替换。
+  function saveStructuredValue() {
+    if (!S.selected || !S.activeKey || !S.edit || S.editBusy) return;
+    var type = S.edit.type, edit = S.edit, built = buildEditPayload(type, edit);
+    S.editError = ''; S.editNotice = '';
+    if (!built.ok) { S.editError = built.error; paintValue(); return; }
+    S.editBusy = true; paintValue();
+    var name = S.selected, key = S.activeKey.key;
+    invoke('redis.keySet', { instance: name, db: S.db, key: key, type: type, value: built.value, replace: true }).then(function (data) {
+      if (S.destroyed) return;
+      S.editBusy = false;
+      S.editNotice = tr('redis.value.saved', '已保存 ') + (data.key || key) + '（' + (data.type || type) + '，' + fmtInt(data.written) + tr('redis.value.written', ' 项写入）');
+      paintValue(); loadStructuredValue(key); loadKeys();
+    }, function (err) {
+      if (S.destroyed) return;
+      S.editBusy = false; S.editError = (err && err.message) || String(err);
+      paintValue();
+    });
+  }
+  // buildEditPayload 把表格内容转成后端 value：string=文本、hash/zset=对象数组、list/set=字符串数组。
+  function buildEditPayload(type, edit) {
+    if (type === 'string') return { ok: true, value: edit.text };
+    var rows = (edit.rows || []).filter(function (row) { return (row.left !== '' || row.right !== ''); });
+    if (!rows.length) return { ok: false, error: tr('redis.err.needElement', '至少填一个元素（每行一个）') };
+    if (type === 'hash') {
+      for (var i = 0; i < rows.length; i++) {
+        if (!String(rows[i].left).trim()) return { ok: false, error: '第 ' + (i + 1) + tr('redis.err.fieldEmpty', ' 行的字段名不能为空') };
+      }
+      return { ok: true, value: rows.map(function (row) { return { field: row.left, value: row.right }; }) };
+    }
+    if (type === 'zset') {
+      for (var j = 0; j < rows.length; j++) {
+        if (!String(rows[j].left).trim()) return { ok: false, error: '第 ' + (j + 1) + tr('redis.err.memberEmpty', ' 行的成员不能为空') };
+        if (!isFinite(Number(rows[j].right)) || String(rows[j].right).trim() === '') {
+          return { ok: false, error: '第 ' + (j + 1) + tr('redis.err.badScore', ' 个分值不是数字：zset 的分值必须是数字') };
+        }
+      }
+      return { ok: true, value: rows.map(function (row) { return { member: row.left, score: row.right }; }) };
+    }
+    var items = rows.map(function (row) { return row.left; });
+    for (var k = 0; k < items.length; k++) {
+      if (items[k] === '') return { ok: false, error: '第 ' + (k + 1) + tr('redis.err.itemEmpty', ' 行的值不能为空') };
+    }
+    return { ok: true, value: items };
   }
   // ── 写入键 / TTL / 持久化 / 服务端配置 ──────────────────────────────────────
   // 前端只做「类型 + 数据」表单：类型决定 value 形状，绝不让人直接拼 Redis 命令。
@@ -971,7 +1176,7 @@
   function runKeyTTL(seconds) {
     if (!S.selected || !S.activeKey) return;
     var key = S.activeKey.key;
-    invoke('redis.expire', { instance: S.selected, key: key, ttl_s: seconds }).then(function () {
+    invoke('redis.keyTtl', { instance: S.selected, db: S.db, key: key, seconds: seconds }).then(function () {
       if (S.destroyed) return;
       S.notice = '键「' + key + '」过期时间已设为 ' + fmtTTL(seconds);
       paintNotice(); loadKeyDetail({ key: key }); loadInfo();
@@ -983,9 +1188,9 @@
   function runKeyPersist() {
     if (!S.selected || !S.activeKey) return;
     var key = S.activeKey.key;
-    invoke('redis.persist', { instance: S.selected, key: key }).then(function (data) {
+    invoke('redis.keyTtl', { instance: S.selected, db: S.db, key: key, seconds: -1 }).then(function (data) {
       if (S.destroyed) return;
-      S.notice = data.persisted ? '键「' + key + '」已清除过期（永久保留）' : '键「' + key + '」本来就没有过期时间';
+      S.notice = data.cleared ? '键「' + key + '」已清除过期（永久保留）' : '键「' + key + '」本来就没有过期时间';
       paintNotice(); loadKeyDetail({ key: key }); loadInfo();
     }, function (err) {
       if (S.destroyed) return;
@@ -1039,6 +1244,67 @@
     }
     return hintFor(msg);
   }
+  // paintDBFlush 渲染清库面板：显示目标库、当前键数、两级确认控件与审计说明。
+  function paintDBFlush() {
+    var host = S.flushHost; if (!host) return;
+    S.flushPanel.hidden = !S.selected;
+    host.textContent = '';
+    if (!S.selected) return;
+    var expected = 'FLUSHDB ' + S.db;
+    var keys = dbKeyCount(S.db);
+    var box = add(host, el('div', 'redis-flush-box'));
+    add(box, el('p', 'redis-flush-warn',
+      tr('redis.flush.warn1', '将清空 DB') + S.db + tr('redis.flush.warn2', '（当前 ') +
+      (keys === null ? tr('redis.label.unknown', '未知') : fmtInt(keys)) +
+      tr('redis.flush.warn3', ' 个键），操作不可恢复。请确认目标库无误后再继续。')));
+    var chkWrap = add(box, el('label', 'redis-mgr-check'));
+    var chk = add(chkWrap, el('input', 'redis-check'));
+    chk.type = 'checkbox'; chk.checked = !!S.flushConfirm;
+    chk.addEventListener('change', function () { S.flushConfirm = chk.checked; paintDBFlush(); });
+    add(chkWrap, el('span', null, tr('redis.flush.confirmLabel', '我已确认要清空这个逻辑库（第一级确认）')));
+    var textWrap = add(box, el('label', 'redis-field'));
+    add(textWrap, el('span', 'redis-label', tr('redis.flush.textLabel', '请逐字输入「' + expected + '」（第二级确认）')));
+    var textInput = add(textWrap, el('input', 'redis-input'));
+    textInput.value = S.flushText; textInput.spellcheck = false; textInput.placeholder = expected;
+    textInput.addEventListener('input', function () { S.flushText = textInput.value; });
+    var noteWrap = add(box, el('label', 'redis-field'));
+    add(noteWrap, el('span', 'redis-label', tr('redis.flush.noteLabel', '审计说明（为什么清空，会写入操作审计）')));
+    var noteInput = add(noteWrap, el('input', 'redis-input'));
+    noteInput.value = S.flushNote; noteInput.spellcheck = false;
+    noteInput.placeholder = tr('redis.flush.notePlaceholder', '例：清理压测残留数据');
+    noteInput.addEventListener('input', function () { S.flushNote = noteInput.value; });
+    var ops = add(box, el('div', 'redis-actions'));
+    var run = add(ops, el('button', 'btn redis-danger', S.flushBusy ? tr('redis.btn.flushing', '清空中…') : tr('redis.flush.submit', '清空 DB' + S.db)));
+    run.type = 'button';
+    var ready = S.flushConfirm && S.flushText.trim() === expected && S.flushNote.trim().length >= 2;
+    run.disabled = !!S.flushBusy || !ready;
+    on(run, runDBFlush);
+    add(box, el('p', 'redis-set-note', tr('redis.flush.note', '清库走 FLUSHDB ASYNC（异步释放，不阻塞主线程）；仅清空当前选中的逻辑库，不影响其它库。')));
+    if (S.flushError) box.appendChild(notice(tr('redis.flush.fail', '清空失败：') + S.flushError + '。怎么办：' + redisWriteHint(S.flushError)));
+    if (S.flushNotice) box.appendChild(notice(S.flushNotice, true));
+  }
+  function runDBFlush() {
+    if (!S.selected || S.flushBusy) return;
+    var expected = 'FLUSHDB ' + S.db;
+    S.flushError = ''; S.flushNotice = '';
+    if (!S.flushConfirm) { S.flushError = tr('redis.flush.needConfirm', '请先勾选第一级确认'); paintDBFlush(); return; }
+    if (S.flushText.trim() !== expected) { S.flushError = tr('redis.flush.textMismatch', '第二级确认短语不匹配，必须逐字输入「') + expected + '」'; paintDBFlush(); return; }
+    if (S.flushNote.trim().length < 2) { S.flushError = tr('redis.flush.needNote', '请填写审计说明（至少 2 个字符）'); paintDBFlush(); return; }
+    S.flushBusy = true; paintDBFlush();
+    var name = S.selected, db = S.db;
+    invoke('redis.dbFlush', { instance: name, db: db, confirm: true, confirm_text: expected, audit_note: S.flushNote.trim() }).then(function (data) {
+      if (S.destroyed) return;
+      S.flushBusy = false;
+      S.flushNotice = tr('redis.flush.done', '已清空 DB') + (data.db === undefined ? db : data.db) + '：' + (data.message || '');
+      S.flushConfirm = false; S.flushText = ''; S.flushNote = '';
+      paintDBFlush(); loadDBs(); S.page = 1; loadKeys();
+    }, function (err) {
+      if (S.destroyed) return;
+      S.flushBusy = false; S.flushError = (err && err.message) || String(err);
+      paintDBFlush();
+    });
+  }
+
   function paintServerConfig() {
     var host = S.cfgHost;
     if (!host) return;
@@ -1121,14 +1387,15 @@
     S.persist = null; S.persistError = ''; S.memory = null; S.memoryError = '';
     S.slowlog = null; S.slowlogError = ''; S.slowlogLoaded = false;
     S.notice = ''; S.truncated = false; S.scanned = 0;
-    S.shown = S.step; S.totalKeys = 0; S.loadingMore = false;
+    S.totalKeys = 0; S.page = 1; S.totalInDB = 0; S.hasMore = false;
+    S.keyTypeFilter = ''; S.db = 0; S.dbTouched = false; S.dbs = []; S.dbError = ''; S.dbLoading = false;
     S.checked = Object.create(null);
     S.setKey = ''; S.setText = ''; S.setTTL = 0; S.setError = ''; S.setNotice = ''; S.setBusy = false;
     S.cfg = null; S.cfgError = ''; S.cfgNotice = ''; S.cfgBusy = false;
     S.keyMgrOp = 'rename'; S.keyMgrTarget = ''; S.keyMgrDB = 1; S.keyMgrCopyDB = '';
     S.keyMgrError = ''; S.keyMgrNotice = ''; S.keyMgrBusy = false; S.keyMgrConfirm = false;
-    paintInstances(); paintNotice(); paintInfo(); paintKeys(); paintKeyDetail(); paintValue(); paintOpsCards(); paintSlowlog(); paintSetForm(); paintServerConfig();
-    loadInfo(); loadKeys(); loadOps();
+    paintInstances(); paintNotice(); paintInfo(); paintDBBar(); paintKeys(); paintKeyDetail(); paintValue(); paintOpsCards(); paintSlowlog(); paintSetForm(); paintDBFlush(); paintServerConfig();
+    loadInfo(); loadDBs(); loadKeys(); loadOps();
   }  function loadInstances(reset) {
     if (reset) { S.selected = ''; S.info = null; S.keys = []; S.keysLoaded = false; S.autoNotice = null; }
     S.loadError = ''; paintInstances();
@@ -1169,29 +1436,29 @@
       if (!S.destroyed && S.selected === name) { S.info = data; paintInfo(); }
     }, function (err) { if (!S.destroyed && S.selected === name) { S.infoError = err.message; paintInfo(); } });
   }
+  // loadKeys 走 redis.keyScan：显式带 db + 类型过滤 + 服务端分页（page/page_size）。
+  // 不再用旧的 redis.keys（那个方法作用于配置里的默认库、没有类型过滤与页码）。
   function loadKeys() {
     var name = S.selected; if (!name) return;
     S.keysLoaded = false; S.keysError = ''; S.truncated = false; S.scanned = 0;
-    // 搜索 / pattern 变化一律回到第一页：默认只渲染 50 行，避免页面长度失控。
-    S.shown = S.step; S.loadingMore = false; paintKeys();
-    invoke('redis.keys', { instance: name, pattern: S.pattern, limit: S.limit }).then(function (data) {
+    paintKeys();
+    var params = { instance: name, db: S.db, pattern: S.pattern, page: S.page, page_size: S.pageSize };
+    if (S.keyTypeFilter) params.type = S.keyTypeFilter;
+    invoke('redis.keyScan', params).then(function (data) {
       if (S.destroyed || S.selected !== name) return;
-      S.keys = data.keys || []; S.scanned = data.scanned || 0; S.truncated = !!data.truncated; S.keysLoaded = true;
+      S.keys = data.keys || []; S.scanned = data.scanned || 0; S.truncated = !!data.truncated;
+      S.totalInDB = data.total || 0; S.hasMore = !!data.has_more; S.keysLoaded = true;
       var next = Object.create(null);
       for (var i = 0; i < S.keys.length; i++) if (S.checked[S.keys[i].key]) next[S.keys[i].key] = true;
-      S.checked = next; paintKeys();
+      S.checked = next; paintKeys(); loadDBs();
     }, function (err) {
       if (!S.destroyed && S.selected === name) { S.keysError = err.message; S.keysLoaded = true; paintKeys(); }
     });
   }
+  // loadValue 保留为「重新读取结构化值」的入口（历史按钮语义），实现走 keyValue。
   function loadValue(entry) {
     if (!S.selected || !entry) return;
-    S.valueAsked = true; S.value = null; S.valueError = ''; paintValue();
-    var name = S.selected;
-    invoke('redis.get', { instance: name, key: entry.key }).then(function (data) {
-      if (S.destroyed || S.selected !== name || !S.activeKey || S.activeKey.key !== entry.key) return;
-      S.value = data; paintValue();
-    }, function (err) { if (!S.destroyed && S.selected === name) { S.valueError = err.message; paintValue(); } });
+    loadStructuredValue(entry.key);
   }
   function askDelete() {
     var keys = checkedKeys(); if (!keys.length) return;
@@ -1208,7 +1475,7 @@
   function doDelete(keys, btn) {
     if (S.busy) return;
     S.busy = true; btn.disabled = true; paintDeleteBtn();
-    invoke('redis.delete', { instance: S.selected, keys: keys }).then(function (data) {
+    invoke('redis.keyDelete', { instance: S.selected, db: S.db, keys: keys }).then(function (data) {
       if (S.destroyed) return;
       S.busy = false; S.confirmHost.textContent = ''; S.checked = Object.create(null);
       S.notice = tr('redis.delete.done', '已删除 ') + fmtInt(data.deleted || 0) + tr('redis.delete.keys', ' 个键');
@@ -1267,6 +1534,10 @@
     var inst = panel(tr('redis.title.conn', 'Redis 连接'), ''); add(S.root, inst.panel); S.instCount = add(inst.meta, el('span', null, ''));
     var gear = add(inst.meta, el('button', 'btn btn-ghost', tr('redis.btn.settings', '设置'))); gear.type = 'button'; on(gear, function () { openSettings(false); });
     S.instBody = add(inst.panel, el('div', 'redis-instance-body'));
+    // 逻辑库选择器（DB0–DB15）：放在连接面板之后、键浏览之前，是「看哪个库」的第一入口。
+    var dbPanel = panel(tr('redis.panel.dbs', '逻辑库（DB0–DB15）'), tr('redis.panel.dbsMeta', '各库键数 · 点选切换'));
+    S.dbPanel = dbPanel.panel; S.dbPanel.hidden = true; add(S.root, S.dbPanel);
+    S.dbHost = add(S.dbPanel, el('div', 'redis-dbbar-host'));
     var info = panel(tr('redis.panel.info', '连接信息'), tr('redis.panel.infoMeta', '内存 / 连接 / 命中率 / keyspace'));
     S.infoPanel = info.panel; S.infoPanel.hidden = true; add(S.root, S.infoPanel); S.infoHost = add(S.infoPanel, el('div', 'redis-info'));
     // 运维指标卡：内存用量 / 碎片率 / AOF·RDB / 慢查询（选中实例后加载）。
@@ -1280,14 +1551,24 @@
     var bar = add(keys.panel, el('div', 'redis-toolbar'));
     S.patternInput = el('input', 'redis-input'); S.patternInput.value = '*'; S.patternInput.spellcheck = false;
     S.patternInput.setAttribute('aria-label', tr('redis.aria.pattern', '键匹配模式')); add(bar, field(tr('redis.label.pattern', '匹配模式'), S.patternInput));
+    // 类型过滤：后端 keyScan 的 type 参数（SCAN 本身没有类型参数，过滤在服务端 TYPE 后执行）。
+    S.typeInput = el('select', 'redis-input redis-type-input');
+    [['', tr('redis.type.all', '全部类型')], ['string', 'string'], ['hash', 'hash'], ['list', 'list'],
+      ['set', 'set'], ['zset', 'zset'], ['stream', 'stream']].forEach(function (item) {
+      var opt = add(S.typeInput, el('option', null, item[1])); opt.value = item[0];
+    });
+    S.typeInput.setAttribute('aria-label', tr('redis.aria.type', '按类型过滤'));
+    add(bar, field(tr('redis.label.type', '类型'), S.typeInput, ' redis-type'));
     S.limitInput = el('input', 'redis-input redis-limit-input'); S.limitInput.type = 'number';
-    S.limitInput.min = '1'; S.limitInput.max = '10000'; S.limitInput.value = '200'; S.limitInput.setAttribute('aria-label', tr('redis.aria.limit', '最多返回键数'));
-    add(bar, field(tr('redis.label.limit', '上限'), S.limitInput, ' redis-limit'));
+    S.limitInput.min = '1'; S.limitInput.max = '200'; S.limitInput.value = '50'; S.limitInput.setAttribute('aria-label', tr('redis.aria.pageSize', '每页条数'));
+    add(bar, field(tr('redis.label.pageSize', '每页'), S.limitInput, ' redis-limit'));
     var query = add(bar, el('button', 'btn btn-primary', tr('redis.btn.query', '查询'))); query.type = 'button';
     function runSearch() {
-      var pattern = S.patternInput.value.trim() || '*', limit = Math.trunc(Number(S.limitInput.value));
-      if (!isFinite(limit) || limit < 1 || limit > 10000) { S.keysError = tr('redis.err.limitRange', '上限必须是 1–10000 的整数'); S.keysLoaded = true; paintKeys(); return; }
-      S.pattern = pattern; S.limit = limit; loadKeys();
+      var pattern = S.patternInput.value.trim() || '*', size = Math.trunc(Number(S.limitInput.value));
+      if (!isFinite(size) || size < 1 || size > 200) { S.keysError = tr('redis.err.pageSizeRange', '每页条数必须是 1–200 的整数'); S.keysLoaded = true; paintKeys(); return; }
+      S.pattern = pattern; S.pageSize = size; S.page = 1;
+      S.keyTypeFilter = S.typeInput.value || '';
+      loadKeys();
     }
     on(query, runSearch);
     S.patternInput.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') runSearch(); });
@@ -1307,6 +1588,10 @@
     S.writePanel = write.panel; S.writePanel.hidden = true; add(S.root, write.panel);
     S.setFormHost = add(write.panel, el('div', 'redis-set-form'));
     S.setResultHost = add(write.panel, el('div', 'redis-set-result'));
+    // 清空逻辑库（redis.dbFlush）：两级确认 + 审计说明，默认折叠在危险区。
+    var flushPanel = panel(tr('redis.panel.flush', '清空逻辑库（危险）'), tr('redis.panel.flushMeta', 'DB{db} · 两级确认 + 审计'.split('{db}').join('')));
+    S.flushPanel = flushPanel.panel; S.flushPanel.hidden = true; add(S.root, flushPanel.panel);
+    S.flushHost = add(flushPanel.panel, el('div', 'redis-flush'));
     // 服务端配置：三个白名单参数（其余需改 redis.conf）。
     var cfgPanel = panel(tr('redis.panel.cfg', '服务端配置'), tr('redis.panel.cfgMeta', 'maxmemory / maxmemory-policy / timeout'));
     S.cfgPanel = cfgPanel.panel; S.cfgPanel.hidden = true; add(S.root, cfgPanel.panel);
@@ -1314,7 +1599,7 @@
     injectStyles();
     autoBanner();
     detect();
-    paintInstances(); paintInfo(); paintKeys(); paintKeyDetail(); paintValue(); paintOpsCards(); paintSlowlog(); paintSetForm(); paintServerConfig(); loadInstances();
+    paintInstances(); paintInfo(); paintDBBar(); paintKeys(); paintKeyDetail(); paintValue(); paintOpsCards(); paintSlowlog(); paintSetForm(); paintDBFlush(); paintServerConfig(); loadInstances();
     return { destroy: function () { S.destroyed = true; } };
   }
   // injectStyles 把本视图新增样式随视图注入 S.root；不改 web/style.css。
@@ -1369,6 +1654,31 @@
       '.redis-cfg{padding:var(--kore-space-3) var(--kore-space-4)}',
       '.redis-cfg-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--kore-space-3)}',
       '.redis-ops-action{margin-top:var(--kore-space-2);align-self:flex-start}',
+      // 逻辑库选择器：DB0–DB15 横向 chip，手机端两行滚动；每个触摸目标 ≥44px。
+      '.redis-dbbar-host{padding:var(--kore-space-3) var(--kore-space-4)}',
+      '.redis-dbbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--kore-space-2)}',
+      '.redis-db-label{color:var(--kore-text-3);font-size:var(--kore-font-12);min-width:48px}',
+      '.redis-db-list{display:flex;flex-wrap:wrap;gap:6px}',
+      '.redis-db-chip{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:52px;min-height:44px;padding:4px 8px;border:1px solid var(--kore-border-2);border-radius:var(--kore-radius-control);background:var(--kore-bg-1);color:var(--kore-text-2);font-size:var(--kore-font-12);font-variant-numeric:tabular-nums;cursor:pointer}',
+      '.redis-db-chip.is-active{border-color:var(--kore-primary);color:var(--kore-primary);background:var(--kore-bg-2)}',
+      '.redis-db-chip:focus-visible{outline:2px solid var(--kore-primary);outline-offset:2px}',
+      '.redis-db-count{color:var(--kore-text-3);font-size:11px}',
+      '.redis-db-summary{color:var(--kore-text-3);font-size:var(--kore-font-12)}',
+      '.redis-db-error{color:var(--kore-danger);font-size:var(--kore-font-12)}',
+      // 结构化值面板：类型徽标 + 可编辑表格 + 行内删除。
+      '.redis-val-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--kore-space-2);margin-bottom:var(--kore-space-2)}',
+      '.redis-val-type{padding:1px 8px;border-radius:10px;background:var(--kore-bg-2);color:var(--kore-primary);font-size:var(--kore-font-12)}',
+      '.redis-val-meta{color:var(--kore-text-3);font-size:var(--kore-font-12)}',
+      '.redis-edit-table .redis-edit-input{width:100%;min-height:44px}',
+      '.redis-edit-ops{white-space:nowrap;text-align:right}',
+      '.redis-edit-del{min-height:44px}',
+      '.redis-edit-index{display:inline-block;min-width:24px;color:var(--kore-text-3);font-variant-numeric:tabular-nums}',
+      '.redis-val-string{margin-top:var(--kore-space-2)}',
+      // 清库面板：危险动作与说明分块，触摸目标 ≥44px。
+      '.redis-flush{padding:var(--kore-space-3) var(--kore-space-4)}',
+      '.redis-flush-box{display:flex;flex-direction:column;gap:var(--kore-space-2)}',
+      '.redis-flush-warn{margin:0;padding:var(--kore-space-2);border-left:3px solid var(--kore-danger);background:var(--kore-bg-2);color:var(--kore-text-2);font-size:var(--kore-font-12);line-height:1.6}',
+      '.redis-flush .redis-input{min-height:44px}',
       '@media (max-width:960px){',
       '  .redis-set-grid{grid-template-columns:1fr 1fr}',
       '  .redis-cfg-grid{grid-template-columns:1fr}',
@@ -1378,6 +1688,12 @@
       '  .redis-slow-cmd{max-width:none}',
       '  .redis-mgr-grid{grid-template-columns:1fr}',
       '  .redis-mgr-ops .btn{min-height:var(--kore-touch,44px)}',
+      // 手机端：DB chip 单行 8 个换行成 2 行；编辑表格横向可滚但不撑破视口。
+      '  .redis-db-chip{min-width:48px;min-height:44px}',
+      '  .redis-dbbar{flex-direction:column;align-items:stretch}',
+      '  .redis-db-label{min-width:0}',
+      '  .redis-edit-table{min-width:0}',
+      '  .redis-flush .redis-actions .btn{min-height:44px;width:100%}',
       '}'
     ].join('\n');
     var style = document.createElement('style');
