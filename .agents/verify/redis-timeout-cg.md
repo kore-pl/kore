@@ -100,7 +100,7 @@
 | 仓 | 提交 | 内容 |
 | --- | --- | --- |
 | `kore-plugin-redis` | `13d25b9ea4b301055c90114fbe21ac7c11b1ba0a` | `[agent:redis-timeout-cg] test(fault): 补真实超时与真实 cgroup OOM（慢上游子进程 + systemd-run MemoryMax=32M）`，2 文件 +532 行（`real_cgroup_test.go` 277 行、`real_timeout_test.go` 255 行），`git commit -s` 签 DCO |
-| `kore` | 见 `git log -1 --format=%H -- .agents/verify/redis-timeout-cg.md` | 仅本报告（`docs(verify): redis 真实超时与 cgroup OOM 验收（task-126）`） |
+| `kore` | `88ce0a942f4783f60f099a7b2689909a651d109b`（报告首落）；sha 回填提交见 `git log -1 --format=%H -- .agents/verify/redis-timeout-cg.md` | 仅本报告（`docs(verify): redis 真实超时与 cgroup OOM 验收（task-126）`）；`git show --name-only` 仅本文件 |
 
 - 均未 push、未 amend、未 `git add .`；redis 仓 `git status` 干净，`git show --name-only` 仅 `tests/fault/**`。
 - **未碰** `kore/scripts/fault-synthetic-pending.txt`（`git status --porcelain scripts/fault-synthetic-pending.txt` 为空）；建议行见 §7。
