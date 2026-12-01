@@ -138,4 +138,18 @@ backdrop 在 DOM 验收脚本里被移除（`shot.mjs` 官方路径已处理登�
 
 ## commit sha
 
-（提交后回填）
+| 仓库 | commit | 说明 |
+| --- | --- | --- |
+| `kore-plugin-service` | `ba26160b4bf49333e307665ad24d9aaddd4f4605` | 插件仓首个提交（45 文件：实现 + 测试 + OSS 九件套 + CI + 文档） |
+| `kore` | `7814c745d0d482c95e85f617169ec4282817b71d` | 主壳 `web/service.js` + 验收报告 + G-28 双端截图 |
+
+**并发事故留痕（G-12 §3）**：本卡对 `Makefile` / `web/app.js` / `web/embed.go` /
+`web/i18n/{zh-CN,en-US}.js` 的改动被 `[agent:sys-plugin]` 的 `1a3d1fe`（一条 sysconfig 提交）
+连带带入——共享工作树里他人 `git commit` 卷走了本卡暂存内容（AGENTS.md §3 记载的竞态）。
+按规矩**不改写历史**（禁 amend/reset），以上述提交为准；内容已逐项核对正确
+（`git show HEAD:web/embed.go | grep -c service.js` = 2，`dist/service.js` 可由
+`make web-dist` 从已提交的 `WEB_SRC_FILES` 生成）。
+
+**P0 修复留痕**：`1a3d1fe` 带入了 `embed.go` 对 `dist/service.js` 的引用，但 `web/service.js`
+当时仍是未跟踪文件——干净检出会因 `//go:embed` 缺文件而编译失败。已由本卡补交
+`web/service.js` 修复，并以 `git archive HEAD` 干净树验证 `go build ./...` exit 0。
