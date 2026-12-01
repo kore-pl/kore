@@ -84,4 +84,13 @@ kore/docs 三份文件里同时挂着其他 agent 的在途改动：`index-bk-07
 
 本报告的提交采用行级隔离：提交前逐行判定每处 `+` 行的归属（精确匹配行前缀），只 add 我的 db-postgres 行，他人行原样留在工作树。commit 前后三重核对：`git diff --cached --name-status` 核对预期文件清单 → `git show --stat` 验证只含我 4 个文件 → `git diff HEAD -- <他人文件>` 确认他人改动仍在工作树。
 
-（本节在提交完成后回填实际 commit sha 与核对结果。）
+**实际 commit**：`50c6dcb`（`[agent:index-pg-071] docs(parity,catalog): db-postgres 版本与能力同步 0.7.1`），父提交 `b15364b`（index-bk-070 的 backup 文档提交）。
+
+**方法（比 `git apply --cached` 更稳）**：临时索引内容 = `git show <BASE>:<path>` 的 HEAD 字节 **+** 我只改 db-postgres 行的替换（脚本化 `str.replace` 并断言每处命中恰为 1），**绝不从工作树取文件**。故提交树里既不含他人未提交的 backup/monitor/network 行，也必然包含他人已提交内容——从机制上排除「回退他人」的可能。随后 `git commit-tree` + `git update-ref refs/heads/main <new> <old>` 做 **CAS**：HEAD 被推进即失败重试（本次一次成功）。
+
+**三重核对结果**：
+1. `git diff --cached --name-status <BASE>`（临时索引）→ 恰好 4 项：`A .agents/verify/index-pg-071.md`、`M docs/{FEATURE-PARITY,PARITY-GAP,PLUGIN-CATALOG}.md`
+2. `git show --stat 50c6dcb` → 4 files changed，91 insertions / 4 deletions；逐行 `+` 全部为 db-postgres 相关，零夹带
+3. 提交后工作树仍保留他人未提交改动（network / monitor 等），我方未触碰
+
+**二次清理（真实暂存区反相残留，诚实记录）**：CAS 提交后，真实索引 `.git/index` 停在一份旧基线快照上——`git diff --cached` 显示要删我 87 行报告、把三份文档回退到 0.7.0，并同时篡改他人 `index-mon-070.md`（167 行删除）。已用 `git reset -q HEAD -- <我的 4 个路径>` 只清自己的索引项、不动工作树，并已提醒 index-mon-070 处理其自身那一项（`D .agents/verify/index-mon-070.md` 仍在他人写域，我未触碰）。复核：报告在 HEAD 与工作树均完好（6958 字节），三份文档 HEAD 版本号均为 0.7.1。
