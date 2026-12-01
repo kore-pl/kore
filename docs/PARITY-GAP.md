@@ -25,7 +25,7 @@
 | 站点管理 | site 0.11.1 | 生产级 | 已交付：建 / 删 / 启停 / 目录 / 日志归属 + 伪静态 / 反代 / 重定向 / PHP 绑定（26 动词），每个 server 固定 WAF include（`nginx.vhost.v2`） | `../kore-plugin-site/siteverbs.go:14` |
 | 域名与伪静态 | site 0.11.1 | 生产级 | 已交付：域名绑定 + 8 个常用模板（WP / Laravel / ThinkPHP 等）+ 自定义伪静态规则（`site.rewrite.get/set/remove`，唯一生效面是 vhost **内联**受管块 `# >>> kore-site:rewrite-custom >>>`；`.inc` + `include` 方案已删除） | 同上 `setRewrite` / `getRewrite` / `rewrite.*` |
 | 反向代理 | site 0.11.1 | 生产级 | 已交付：upstream + 路径规则；复用宿主 nginx / caddy，不捆绑 web server | 同上 `setProxy` / `unsetProxy` |
-| SSL 证书与自动续期 | ssl 0.8.1 | 生产级 | 已交付：ACME 签发 / 续期 / 自签 / 导入 / HTTPS 强制；生产 CA 未验（G05） | `../kore-plugin-ssl/methods.go:75` |
+| SSL 证书与自动续期 | ssl 0.9.0 | 生产级 | 已交付：ACME 签发 / 续期 / 自签 / 导入 / HTTPS 强制 + **续期后部署编排**（`ssl.deploy.apply` / `.status` / `.retry`；三态裁决 `issued` / `deployed` / `deploy_failed`，**只认回读**：TLS 握手取对端叶子，serial + SHA-256 指纹与盘上叶子逐字节比对）+ **失败退避重试**（1h 起 2 的幂、封顶 24h、上限 5 次，超限写告警并停止自动重试）；生产 CA 未验（G05） | `../kore-plugin-ssl/internal/certs/deploy_apply.go:266`（`DeployApply`；裁决 `:216 judgeSite`、退避 `deploy.go:354 deployBackoff`、动词注册 `methods.go:62`） |
 | PHP 运行时 | runtime-php 0.4.0 | 生产级 | 已交付：多版本切换 + 7 个 `guard.*` + `ext.*` | `../kore-plugin-runtime-php/internal/phpop/call.go:94` |
 | Node 运行时 | runtime-node 0.4.2 | 生产级 | 已交付：`guard.*` + `use` + `ext.*`；边界用例 22 Test / 243 RUN 已补（`9b44aa9`） | `../kore-plugin-runtime-node/internal/nodeop/call.go:94`；`.agents/verify/rn-prod.md` |
 | Python 运行时 | runtime-python 0.5.1 | 生产级 | 已交付：venv + pip + `guard.*` + `ext.*`；边界用例 19 Test / 74 RUN 已补（`76ac4c1`） | `../kore-plugin-runtime-python/internal/pyop/call.go:102`；`.agents/verify/rp-prod.md` |

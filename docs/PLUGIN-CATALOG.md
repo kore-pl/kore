@@ -19,7 +19,7 @@
 | id | 名称 | 等级 | lifecycle | 预估 RSS | capabilities | 依赖 | 冲突 | pids | 对标 | 里程碑 | 仓库 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `site` | 站点与反向代理 | 生产级 | resident | 10 MiB | `site:read` `site:write` `net:read` | — | 同端口只属一个站点 | 64 | 网站/域名/伪静态（vhost 内联受管块）/反代（当前 0.11.1：+`site.rewrite.*` 3 动词） | M2 | `kore-plugin-site` |
-| `ssl` | 证书与自动续期 | 生产级 | oneshot | 峰值 12 MiB | `net:write` `ssl:read` `ssl:write` | `site`(可选) | — | 32 | SSL 签发/续期 | M2 | `kore-plugin-ssl` |
+| `ssl` | 证书与自动续期 | 生产级 | oneshot | 峰值 12 MiB | `net:write` `ssl:read` `ssl:write` | `site`(可选) | — | 32 | SSL 签发/续期 + 续期后部署编排（当前 0.9.0：25 方法，含 `deploy.apply/status/retry`） | M2 | `kore-plugin-ssl` |
 | `runtime-php` | PHP-FPM 管理 | 生产级 | lazy | 8 MiB | `system:read` `system:admin` `net:read` | — | 同端口 FPM 池冲突 | 64 | PHP 运行时 | M2 | `kore-plugin-runtime-php` |
 | `runtime-node` | Node 进程守护 | 生产级 | lazy | 8 MiB | `system:read` `net:read` | — | 同端口进程冲突 | 48 | Node 运行时 | M3 | `kore-plugin-runtime-node` |
 | `runtime-python` | Python 运行时 | 生产级 | lazy | 8 MiB | `system:read` `net:read` | — | 同端口进程冲突 | 48 | Python 运行时 | M3 | `kore-plugin-runtime-python` |
