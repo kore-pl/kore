@@ -150,6 +150,10 @@
       '.plugin-batch-bar[hidden]{display:none}',
       '.plugin-batch-count{color:var(--kore-text-2);font-size:var(--kore-font-12)}',
       '.plugin-batch-status{color:var(--kore-text-3);font-size:var(--kore-font-12)}',
+      // 升级结果区：失败原因逐条铺开（一行一条），不只留一个失败计数。
+      '.store-upgrade-fails{flex:1 1 100%;margin-top:var(--kore-space-1);font-size:var(--kore-font-12);' +
+        'color:var(--kore-danger);overflow-wrap:anywhere}',
+      '.store-upgrade-fail{margin:2px 0;line-height:1.5}',
       '@media (max-width:639px){',
       '.plugin-notes>summary{min-height:var(--kore-touch)}',
       '.plugin-notes-list{max-height:none}',
@@ -191,22 +195,174 @@
     return msg;
   }
 
+  function pluginById(id) {
+    for (var i = 0; i < state.plugins.length; i++) {
+      var p = state.plugins[i];
+      if (p && p.id === id) return p;
+    }
+    return null;
+  }
+
+  // 当前可升级目标：以刷新过的最新 state 为准，不用批量开始时固化的清单快照——
+  // 索引可能在队列执行期间又被发布，快照里的 latest_version 会立刻过期。
+  function currentUpgradeTarget(id) {
+    var p = pluginById(id);
+    if (!p || pluginUpgradeState(p) !== 'upgradable') return '';
+    return String(p.latest_version || '');
+  }
+
+  // 索引 + 插件列表刷新：POST /store/refresh 重读并验签索引，再拉一次已装列表，
+  // 让 latest_version 与索引在同一时刻对齐。批量升级前必须先走这一步——否则会拿旧
+  // latest_version 去请求新索引，后端 findEntry 直接回「索引版本为 X，请求 Y」。
+  // 并发去重：同一时刻只发一轮刷新，重复调用共享同一个 Promise。
+  var storeRefreshInFlight = null;
+  function refreshStoreState() {
+    if (storeRefreshInFlight) return storeRefreshInFlight;
+    var p = writeJson('/api/v1/store/refresh', {}, 20000).then(function (res) {
+      return res.ok === true;
+    }, function () { return false; }).then(function (indexOk) {
+      return request(ENDPOINTS.plugins).then(function (res) {
+        if (res.status === 401) {
+          state.authed = false;
+          renderLogin('会话已过期，请重新登录');
+          return { ok: false, status: 401, indexOk: indexOk };
+        }
+        if (!res.ok || !res.data) return { ok: false, status: res.status, indexOk: indexOk, res: res };
+        state.plugins = Array.isArray(res.data.plugins) ? res.data.plugins : [];
+        return { ok: true, indexOk: indexOk };
+      }, function (err) {
+        return { ok: false, status: 0, indexOk: indexOk, err: err };
+      });
+    });
+    storeRefreshInFlight = p.then(function (out) {
+      storeRefreshInFlight = null;
+      return out;
+    }, function (err) {
+      storeRefreshInFlight = null;
+      throw err;
+    });
+    return storeRefreshInFlight;
+  }
+
+  function refreshFailText(r) {
+    if (r && r.status === 401) return '登录已过期，请重新登录';
+    if (r && r.res) return describeError(r.res);
+    if (r && r.err) return errText(r.err);
+    return '插件列表不可用';
+  }
+
   // 单个升级：download=true + force=true；后端保留 desired_state 并重载。
-  function runPluginUpgrade(plugin, target) {
+  // 失败时带上错误码与后端原文，供上层判定「版本漂移/冲突」并决定是否刷新重试。
+  function runPluginUpgrade(id, target) {
     return writeJson('/api/v1/store/install', {
-      id: plugin.id, version: target, download: true, force: true
+      id: id, version: target, download: true, force: true
     }, 120000).then(function (res) {
-      if (res.status === 401) return { ok: false, message: '登录已过期，请重新登录' };
-      if (!res.ok) return { ok: false, message: upgradeErrorText(res) };
+      if (res.status === 401) {
+        return { ok: false, code: 'E_UNAUTHORIZED', raw: '', message: '登录已过期，请重新登录' };
+      }
+      if (!res.ok) {
+        return { ok: false, code: res.data && res.data.code ? String(res.data.code) : '',
+          raw: describeError(res), message: upgradeErrorText(res) };
+      }
       return { ok: true, message: '已升级到 v' + target };
     }, function (err) {
-      return { ok: false, message: errText(err) };
+      return { ok: false, code: '', raw: '', message: errText(err) };
     });
+  }
+
+  // 版本漂移判据：后端索引与请求版本不一致（findEntry 原文「索引版本为 X，请求 Y」），
+  // 或安装/启动竞态 E_CONFLICT——两种都靠「刷新一次再用当前最新版本重试」收敛。
+  function isStaleVersionFailure(res) {
+    if (!res || res.ok) return false;
+    if (res.code === 'E_CONFLICT') return true;
+    return /索引版本为[^，,]*[，,]\s*请求/.test(String(res.raw || res.message || ''));
+  }
+
+  // 从后端原文里取「索引版本为 X」的 X：刷新拿不到列表时用它兜底，不臆造版本。
+  function indexVersionFrom(res) {
+    var m = /索引版本为\s*([0-9A-Za-z.+-]+)/.exec(String((res && res.raw) || ''));
+    return m ? m[1] : '';
+  }
+
+  // 重试仍失败：把「做了什么、现在最新是什么、下一步怎么办」一次说清（G-33 可用性④）。
+  function staleFailText(res, freshLatest, sameTarget) {
+    var msg = res && res.message ? res.message : '升级失败';
+    var tail = '已刷新索引';
+    if (freshLatest) {
+      tail += sameTarget ? '，索引最新仍为 v' + freshLatest + '（与请求版本一致）'
+        : '，最新 v' + freshLatest;
+    } else {
+      tail += '，但没能取到最新版本';
+    }
+    tail += '；请确认商店索引已更新、升级包已发布且未缺失（资产缺失时无法安装），然后重试。';
+    return msg + '；' + tail;
+  }
+
+  // 升级单个插件：失败含索引版本漂移/E_CONFLICT 时刷新一次，用最新版本重试一次；
+  // 仍失败返回带最新版本与可操作下一步的文案。批量队列据此继续跑下一个，不中断。
+  function upgradePluginWithRetry(id, target) {
+    return runPluginUpgrade(id, target).then(function (res) {
+      if (res.ok || !isStaleVersionFailure(res)) return res;
+      return refreshStoreState().then(function () {
+        var fresh = pluginById(id);
+        var freshLatest = fresh && fresh.latest_version ? String(fresh.latest_version) : '';
+        var installed = fresh && fresh.version ? String(fresh.version) : '';
+        var told = indexVersionFrom(res);
+        // 重试目标取「刷新后 latest_version」与「后端原文报的索引版本」里更高的那个：
+        // 列表仍显旧值而后端已指出新版本时，以后端在本次拒绝里看到的事实为准。
+        var seen = [], retryTarget = '';
+        if (freshLatest) seen.push(freshLatest);
+        if (told && told !== freshLatest) seen.push(told);
+        for (var i = 0; i < seen.length; i++) {
+          if (installed && cmpVer(seen[i], installed) <= 0) continue;
+          if (!retryTarget || cmpVer(seen[i], retryTarget) > 0) retryTarget = seen[i];
+        }
+        // 刷新后已是最新：目标版本已不在索引里，按完成处理，不重装同版本。
+        if (!retryTarget && installed && (freshLatest || told)) {
+          return { ok: true, alreadyLatest: true, freshLatest: freshLatest || told,
+            message: '索引已刷新，v' + installed + ' 已是最新，无需升级' };
+        }
+        if (!retryTarget) {
+          return { ok: false, code: res.code, stale: true, freshLatest: '',
+            message: staleFailText(res, '') };
+        }
+        var same = retryTarget === String(target);
+        // 同一目标版本再发一次只会得到同一个拒绝；E_CONFLICT 属瞬时竞态，允许重试一次。
+        if (same && res.code !== 'E_CONFLICT') {
+          return { ok: false, code: res.code, stale: true, freshLatest: retryTarget,
+            message: staleFailText(res, retryTarget, true) };
+        }
+        return runPluginUpgrade(id, retryTarget).then(function (again) {
+          if (again.ok) {
+            again.retried = true;
+            again.freshLatest = retryTarget;
+            again.message = '已升级到 v' + retryTarget + '（索引刷新后重试成功）';
+            return again;
+          }
+          return { ok: false, code: again.code, stale: true, retried: true,
+            freshLatest: retryTarget, message: staleFailText(again, retryTarget) };
+        }, function (err) {
+          return { ok: false, code: '', stale: true, retried: true, freshLatest: retryTarget,
+            message: staleFailText({ message: errText(err) }, retryTarget) };
+        });
+      });
+    });
+  }
+
+  // 失败行：原因 + 刷新后最新版本（没有刷新过时给当前索引最新版本），供结果区逐条展示。
+  function upgradeFailLine(id, res) {
+    var line = id + '：' + (res.message || '升级失败');
+    var p = pluginById(id);
+    var latest = p && p.latest_version ? String(p.latest_version) : '';
+    if (!res.stale && latest) line += '（当前索引最新 v' + latest + '）';
+    return line;
   }
 
   // P2 §2.5：行内勾选只影响批量条，不触发请求；勾选态保存在模块级，重绘后回填。
   var picked = Object.create(null);
   var openDetail = Object.create(null);
+  // 勾选批量升级的最近一次结果：批量条会被整表重绘替换，结果要跨重绘保留才看得到。
+  var pickedNotice = '';
   function pickedIds() {
     return state.plugins.filter(function (p) { return p && p.id && picked[p.id]; })
       .map(function (p) { return p.id; });
@@ -466,7 +622,7 @@
       note.className = 'row-note';
       note.textContent = '升级中…';
       ok.disabled = true; cancel.disabled = true;
-      runPluginUpgrade(plugin, plugin.latest_version).then(function (res) {
+      upgradePluginWithRetry(plugin.id, plugin.latest_version).then(function (res) {
         if (!res.ok) {
           note.className = 'row-note row-note-fail';
           note.textContent = '升级失败：' + res.message;
@@ -846,25 +1002,58 @@
     upBtn.type = 'button'; upBtn.id = 'kore-plugin-batch-upgrade';
     upBtn.setAttribute('data-batch-op', 'upgrade');
     upBtn.disabled = true;
+    var pickedUpgrading = false;
     upBtn.addEventListener('click', function () {
-      var list = pickedIds().map(function (id) {
-        return state.plugins.filter(function (p) { return p && p.id === id; })[0];
-      }).filter(function (p) { return p && pluginUpgradeState(p) === 'upgradable'; });
-      if (!list.length) return;
+      if (pickedUpgrading) return;
+      pickedUpgrading = true;
+      pickedNotice = '';
+      upBtn.disabled = true;
       var status = document.getElementById('kore-plugin-batch-status');
-      var index = 0;
-      function step() {
-        if (index >= list.length) {
-          if (status) status.textContent = '批量升级完成：共 ' + list.length + ' 个';
-          state.pendingNotice = '批量升级完成：共 ' + list.length + ' 个';
-          loadDashboard();
+      if (status) status.textContent = '正在刷新索引与插件列表…';
+      // 与「一键全部升级」同一口径：先刷新再重算清单，每个插件用当前 latest_version；
+      // 单条失败（含版本漂移）不中断队列，最终在批量条里列失败原因与最新版本。
+      refreshStoreState().then(function (r) {
+        if (!r.ok) {
+          pickedUpgrading = false;
+          pickedNotice = '刷新插件列表失败，批量升级未开始：' + refreshFailText(r);
+          if (status) status.textContent = pickedNotice;
+          syncBatchBar();
           return;
         }
-        var p = list[index];
-        if (status) status.textContent = '正在升级 ' + (index + 1) + '/' + list.length + ' · ' + p.id + '…';
-        runPluginUpgrade(p, p.latest_version).then(function () { index++; step(); });
-      }
-      step();
+        var ids = pickedIds().filter(function (id) { return !!currentUpgradeTarget(id); });
+        if (!ids.length) {
+          pickedUpgrading = false;
+          pickedNotice = '所选插件均已是最新，无需升级';
+          if (status) status.textContent = pickedNotice;
+          syncBatchBar();
+          return;
+        }
+        var index = 0, okCount = 0, failed = [];
+        function step() {
+          if (index >= ids.length) {
+            pickedUpgrading = false;
+            var summary = '批量升级完成：成功 ' + okCount + ' 个' +
+              (failed.length ? '，失败 ' + failed.length + ' 个（原因与索引最新版本：' + failed.join('；') + '）' : '');
+            pickedNotice = summary; // 重绘后回填，结果不随批量条重建丢失
+            if (status) status.textContent = summary;
+            // 只有失败才升顶部横幅；成功走批量条的绿色结果，避免「操作未完成」和「成功」同屏。
+            state.pendingNotice = failed.length ? summary : '';
+            loadDashboard();
+            return;
+          }
+          var id = ids[index];
+          var target = currentUpgradeTarget(id);
+          if (!target) { index++; step(); return; }
+          if (status) status.textContent = '正在升级 ' + (index + 1) + '/' + ids.length + ' · ' + id + '…';
+          upgradePluginWithRetry(id, target).then(function (res) {
+            if (res.ok) okCount++;
+            else failed.push(upgradeFailLine(id, res));
+            index++;
+            step();
+          });
+        }
+        step();
+      });
     });
     bar.appendChild(upBtn);
 
@@ -886,6 +1075,7 @@
     var status = el('span', 'plugin-batch-status', '');
     status.id = 'kore-plugin-batch-status';
     status.setAttribute('role', 'status');
+    if (pickedNotice) status.textContent = pickedNotice;
     bar.appendChild(status);
     return bar;
   }
@@ -957,6 +1147,18 @@
         (upgradeBatch.failed.length ? 'is-fail' : 'is-ok');
     }
     box.appendChild(status);
+    // 结果区：失败项逐条列「原因 + 刷新后最新版本」，不只给一个失败数字。
+    if (!upgradeBatch.running && upgradeBatch.failed.length) {
+      var fails = el('div', 'store-upgrade-fails');
+      fails.id = 'kore-upgrade-fails';
+      fails.setAttribute('role', 'list');
+      upgradeBatch.failed.forEach(function (line) {
+        var item = el('div', 'store-upgrade-fail', line);
+        item.setAttribute('role', 'listitem');
+        fails.appendChild(item);
+      });
+      box.appendChild(fails);
+    }
     return box;
   }
 
@@ -965,37 +1167,73 @@
     if (node) node.textContent = text;
   }
 
-  // 一键全部升级：先固定清单，再逐个串行升级；失败收集后一次性报告，不中断队列。
+  // 一键全部升级：先强制刷新索引 + 插件列表并重算可升级清单，再逐个串行升级。
+  // 每个插件升级前取当前 latest_version（不用点击时的快照）；版本漂移/冲突刷新后重试一次；
+  // 失败收集「原因 + 刷新后最新版本」后继续下一个，不中断队列。
   function upgradeAll() {
     if (upgradeBatch.running) return;
-    var list = upgradablePlugins();
-    if (!list.length) return;
-    upgradeBatch = { running: true, done: 0, total: list.length, failed: [], message: '' };
+    upgradeBatch = { running: true, done: 0, total: 0, failed: [], skipped: [], retried: 0, message: '' };
     var allBtn = document.getElementById('kore-upgrade-all');
-    if (allBtn) { allBtn.disabled = true; allBtn.textContent = '升级中…'; }
-    var index = 0;
-    function step() {
-      if (index >= list.length) {
-        var okCount = list.length - upgradeBatch.failed.length;
+    if (allBtn) { allBtn.disabled = true; allBtn.textContent = '刷新中…'; }
+    setUpgradeStatus('正在刷新索引与插件列表…');
+    refreshStoreState().then(function (r) {
+      if (!r.ok) {
         upgradeBatch.running = false;
-        upgradeBatch.message = '批量升级完成：成功 ' + okCount + ' 个' +
-          (upgradeBatch.failed.length ? '，失败 ' + upgradeBatch.failed.length + ' 个（' +
-            upgradeBatch.failed.join('、') + '）' : '');
+        upgradeBatch.message = '刷新插件列表失败，批量升级未开始：' + refreshFailText(r);
         state.pendingNotice = upgradeBatch.message;
         loadDashboard();
         return;
       }
-      var plugin = list[index];
-      setUpgradeStatus('正在升级 ' + (index + 1) + '/' + upgradeBatch.total + ' · ' +
-        plugin.id + '（v' + plugin.version + ' → v' + plugin.latest_version + '）');
-      runPluginUpgrade(plugin, plugin.latest_version).then(function (res) {
-        if (res.ok) upgradeBatch.done++;
-        else upgradeBatch.failed.push(plugin.id + '（v' + plugin.version + '：' + res.message + '）');
-        index++;
-        step();
-      });
-    }
-    step();
+      var ids = upgradablePlugins().map(function (p) { return p.id; });
+      upgradeBatch.total = ids.length;
+      if (!ids.length) {
+        upgradeBatch.running = false;
+        upgradeBatch.message = '索引已刷新：当前没有可升级的插件（全部已是最新）。';
+        state.pendingNotice = ''; // 非失败：顶部红色「操作未完成」横幅不该出现
+        loadDashboard();
+        return;
+      }
+      var index = 0;
+      function finish() {
+        upgradeBatch.running = false;
+        upgradeBatch.message = '批量升级完成：成功 ' + upgradeBatch.done + ' 个' +
+          (upgradeBatch.retried ? '（其中 ' + upgradeBatch.retried + ' 个经索引刷新后重试成功）' : '') +
+          (upgradeBatch.skipped.length ? '，跳过 ' + upgradeBatch.skipped.length + ' 个（刷新后已是最新）' : '') +
+          (upgradeBatch.failed.length ? '，失败 ' + upgradeBatch.failed.length + ' 个（原因见下方）' : '');
+        // 只有失败才升顶部横幅；成功走汇总条绿色状态，避免「操作未完成」和「成功」同屏。
+        state.pendingNotice = upgradeBatch.failed.length ? upgradeBatch.message : '';
+        loadDashboard();
+      }
+      function step() {
+        if (index >= ids.length) { finish(); return; }
+        var id = ids[index];
+        var target = currentUpgradeTarget(id);
+        var plugin = pluginById(id);
+        if (!target) {
+          // 队列执行期间该插件已被升级/索引降级：跳过，不阻塞后面的插件。
+          upgradeBatch.skipped.push(id);
+          index++;
+          step();
+          return;
+        }
+        setUpgradeStatus('正在升级 ' + (index + 1) + '/' + upgradeBatch.total + ' · ' +
+          id + '（v' + plugin.version + ' → v' + target + '）');
+        upgradePluginWithRetry(id, target).then(function (res) {
+          if (res.ok) {
+            if (res.alreadyLatest) upgradeBatch.skipped.push(id);
+            else {
+              upgradeBatch.done++;
+              if (res.retried) upgradeBatch.retried++;
+            }
+          } else {
+            upgradeBatch.failed.push(upgradeFailLine(id, res));
+          }
+          index++;
+          step();
+        });
+      }
+      step();
+    });
   }
 
   /* ===================== 插件 UI 桥（裁决40 / 41） =====================
