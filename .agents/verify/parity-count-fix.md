@@ -200,8 +200,8 @@ $ git status --short
 
 | 项 | 值 |
 | --- | --- |
-| 提交 | `TBD-SHA` `[agent:parity-count-fix] docs(parity,design): PARITY-GAP 端点计数 73→94 并收敛设计文档旧现值（task-198）` |
-| 回填提交 | `TBD-SHA2` `[agent:parity-count-fix] docs(verify): 回填 task-198 修复 commit sha` |
+| 提交 | `b70412a` `[agent:parity-count-fix] docs(parity,design): PARITY-GAP 端点计数 73→94 并收敛设计文档旧现值（task-198）` |
+| 回填提交 | 本报告所在提交（`git log -1 --format=%h -- .agents/verify/parity-count-fix.md`；不回填自身 sha，避免自引用） |
 | 路径 | `docs/PARITY-GAP.md`、`docs/DESIGN-AUDIT-DENY-OPT.md`、`docs/DESIGN-TOKEN-IP-BIND.md`、`.agents/verify/parity-count-fix.md`（精确 `git commit -- <paths>`） |
 | 边界 | 未 push、未 amend、未 `git add .` |
 
