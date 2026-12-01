@@ -1161,7 +1161,7 @@ func classifyMigrateDBDatabase(db migrateDBSourceDatabase, target migrateDBTarge
 	}
 	if target.ReadError != "" {
 		return migrateDBStatusBlocked, "目标端库列表读取失败：" + target.ReadError,
-			"先到「数据库」页确认能正常连上目标实例，再回来预览（预览必须先知道哪些库已存在）"
+			"先到「数据库」页确认能正常连上目标连接（默认用第一条可用连接），再回来预览（预览必须先知道哪些库已存在）"
 	}
 	if _, hit := existing[db.Name]; hit {
 		return migrateDBStatusExists, "目标端已存在同名库 " + db.Name, "导入时会跳过该库（不改动现有库、不补授权）"
@@ -1301,7 +1301,7 @@ func runMigrateDBApply(ctx context.Context, src migrateDBSource, req migrateDBAp
 	for engine := range needed {
 		target, ok := targets[engine]
 		if !ok {
-			return body, fmt.Errorf("%s 目标端未解析（插件未安装或实例不可用）", migrateDBEngineLabel(engine))
+			return body, fmt.Errorf("%s 目标端未解析（插件未安装或连接不可用）", migrateDBEngineLabel(engine))
 		}
 		if !target.Installed || !target.Enabled || target.ReadError != "" {
 			return body, fmt.Errorf("%s 目标端不可用：%s", migrateDBEngineLabel(engine), firstNonEmpty(target.Reason, target.ReadError))

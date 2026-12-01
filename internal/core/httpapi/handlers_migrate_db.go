@@ -141,7 +141,7 @@ func (s *Server) handleMigrateDBPreview(w http.ResponseWriter, r *http.Request) 
 	src, err := loadPanelDB(req.Path, strings.ToLower(strings.TrimSpace(req.Panel)))
 	if err != nil {
 		writeError(w, http.StatusBadRequest, pluginapi.E_INVALID, err.Error(),
-			"请确认路径指向面板的 SQLite 元数据库（不是 mysql 数据目录）；1Panel 也可在「数据库」页先确认实例已配置")
+			"请确认路径指向面板的 SQLite 元数据库（不是 mysql 数据目录）；1Panel 也可在「数据库」页先确认连接已配好")
 		return
 	}
 	ops := pluginMigrateDBOps{backend: s.opts.Backend, requestID: requestIDFrom(r.Context())}
@@ -248,25 +248,25 @@ func (s *Server) resolveMigrateDBTarget(ctx context.Context, engine, instance st
 	instances, err := ops.Instances(ctx, target.Plugin)
 	if err != nil {
 		target.ReadError = migrateDBErrorText(err)
-		target.Reason = "读取 " + target.Plugin + " 实例失败"
-		target.Hint = "到「数据库」页确认插件能正常连上实例"
+		target.Reason = "读取 " + target.Plugin + " 的连接失败"
+		target.Hint = "到「数据库」页确认插件里的连接能正常连上（默认用第一条可用连接）"
 		return target
 	}
 	chosen := pickMigrateDBInstance(instances, instance)
 	if chosen.Name == "" {
-		target.Reason = migrateDBEngineLabel(engine) + " 没有可用实例"
+		target.Reason = migrateDBEngineLabel(engine) + " 还没有可用的连接"
 		target.Hint = "到「数据库」页配置连接（或设置 KORE_MYSQL_* / KORE_PG_* 环境变量）后再预览"
 		return target
 	}
 	target.Instance = chosen.Name
 	target.Reachable = chosen.Reachable
 	if instance != "" && chosen.Name != instance {
-		target.Reason = "实例 " + instance + " 不存在"
-		target.Hint = "可选实例：" + migrateDBInstanceNames(instances)
+		target.Reason = "连接 " + instance + " 不存在"
+		target.Hint = "可选连接：" + migrateDBInstanceNames(instances)
 		return target
 	}
 	if !chosen.Reachable {
-		target.Reason = "实例 " + chosen.Name + " 连不上"
+		target.Reason = "连接 " + chosen.Name + " 连不上"
 		target.Hint = "先在「数据库」页把连接调通；预览必须能读到目标端现有库列表"
 		return target
 	}
