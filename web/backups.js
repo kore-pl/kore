@@ -2,7 +2,10 @@
    调用形态：POST /api/v1/invoke/<id>/<id>.<action>（本例 /api/v1/invoke/backup/backup.list）；
    方法段一律写完整限定名 backup.*，裸动词只是插件侧兼容，不得依赖。
    window.KoreBackup.render(container) 调 backup 插件：
-   backup.create / .presets / .list / .verify / .restore / .delete / .retention / .stats。
+   backup.create / .presets / .sources.detect / .targets / .list / .verify / .restore /
+   .delete / .retention / .stats。
+   恢复不是一个按钮直连：走「恢复向导」三段——plan_only 识别（能恢复什么）→ 两级确认
+   （短语 RESTORE <id> + 目标已存在时勾确认覆盖）→ 执行并回读（表数/行数、站点 HTTP）。
    定时备份不在插件里实现：前端直接调内核 ADR-0019 的 /api/v1/scheduler/tasks，
    创建 backup.create（打包）+ backup.retention（1 分钟后清理）两条任务。
    恢复/删除/清理与任务删除一律走页面内二次确认面板（不用 window.confirm）。 */
@@ -43,6 +46,12 @@
       verify: { supported: null, version: '' },
       upload: { supported: null, version: '' }, uploadBtn: null,
       srcDetect: { state: 'idle', data: null, error: null }, presetTask: null,
+      // 实体维度（backup.targets）：站点 / 数据库实体清单与勾选态。
+      ent: { state: 'idle', list: [], siteSource: null, dbSource: null, error: null },
+      entPicked: {}, entBox: null, entHost: null, entMsg: null, entBadge: null,
+      // 恢复向导（backup.restore 的 plan → 确认 → 执行三段）：
+      //   step ∈ plan / confirm / done；plan 来自 plan_only=true，绝不猜能恢复什么。
+      wiz: null, wizHost: null, wizMsg: null, wizBusy: false,
       pathsTouched: false, pathsAuto: '', presetAuto: '', presetPicked: false,
       pathsBadge: '', schedPathsTouched: false, schedPathsAuto: '', schedPathsBadge: '',
       detBadge: null, detBox: null, schedDetBadge: null, schedDetMeta: null };
@@ -513,6 +522,12 @@
   //   3) 探测失败不挡「创建备份」，只把「怎么办」写清楚（原则④）；
   //   4) 白名单外的目录如实列出但不可预填（预填一个点创建必失败的路径更糟），给「加入允许根路径」。
   var KIND_LABELS = { site: '网站目录', config: '配置目录', app: '应用目录', data: '数据目录' };
+  // 实体类型（backup.targets / backup.list 的 entities[].kind）。
+  var ENT_LABELS = { site: '站点', database: '数据库' };
+  // 恢复维度标签（restore 的 dimensions）。
+  var DIM_RESTORE_LABELS = { files: '文件', database: '数据库', site: '站点' };
+  function entKey(e) { return (e.kind || '') + '\u0000' + (e.id || ''); }
+  function entLabel(e) { return ENT_LABELS[e.kind] || e.kind || '实体'; }
   var BADGE_TEXT = { auto: '已自动检测', preset: '预设已填', manual: '手动填写' };
   function detectedInfo() {
     var data = S.srcDetect.data || {};
@@ -690,6 +705,471 @@
       S.srcDetect = { state: 'fail', data: null, error: err };
       paintDetect();
     });
+  }
+
+  // ---- 实体维度（backup.targets；P0-2：按「站点 / 数据库」勾选，而不是让用户背路径与库名） ----
+  // 契约（读自 kore-plugin-backup/internal/backupop/entities.go，不猜）：
+  //   入参 {}；出参 { entities:[{kind,id,label,detail,available,reason,site_root,engine}],
+  //   sites, databases, site_source:{plugin,status,count,reason},
+  //   database_source:{...}, detected_at, hint }。
+  // 纪律（与备份源探测同一口径）：
+  //   1) 打开页面后按需拉一次，不进首屏、不轮询（G-19）；
+  //   2) 勾选态是用户选择，重新检测不得清空已勾选且仍可用的实体；
+  //   3) 来源读不到时如实显示原因与下一步，不假装「没有实体」。
+  function paintEntities() {
+    if (!S.entHost) return;
+    S.entHost.textContent = '';
+    var st = S.ent.state, list = S.ent.list || [];
+    if (st === 'loading') {
+      add(S.entHost, el('p', 'bak-detect-meta muted', '正在读取站点与数据库清单…'));
+      return;
+    }
+    if (st === 'fail') {
+      add(S.entHost, el('p', 'bak-detect-hint row-note-fail',
+        '实体清单没读出来（' + ((S.ent.error && S.ent.error.message) || '接口不可用') +
+        '）。怎么办：直接用下面的路径与库名创建备份，或点「重新检测」再试。'));
+      var retry = add(S.entHost, el('button', 'btn btn-ghost bak-detect-btn', '重新检测'));
+      retry.type = 'button';
+      on(retry, function () { loadEntities(true); });
+      return;
+    }
+    S.entBox = add(S.entHost, el('div', 'bak-ent-box'));
+    var head = add(S.entBox, el('div', 'bak-detect-head'));
+    var siteOk = (S.ent.siteSource && S.ent.siteSource.status) || 'missing';
+    var dbOk = (S.ent.dbSource && S.ent.dbSource.status) || 'missing';
+    add(head, el('span', 'bak-detect-meta',
+      '站点 ' + countEntities(list, 'site') + ' 个（' + sourceText(S.ent.siteSource) + '）· ' +
+      '数据库 ' + countEntities(list, 'database') + ' 个（' + sourceText(S.ent.dbSource) + '）'));
+    var reBtn = add(head, el('button', 'btn btn-ghost bak-detect-btn', '重新检测'));
+    reBtn.type = 'button';
+    on(reBtn, function () { loadEntities(true); });
+    // 来源读不到：把原因与下一步原样摆出来（不隐藏成「0 个」）。
+    [S.ent.siteSource, S.ent.dbSource].forEach(function (src) {
+      if (!src || src.status === 'ok' || !src.reason) return;
+      add(S.entBox, el('p', 'bak-detect-hint' + (src.status === 'failed' ? ' row-note-fail' : ' muted'), src.reason));
+    });
+    if (!list.length) {
+      if (S.ent.list && S.ent.list.length === 0) {
+        add(S.entBox, el('p', 'bak-detect-hint', '还没有可勾选的站点或数据库。怎么办：先到「网站」页建站点、或在「数据库」页连上实例，再点「重新检测」；也可以直接手填下面的路径与库名。'));
+      }
+      return;
+    }
+    // 分组渲染：站点 / 数据库两个组，每组一行 chips（与备份源探测的 chip 形态一致）。
+    ['site', 'database'].forEach(function (kind) {
+      var group = list.filter(function (e) { return e.kind === kind; });
+      if (!group.length) return;
+      var wrap = add(S.entBox, el('div', 'bak-ent-group'));
+      add(wrap, el('p', 'bak-ent-group-title', ENT_LABELS[kind] || kind));
+      var chips = add(wrap, el('div', 'bak-detect-chips'));
+      chips.setAttribute('role', 'group');
+      chips.setAttribute('aria-label', (ENT_LABELS[kind] || kind) + '实体');
+      group.forEach(function (e) {
+        var row = add(chips, el('span', 'bak-detect-chip bak-entity' + (e.available ? '' : ' bak-entity-off')));
+        add(row, el('span', 'bak-chip-kind', entLabel(e)));
+        add(row, el('span', 'bak-chip-path', e.label || e.id));
+        if (e.engine) add(row, el('span', 'bak-chip-note', e.engine === 'postgres' ? 'PG' : 'MySQL'));
+        if (!e.available) {
+          row.title = e.reason || '当前不可备份';
+          add(row, el('span', 'bak-chip-note', '不可用'));
+          return;
+        }
+        var key = entKey(e), picked = !!S.entPicked[key];
+        var btn = add(row, el('button', 'bak-chip-btn' + (picked ? ' is-on' : ''), picked ? '已勾选' : '勾选'));
+        btn.type = 'button';
+        btn.setAttribute('aria-pressed', picked ? 'true' : 'false');
+        btn.title = e.detail || '';
+        on(btn, function () { toggleEntity(e, btn); });
+      });
+    });
+    if (S.entMsg) setNote(S.entMsg, pickedSummary(), '', 'bak-ent-msg');
+    paintEntityBadge();
+  }
+  function countEntities(list, kind) {
+    var n = 0;
+    (list || []).forEach(function (e) { if (e && e.kind === kind) n++; });
+    return n;
+  }
+  function sourceText(src) {
+    if (!src) return '未读取';
+    if (src.status === 'ok') return '已读取';
+    if (src.status === 'failed') return '读取失败';
+    return '未配置';
+  }
+  function pickedEntities() {
+    var out = [];
+    (S.ent.list || []).forEach(function (e) {
+      if (e && e.available && S.entPicked[entKey(e)]) out.push(e);
+    });
+    return out;
+  }
+  function pickedSummary() {
+    var picked = pickedEntities();
+    if (!picked.length) return '';
+    var sites = picked.filter(function (e) { return e.kind === 'site'; }).length;
+    var dbs = picked.filter(function (e) { return e.kind === 'database'; }).length;
+    var parts = [];
+    if (sites) parts.push(sites + ' 个站点');
+    if (dbs) parts.push(dbs + ' 个数据库');
+    return '已勾选 ' + parts.join(' + ') + '：创建时按实体展开备份范围。';
+  }
+  function paintEntityBadge() {
+    if (!S.entBadge) return;
+    var picked = pickedEntities();
+    S.entBadge.hidden = !picked.length;
+    S.entBadge.textContent = picked.length ? '已选 ' + picked.length + ' 个实体' : '';
+  }
+  function toggleEntity(e, btn) {
+    var key = entKey(e);
+    S.entPicked[key] = !S.entPicked[key];
+    btn.classList.toggle('is-on', S.entPicked[key]);
+    btn.textContent = S.entPicked[key] ? '已勾选' : '勾选';
+    btn.setAttribute('aria-pressed', S.entPicked[key] ? 'true' : 'false');
+    if (S.entMsg) setNote(S.entMsg, pickedSummary(), '', 'bak-ent-msg');
+    paintEntityBadge();
+  }
+  function loadEntities(force) {
+    if (!S.entHost) return;
+    S.ent.state = 'loading';
+    paintEntities();
+    invoke('backup.targets', {}).then(function (data) {
+      if (S.destroyed) return;
+      var list = Array.isArray(data.entities) ? data.entities : [];
+      // 重新检测时保留仍可用的勾选，清掉已消失/不可用的（避免拿旧 id 去创建必然失败）。
+      var next = {};
+      list.forEach(function (e) {
+        if (!e || !e.available) return;
+        var key = entKey(e);
+        if (S.entPicked[key]) next[key] = true;
+      });
+      S.ent = {
+        state: 'ok', list: list,
+        siteSource: data.site_source || null, dbSource: data.database_source || null, error: null
+      };
+      S.entPicked = next;
+      paintEntities();
+      if (force) setStatus('已刷新实体清单：' + list.length + ' 个可选项', 'ok');
+    }, function (err) {
+      if (S.destroyed) return;
+      if (err && err.code === 'E_NOTFOUND') {
+        // 旧插件没有 backup.targets：整块隐藏，退回手填路径/库名（不报错噪音）。
+        S.ent = { state: 'off', list: [], siteSource: null, dbSource: null, error: null };
+        if (S.entBox) S.entBox.parentNode && (S.entBox.parentNode.hidden = true);
+        return;
+      }
+      S.ent = { state: 'fail', list: [], siteSource: null, dbSource: null, error: err };
+      paintEntities();
+    });
+  }
+  // entityTargets 把勾选结果转成 create 的 targets 载荷（空则不传，保持老调用形态）。
+  function entityTargets() {
+    return pickedEntities().map(function (e) { return { kind: e.kind, id: e.id }; });
+  }
+
+  // ---- 恢复向导（plan → 确认 → 执行；P0-1「备份了能还原」的产品面） ----
+  // 契约（读自 kore-plugin-backup/internal/backupop/restore_db.go，不猜）：
+  //   plan_only=true → {plan: {id,name,dimensions,entities,file_entries,top_level,
+  //   databases:[{source,engine,archive_path,exists,tables,key_tables}],sites:[{domain,root}],
+  //   warnings,hint,has_legacy_sql}}
+  //   执行 → {restored_entries,target_dir,databases:[{database,ok,imported,tables_before,
+  //   tables_after,expected_tables,key_tables,rows_verified,detail,error}],
+  //   sites:[{domain,files_restored,config_synced,enabled,http_status,ok,detail}],
+  //   snapshot:{id,databases,size_bytes},rolled_back,rollback_reason,steps,hint}
+  // 纪律：
+  //   1) 向导第一步必定先 plan_only（不猜这个包能恢复什么）；
+  //   2) 还库/还站点必须两级确认：短语 RESTORE <id> + 目标已存在时勾「我确认覆盖」；
+  //   3) 纯文件恢复目标必须是空目录（后端拒绝非空），界面上先说清楚。
+  function openWizard(b) {
+    if (!b || !b.id) return;
+    S.wiz = {
+      step: 'plan', backup: b, plan: null, error: null,
+      dims: {}, dbs: {}, targets: {}, confirmText: '', ackOverwrite: false,
+      targetDir: '', snapshot: true, result: null
+    };
+    paintWizard();
+    if (S.wizHost) S.wizHost.scrollIntoView({ block: 'nearest' });
+    loadWizardPlan(b);
+  }
+  function loadWizardPlan(b) {
+    if (!S.wiz) return;
+    S.wiz.step = 'plan'; S.wiz.plan = null; S.wiz.error = null;
+    paintWizard();
+    invoke('backup.restore', { id: b.id, plan_only: true }).then(function (data) {
+      if (S.destroyed || !S.wiz) return;
+      S.wiz.plan = data || {};
+      // 默认维度：有库就默认只还库（破坏性动作不默认勾，让用户自己点）；
+      // 没有任何库/站点时才默认文件恢复。
+      var plan = S.wiz.plan;
+      var hasDb = (plan.databases || []).length > 0;
+      var hasSite = (plan.sites || []).length > 0;
+      S.wiz.dims = { files: !hasDb && !hasSite, database: false, site: false };
+      (plan.databases || []).forEach(function (db) { S.wiz.dbs[db.source] = true; });
+      (plan.sites || []).forEach(function (site) { S.wiz.targets[site.domain] = true; });
+      paintWizard();
+    }, function (err) {
+      if (S.destroyed || !S.wiz) return;
+      S.wiz.error = err; paintWizard();
+    });
+  }
+  function closeWizard() { S.wiz = null; paintWizard(); }
+  function paintWizard() {
+    if (!S.wizHost) return;
+    S.wizHost.textContent = '';
+    if (!S.wiz) return;
+    var w = S.wiz, b = w.backup || {};
+    var p = add(S.wizHost, el('section', 'panel bak-confirm bak-wizard'));
+    var h = add(p, el('div', 'panel-head'));
+    add(h, el('span', 'panel-title', '恢复向导 · ' + (b.name || b.id)));
+    add(h, el('span', 'panel-meta', w.step === 'plan' ? '第 1 步：确认恢复内容'
+      : w.step === 'confirm' ? '第 2 步：确认覆盖范围' : '第 3 步：回读结果'));
+    if (w.error) {
+      add(p, el('p', 'bak-warn row-note-fail', '识别失败：' + (w.error.message || w.error) +
+        '。怎么办：先点列表里的「校验」确认包完好，再重新打开恢复向导。'));
+      var ops0 = add(p, el('div', 'bak-confirm-ops'));
+      button(ops0, '关闭', 'btn-ghost', closeWizard);
+      var again = add(ops0, el('button', 'btn', '重新识别')); again.type = 'button';
+      on(again, function () { loadWizardPlan(b); });
+      return;
+    }
+    if (w.step === 'plan') { paintWizardPlan(p, w); return; }
+    if (w.step === 'confirm') { paintWizardConfirm(p, w); return; }
+    paintWizardResult(p, w);
+  }
+  function paintWizardPlan(p, w) {
+    var plan = w.plan;
+    if (!plan) {
+      add(p, el('p', 'bak-detect-meta muted', '正在读取备份内容（只读，不会写任何东西）…'));
+      return;
+    }
+    var dl = add(p, el('dl', 'bak-kv bak-confirm-body'));
+    kv(dl, '备份 id', plan.id || w.backup.id);
+    kv(dl, '文件条目', plan.file_entries);
+    kv(dl, '维度', (plan.dimensions || []).length ? plan.dimensions.join(' / ') : '未记录');
+    var dbs = plan.databases || [], sites = plan.sites || [];
+    if (dbs.length) {
+      add(p, el('p', 'bak-wizard-h', '备份里有 ' + dbs.length + ' 个数据库'));
+      var box = add(p, el('div', 'bak-wizard-list'));
+      dbs.forEach(function (db) {
+        var row = add(box, el('label', 'bak-wizard-item'));
+        var cb = add(row, el('input')); cb.type = 'checkbox';
+        cb.checked = !!w.dbs[db.source];
+        cb.addEventListener('change', function () { w.dbs[db.source] = cb.checked; });
+        var text = db.source + '（' + (db.engine === 'postgres' ? 'PostgreSQL' : 'MySQL') + '）';
+        if (typeof db.tables === 'number' && db.tables > 0) text += ' · ' + db.tables + ' 张表';
+        add(row, el('span', null, text));
+        // 「将覆盖什么」：目标库已存在时必须一眼看见。
+        row.appendChild(db.exists ? chip('warn', '目标库已存在，将覆盖') : chip('ok', '目标库不存在，将新建'));
+      });
+    }
+    if (sites.length) {
+      add(p, el('p', 'bak-wizard-h', '备份里有 ' + sites.length + ' 个站点'));
+      var sbox = add(p, el('div', 'bak-wizard-list'));
+      sites.forEach(function (site) {
+        var row = add(sbox, el('label', 'bak-wizard-item'));
+        var cb = add(row, el('input')); cb.type = 'checkbox';
+        cb.checked = !!w.targets[site.domain];
+        cb.addEventListener('change', function () { w.targets[site.domain] = cb.checked; });
+        add(row, el('span', null, site.domain + (site.root ? '（' + site.root + '）' : '')));
+        if (!site.root) row.appendChild(chip('warn', '缺根目录，无法恢复'));
+      });
+    }
+    if (!dbs.length && !sites.length) {
+      add(p, el('p', 'bak-wizard-h', '这是文件备份'));
+      add(p, el('p', 'bak-field-hint', '选择要解到的目标目录；目标必须不存在或为空目录（后端不会覆盖已有文件）。'));
+      w.targetInput = input('text', 'span2', '例：/var/www/restore-20261201');
+      field(p, '目标目录', w.targetInput, 'span2');
+    }
+    (plan.warnings || []).forEach(function (text) {
+      add(p, el('p', 'field-hint', '提示：' + text));
+    });
+    if (plan.hint) add(p, el('p', 'bak-detect-hint row-note-fail', plan.hint));
+    var ops = add(p, el('div', 'bak-confirm-ops'));
+    button(ops, '取消', 'btn-ghost', closeWizard);
+    var next = add(ops, el('button', 'btn btn-primary', '下一步：确认覆盖范围')); next.type = 'button';
+    on(next, function () { gotoWizardConfirm(next); });
+  }
+  function gotoWizardConfirm(btn) {
+    if (!S.wiz || !S.wiz.plan) return;
+    var w = S.wiz, plan = w.plan;
+    // 维度必须与勾选一致：勾了库就还库，没勾任何东西则拒绝（避免"点了确认但其实什么都没选"）。
+    var dbs = (plan.databases || []).filter(function (db) { return w.dbs[db.source]; });
+    var sites = (plan.sites || []).filter(function (s) { return w.targets[s.domain]; });
+    var wantFiles = !!(w.dims && w.dims.files);
+    if (!dbs.length && !sites.length && !wantFiles) {
+      setNote(w.msgHost || S.wizMsg, '请至少勾选一个数据库或站点（或勾选「恢复文件」）。', 'fail', 'bak-confirm-msg');
+      return;
+    }
+    if (wantFiles && w.targetInput) w.targetDir = w.targetInput.value.trim();
+    if (wantFiles && !w.targetDir) {
+      setNote(S.wizMsg, '文件恢复需要填目标目录。', 'fail', 'bak-confirm-msg');
+      return;
+    }
+    w.step = 'confirm';
+    paintWizard();
+  }
+  function paintWizardConfirm(p, w) {
+    var plan = w.plan || {};
+    var dbs = (plan.databases || []).filter(function (db) { return w.dbs[db.source]; });
+    var sites = (plan.sites || []).filter(function (s) { return w.targets[s.domain]; });
+    var destructive = dbs.length > 0 || sites.length > 0;
+    add(p, el('p', 'bak-wizard-h', '这次恢复将做什么'));
+    var ul = add(p, el('ul', 'bak-wizard-steps'));
+    if (w.dims && w.dims.files) add(ul, el('li', null, '把文件条目解到 ' + (w.targetDir || '（未填）')));
+    dbs.forEach(function (db) {
+      add(ul, el('li', null, '库 ' + db.source + '：' + (db.exists ? '覆盖现有库' : '新建库') +
+        '（备份侧 ' + (db.tables || 0) + ' 张表）'));
+    });
+    sites.forEach(function (site) {
+      add(ul, el('li', null, '站点 ' + site.domain + '：恢复文件并重建配置到 ' + (site.root || '（缺根目录）')));
+    });
+    if (destructive) {
+      add(p, el('p', 'bak-warn',
+        '这是破坏性操作：目标库/站点会被备份内容覆盖。恢复前插件会自动把当前库导出成一份快照（' +
+        '可在列表里用「恢复」回滚）；快照失败时插件会中止还库，不会在没有回滚手段时覆盖数据。'));
+      var snapRow = add(p, el('label', 'bak-wizard-item'));
+      w.snapshotCb = add(snapRow, el('input')); w.snapshotCb.type = 'checkbox';
+      w.snapshotCb.checked = w.snapshot !== false;
+      w.snapshotCb.addEventListener('change', function () { w.snapshot = w.snapshotCb.checked; });
+      add(snapRow, el('span', null, '恢复前先做当前库快照（强烈建议保持勾选）'));
+      var needAck = dbs.some(function (db) { return db.exists; }) || sites.length > 0;
+      if (needAck) {
+        var ackRow = add(p, el('label', 'bak-wizard-item'));
+        w.ackCb = add(ackRow, el('input')); w.ackCb.type = 'checkbox';
+        w.ackCb.checked = !!w.ackOverwrite;
+        w.ackCb.addEventListener('change', function () { w.ackOverwrite = w.ackCb.checked; });
+        add(ackRow, el('span', null, '我确认覆盖上面列出的目标'));
+      }
+      var f = add(p, el('form', 'bak-confirm-form'));
+      w.confirmInput = input('text', 'span2', 'RESTORE ' + (plan.id || w.backup.id));
+      w.confirmInput.value = w.confirmText || '';
+      field(f, '请输入确认短语（区分大小写）', w.confirmInput, 'span2');
+      add(f, el('p', 'field-hint span2', '确认短语是 RESTORE 加一个空格加备份 id：RESTORE ' + (plan.id || w.backup.id)));
+      f.addEventListener('submit', function (ev) { ev.preventDefault(); runWizardRestore(w); });
+      var ops = add(p, el('div', 'bak-confirm-ops'));
+      button(ops, '上一步', 'btn-ghost', function () { w.step = 'plan'; paintWizard(); });
+      var ok = add(ops, el('button', 'btn btn-primary', '执行恢复')); ok.type = 'submit';
+      w.submitBtn = ok;
+    } else {
+      add(p, el('p', 'field-hint', '纯文件恢复不会覆盖已有文件：目标目录必须不存在或为空。'));
+      var ops2 = add(p, el('div', 'bak-confirm-ops'));
+      button(ops2, '上一步', 'btn-ghost', function () { w.step = 'plan'; paintWizard(); });
+      button(ops2, '执行恢复', 'btn btn-primary', function () { runWizardRestore(w); });
+    }
+    S.wizMsg = add(p, el('div', 'bak-confirm-msg'));
+  }
+  function runWizardRestore(w) {
+    if (!w || !w.plan || w.busy) return;
+    var plan = w.plan;
+    var dbs = (plan.databases || []).filter(function (db) { return w.dbs[db.source]; });
+    var sites = (plan.sites || []).filter(function (s) { return w.targets[s.domain]; });
+    var destructive = dbs.length > 0 || sites.length > 0;
+    var params = { id: plan.id || w.backup.id };
+    var dims = [];
+    if (w.dims && w.dims.files) { dims.push('files'); params.target_dir = w.targetDir; }
+    if (dbs.length) {
+      dims.push('database');
+      params.databases = dbs.map(function (db) { return { source: db.source }; });
+    }
+    if (sites.length) {
+      dims.push('site');
+      params.sites = sites.map(function (s) { return s.domain; });
+    }
+    if (destructive) {
+      // 前端也做一次短语比对：立即给反馈，不让用户等一次往返才发现打错。
+      var want = 'RESTORE ' + (plan.id || w.backup.id);
+      var typed = w.confirmInput ? String(w.confirmInput.value || '').replace(/^\s+|\s+$/g, '') : '';
+      w.confirmText = typed;
+      if (typed !== want) {
+        setNote(S.wizMsg, '确认短语不对：请精确输入 ' + want, 'fail', 'bak-confirm-msg');
+        return;
+      }
+      params.confirm = typed;
+      params.acknowledge_overwrite = !!w.ackOverwrite;
+      params.snapshot = w.snapshot !== false;
+    }
+    params.dimensions = dims.length ? dims : ['files'];
+    w.busy = true;
+    if (w.submitBtn) w.submitBtn.disabled = true;
+    setStatus('正在恢复 ' + (plan.id || w.backup.id) + '…');
+    invoke('backup.restore', params).then(function (data) {
+      if (S.destroyed || !S.wiz) return;
+      w.busy = false; w.step = 'done'; w.result = data || {};
+      paintWizard();
+      var okCount = (w.result.databases || []).filter(function (d) { return d.ok; }).length;
+      var bad = (w.result.databases || []).length - okCount +
+        (w.result.sites || []).filter(function (s) { return !s.ok; }).length;
+      setStatus('恢复完成：还库 ' + okCount + ' 个' + (bad ? '，' + bad + ' 项未通过' : '') , bad ? 'fail' : 'ok');
+      loadList(true); loadStats(); loadJobs(true);
+    }, function (err) {
+      if (S.destroyed || !S.wiz) return;
+      w.busy = false;
+      if (w.submitBtn) w.submitBtn.disabled = false;
+      setNote(S.wizMsg, '恢复失败：' + (err.message || err) + (err.hint ? '（' + err.hint + '）' : ''), 'fail', 'bak-confirm-msg');
+      setStatus('恢复失败：' + (err.message || err), 'fail');
+    });
+  }
+  function paintWizardResult(p, w) {
+    var d = w.result || {};
+    var head = add(p, el('div', 'bak-wizard-summary'));
+    var bad = 0;
+    (d.databases || []).forEach(function (item) { if (!item.ok) bad++; });
+    (d.sites || []).forEach(function (item) { if (!item.ok) bad++; });
+    add(head, bad === 0 ? chip('ok', '恢复完成 · 回读通过') : chip('fail', '恢复未完全通过 · ' + bad + ' 项'));
+    if (d.rolled_back) add(head, chip('warn', '已用快照回滚'));
+    if (d.snapshot && d.snapshot.id) {
+      add(p, el('p', 'field-hint', '已做恢复前快照：' + d.snapshot.id +
+        '（库 ' + ((d.snapshot.databases || []).join('、') || '无') + '，' + fmtSize(d.snapshot.size_bytes) +
+        '）。需要回滚时在列表里对这份快照点「恢复」。'));
+    }
+    if (d.rollback_reason) add(p, el('p', 'bak-warn', d.rollback_reason));
+    // 逐库：表数 + 关键表行数比对（回读结果，不是"应该恢复了"）。
+    (d.databases || []).forEach(function (item) {
+      var box = add(p, el('div', 'bak-wizard-block'));
+      var hh = add(box, el('p', 'bak-wizard-h', '库 ' + item.database +
+        '（' + (item.engine === 'postgres' ? 'PostgreSQL' : 'MySQL') + '）'));
+      hh.appendChild(item.ok ? chip('ok', '回读通过') : chip('fail', '未通过'));
+      var dl = add(box, el('dl', 'bak-kv'));
+      kv(dl, '表数（恢复前 → 恢复后 / 备份）',
+        item.tables_before + ' → ' + item.tables_after + ' / ' + item.expected_tables);
+      kv(dl, '行数比对', item.rows_verified ? '已完成' : '备份未记录（无法比对）');
+      kv(dl, '结论', item.detail || '—');
+      if (item.error) add(box, el('p', 'row-note-fail', item.error));
+      if ((item.key_tables || []).length) {
+        var tb = add(box, el('table', 'bak-wizard-table'));
+        var htr = add(add(tb, el('thead')), el('tr'));
+        ['表', '备份行数', '恢复后行数', '结果'].forEach(function (label) { add(htr, el('th', null, label)); });
+        var tbody = add(tb, el('tbody'));
+        item.key_tables.forEach(function (row) {
+          var tr = add(tbody, el('tr'));
+          add(tr, el('td', null, row.table));
+          add(tr, el('td', null, row.expected));
+          add(tr, el('td', null, row.actual));
+          var cell = add(tr, el('td')); cell.appendChild(row.ok ? chip('ok', '一致') : chip('fail', '不一致'));
+        });
+      }
+    });
+    (d.sites || []).forEach(function (item) {
+      var box = add(p, el('div', 'bak-wizard-block'));
+      var hh = add(box, el('p', 'bak-wizard-h', '站点 ' + item.domain));
+      hh.appendChild(item.ok ? chip('ok', '可用') : chip('fail', '未通过'));
+      var dl = add(box, el('dl', 'bak-kv'));
+      kv(dl, '恢复文件条目', item.files_restored);
+      kv(dl, '配置已重建', item.config_synced ? '是（经 site 受控通道）' : '否');
+      kv(dl, 'HTTP 状态', item.http_status || '未探测到响应');
+      kv(dl, '结论', item.detail || '—');
+      if (item.error) add(box, el('p', 'row-note-fail', item.error));
+    });
+    if ((d.steps || []).length) {
+      add(p, el('p', 'bak-wizard-h', '执行步骤'));
+      var sl = add(p, el('ul', 'bak-wizard-steps'));
+      d.steps.forEach(function (step) {
+        var li = add(sl, el('li', null, (step.label || step.name) + '：' + (step.detail || '') +
+          (step.duration_ms ? '（' + step.duration_ms + 'ms）' : '')));
+        li.appendChild(step.ok ? chip('ok', '成功') : chip('fail', '失败'));
+      });
+    }
+    if (d.hint) add(p, el('p', 'bak-detach-hint row-note-fail bak-wizard-hint', d.hint));
+    var ops = add(p, el('div', 'bak-confirm-ops'));
+    button(ops, '关闭', 'btn-ghost', closeWizard);
   }
 
   // ---- 下载（download 分块 → Blob，同 logs/files 通道） ----
@@ -907,6 +1387,24 @@
       add(name, el('span', 'bak-name', b.name || '—'));
       if (b.managed === false) name.appendChild(chip('na', '外部包'));
       if (b.id) add(name, el('span', 'bak-id', b.id));
+      // 实体类型与库清单：列表行直接显示「这个备份备了什么」（P0-2）。
+      var ents = Array.isArray(b.entities) ? b.entities : [];
+      var dbs = Array.isArray(b.databases) ? b.databases : [];
+      var kinds = {};
+      ents.forEach(function (e) { if (e && e.kind) kinds[e.kind] = true; });
+      Object.keys(kinds).forEach(function (k) {
+        name.appendChild(chip('entity', ENT_LABELS[k] || k));
+      });
+      if (!ents.length && Array.isArray(b.dimensions)) {
+        b.dimensions.forEach(function (d) {
+          if (d === 'site') name.appendChild(chip('entity', '站点'));
+          if (d === 'db') name.appendChild(chip('entity', '数据库'));
+        });
+      }
+      if (dbs.length) {
+        var dbnames = dbs.map(function (d) { return d.database; }).join('、');
+        add(name, el('span', 'bak-id', dbs.length + ' 个库' + (dbnames ? '：' + dbnames : '')));
+      }
       var created = add(tr, el('td', null, fmtTime(b.created_at))); created.dataset.label = '创建时间';
       var size = add(tr, el('td', null, fmtSize(b.size_bytes))); size.dataset.label = '大小';
       var entries = add(tr, el('td', null, typeof b.entries === 'number' ? b.entries : '—'));
@@ -922,7 +1420,7 @@
         vbtn.disabled = true;
         vbtn.title = '当前备份插件版本不支持校验，请升级插件';
       }
-      button(ops, '恢复', 'btn-ghost', function () { openConfirm('restore', b); });
+      button(ops, '恢复', 'btn-ghost', function () { openWizard(b); });
       button(ops, '删除', 'btn-ghost bak-danger', function () { openConfirm('delete', b); });
     });
     S.moreBtn = null;
@@ -1012,48 +1510,23 @@
       return;
     }
     var h = add(p, el('div', 'panel-head'));
-    add(h, el('span', 'panel-title', c.kind === 'restore' ? '恢复确认' : '删除确认'));
+    add(h, el('span', 'panel-title', '删除确认'));
     add(h, el('span', 'panel-meta', '二次确认 · 页面内'));
     var dl = add(p, el('dl', 'bak-kv bak-confirm-body'));
     kv(dl, 'id', b.id); kv(dl, 'name', b.name); kv(dl, 'created_at', fmtTime(b.created_at));
     kv(dl, 'size_bytes', fmtSize(b.size_bytes)); kv(dl, 'entries', b.entries);
     kv(dl, 'sha256', b.sha256);
-    if (c.kind === 'restore') {
-      add(p, el('p', 'bak-warn', '目标目录必须不存在，或存在且为空目录；非空目标会被插件拒绝（E_CONFLICT），不会覆盖已有文件。'));
-      var f = add(p, el('form', 'bak-confirm-form'));
-      c.targetInput = input('text', 'span2', '/tmp/restore-target');
-      field(f, '目标目录', c.targetInput, 'span2');
-      var ops = add(f, el('div', 'bak-confirm-ops span2'));
-      button(ops, '取消', 'btn-ghost', closeConfirm);
-      var ok = add(ops, el('button', 'btn btn-primary', '确认恢复')); ok.type = 'submit';
-      f.addEventListener('submit', function (ev) { ev.preventDefault(); doRestore(c, ok); });
-    } else {
-      add(p, el('p', 'bak-warn', '删除会同时移除备份包与 .sha256 / .meta.json sidecar，不可恢复。'));
-      var ops2 = add(p, el('div', 'bak-confirm-ops'));
-      button(ops2, '取消', 'btn-ghost', closeConfirm);
-      button(ops2, '确认删除', 'bak-danger', function () { doDelete(c); });
+    if (Array.isArray(b.databases) && b.databases.length) {
+      // 删掉一个「含库」的备份等于删掉唯一的还原材料：明确告知，避免误删。
+      kv(dl, '含数据库', b.databases.map(function (d) { return d.database; }).join('、'));
     }
+    add(p, el('p', 'bak-warn', '删除会同时移除备份包与 .sha256 / .meta.json sidecar，不可恢复。'));
+    var ops2 = add(p, el('div', 'bak-confirm-ops'));
+    button(ops2, '取消', 'btn-ghost', closeConfirm);
+    button(ops2, '确认删除', 'bak-danger', function () { doDelete(c); });
     S.confirmMsg = add(p, el('div', 'bak-confirm-msg'));
   }
   function closeConfirm() { S.confirm = null; paintConfirm(); }
-  function doRestore(c, btn) {
-    var target = c.targetInput.value.trim();
-    if (!target) { if (S.confirmMsg) S.confirmMsg.textContent = '请填写恢复目标目录'; return; }
-    btn.disabled = true; if (S.confirmMsg) S.confirmMsg.textContent = '';
-    setStatus('正在恢复 ' + c.backup.id + ' 到 ' + target + '…');
-    invoke('backup.restore', { id: c.backup.id, target_dir: target }).then(function (data) {
-      S.result = { kind: 'restore', id: c.backup.id, data: data };
-      S.confirm = null; paintConfirm(); paintResult();
-      var failed = (data.failed || []).length;
-      setStatus('恢复完成：' + data.restored_entries + ' 个条目' + (failed ? '，失败 ' + failed + ' 个' : '，无失败'),
-        failed ? 'fail' : 'ok');
-      loadList(true);
-    }, function (err) {
-      btn.disabled = false;
-      if (S.confirmMsg) S.confirmMsg.textContent = '恢复失败：' + err.message;
-      setStatus('恢复失败：' + err.message, 'fail');
-    });
-  }
   function doDelete(c) {
     var btn = S.confirmHost.querySelector('.bak-danger');
     if (btn) btn.disabled = true;
@@ -1261,7 +1734,16 @@
     if (!name) { setStatus('请填写备份名称', 'fail'); return; }
     if (!dims.length) { setStatus('请至少选择一个备份对象（站点目录 / MySQL 数据库）', 'fail'); return; }
     if (!paths.length && dims.indexOf('site') >= 0) { setStatus('选择了站点目录时请至少填写一个路径（每行一个）', 'fail'); return; }
+    var targets = entityTargets();
+    // 勾了实体就让实体决定范围：站点实体隐含 site 维度、数据库实体隐含 db 维度。
+    if (targets.length) {
+      var wantsSite = targets.some(function (t) { return t.kind === 'site'; });
+      var wantsDb = targets.some(function (t) { return t.kind === 'database'; });
+      if (wantsSite && dims.indexOf('site') < 0) dims.push('site');
+      if (wantsDb && dims.indexOf('db') < 0) dims.push('db');
+    }
     var params = { name: name, dimensions: dims, paths: paths, exclude: exclude, compression: S.compression.value };
+    if (targets.length) params.targets = targets;
     // 预设 id 随参数回传（后端 create 只补未填字段）；若用户把 db 预设的库维度改掉了，
     // 视为自定义兜底覆盖预设，不再传 preset，避免后端按预设强校验 db.database 而卡住。
     var chosen = findPreset(S.presetSelected), presetId = S.presetSelected;
@@ -1269,9 +1751,15 @@
     if (presetId) params.preset = presetId;
     // db 维度（含 db 预设）：库名来自预设选择区旁的库名输入；连接信息由插件配置提供。
     if (dims.indexOf('db') >= 0) {
-      var database = S.presetDb ? S.presetDb.value.trim() : '';
-      if (!database) { setStatus('选择了数据库备份时请填写数据库名（在上方预设区旁的输入框）', 'fail'); return; }
+      var pickedDb = targets.filter(function (t) { return t.kind === 'database'; })[0];
+      var database = pickedDb ? pickedDb.id : (S.presetDb ? S.presetDb.value.trim() : '');
+      if (!database) { setStatus('选择了数据库备份时请勾选一个数据库实体，或填写数据库名（在上方预设区旁的输入框）', 'fail'); return; }
       params.db = { database: database };
+      // 实体自带引擎信息：PostgreSQL 实体必须带 engine，否则会用 MySQL 客户端导 PG 库。
+      if (pickedDb) {
+        var ent = (S.ent.list || []).filter(function (e) { return e.kind === 'database' && e.id === pickedDb.id; })[0];
+        if (ent && ent.engine) params.db.engine = ent.engine;
+      }
     }
     S.busy = true; S.submit.disabled = true;
     setStatus('正在打包 ' + name + '（' + dims.join(' + ') + '，' + S.compression.value + '）…');
@@ -1368,6 +1856,26 @@
       '.bak-chip-btn:disabled{color:var(--kore-text-3);cursor:not-allowed;}',
       '.bak-chip-note{color:var(--kore-text-3);white-space:nowrap;}',
       '.bak-detect-hint{margin:0;color:var(--kore-text-2);font-size:var(--kore-font-12);line-height:1.6;}',
+      // 实体勾选区（站点 / 数据库）与恢复向导：全部随视图注入，不进首屏 style.css。
+      '.bak-ent-box{display:flex;flex-direction:column;gap:var(--kore-space-2);margin-top:var(--kore-space-2);}',
+      '.bak-ent-group{display:flex;flex-direction:column;gap:var(--kore-space-1);}',
+      '.bak-ent-group-title{margin:0;color:var(--kore-text-2);font-size:var(--kore-font-12);font-weight:600;}',
+      '.bak-entity-off{opacity:.6;}',
+      '.bak-ent-msg{min-height:18px;margin:var(--kore-space-1) 0 0;font-size:var(--kore-font-12);}',
+      '.bak-wizard-host:empty{display:none;}',
+      '.bak-wizard .bak-wizard-h{margin:var(--kore-space-3) 0 var(--kore-space-1);font-weight:600;font-size:var(--kore-font-13);}',
+      '.bak-wizard-list{display:flex;flex-direction:column;gap:var(--kore-space-1);}',
+      '.bak-wizard-item{display:flex;align-items:center;gap:var(--kore-space-2);min-height:44px;font-size:var(--kore-font-13);flex-wrap:wrap;}',
+      '.bak-wizard-item input{width:18px;height:18px;}',
+      '.bak-wizard-steps{margin:0;padding-left:var(--kore-space-6);color:var(--kore-text-2);font-size:var(--kore-font-13);line-height:1.7;}',
+      '.bak-wizard-steps li{display:flex;align-items:center;gap:var(--kore-space-2);flex-wrap:wrap;}',
+      '.bak-wizard-summary{display:flex;align-items:center;gap:var(--kore-space-2);flex-wrap:wrap;padding:var(--kore-space-2) 0;}',
+      '.bak-wizard-block{padding:var(--kore-space-2) 0;border-top:1px solid var(--kore-border-2);}',
+      '.bak-wizard-table{width:100%;border-collapse:collapse;font-size:var(--kore-font-12);margin-top:var(--kore-space-2);}',
+      '.bak-wizard-table th{text-align:left;padding:4px 8px;color:var(--kore-text-2);font-weight:400;border-bottom:1px solid var(--kore-border-2);}',
+      '.bak-wizard-table td{padding:4px 8px;border-bottom:1px solid var(--kore-border-2);}',
+      '.bak-wizard-hint{margin-top:var(--kore-space-2);}',
+      '.bak-field-hint{margin:0;color:var(--kore-text-2);font-size:var(--kore-font-12);line-height:1.6;}',
       '@media (min-width:640px){.bak-sched-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);} .bak-sched-grid .span2{grid-column:1 / -1;}}',
       '@media (max-width:639px){.bak-task-table{min-width:640px;} .bak-detect-btn,.bak-chip-btn{min-height:44px;}}'
     ].join(''));
@@ -1411,6 +1919,13 @@
     srcField.appendChild(S.paths);
     S.detBox = add(srcField, el('div', 'bak-detect bak-detect-idle'));
     S.paths.addEventListener('input', function () { S.pathsTouched = true; syncPathsBadge(); });
+    // 实体维度（backup.targets）：按站点/数据库勾选，勾了就不用背路径与库名。
+    var entField = add(form, el('div', 'field span2'));
+    var entLabel2 = add(entField, el('span', 'field-label', '按实体选择（站点 / 数据库，可选）'));
+    S.entBadge = add(entLabel2, el('span', 'auto-badge'));
+    S.entBadge.hidden = true;
+    S.entHost = add(entField, el('div', 'bak-detect bak-detect-idle'));
+    S.entMsg = add(entField, el('p', 'bak-ent-msg muted'));
     S.exclude = input('text', 'span2', '*.log, node_modules（可选，glob）'); field(form, '排除 glob（可选）', S.exclude, 'span2');
     S.dims = dimsBox(['site', 'db']);
     field(form, '备份对象', S.dims, 'span2');
@@ -1495,6 +2010,7 @@
     S.summaryHost = add(list, el('p', 'bak-list-summary', '正在统计…'));
     S.count = list.querySelector('.panel-head').appendChild(el('span', 'panel-meta', ''));
     S.listHost = add(list, el('div', 'bak-list'));
+    S.wizHost = add(root, el('div', 'bak-wizard-host'));
     S.resultHost = add(root, el('div', 'bak-result-host'));
   }
   function render(container) {
@@ -1508,6 +2024,7 @@
     // 探测等预设读完再发一次请求，避免两次全量调用打同一个插件 socket。
     S.presetTask = loadPresets();
     loadDetect(false);
+    loadEntities(false);
     loadList(false); loadStats(); loadTasks(true); loadJobs(true);
     return { destroy: function () { S.destroyed = true; stopProgress(); } };
   }
