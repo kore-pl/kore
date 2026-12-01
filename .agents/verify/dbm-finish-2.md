@@ -142,7 +142,7 @@ MARIA_RC=0
 ```bash
 KORE_DBM_E2E=1 \
 KORE_MYSQL_INSTANCES='[{"name":"primary","host":"127.0.0.1","port":13307,"user":"root","password_env":"KORE_MYSQL_PASSWORD"}]' \
-KORE_MYSQL_PASSWORD='***' \
+KORE_MYSQL_PASSWORD="$KORE_MYSQL_PASSWORD" \
 go test -count=1 -run 'TestTableOpsRealAuditE2E|TestTableOpsE2E' -v ./tests/e2e
 ```
 
