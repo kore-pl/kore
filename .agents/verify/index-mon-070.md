@@ -97,7 +97,7 @@ commit：`e323508e850801b5f61cd2ba7555ab3c88c42870`（`[agent:index-mon-070] cho
 
 | 文件 | monitor 行改动 | 落盘方式 |
 | --- | --- | --- |
-| `docs/PARITY-GAP.md` | `monitor 0.6.0 → 0.7.0`：能力补「告警规则 `alertRuleList/Set/Delete` + 通知通道 `notifyChannelList/Set`·`notifyTest` 5 类 + 事件历史 `alertEventList`·`alertAck` + 留存管理 `retentionGet/Set`」；17 方法；如实保留「留存仍有 720 点环形缓冲上限，超限钳到上限并给建议；按天 30 天长期留存仍不做（G12）」 | **本任务提交**（临时索引，见 §5 R3） |
+| `docs/PARITY-GAP.md` | `monitor 0.6.0 → 0.7.0`：能力补「告警规则 `alertRuleList/Set/Delete` + 通知通道 `notifyChannelList/Set`·`notifyTest` 5 类 + 事件历史 `alertEventList`·`alertAck` + 留存管理 `retentionGet/Set`」；17 方法；如实保留「留存仍有 720 点环形缓冲上限，超限钳到上限并给建议；按天 30 天长期留存仍不做（G12）」 | **本任务提交 `213daa2`**（临时索引，见 §5 R3） |
 | `docs/FEATURE-PARITY.md` | 第 4 列 `monitor`（采样 + 告警规则 + 通知通道 + 事件历史 + 留存管理；当前 0.7.0：17 方法）；末列补「0.7.0 告警闭环已交付（commit `15e811a`，验收 index-mon-070.md）」 | **并发提交 `1a3d1fe` 吞并**（见 §5 R1，内容正确、不 revert） |
 | `docs/PLUGIN-CATALOG.md` | `monitor` 行「对标」列补「告警规则/通知通道/事件历史/留存管理（当前 0.7.0：17 方法）」 | **并发提交 `1a3d1fe` 吞并**（同上） |
 
@@ -163,5 +163,7 @@ kore-plugins：e323508e850801b5f61cd2ba7555ab3c88c42870
              [agent:index-mon-070] chore(index): 收录 monitor 0.7.0（告警规则/通知通道/事件历史/留存管理）并重签
              6 files changed, 11 insertions(+), 7 deletions(-)
 
-kore 文档提交：随本文档同批（PARITY-GAP monitor 行 + 本报告），sha 以 git log 为准（提交后可见）。
+kore 文档提交：213daa248ca02bbd758922e8ddd29bf63f0b7da3
+             [agent:index-mon-070] docs(parity): monitor 0.7.0 版本与能力同步 + 索引收录验收报告
+             2 files changed, 168 insertions(+), 1 deletion(-)（PARITY-GAP 37 行 + 本报告）
 ```
