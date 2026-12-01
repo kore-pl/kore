@@ -145,8 +145,9 @@ make dist  # 第 2 次
 
 | 仓 | commit | 说明 |
 | --- | --- | --- |
-| `kore-plugin-firewall` | `e9ad6f1` | `feat(firewall): 端口转发/规则测试/导入导出同步（0.5.0）` |
-| `kore` | `f7c2b4d` | `feat(firewall): 转发/规则测试/导入导出差异三面板` |
+| `kore-plugin-firewall` | `ec48a1e` | `feat(firewall): 端口转发/规则测试/导入导出同步（0.5.0）` |
+| `kore` | `7817e98` | `feat(firewall): 转发/规则测试/导入导出差异三面板` |
+| `kore` | `b9c8d9a` | `fix(verify): 手机截图滚到新面板 + 报告数字改为实测值`（追加修正，非 amend） |
 
 两仓均 `[agent:fw-shape]`，未 push、未 amend、未 `git add .`（精确指定文件）。
 
