@@ -22,9 +22,9 @@
 
 | 能力域 | 承载插件（版本） | 等级 | 现状 | 证据（file:line） |
 | --- | --- | --- | --- | --- |
-| 站点管理 | site 0.10.2 | 生产级 | 已交付：建 / 删 / 启停 / 目录 / 日志归属 + 伪静态 / 反代 / 重定向 / PHP 绑定（23 动词），每个 server 固定 WAF include（`nginx.vhost.v2`） | `../kore-plugin-site/siteverbs.go:14` |
-| 域名与伪静态 | site 0.10.2 | 生产级 | 已交付：域名绑定 + 8 个常用模板（WP / Laravel / ThinkPHP 等），其余用户自填 | 同上 `setRewrite` / `getRewrite` |
-| 反向代理 | site 0.10.2 | 生产级 | 已交付：upstream + 路径规则；复用宿主 nginx / caddy，不捆绑 web server | 同上 `setProxy` / `unsetProxy` |
+| 站点管理 | site 0.11.1 | 生产级 | 已交付：建 / 删 / 启停 / 目录 / 日志归属 + 伪静态 / 反代 / 重定向 / PHP 绑定（26 动词），每个 server 固定 WAF include（`nginx.vhost.v2`） | `../kore-plugin-site/siteverbs.go:14` |
+| 域名与伪静态 | site 0.11.1 | 生产级 | 已交付：域名绑定 + 8 个常用模板（WP / Laravel / ThinkPHP 等）+ 自定义伪静态规则（`site.rewrite.get/set/remove`，唯一生效面是 vhost **内联**受管块 `# >>> kore-site:rewrite-custom >>>`；`.inc` + `include` 方案已删除） | 同上 `setRewrite` / `getRewrite` / `rewrite.*` |
+| 反向代理 | site 0.11.1 | 生产级 | 已交付：upstream + 路径规则；复用宿主 nginx / caddy，不捆绑 web server | 同上 `setProxy` / `unsetProxy` |
 | SSL 证书与自动续期 | ssl 0.8.1 | 生产级 | 已交付：ACME 签发 / 续期 / 自签 / 导入 / HTTPS 强制；生产 CA 未验（G05） | `../kore-plugin-ssl/methods.go:75` |
 | PHP 运行时 | runtime-php 0.4.0 | 生产级 | 已交付：多版本切换 + 7 个 `guard.*` + `ext.*` | `../kore-plugin-runtime-php/internal/phpop/call.go:94` |
 | Node 运行时 | runtime-node 0.4.2 | 生产级 | 已交付：`guard.*` + `use` + `ext.*`；边界用例 22 Test / 243 RUN 已补（`9b44aa9`） | `../kore-plugin-runtime-node/internal/nodeop/call.go:94`；`.agents/verify/rn-prod.md` |
@@ -35,7 +35,7 @@
 | 文件管理 | file 0.3.7 | 生产级 | 已交付：浏览 / 编辑 / 上传 / 解压 / 权限；限站点根 + 白名单目录 | `../kore-plugin-file/internal/fileop/call.go:73` |
 | 计划任务 cron | cron 0.9.1 | 生产级 | 已交付：任务增删改查 + 启停 + 模板 + 批量 + 迁移 + 执行日志 | `../kore-plugin-cron/methods.go:110` |
 | 系统监控与告警 | monitor 0.6.0 | 生产级 | 已交付：采样 / 进程 / 磁盘 / 温度 + 阈值 + 5 条通知通道；30 天留存不做（G12） | `../kore-plugin-monitor/methods.go:82` |
-| 防火墙 / 端口 | firewall 0.3.2 | 生产级 | 已交付：规则 / 端口 / IP 黑白名单 / 防爆破；只管理 `kore:` 注释段 | `../kore-plugin-firewall/internal/fwop/call.go:13` |
+| 防火墙 / 端口 | firewall 0.4.0 | 生产级 | 已交付：规则 / 端口 / IP 黑白名单（IPv4 + **IPv6** `allow6`/`deny6` + `ip6 saddr` 链规则，root_actions 13→19）/ 防爆破；只管理 `kore:` 注释段 | `../kore-plugin-firewall/internal/fwop/call.go:13`；`.agents/verify/fw-ipv6.md` |
 | WAF | waf 0.9.0 | 生产级 | 已交付：规则引擎 / 拦截日志 / 封禁 + L7 CC 限流（后端 `l7.enable/disable/status` + 前端面板 `58508b6`）+ P1 流量层规则（UA / 恶意 Referer / 目录扫描；`nginx.waf.v2` 声明面 + `nginx.waf.server.v1` 执行面 + `nginx.vhost.v2` 固定 include）；真机 E2E `92b6db1`（CC）/ `85ba5a9`（P1）。剩余非阻断：多 IP / TLS / 生产负载未测、ModSecurity 不做（G02 已闭环；产品分级 2026-12-01 按 [ADR-0070](./DECISIONS/0070-waf-product-grade-18-2.md) 升生产级，附 B1–B3 技术债） | `../kore-plugin-waf/internal/wafop/call.go:99`；`.agents/verify/waf-l7-e2e.md`、`.agents/verify/waf-l7-p1-e2e.md` |
 | SSH 加固 | ssh-guard 0.6.0 | 基础级 | 部分交付：审计 / 失败封禁 / apply-hardening / rollback；真写宿主 sshd + reload 待授权（G14） | `../kore-plugin-ssh-guard/methods.go:84` |
 | 木马 / 文件完整性 | integrity 0.6.1 | 基础级 | 已交付：哈希基线 / 校验 / 恢复 / 周期检查；不做病毒特征库 | `../kore-plugin-integrity/methods.go:54` |

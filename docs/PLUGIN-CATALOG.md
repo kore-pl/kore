@@ -18,7 +18,7 @@
 
 | id | 名称 | 等级 | lifecycle | 预估 RSS | capabilities | 依赖 | 冲突 | pids | 对标 | 里程碑 | 仓库 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `site` | 站点与反向代理 | 生产级 | resident | 10 MiB | `site:read` `site:write` `net:read` | — | 同端口只属一个站点 | 64 | 网站/域名/伪静态/反代 | M2 | `kore-plugin-site` |
+| `site` | 站点与反向代理 | 生产级 | resident | 10 MiB | `site:read` `site:write` `net:read` | — | 同端口只属一个站点 | 64 | 网站/域名/伪静态（vhost 内联受管块）/反代（当前 0.11.1：+`site.rewrite.*` 3 动词） | M2 | `kore-plugin-site` |
 | `ssl` | 证书与自动续期 | 生产级 | oneshot | 峰值 12 MiB | `net:write` `ssl:read` `ssl:write` | `site`(可选) | — | 32 | SSL 签发/续期 | M2 | `kore-plugin-ssl` |
 | `runtime-php` | PHP-FPM 管理 | 生产级 | lazy | 8 MiB | `system:read` `system:admin` `net:read` | — | 同端口 FPM 池冲突 | 64 | PHP 运行时 | M2 | `kore-plugin-runtime-php` |
 | `runtime-node` | Node 进程守护 | 生产级 | lazy | 8 MiB | `system:read` `net:read` | — | 同端口进程冲突 | 48 | Node 运行时 | M3 | `kore-plugin-runtime-node` |
@@ -46,7 +46,7 @@
 
 | id | 名称 | 等级 | lifecycle | 预估 RSS | capabilities | 依赖 | 冲突 | pids | 对标 | 里程碑 | 仓库 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `firewall` | 防火墙与端口 | 生产级 | lazy | 6 MiB | `system:admin` | — | 只改 `kore:` 注释段 | 32 | 防火墙/端口放行 | M3 | `kore-plugin-firewall` |
+| `firewall` | 防火墙与端口 | 生产级 | lazy | 6 MiB | `system:admin` | — | 只改 `kore:` 注释段 | 32 | 防火墙/端口放行 + IPv4/IPv6 名单（当前 0.4.0：root_actions 19） | M3 | `kore-plugin-firewall` |
 | `waf` | WAF | 生产级 | lazy | 8 MiB | `net:read` `net:write` `waf:read` | `site`(可选前置) | 与 `site` 内建反代二选一 | 64 | WAF/拦截日志 + L7 CC 限流 + UA/目录扫描/防盗链 | M4 | `kore-plugin-waf` |
 | `ssh-guard` | SSH 加固 | 基础级 | oneshot | 峰值 10 MiB | `system:admin` `system:read` | `firewall`(可选) | — | 32 | 失败封禁/配置审计 | M3 | `kore-plugin-ssh-guard` |
 | `integrity` | 文件完整性 | 基础级 | oneshot | 峰值 12 MiB | `integrity:read` `system:read` | — | — | 32 | 关键文件哈希基线 | M3 | `kore-plugin-integrity` |
