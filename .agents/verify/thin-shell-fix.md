@@ -78,5 +78,7 @@ THIN_AFTER_RC=0
 ## 5. 提交与残余
 
 - 提交：`[agent:thin-shell-fix] fix(scripts): task-196 精确登记 7 个迁移/伪静态适配文件的薄壳豁免（G-01 转绿）`
-- 精确路径提交：`git commit -m "..." -- scripts/thin-shell-check.sh .agents/verify/thin-shell-fix.md`；**未 push / 未 amend / 未 `git add .`**。commit sha 见 agent 汇报（自引用限制）。
+- 精确路径提交：先 `git add -- scripts/thin-shell-check.sh .agents/verify/thin-shell-fix.md`，紧贴 `git commit -m "..."`，提交内容为上述 2 文件（共 135 行新增）；**未 push / 未 amend / 未 `git add .`**。
+- commit sha：`a674519b243188bfbcc2208ea3035d25172d8396`（`git log -1 --format='%H'` 回读；提交后 HEAD 再跑 thin-shell 仍 `4 pass, 0 fail` rc=0）。
+- 同工作区的 `web/db.js`（并发 agent 在途改动，260 行）**未纳入本次提交**；`git status --short --untracked-files=no` 提交后仅剩 ` M web/db.js`，暂存区零残留。
 - 残余风险：①豁免表依赖文件精确路径，将来这些文件重命名需同步改脚本（既有机制的同款约束）；②`make check` 全量 21 段未在本卡重跑（本卡验收口径只含 thin-shell + build + httpapi test），其它 20 段状态沿用 round24 报告，发布链 P0-2 / 产品功能 P1-1 与本卡无关、未闭环。
