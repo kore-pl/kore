@@ -5,7 +5,7 @@
 
    能力：
      1) 填源面板元数据库路径（宝塔 /www/server/panel/data/default.db、1Panel /opt/1panel/db/1Panel.db）
-        → 预览：逐库给「能不能搬 + 为什么 + 怎么办」，并显示目标插件/实例状态；
+        → 预览：逐库给「能不能搬 + 为什么 + 怎么办」，并显示目标插件/连接状态；
      2) 勾选可搬的库 → 页面内二次确认 → 应用（建库 / 建账号 / 授权 / 回读）；
      3) 结果按步骤展示：建了什么、跳过了什么、回滚了什么、回读是否真的存在；
      4) 口令红线：源库口令不读取，界面只显示「需重置口令」，绝不让用户以为拿到了旧口令。
@@ -183,11 +183,14 @@
     });
 
     var instanceField = add(form, el('div', 'migdb-field'));
-    add(instanceField, el('label', null, '目标实例（可留空）'));
+    add(instanceField, el('label', null, '目标连接名（可留空，默认用 default 连接）'));
     S.instanceInput = add(instanceField, el('input'));
     S.instanceInput.type = 'text';
-    S.instanceInput.placeholder = '留空 = 插件里的 default 或第一个可用实例';
-    S.instanceInput.setAttribute('aria-label', '目标数据库实例名');
+    S.instanceInput.placeholder = '留空 = 使用插件里的 default 连接或第一个可用连接';
+    S.instanceInput.setAttribute('aria-label', '目标数据库连接名（插件内的连接标识）');
+    add(instanceField, el('p', 'migdb-note',
+      '连接名来自目标数据库插件的连接配置，通常是 default；留空时自动用 default，' +
+      '没有 default 时用第一个可用连接。已有连接名可在「数据库」页查看。'));
 
     var ops = add(box, el('div', 'migdb-ops'));
     button(ops, '预览能否迁移', 'btn-primary', doPreview);
@@ -236,7 +239,7 @@
   function paintTargets() {
     clear(S.targetsHost);
     if (!S.preview) return;
-    var box = panel(S.targetsHost, '目标端状态', '插件 / 实例 / 连通性');
+    var box = panel(S.targetsHost, '目标端状态', '插件 / 连接 / 连通性');
     var targets = S.preview.targets || [];
     if (!targets.length) {
       add(box, el('p', 'migdb-note', '源库里没有识别到数据库记录，因此没有目标端可检查。'));
@@ -247,7 +250,7 @@
       var dl = add(row, el('dl', 'migdb-kv'));
       kv(dl, '目标插件', t.plugin || '—');
       kv(dl, '安装 / 启用', (t.installed ? '已安装' : '未安装') + ' / ' + (t.enabled ? '已启用' : '未启用'));
-      kv(dl, '实例', t.instance || '—');
+      kv(dl, '连接', t.instance || '—');
       kv(dl, '连通性', t.reachable ? '可达' : '不可达');
       kv(dl, '已有库', String((t.existing || []).length) + ' 个');
       if (t.reason) add(row, el('p', 'migdb-warn', '状态：' + t.reason));
