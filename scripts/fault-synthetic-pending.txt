@@ -22,7 +22,7 @@ backup|2026-12-01|v1.1|四类共用 backupop.NewFaultError(kind)，只验证 cla
 container|2026-12-01|v1.1|四类共用 containerop.NewFaultError(kind)，无真实物理故障
 cron|2026-12-01|v1.1|四类共用 Store.InjectFault(croncore.Fault*) 测试钩子，无真实 SIGKILL/ENOSPC/cgroup 写入
 db-mysql|2026-12-01|v1.1|kill/disk 真实（真实子进程 kill -9、64 KiB tmpfs 真实 ENOSPC + docker mysql:8 停机，均由 KORE_REAL_FAULT=1 门控）且合成与真实断言已统一到新契约（0.6.2：信号号 N / ENOSPC→E_INTERNAL「磁盘空间不足」+ 操作提示）；timeout/cgroup 与四方法级注入仍为 mysqlop.NewFaultError(kind)
-db-postgres|2026-12-01|v1.1|kill/timeout 真实（fault_test.go SIGKILL/不回 hello），disk/cgroup 仍为 pgop.NewFaultError
+db-postgres|2026-12-01|v1.1|kill/disk 真实（真实子进程 kill -9、64 KiB tmpfs 真实 ENOSPC、docker postgres:16 停机，新增三类由 KORE_REAL_FAULT=1 门控；fault_test.go 的 SIGKILL/不回 hello 真超时本就真实）；cgroup 与四方法级注入仍为 pgop.NewFaultError(kind)
 discover|2026-12-01|v1.1|四类共用 probe.NewFaultError(kind)，无真实物理故障（支撑件，非 18 产品）
 file|2026-12-01|v1.1|四类共用 fileop.NewFaultError(kind)，无真实物理故障
 firewall|2026-12-01|v1.1|四类共用 fwop.NewFaultError(kind)，无真实物理故障
