@@ -110,8 +110,8 @@
 | 仓 | 提交 | 内容 |
 | --- | --- | --- |
 | `kore-plugin-db-postgres` | `0a6a525e6438868ce4ebc20a6f727ff8fd2ee17d` | `[agent:pg-real] test(db-postgres): 补真实故障注入（SIGKILL/ENOSPC/容器停机）`，4 文件 +620 行（全为新增 `tests/fault/real_*_test.go`） |
-| `kore` | `<K1>` | `[agent:pg-real] docs(verify): db-postgres 故障转真（kill/disk 真实 + pending 理由更新）`：`scripts/fault-synthetic-pending.txt`（db-postgres 行）+ 本文件 |
-| `kore` | `<K2>` | 回填本报告落库 commit sha（不改内容结论，仅补 §6） |
+| `kore` | `963008ea4b0de1497158b42a0342f8cec480244c` | `[agent:pg-real] docs(verify): db-postgres 故障转真（kill/disk 真实 + pending 理由更新）`：`scripts/fault-synthetic-pending.txt`（db-postgres 行）+ 本文件 |
+| `kore` | 回填提交（sha 见 `git log -1 --format=%H -- .agents/verify/pg-real.md`） | 仅回填上一行的落库 commit sha，不改内容结论 |
 
 均未 push、未 amend、未 `git add .`；db-postgres 仓按 `AGENTS.md` 用 `git commit -s` 签 DCO。
 
