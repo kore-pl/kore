@@ -61,7 +61,7 @@
 | fault 真跑 | `KORE_REAL_FAULT=1 … go test -count=1 -timeout 300s ./tests/fault/...` | 0（12.1s） |
 | 前端语法 | `node --check web/firewall.js` | 0 |
 | 前端门禁 | `make frontend` | 0 |
-| 双端截图 | `scripts/ui-shot.sh --scene fw-shape --route security/network --desktop --mobile` | 0 |
+| 双端截图 | `scripts/ui-shot.sh --scene fw-shape --route security/network --desktop --mobile --mock /tmp/fw-mock.json --expect-text "端口转发" --scroll-to ".fw-test-host"` | 0 |
 
 测试包结果：
 
@@ -92,11 +92,13 @@ make dist  # 第 2 次
 | 端 | 文件 | 实测宽高 | 字节 |
 | --- | --- | --- | --- |
 | PC | `.agents/verify/screenshots/fw-shape-desktop-01.png` | 1440×2832 | 414861 |
-| 手机 | `.agents/verify/screenshots/fw-shape-mobile-01.png` | 390×844 | 79104 |
+| 手机 | `.agents/verify/screenshots/fw-shape-mobile-01.png` | 390×844 | 87175 |
 
 - 首屏体积：`86134 字节 / 预算 307200 字节`（余量 **221066**），`make frontend` 退出 0。
 - 触摸目标：新面板全部复用既有 `.fw-input` / `.btn` 等 class，小屏走 `--kore-touch: 44px`
   全局规则；新增 CSS 仅补 `.fw-bundle` 等 5 条，并在 `< 640px` 显式撑到 44px。
+- 手机截图用 `--scroll-to ".fw-test-host"` 把规则测试面板滚入 390×844 首屏，确保手机端截到的是
+  新面板而不是页首状态卡片（否则「手机端有截图」只是形式合规、看不出新功能）。
 - **面板存在性用断言而非肉眼**：`ui-shot.sh --expect-text` 分别断言「端口转发」「开始测试」
   「比对差异」「当前转发规则」均通过（双端 exit 0），证明三个新面板真实渲染，不是截到空壳。
 - 视觉引擎（modlens / 内置读图）在本机不可用，故**未做像素级阅读**；面板存在性由上述
