@@ -4,7 +4,10 @@
    写操作两步走：先 dry_run=true 预览真实 argv，确认后再 dry_run=false 执行；
    available=false（非系统管理员）时真实写按钮禁用，但保留只读状态与可操作降级提示。
    一键启用/停用带 SSH 放行强校验：默认入站非放行且未放行 SSH 端口时，启用前强警告并要求确认，
-   防止把自己锁在外面；SSH 保护同时在前端提示与服务端拦截两层生效。插件版本 0.2.6。 */
+   防止把自己锁在外面；SSH 保护同时在前端提示与服务端拦截两层生效。
+   IP 名单自 0.3.x 起支持 IPv4 与 IPv6（v4 → allow4/deny4 + ip saddr，v6 → allow6/deny6 + ip6 saddr）：
+   预览前先做本地语法校验，并尝试主壳 POST /api/v1/firewall/ip/validate 拿权威归一化值
+   （端点未接线时静默退回本地校验，插件仍是最终裁决者）。 */
 (function () {
   'use strict';
   var API = '/api/v1/invoke/firewall/', TIMEOUT_MS = 15000;
@@ -441,6 +444,76 @@
 
   // ==== IP 白名单/黑名单 与 防爆破（竞品清单条目 5）====
   // 用户流程（≤3 点击）：选预设或填 IP → 预览命令 → 确认执行；防爆破一次表单直接保存。
+  // IPv4 / IPv6 同权：地址族由主壳端点（权威）或本地语法校验判定，前端只做提示不替后端裁决。
+  var IP_VALIDATE_PATH = '/api/v1/firewall/ip/validate';
+  function isDottedQuad(value) {
+    var m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(value);
+    if (!m) return false;
+    for (var i = 1; i <= 4; i++) { if (Number(m[i]) > 255) return false; }
+    return true;
+  }
+  // parseIPv6 借浏览器自身的 IPv6 解析（URL 的 host 里 [] 包裹必须是合法 v6）：
+  // 比自己写正则可靠（压缩写法、组数、前缀都按标准判定），返回规范化地址或 null。
+  function parseIPv6(value) {
+    if (value.indexOf(':') < 0 || !/^[0-9A-Fa-f:.]+$/.test(value)) return null;
+    try {
+      var host = new URL('http://[' + value + ']/').hostname;
+      return host.replace(/^\[/, '').replace(/\]$/, '');
+    } catch (e) { return null; }
+  }
+  // localIPCheck 是前端预校验：非法输入在「预览」前就给出可操作提示，不发请求。
+  function localIPCheck(raw) {
+    var value = String(raw || '').trim();
+    if (!value) return { ok: false, message: '请先填写 IP 或网段（IPv4 如 203.0.113.7、IPv6 如 2001:db8::1）' };
+    if (value.length > 64) return { ok: false, message: 'IP 不能超过 64 个字符，请检查是否误把备注填进了地址栏' };
+    var slash = value.indexOf('/');
+    var address = slash >= 0 ? value.slice(0, slash) : value;
+    var prefix = slash >= 0 ? value.slice(slash + 1) : '';
+    if (!/^[0-9A-Fa-f:.]+$/.test(address)) {
+      return { ok: false, message: 'IP 只能包含数字、字母 a-f、点、冒号与斜杠：不支持主机名或 IPv6 zone id（如 fe80::1%eth0）' };
+    }
+    var mapped = /^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/i.exec(address);
+    if (mapped && slash >= 0) {
+      return { ok: false, message: 'IPv4-mapped IPv6 网段请改写为 IPv4 网段（如 10.0.0.0/8）' };
+    }
+    var family = '', normalized = '';
+    if (address.indexOf(':') >= 0) {
+      if (mapped) { family = 'ipv4'; normalized = mapped[1]; } else { family = 'ipv6'; normalized = parseIPv6(address); }
+    } else if (isDottedQuad(address)) {
+      family = 'ipv4'; normalized = address;
+    }
+    if (!family || !normalized) {
+      return { ok: false, message: address.indexOf(':') >= 0
+        ? 'IPv6 地址不合法（如 2001:db8::1 / 2001:db8::/32）'
+        : 'IPv4 地址不合法（如 203.0.113.7 / 10.0.0.0/8）' };
+    }
+    if (slash >= 0) {
+      var max = family === 'ipv6' ? 128 : 32;
+      if (!/^\d{1,3}$/.test(prefix)) return { ok: false, message: '网段前缀必须是 0-' + max + ' 的整数' };
+      var bits = Number(prefix);
+      if (bits > max) return { ok: false, message: '网段前缀越界：' + family + ' 最多 /' + max };
+      return { ok: true, family: family, normalized: normalized + '/' + bits, cidr: true };
+    }
+    return { ok: true, family: family, normalized: normalized, cidr: false };
+  }
+  // remoteIPCheck 请求主壳权威校验（handlers_firewall_v6.go）；端点未接线（404）或
+  // 网络失败返回 null，由调用方退回本地结果——预览流程不被未接线端点卡死。
+  function remoteIPCheck(ip) {
+    var init = { method: 'POST', credentials: 'same-origin', cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Kore-CSRF': cookie('kore_csrf') },
+      body: JSON.stringify({ ip: ip }) };
+    return fetch(IP_VALIDATE_PATH, init).then(function (res) {
+      return res.text().then(function (raw) {
+        var data = {}; if (raw) { try { data = JSON.parse(raw); } catch (e) { data = {}; } }
+        if (res.ok && data && data.family) return data;
+        if (res.status === 404) return null;
+        if (!res.ok && data && data.message) {
+          var err = new Error(data.message); err.code = data.code || ''; err.hint = data.hint || ''; err.status = res.status; throw err;
+        }
+        return null;
+      });
+    }, function () { return null; });
+  }
   function ipModeText(mode) { return mode === 'allow' ? '白名单' : (mode === 'deny' ? '黑名单' : '临时封禁'); }
   function ipModeKls(mode) { return mode === 'allow' ? 'is-allow' : (mode === 'deny' ? 'is-deny' : 'is-reject'); }
   function paintIPNotice() {
@@ -485,7 +558,11 @@
       function cell(label, cls, text) { var c = add(tr, el('td', cls || null, text)); c.dataset.label = label; return c; }
       cell('编号', 'fw-index', '#' + (idx + 1));
       cell('类型', 'fw-action ' + ipModeKls(rule.mode), ipModeText(rule.mode) + (rule.expired ? '（已过期）' : ''));
-      cell('IP / 网段', 'fw-from', rule.ip);
+      var ipCell = cell('IP / 网段', 'fw-from', rule.ip);
+      if (String(rule.ip || '').indexOf(':') >= 0) {
+        var v6Tag = chip('na', 'IPv6'); v6Tag.style.marginLeft = '6px'; v6Tag.title = 'IPv6 规则：写入 allow6/deny6 集合，链规则用 ip6 saddr 匹配';
+        ipCell.appendChild(v6Tag);
+      }
       cell('来源', null, rule.comment || '手工添加');
       cell('到期', 'fw-port', rule.expires_at ? String(rule.expires_at).replace('T', ' ').slice(0, 19) : '长期');
       cell('备注', 'fw-comment', rule.comment || '');
@@ -515,13 +592,31 @@
     // IP 名单的预览只是构造 argv（dry_run），不需要 root：非 root 也要能看到命令。
     // 权限不足时把「确认执行」放行到后端，由后端回 E_NEED_ROOT + 指引（fail-closed 且可操作）。
     if (S.ipBusy) return;
-    var ip = String(S.ipInput.value || '').trim();
-    if (!ip) { S.ipErrorText = '请先填写 IP 或网段（如 203.0.113.7 / 10.0.0.0/8）'; paintIPPreview(); return; }
+    var raw = String(S.ipInput.value || '').trim();
+    var local = localIPCheck(raw);
+    if (!local.ok) {
+      S.ipErrorText = local.message; S.ipPreview = null; S.ipPending = null; paintIPPreview(); return;
+    }
     S.ipErrorText = ''; S.ipPreview = null; S.ipPending = null;
-    invoke('firewall.ip' + (mode === 'allow' ? 'Allow' : 'Deny'),
-      { ip: ip, comment: String(S.ipComment.value || '').trim(), dry_run: true }).then(function (data) {
+    var comment = String(S.ipComment.value || '').trim();
+    S.ipBusy = true;
+    remoteIPCheck(raw).then(function (server) {
       if (S.destroyed) return;
-      S.ipPreview = data; S.ipPending = { mode: mode, ip: ip, comment: String(S.ipComment.value || '').trim() };
+      S.ipBusy = false;
+      // 主壳端点可用时以它为准（归一化值与地址族），否则用本地结果；插件仍会再校验一次。
+      previewIPAdd(mode, (server && server.normalized) || local.normalized,
+        (server && server.family) || local.family, comment);
+    }, function (err) {
+      if (S.destroyed) return;
+      S.ipBusy = false;
+      S.ipErrorText = failureText(err, '校验'); paintIPPreview();
+    });
+  }
+  function previewIPAdd(mode, ip, family, comment) {
+    invoke('firewall.ip' + (mode === 'allow' ? 'Allow' : 'Deny'),
+      { ip: ip, comment: comment, dry_run: true }).then(function (data) {
+      if (S.destroyed) return;
+      S.ipPreview = data; S.ipPending = { mode: mode, ip: ip, comment: comment, family: family };
       paintIPPreview();
     }, function (err) {
       if (S.destroyed) return;
@@ -554,9 +649,12 @@
       if (S.ipErrorText) S.ipPreviewHost.appendChild(notice(S.ipErrorText));
       return;
     }
+    var familyNote = S.ipPending && S.ipPending.family === 'ipv6'
+      ? 'IPv6 规则：写入 allow6/deny6 集合，链规则用 ip6 saddr 匹配。'
+      : 'IPv4 规则：写入 allow4/deny4 集合，链规则用 ip saddr 匹配。';
     ipPreviewBox(S.ipPreviewHost, '将执行的命令（预览，尚未执行）', S.ipPreview.command,
-      S.canWrite ? '确认后才会真正下发到防火墙。'
-        : '确认后会尝试下发；当前 kored 非 root，预计会被拒绝并给出开启方式（需以 root 运行 kored）。',
+      familyNote + (S.canWrite ? '确认后才会真正下发到防火墙。'
+        : '确认后会尝试下发；当前 kored 非 root，预计会被拒绝并给出开启方式（需以 root 运行 kored）。'),
       true, execIPAdd, function () { S.ipPreview = null; S.ipPending = null; S.ipErrorText = ''; paintIPPreview(); });
     if (S.ipErrorText) S.ipPreviewHost.appendChild(notice(S.ipErrorText));
   }
@@ -597,6 +695,7 @@
     if (name === 'office') { S.ipInput.value = '10.0.0.0/8'; S.ipComment.value = '公司内网'; }
     if (name === 'home') { S.ipInput.value = '192.168.1.0/24'; S.ipComment.value = '家庭内网'; }
     if (name === 'example') { S.ipInput.value = '203.0.113.7'; S.ipComment.value = '示例 IP'; }
+    if (name === 'example6') { S.ipInput.value = '2001:db8::1'; S.ipComment.value = '示例 IPv6'; }
   }
   function paintBrute() {
     if (!S.bruteThreshold || !S.bruteBanMin || !S.bruteEnabled) return;
@@ -663,24 +762,25 @@
     S.previewHost = add(formP.panel, el('div', 'fw-preview-host'));
 
     // IP 名单与防爆破面板（竞品条目 5）。
-    var ipP = panel('IP 白名单 / 黑名单 与 防爆破', '来源 IP 或网段，白名单优先'); add(S.root, ipP.panel);
+    var ipP = panel('IP 白名单 / 黑名单 与 防爆破', 'IPv4 / IPv6 来源，白名单优先'); add(S.root, ipP.panel);
     S.ipNoticeHost = add(ipP.panel, el('div', 'redis-notice-host'));
     var ipDesc = add(ipP.panel, el('p', 'fw-callout-text',
-      '允许/拒绝指定来源 IPv4 地址或网段；登录失败达到阈值自动临时封禁。所有变更先预览命令，确认后才执行。',));
+      '允许/拒绝指定来源 IPv4 / IPv6 地址或网段（IPv6 写入 allow6/deny6，规则用 ip6 saddr 匹配）；登录失败达到阈值自动临时封禁。所有变更先预览命令，确认后才执行。',));
     ipDesc.style.padding = '12px 16px 0';
     // 预设（USABILITY §1）：常用内网网段一键填入，高级项折叠为手工填写。
     var presetOps = add(ipP.panel, el('div', 'fw-ops')); presetOps.style.padding = '8px 16px';
-    [['公司内网', '10.0.0.0/8', 'office'], ['家庭内网', '192.168.1.0/24', 'home'], ['示例 IP', '203.0.113.7', 'example']].forEach(function (p) {
+    [['公司内网', '10.0.0.0/8', 'office'], ['家庭内网', '192.168.1.0/24', 'home'],
+      ['示例 IP', '203.0.113.7', 'example'], ['示例 IPv6', '2001:db8::1', 'example6']].forEach(function (p) {
       var b = add(presetOps, el('button', 'btn btn-ghost', p[0])); b.type = 'button';
       b.title = '一键填入 ' + p[1];
       on(b, function () { applyPreset(p[2]); });
     });
     var ipForm = add(ipP.panel, el('div', 'fw-form'));
     S.ipInput = el('input', 'fw-input'); S.ipInput.type = 'text';
-    S.ipInput.placeholder = '203.0.113.7 或 10.0.0.0/8'; S.ipInput.maxLength = 64;
+    S.ipInput.placeholder = '203.0.113.7 / 10.0.0.0/8 / 2001:db8::1'; S.ipInput.maxLength = 64;
     S.ipComment = el('input', 'fw-input'); S.ipComment.type = 'text';
     S.ipComment.placeholder = '备注（可选）'; S.ipComment.maxLength = 64;
-    var ipFormHint = el('span', 'fw-preview-hint', '填写 IPv4 地址或网段 → 点下方「预览白名单/黑名单」→ 确认执行。不填高级项也能完成。');
+    var ipFormHint = el('span', 'fw-preview-hint', '填写 IPv4 或 IPv6 地址/网段（如 203.0.113.7、2001:db8::1 或 2001:db8::/32）→ 点下方「预览白名单/黑名单」→ 确认执行。');
     [['IP / 网段（必填）', S.ipInput], ['备注（可选）', S.ipComment]].forEach(function (f) {
       var label = add(ipForm, el('label', 'fw-field'));
       add(label, el('span', 'fw-label', f[0])); add(label, f[1]);
