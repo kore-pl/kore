@@ -406,3 +406,122 @@ cjk_pipe_in_reason= []
 | 推送 | **未 push**（按任务卡） |
 | 提交后复核 | `git show --stat` 仅含本文件；HEAD 前移 1；未 amend |
 | 自引用限制 | 本文件无法写入自身提交 sha，sha 由任务回报给出 |
+
+---
+
+## §修复后复跑（task-151 / r19-reverify）
+
+> 状态：**修复后 PASS（代码与门禁面）** · 归属：`[agent:r19-reverify]`（task-151）· 复跑时间：2026-12-01 12:20:21 – 12:26:01 +08
+> 工作区：`/home/pt/Work/GolandProjects/kore-pl/kore` · 分支 `main` · 起止 HEAD 均为 `c8ba33dfa74eb8198d1cd8b063d8df214b743157`（前后未变）
+> 本段为**追加**，原文（§0–§9，408 行）未改；§0/§7 的「NOT PASS」是修复前现场，**最终总评以本段为准：修复后 PASS（代码与门禁面）**。
+> 规则：只认命令 + 退出码；独立复跑；未修改 tests / evals / 门禁脚本 / 评分资产；只提交本文件；不 push / 不 amend / 不 `git add .`。
+
+### A. 修复前 → 修复后对账
+
+| 项 | 修复前（原文 §2.1，HEAD `d9f4cf1`） | 修复后（本段，HEAD `c8ba33d`） |
+| --- | --- | --- |
+| docs-check | `4 pass, 1 warn, 1 fail`；exit 1；1752 条链接、1 条断链 | `5 pass, 1 warn, 0 fail`；exit 0；1752 条链接全部可达、0 断链 |
+| 断链 | `.agents/verify/monitor-real.md → ../docs/DECISIONS/0072-fault-gate-b.md` | **0 条** |
+| `make check` | 退出码 2、354s、20/21 段通过 | 退出码 **0**、340s、**21/21 段通过** |
+| 全日志 `[FAIL]` | 2 行（断链明细 + 汇总结论） | **0 行** |
+
+修复提交（`git show --stat` 原文）：
+
+```text
+2a18aa6a2bf14fa9fae7b390d0ed40f3760ec6fc [agent:monitor-link] fix(agents): monitor-real ADR-0072 链接补一层相对路径
+ .agents/verify/monitor-real.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+```
+
+独立核对（本段实跑）：
+
+```text
+$ git merge-base --is-ancestor 2a18aa6 HEAD; echo $?
+0
+$ git show --name-only --format='' 2a18aa6
+.agents/verify/monitor-real.md
+$ sed -n '5p' .agents/verify/monitor-real.md
+> 依据: [ADR-0072](../../docs/DECISIONS/0072-fault-gate-b.md) ...
+$ git show 2a18aa6^:.agents/verify/monitor-real.md | sed -n '5p'
+> 依据: [ADR-0072](../docs/DECISIONS/0072-fault-gate-b.md) ...
+```
+
+判读：修复恰为 `monitor-real.md:5` 的 `../docs/` → `../../docs/`（1 文件 1 行），在本轮 HEAD 祖先链上；docs-check 的断链项随之清零。
+
+### B. `make check` 复跑（21/21 段）
+
+| 项 | 值 |
+| --- | --- |
+| 命令 | `mkdir -p /tmp/gotmp-r19b && cd kore && GOCACHE=/tmp/gocache-r19b GOTMPDIR=/tmp/gotmp-r19b make check`（`/tmp/gocache-r19b`、`/tmp/gotmp-r19b` 事先均不存在 = 冷缓存） |
+| 退出码 | **0**（末行 `[OK] 门禁全部通过`；recipe 无 `[FAIL]`） |
+| 耗时 | **340s** 墙钟（12:20:21 – 12:26:01 +08）；日志首末时间戳差 **339.905s**，分段耗时合计 **339.7s** |
+| 起始/结束 HEAD | `c8ba33dfa74eb8198d1cd8b063d8df214b743157` / 同左（未变） |
+| 工作树前后 | tracked **0 / 0**、untracked **52 / 52**，`git status --porcelain` sha256 前后均 `3a828d87c5af411a298634f0a2f55315be65f9b0e97017df8cc3634e275c6afc` |
+| 汇总计数 | `[FAIL]` **0** 行；`[WARN]` **533** 行（全部 WARN 级 / 既有债务登记，不阻断） |
+| 工具链 | Go `go1.26.8 linux/amd64`；内核 `7.0.0-44-generic`；24 vCPU |
+
+逐段摘要（关键输出为日志原文摘要；耗时为该段起点到下一段起点的墙钟差，末段取日志末行）：
+
+| # | 段 | 关键输出 | 耗时 | 结果 |
+| ---: | --- | --- | ---: | --- |
+| 1 | docs-check | `docs-check: 5 pass, 1 warn, 0 fail`；`检查 1752 条相对链接，全部可达（0 条豁免 SKIP）`；唯一 WARN 为 11 份文档行数越界（WARN 级） | 12.2s | **通过（1 WARN）** |
+| 2 | 依赖白名单 + 兼容基线 | `[OK] 兼容基线通过（构建参数已钉死）`；`dep-check: 2 pass, 0 fail`；第三方依赖 `2/3`（bbolt / yaml.v3） | <0.1s | 通过 |
+| 3 | 薄壳边界 | `thin-shell-check: 4 pass, 0 fail（扫描 211 个可执行 .go 文件）`；`[OK] 薄壳边界通过` | 0.3s | 通过 |
+| 4 | repo-check | `repo-check: 5 pass, 0 fail`（无插件代码 / import / 索引 / submodule / 旧 SDK 路径） | 0.2s | 通过 |
+| 5 | canonical-check | `canonical-check: 15 pass, 0 warn, 0 fail`；规则 6 复跑 `copy-consistency-check: 23 pass, 0 warn, 0 skip, 0 fail` | 0.1s | 通过 |
+| 6 | log-check（WARN 级） | `log-check: 8 pass, 0 warn` | <0.1s | 通过 |
+| 7 | wt-check（WARN 级） | `wt-check: 4 pass, 0 warn`；仅主工作树、无 `wt-*`/`tmp-*` 残留 | <0.1s | 通过 |
+| 8 | oss-check | `oss-check: 8 pass, 0 warn, 0 fail` | 1.6s | 通过 |
+| 9 | case-check | `case-check: 27 pass, 1 warn, 0 fail`；1 WARN = 2 个文档 URL owner 段含大写（既有） | 48.3s | 通过（1 WARN） |
+| 10 | frontend 首屏（阻断） | 首屏 gzip **84974 B / 307200 B**（余量 222226）；无 ≥5% 漂移；i18n 增量 2941 / 3072 B | 0.1s | 通过 |
+| 11 | 零侵入（ADR-0023） | `zero-intrusion-check: 17 pass, 2 info, 0 fail`（隔离根 `.zero-intrusion-tmp.p1ay6l`） | 10.4s | 通过 |
+| 12 | secret-check（G-30） | `secret-check: 0 FAIL / 49 处匹配（占位写法 / grep 正则模式均合规，5 WARN）` | <0.1s | 通过 |
+| 13 | 插件仓开源资产（25 仓） | `汇总: 25 pass / 0 warn / 0 fail` | 3.5s | 通过 |
+| **14** | **store-check（G-17，WARN 级）** | **`store-check: 24 pass, 0 fail, 0 warn`**；`DIST 检查(按 dist 文件计): 243 一致 / 0 缺件跳过 / 27 索引未收录跳过`；**0 条 `DOC_VERSION_DRIFT`、0 条 `DIST_SHA_DIFF`** | 0.5s | **通过（0 WARN）** |
+| **15** | **presets-check（G-18/G-20，阻断）** | **`presets-check: 8 pass, 20 warn, 0 fail`**；`depth_level 不一致 0 条`；`production 23 条 · 判据①②硬判据通过 23 条（合成登记 WARN 20 条）`；判据② 实跑 **PASS 23 / 不通过 0（33.4s）**；判据① 实跑 **PASS 23 / 不通过 0（34.3s）** | 67.8s | **通过（20 WARN）** |
+| 16 | 公钥单一真源 + market | 两端公钥一致 `3e461a07…d2df1c0`；`market/plugins.js 与索引逐字节一致（24 个插件）` | <0.1s | 通过 |
+| 17 | 交叉编译（G-16，阻断） | 五目标全仓编译 + kored 五产物全过：`linux-amd64 · linux-arm64 · windows-amd64.exe · darwin-arm64 · darwin-amd64`；`[OK] 全仓交叉编译五目标全通过（exit 0，耗时 17308ms）` | 17.3s | 通过 |
+| 18 | race 门禁（boundary 面，阻断） | kore 本仓无 `tests/boundary` → SKIP；`race 门禁：有边界用例 24 仓 · -race 真跑通过 24 仓` | 84.6s | 通过 |
+| 19 | 全仓 `-race`（阻断） | `[OK] 全仓 -race 通过（17 个包，81s，零 DATA RACE）` | 81.8s | 通过 |
+| 20 | usability-check（G-33，WARN 级） | `usability-check: 0 pass, 502 warn, 0 fail, 195 unverified`（既有基线） | 9.1s | 通过（WARN） |
+| 21 | 嵌套 module `pkg/pluginapi` `-race`（阻断） | `[OK] pkg/pluginapi 全量 -race 通过（2 个包，2s，零 DATA RACE）`；随后 `[OK] 门禁全部通过` | 1.9s | 通过 |
+
+**汇总**：21/21 段执行完毕，**21/21 段通过、0 段失败**；`[FAIL]` 0 行；末行 `[OK] 门禁全部通过`；`make` 退出码 **0**；分段合计 **339.7s** = 墙钟 340s（日志首末差 339.905s）。
+
+### C. 重点三段展开（本轮期望值逐项核对）
+
+| 期望 | 实测原文 | 判定 |
+| --- | --- | --- |
+| 第 1 段 docs **断链 0** | `检查 1752 条相对链接，全部可达（其中 0 条兄弟仓缺失豁免 SKIP）`；`docs-check: 5 pass, 1 warn, 0 fail` | **达成** |
+| 第 14 段 store **0 warn** | `store-check: 24 pass, 0 fail, 0 warn`；DIST `243 一致 / 0 缺件 / 27 未收录` | **达成** |
+| 第 15 段 presets **8/20/0** | `presets-check: 8 pass, 20 warn, 0 fail`；WARN 20 = `fault-synthetic-pending.txt` 数据行 20；depth 不一致 0 | **达成** |
+
+docs-check 独立复核：修复后全文仅剩 1 条 WARN（11 份文档行数越界，WARN 级不阻断），断链项为 **0**；修前 §2.1 记录的 `monitor-real.md → ../docs/...` 已不可复现。
+
+### D. 独立门禁（逐条独立进程取 rc）
+
+| # | 门禁 | 命令 | rc | 耗时 | 关键输出 |
+| ---: | --- | --- | ---: | ---: | --- |
+| 1 | docs-check | `bash scripts/docs-check.sh` | **0** | 11.702s | `docs-check: 5 pass, 1 warn, 0 fail`；`结果: 门禁通过（1 WARN 不阻断）` |
+| 2 | store-check | `bash scripts/store-check.sh` | **0** | 0.507s | `store-check: 24 pass, 0 fail, 0 warn` |
+| 3 | copy-consistency-check | `bash scripts/copy-consistency-check.sh` | **0** | 0.072s | `copy-consistency-check: 23 pass, 0 warn, 0 skip, 0 fail` |
+
+三条独立门禁均 `rc=0`，与 `make check` 第 1 / 5 / 14 段结论一致；非复用段内结论。
+
+### E. 结论与诚实边界
+
+- **最终总评：修复后 PASS（代码与门禁面）。** 修复提交 `2a18aa6` 把 `monitor-real.md:5` 的相对链接补一层，docs-check 由 exit 1 → exit 0，`make check` 由退出码 2 → 0，21/21 段全绿、`[FAIL]` 0 行；docs 断链 0、store 0 warn、presets 8/20/0 三项期望全部达成。
+- **本段只证明「代码与门禁面」通过，不改变原文未闭环项**：§5.4 / §6.2 发布链（11/24 索引包 404、kore `v0.1.15`/`v0.1.14` release 三端 404、tag 止于 `v0.1.13`、main 领先 origin 244）、§6.3 20 条合成故障债、§6.4 G14 ssh-guard 真写待授权、§6.5 SDK `pkg/pluginapi/v0.5.0` 未打 tag 均维持原判——PASS 不等于发布闭环。
+- 本轮**未复跑**：插件仓 firewall / monitor 的 fault 回归（原文 §4.3 / §4.4 结论保持，不以本轮结论覆盖）、`make cross-vet` / `budget-check` / `mem` / `release-dry-run` / 重新 `dist`；未据此下新结论。
+- 本轮**未修改** tests / evals / 门禁脚本 / 评分资产；仅追加本文件（写域仅本文件）。
+- 报告自引用限制：本段所在提交的 sha 由任务回报给出，不写回本文件。
+
+### F. 提交
+
+| 项 | 值 |
+| --- | --- |
+| 文件 | `.agents/verify/round19-final-gate.md`（仅此一个，追加段） |
+| 提交信息 | `[agent:r19-reverify] docs(verify): round19 修复后复跑 make check 21/21 + 三独立门禁 rc=0` |
+| 暂存方式 | 精确路径 `git commit -m "…" -- .agents/verify/round19-final-gate.md`（未 `git add`、未 `git add .`、未 amend） |
+| 推送 | **未 push**（按任务卡） |
+| 原文完整性 | 追加前 408 行逐字节保留，`head -408` 与 `git show HEAD:` 同 sha256 |
