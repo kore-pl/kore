@@ -500,6 +500,78 @@
       rwNote.textContent = 'getRewrite 读取失败：' + ctx.errText(err) + '；下拉暂用 site.get 的值';
       rwNote.className = 'field-hint row-note-fail';
     });
+    // ---------------- 自定义伪静态（迁移自 BT / 1Panel 的手写规则）----------------
+    // 与上面的「模板」并存：模板管 location / 的常见形态，这里管手写规则
+    // （location / if / rewrite / return / try_files；include、绝对路径、危险指令会被拒）。
+    // 保存链路是插件侧四道门（写 → nginx -t → nginx -T marker → reload），失败整体回滚；
+    // 前端只做一件事：把插件返回的错误原文（带行号）显示在文本域下方，不猜对错、
+    // 也不在失败后清空用户输入——那样等于让人重打一遍。
+    var cwBox = add(rwForm, el('div', 'site-rewrite-custom'));
+    add(cwBox, el('span', 'field-label', '自定义规则（可选：模板覆盖不到的手写伪静态）'));
+    var cwText = add(cwBox, el('textarea', 'field-input site-rewrite-text'));
+    cwText.rows = 10;
+    cwText.spellcheck = false;
+    cwText.setAttribute('data-field', 'rewrite-custom');
+    cwText.placeholder = 'location = /old-path/ {\n    return 301 /new-path/;\n}\nlocation /news/ {\n    rewrite ^/news/(.*)$ /articles/$1.html last;\n}';
+    var cwErr = add(cwBox, el('p', 'field-hint site-rewrite-error'));
+    cwErr.hidden = true;
+    var cwMeta = add(cwBox, el('p', 'field-hint', '读取自定义规则中…'));
+    var cwOps = add(cwBox, el('div', 'site-edit-ops'));
+    var cwSaved = '';
+    function cwShowError(text) {
+      if (!text) { cwErr.hidden = true; cwErr.textContent = ''; return; }
+      cwErr.hidden = false;
+      cwErr.className = 'field-hint row-note-fail site-rewrite-error';
+      cwErr.textContent = text;
+    }
+    function cwPaint(r) {
+      cwSaved = r && typeof r.text === 'string' ? r.text : '';
+      cwText.value = cwSaved;
+      var bits = [cwSaved ? '已启用 ' + (r.lines || 0) + ' 行' : '当前未启用自定义规则'];
+      if (r && r.inc_path) bits.push('规则文件 ' + r.inc_path + '（class ' + (r.inc_class || '') + '）');
+      if (r && r.root_location) bits.push('规则自带 location /：默认静态处理已让位');
+      if (r && r.enabled === false) bits.push('站点已停用，规则仍可编辑');
+      cwMeta.textContent = bits.join(' · ');
+      cwMeta.className = 'field-hint';
+      cwShowError('');
+    }
+    action(cwOps, '保存规则', 'btn-primary', 'rewrite-custom-save', function () {
+      var text = cwText.value;
+      if (!text.replace(/\s+/g, '')) {
+        cwShowError('规则为空：要清空请点「清空规则」（空文本保存会被后端拒绝，避免把"没写"当成"已关闭"）');
+        return;
+      }
+      cwShowError('');
+      status.textContent = '正在保存自定义伪静态…';
+      status.className = 'site-edit-status muted';
+      ctx.invoke('site.rewrite.set', { domain: domain, text: text }).then(function (r) {
+        cwPaint({ text: text, lines: r.lines, inc_path: r.inc_path, inc_class: r.inc_class, root_location: r.root_location, enabled: true });
+        var msg = '已保存自定义伪静态：' + r.lines + ' 行' + info(r) +
+          (r.proxy_cleared ? '；已自动清除反向代理（同槽位互斥）' : '');
+        status.textContent = msg;
+        status.className = 'site-edit-status row-note-ok';
+      }, function (err) {
+        var hint = ctx.hintFor('保存伪静态规则', err);
+        cwShowError('保存失败：' + ctx.errText(err) + (hint ? ' ' + hint : ''));
+        status.textContent = '自定义伪静态未保存：vhost 与规则文件已回滚到改动前，页面上的文字没有丢，改完可再存';
+        status.className = 'site-edit-status row-note-fail';
+      });
+    });
+    action(cwOps, '撤销未保存修改', 'btn-ghost', 'rewrite-custom-revert', function () {
+      cwText.value = cwSaved;
+      cwShowError('');
+      status.textContent = cwSaved ? '已恢复为上次保存的规则' : '已恢复为空：当前没有自定义规则';
+      status.className = 'site-edit-status muted';
+    });
+    action(cwOps, '清空规则', 'btn-ghost', 'rewrite-custom-clear', function () {
+      run('清空自定义伪静态', ctx.invoke('site.rewrite.remove', { domain: domain }), function (r) {
+        return (r.removed ? '已删除规则文件与 vhost 受管块' : '本来就没有自定义规则') + (r.changed ? '' : '（vhost 未变更）');
+      });
+    });
+    ctx.invoke('site.rewrite.get', { domain: domain }).then(cwPaint, function (err) {
+      cwMeta.textContent = '自定义规则读取失败：' + ctx.errText(err) + '；仍可在上面写好再保存';
+      cwMeta.className = 'field-hint row-note-fail';
+    });
     // ---------------- PHP-FPM（伪静态依赖 PHP 的四个模板）----------------
     // 版本选项来自 getPHP.available 动态填充，不硬编码版本号；未检测到候选时保留 auto
     // 并给出人话提示。setPHP/unsetPHP 走 ctx.invoke，错误原样展示，不吞 message。

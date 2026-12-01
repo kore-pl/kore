@@ -1235,6 +1235,30 @@
     S.listHost = add(listPanel, el('div', 'sites-list-host'));
     S.detailHost = add(root, el('div', 'site-detail-host'));
   }
+  // 深链：'#/sites?domain=<域名>'（也接受 '#/sites/<域名>'）直接打开该站点详情。
+  // 两个用途：文档 / 工单里能贴一条直达链接；G-28 双端截图脚本不必真人点击。
+  // 未知域名不报错也不空白：回站点列表并给一句白话提示，不制造死胡同。
+  function deepLinkDomain() {
+    var hash = String(window.location.hash || '');
+    var m = hash.match(/[?&]domain=([^&]+)/);
+    if (m) return decodeURIComponent(m[1]);
+    var parts = hash.replace(/^#\/?/, '').split('/');
+    if (parts.length > 1 && parts[0] === 'sites' && parts[1]) return decodeURIComponent(parts[1]);
+    return '';
+  }
+  function openDeepLinkDetail() {
+    var domain = deepLinkDomain();
+    if (!domain) return;
+    var known = false;
+    for (var i = 0; i < S.sites.length; i++) {
+      if (S.sites[i] && S.sites[i].domain === domain) { known = true; break; }
+    }
+    if (!known) {
+      setStatus('链接里的站点 ' + domain + ' 不在列表里：可能已被删除，已回到站点列表', 'fail');
+      return;
+    }
+    openDetail(domain);
+  }
   function render(container) {
     if (!container) return null;
     container.textContent = '';
@@ -1242,7 +1266,7 @@
     S.plugin = ''; S.nginxMode = ''; S.nginxReason = ''; S.storeEntry = null;
     var root = add(container, el('section', 'sites'));
     build(root);
-    load();
+    load().then(openDeepLinkDetail, openDeepLinkDetail);
     loadWizard();
   }
   window.KoreSites = { render: render };
