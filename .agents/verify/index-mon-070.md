@@ -1,6 +1,6 @@
 # 索引收录 monitor 0.7.0 验收（index-mon-070）
 
-> 执行者：`index-mon-070`（索引侧 worker）· 时间 2026-12-01 22:14–22:50 +08
+> 执行者：`index-mon-070`（索引侧 worker）· 时间 2026-12-01 22:14–23:00 +08
 > 工作目录：`/home/pt/Work/GolandProjects/kore-pl`
 > 对象：`kore-plugin-monitor v0.7.0`（commit `15e811a` 告警通知闭环 + 留存管理 + 10 个新方法）→ `kore-plugins` 索引 + `kore` 文档
 > 口径：四方对照（自算 sha256 / stat 字节 / 包内 info.json / 包内 SHA256SUMS / 伴生 .sha256）+ 门禁命令与退出码 + commit sha，均为本机实跑，未伪造。
@@ -20,7 +20,7 @@
 | 重签 | ✅ 长期私钥重签，`ed25519` 全量验签通过（公钥常量 `3e461a07…` 未变） | §4 |
 | 门禁 | ✅ kore-plugins 5 道 + kore 5 道全部 exit 0（store-check 27 pass / 0 fail；presets-check 8 pass / 0 fail） | §4 |
 
-**一句话**：monitor 0.7.0 按「实测 sha/size → 索引 + 账本 + 预设 → 市场页重建 → 长期钥重签 → 全量验签」闭环收录；kore 文档 monitor 行版本与能力同步 0.7.0；两仓各一次提交、未 push、未 amend、未 `git add .`。
+**一句话**：monitor 0.7.0 按「实测 sha/size → 索引 + 账本 + 预设 → 市场页重建 → 长期钥重签 → 全量验签」闭环收录；kore 文档 monitor 行版本与能力同步 0.7.0；kore-plugins 一次提交（`e323508`）、kore 三次提交（`213daa2` 正文 + `60fcb26` 回填 sha + `2cdc09d` 报告订正），未 push、未 amend、未 `git add .`。
 
 ## 1. 四方对照（全部本机自算，不采信任务卡线索）
 
@@ -173,7 +173,10 @@ kore-plugins：e323508e850801b5f61cd2ba7555ab3c88c42870
              [agent:index-mon-070] chore(index): 收录 monitor 0.7.0（告警规则/通知通道/事件历史/留存管理）并重签
              6 files changed, 11 insertions(+), 7 deletions(-)
 
-kore 文档提交：213daa248ca02bbd758922e8ddd29bf63f0b7da3
+kore 正文提交：213daa248ca02bbd758922e8ddd29bf63f0b7da3
              [agent:index-mon-070] docs(parity): monitor 0.7.0 版本与能力同步 + 索引收录验收报告
              2 files changed, 168 insertions(+), 1 deletion(-)（PARITY-GAP 37 行 + 本报告）
+
+kore sha 回填：60fcb26（[agent:index-mon-070] docs(verify)）
+kore 报告订正：2cdc09d（[agent:index-mon-070] docs(verify)：订正 §3 capabilities / §5 R2 §10 / §5 R3）
 ```
