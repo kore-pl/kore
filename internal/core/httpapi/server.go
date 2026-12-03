@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/pengtang1024/kore/internal/core/auth"
+	"github.com/pengtang1024/kore/internal/core/bus"
 	"github.com/pengtang1024/kore/internal/core/credential"
 	"github.com/pengtang1024/kore/internal/core/envprobe"
 	"github.com/pengtang1024/kore/internal/core/market"
@@ -124,6 +125,9 @@ type Options struct {
 	// TaskEvents 是安装/升级任务进度的进程内扇出中心（GET /api/v1/events 的 SSE 源）。
 	// nil 时端点仍可连接但不产生事件；进度只存内存，不落库、不跨重启。
 	TaskEvents *TaskEvents
+	// PluginEvents 是插件 kore.event 的进程内扇出中心（bus.EventHub）。
+	// nil 时 SSE 只推送任务事件；非 nil 时支持 id:/Last-Event-ID 补齐与缺口 resync。
+	PluginEvents *bus.EventHub
 	// Scheduler 是内核定时任务调度器（ADR-0019）；nil 时 scheduler/* 端点回 501。
 	// 由 cmd/kored 注入（本包不 import store、不持有任务持久化逻辑）。
 	Scheduler *scheduler.Service
@@ -375,6 +379,7 @@ type Server struct {
 	configWriter   ConfigWriter
 	pluginAuth     PluginTokenAuth
 	taskEvents     *TaskEvents
+	pluginEvents   *bus.EventHub
 	scheduler      *scheduler.Service
 	// alerts 是告警中心持久层；nil 时端点 501、埋点跳过。
 	alerts AlertSink
@@ -420,7 +425,8 @@ func New(opts Options, transport platform.Transport) *Server {
 		metrics: opts.Metrics, privilege: opts.Privilege, pluginAuth: opts.PluginAuth,
 		restartService: opts.RestartService,
 		configWriter:   opts.ConfigWriter,
-		taskEvents:     opts.TaskEvents, scheduler: opts.Scheduler, alerts: opts.Alerts,
+		taskEvents:     opts.TaskEvents, pluginEvents: opts.PluginEvents,
+		scheduler: opts.Scheduler, alerts: opts.Alerts,
 		webhooks:                     opts.Webhooks,
 		selfUpdateCapabilityResolver: opts.SelfUpdateCapabilityResolver,
 		selfUpdateAuditRecorder:      opts.SelfUpdateAuditRecorder,

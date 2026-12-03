@@ -188,6 +188,7 @@ func startHTTP(app *platform.Platform, cfg config, report envprobe.Report, svc *
 		AdminUsername:             adminUsername(cfg),
 		Market:                    buildMarket(cfg, svc, events),
 		TaskEvents:                events,
+		PluginEvents:              svc.bus.Events(),
 		AuditLister:               &auditListerFromStore{db: svc.db},
 		AuditRecorder:             &httpAuditRecorderFromStore{db: svc.db},
 		AuditInvokeAll:            cfg.snapshot != nil && cfg.snapshot.Audit.InvokeAll,

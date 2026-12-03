@@ -18,6 +18,9 @@ const shutdownTimeout = 5 * time.Second
 // kore.shutdown 的 5s 宽限期覆盖真实在途请求。
 func shutdownAll(server *httpapi.Server, svc *service) {
 	svc.stopScheduler()
+	// 先广播 shutdown，让已连接的 SSE 客户端知道是内核退出而不是网络抖动；
+	// 不等待送达（事件中心非阻塞），随后 HTTP 优雅关闭会给出在途落地窗口。
+	svc.bus.PublishShutdown("kernel shutdown")
 	shutdownHTTP(server)
 	svc.StopAll()
 }

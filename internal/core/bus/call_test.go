@@ -7,6 +7,7 @@ import (
 	"net"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -355,6 +356,219 @@ func TestConsecutiveTimeoutsDoNotAccumulateStaleFrames(t *testing.T) {
 		t.Fatalf("整段重同步不应弃连接，实际 close 了 %d 次", got)
 	}
 	waitScript(t, done)
+}
+
+// TestConcurrentCallsAreMultiplexed 断言同一连接上的并发调用不会互相串行阻塞：
+// 插件先读完 8 个请求，再倒序回包，每个调用都必须拿到自己的 req_id 与结果。
+func TestConcurrentCallsAreMultiplexed(t *testing.T) {
+	client, plugin := socketPair(t)
+	provider := &countingProvider{conn: client}
+	instance, err := bus.New(provider, bus.Options{CallTimeout: 2 * time.Second})
+	if err != nil {
+		t.Fatalf("构造 bus 失败: %v", err)
+	}
+
+	const calls = 8
+	done := runScript(plugin, func(conn net.Conn) error {
+		requests := make([]*pluginapi.Request, 0, calls)
+		for i := 0; i < calls; i++ {
+			request, err := readRequest(conn)
+			if err != nil {
+				return err
+			}
+			requests = append(requests, request)
+		}
+		for i := len(requests) - 1; i >= 0; i-- {
+			result := fmt.Sprintf(`{"method":%q}`, requests[i].Method)
+			if err := replyWith(conn, requests[i], result); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+
+	type outcome struct {
+		method string
+		reqID  string
+		reply  *bus.Reply
+		err    error
+	}
+	results := make(chan outcome, calls)
+	var wait sync.WaitGroup
+	for i := 0; i < calls; i++ {
+		method := fmt.Sprintf("echo.%d", i)
+		reqID := fmt.Sprintf("r-%d", i)
+		wait.Add(1)
+		go func(method, reqID string) {
+			defer wait.Done()
+			reply, callErr := instance.Call(context.Background(), "echo", method, nil, reqID)
+			results <- outcome{method: method, reqID: reqID, reply: reply, err: callErr}
+		}(method, reqID)
+	}
+	wait.Wait()
+	close(results)
+	for got := range results {
+		if got.err != nil {
+			t.Fatalf("并发调用 %s 应成功，实际 %v", got.method, got.err)
+		}
+		if got.reply.ReqID != got.reqID {
+			t.Fatalf("调用 %s 应回显 %s，实际 %q", got.method, got.reqID, got.reply.ReqID)
+		}
+		expected := fmt.Sprintf(`{"method":%q}`, got.method)
+		if string(got.reply.Result) != expected {
+			t.Fatalf("调用 %s 结果应为 %s，实际 %s", got.method, expected, got.reply.Result)
+		}
+	}
+	if count := provider.calls.Load(); count != calls {
+		t.Fatalf("每次调用都应经 Ensure 取连接，期望 %d 次，实际 %d", calls, count)
+	}
+	waitScript(t, done)
+}
+
+// TestRequestTimeoutIsolatedFromConcurrentCall 断言慢调用超时不影响同连接上的快调用。
+func TestRequestTimeoutIsolatedFromConcurrentCall(t *testing.T) {
+	client, plugin := socketPair(t)
+	tracked := &trackedConn{Conn: client}
+	instance, err := bus.New(&countingProvider{conn: tracked}, bus.Options{CallTimeout: 200 * time.Millisecond})
+	if err != nil {
+		t.Fatalf("构造 bus 失败: %v", err)
+	}
+
+	order := make(chan string, 2)
+	done := runScript(plugin, func(conn net.Conn) error {
+		slow, err := readRequest(conn)
+		if err != nil {
+			return err
+		}
+		order <- slow.Method
+		fast, err := readRequest(conn)
+		if err != nil {
+			return err
+		}
+		order <- fast.Method
+		if err := replyWith(conn, fast, `{"fast":true}`); err != nil {
+			return err
+		}
+		// 让慢调用先超时，再回写迟到响应。
+		time.Sleep(500 * time.Millisecond)
+		return replyWith(conn, slow, `{"slow":true}`)
+	})
+
+	slowResult := make(chan error, 1)
+	go func() {
+		_, callErr := instance.Call(context.Background(), "echo", "echo.slow", nil, "r-slow")
+		slowResult <- callErr
+	}()
+	if method := <-order; method != "echo.slow" {
+		t.Fatalf("插件应先读到慢调用，实际 %s", method)
+	}
+	fastResult := make(chan error, 1)
+	go func() {
+		_, callErr := instance.Call(context.Background(), "echo", "echo.fast", nil, "r-fast")
+		fastResult <- callErr
+	}()
+	if method := <-order; method != "echo.fast" {
+		t.Fatalf("插件应第二个读到快调用，实际 %s", method)
+	}
+
+	select {
+	case callErr := <-fastResult:
+		if callErr != nil {
+			t.Fatalf("快调用应成功，实际 %v", callErr)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatalf("快调用 2s 内未返回（被慢调用阻塞）")
+	}
+	if callErr := <-slowResult; codeOf(t, callErr) != pluginapi.E_UPSTREAM || !strings.Contains(callErr.Error(), "超时") {
+		t.Fatalf("慢调用应超时返回 E_UPSTREAM，实际 %v", callErr)
+	}
+	if got := tracked.closes.Load(); got != 0 {
+		t.Fatalf("慢调用超时不应断开连接，实际 close 了 %d 次", got)
+	}
+	waitScript(t, done)
+}
+
+// TestUnknownResponseFramesAreDropped 断言无法关联的响应帧只丢弃、不断连：
+// 多路复用下迟到响应是常态，不应再按「连续垃圾帧」处置。
+func TestUnknownResponseFramesAreDropped(t *testing.T) {
+	client, plugin := socketPair(t)
+	tracked := &trackedConn{Conn: client}
+	instance, err := bus.New(&countingProvider{conn: tracked}, bus.Options{CallTimeout: 2 * time.Second})
+	if err != nil {
+		t.Fatalf("构造 bus 失败: %v", err)
+	}
+
+	done := runScript(plugin, func(conn net.Conn) error {
+		request, err := readRequest(conn)
+		if err != nil {
+			return err
+		}
+		for i := 0; i < 5; i++ {
+			stale := &pluginapi.Response{
+				Type:   pluginapi.TypeResponse,
+				ID:     fmt.Sprintf("stale-%d", i),
+				ReqID:  "r-other",
+				Result: json.RawMessage(`{"late":true}`),
+			}
+			if err := pluginapi.WriteJSON(conn, stale); err != nil {
+				return err
+			}
+		}
+		return replyWith(conn, request, `{"fresh":true}`)
+	})
+
+	reply, err := instance.Call(context.Background(), "echo", "echo.echo", nil, "r-fresh")
+	if err != nil {
+		t.Fatalf("未知响应帧之后本次调用仍应成功，实际 %v", err)
+	}
+	if string(reply.Result) != `{"fresh":true}` || reply.ReqID != "r-fresh" {
+		t.Fatalf("应返回本次调用的响应，实际 req_id=%q result=%s", reply.ReqID, reply.Result)
+	}
+	if got := tracked.closes.Load(); got != 0 {
+		t.Fatalf("迟到响应不应断开连接，实际 close 了 %d 次", got)
+	}
+	waitScript(t, done)
+}
+
+// TestContextCancellation 断言调用方取消后快速返回，不等待插件、不断连接。
+func TestContextCancellation(t *testing.T) {
+	client, plugin := socketPair(t)
+	tracked := &trackedConn{Conn: client}
+	instance, err := bus.New(&countingProvider{conn: tracked}, bus.Options{CallTimeout: 2 * time.Second})
+	if err != nil {
+		t.Fatalf("构造 bus 失败: %v", err)
+	}
+
+	seen := make(chan struct{})
+	runScript(plugin, func(conn net.Conn) error {
+		if _, err := readRequest(conn); err != nil {
+			return err
+		}
+		close(seen)
+		var probe [1]byte
+		_, _ = conn.Read(probe[:])
+		return nil
+	})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	result := make(chan error, 1)
+	go func() {
+		_, callErr := instance.Call(ctx, "echo", "echo.wait", nil, "r-cancel")
+		result <- callErr
+	}()
+	<-seen
+	cancel()
+	select {
+	case callErr := <-result:
+		if codeOf(t, callErr) != pluginapi.E_UPSTREAM || !strings.Contains(callErr.Error(), "取消") {
+			t.Fatalf("取消应返回 E_UPSTREAM 且说明被取消，实际 %v", callErr)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatalf("取消后 2s 内未返回")
+	}
+	if got := tracked.closes.Load(); got != 0 {
+		t.Fatalf("调用方取消不应断开连接，实际 close 了 %d 次", got)
+	}
 }
 
 // TestTimeoutMidFrameClosesConnection 断言安全边界：超时发生在半个帧里时帧边界已丢失，
