@@ -143,9 +143,9 @@
 | container | 引擎安装/版本/升级（D1/D2/D10） | 增加 engine 探测与版本；安装/升级需包管理受控面 |
 | dns | 引擎版本/启停/配置/备份（D1/D5/D6/D10） | 增加 engine 状态与启停；区域/记录保留 |
 | service | drop-in 配置写入（D4） | 复用 ADR-0028 受控写，补 `conf.d` 类别 |
-| network | 写路径未接内核通道 | 按 ADR-0073 Tail 接入（批次 2 原计划） |
-| sysconfig | hosts/sysctl/swap 持久化未接线 | 依赖 ADR-0028 单文件受控块写（批次 2 原计划） |
-| ssh-guard | 真机 sshd 落盘/回滚证据缺失 | 门禁 e2e 验证 |
+| network | 写路径已接内核通道（`95ee579`） | DNS 的 iface 仍在声明段，待内核新增 `dns` Tail 形状 |
+| sysconfig | hosts/sysctl/swap·挂载持久化已接线（`3cd5e61`） | hosts/fstab 走 block_write，sysctl 走独立 drop-in；命令执行仍依赖内核通道 |
+| ssh-guard | 真机 sshd 落盘/回滚证据缺失 | 交由并行会话做门禁 e2e 验证 |
 | cron | cron 守护进程生命周期 | 由 service 插件覆盖，cron 不再重复 |
 
 ## 5. P2：定位正确、按生命周期补齐
@@ -171,8 +171,10 @@
 | P0-c redis | 已完成 | `d397abd`；`make check` + `-race` 全绿 |
 | network 写路径 root-action | 已完成 | `95ee579`；`go test ./... -race` 全绿（含 WIP 的 boundary/fault/realnet） |
 | P1 container / dns | 待开始 | — |
-| ADR-0028 单文件受控块写（hosts/fstab）+ sysconfig 接线 | 待开始 | 规格见 `.agents/specs/0007-parity-batch2/spec.md` §4 |
-| ssh-guard 真实 sshd 落盘/回滚验证 | 待开始 | 规格见 `.agents/specs/0007-parity-batch2/spec.md` §5 |
+| ADR-0028 单文件受控块写（hosts/fstab） | 已完成 | kore `block_write`（协议 + `filewrite.Block` + `privilege.fileblock`）；`-race` 全绿 |
+| sysconfig hosts / sysctl / swap·挂载持久化接线 | 已完成 | sysconfig `3cd5e61`；SDK v0.6.0；`go test ./... -race` 全绿（含 fake 通道块写/drop-in 单测） |
+| 数据库软件安装 / 版本升级（包管理受控面） | 未开始（已暂停） | 需先在 rootpolicy 增加窄形状（apt/dnf install·upgrade），并同步 ADR；本批未动 |
+| ssh-guard 真实 sshd 落盘/回滚验证 | 交由并行会话 | 本线不再修改 ssh-guard 仓 |
 
 ## 8. 判定口径
 
