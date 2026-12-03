@@ -169,8 +169,10 @@
 | P0-a db-mysql | 已完成 | `c00524f`；`make check` + `-race` 全绿 |
 | P0-b db-postgres | 已完成 | `551d719`；`make check` + `-race` 全绿 |
 | P0-c redis | 已完成 | `d397abd`；`make check` + `-race` 全绿 |
+| network 写路径 root-action | 已完成 | `95ee579`；`go test ./... -race` 全绿（含 WIP 的 boundary/fault/realnet） |
 | P1 container / dns | 待开始 | — |
-| 批次 2（network root-action / ADR-0028 块写 / ssh-guard 真机验证） | 暂停后待恢复 | 规格见 `.agents/specs/0007-parity-batch2/spec.md` |
+| ADR-0028 单文件受控块写（hosts/fstab）+ sysconfig 接线 | 待开始 | 规格见 `.agents/specs/0007-parity-batch2/spec.md` §4 |
+| ssh-guard 真实 sshd 落盘/回滚验证 | 待开始 | 规格见 `.agents/specs/0007-parity-batch2/spec.md` §5 |
 
 ## 8. 判定口径
 
