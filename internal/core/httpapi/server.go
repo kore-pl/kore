@@ -463,16 +463,12 @@ func New(opts Options, transport platform.Transport) *Server {
 	server.registerSiteImportRoutes()
 	// 站点自定义伪静态（task-190）：同策略独立注册，不写 handlers.go 的 routes()。
 	server.registerSiteRewrite()
-	// 迁移导入三组后端路由（task-192 接线）：数据库迁移 / 计划任务迁移 / 防火墙 IP 权威校验。
+	// 迁移导入三组后端路由（task-192 接线）：数据库迁移 / 计划任务迁移 / 伪静态迁移。
 	// 均在各自 handlers_*.go 内实现 register*，本卡只补调用，不写 handlers.go 的 routes()（并行写域）。
 	server.registerMigrateDB()
 	server.registerMigrateCron()
 	// 伪静态迁移（task-194）：与上面两组迁移页签同策略独立注册。
 	server.registerMigrateRewrite()
-	server.registerFirewallV6()
-	// 网络参数权威校验（network 插件配套，任务卡 net-plugin）：与 IPv6 校验同策略独立注册，
-	// 前端在提交网络配置前用它做一次后端权威判定（CIDR / 网卡名 / DNS / 网关同网段）。
-	server.registerNetwork()
 	// 账户与安全中心（会话列表/踢下线/登录记录/账户总览）：同策略独立注册。
 	server.registerSecurityCenterRoutes()
 	// 主壳静态三件套：精确路径注册，优先于 routes() 里的 "/" 404 兜底。

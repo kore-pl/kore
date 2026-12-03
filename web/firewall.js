@@ -9,8 +9,8 @@
    规则测试（ruleTest，模拟源 IP+端口→命中链，不改真实防火墙）、导入导出与差异同步
    （rulesExport/rulesImport/rulesSync，import 增量合并 + 冲突逐条列出，sync 只报不改）。
    IP 名单自 0.3.x 起支持 IPv4 与 IPv6（v4 → allow4/deny4 + ip saddr，v6 → allow6/deny6 + ip6 saddr）：
-   预览前先做本地语法校验，并尝试主壳 POST /api/v1/firewall/ip/validate 拿权威归一化值
-   （端点未接线时静默退回本地校验，插件仍是最终裁决者）。 */
+   预览前先做本地语法校验，再调用插件 firewall.ipValidate 拿权威归一化值
+   （插件不可用时静默退回本地校验，插件仍是最终裁决者）。 */
 (function () {
   'use strict';
   var API = '/api/v1/invoke/firewall/', TIMEOUT_MS = 15000;
@@ -458,7 +458,7 @@
   // ==== IP 白名单/黑名单 与 防爆破（竞品清单条目 5）====
   // 用户流程（≤3 点击）：选预设或填 IP → 预览命令 → 确认执行；防爆破一次表单直接保存。
   // IPv4 / IPv6 同权：地址族由主壳端点（权威）或本地语法校验判定，前端只做提示不替后端裁决。
-  var IP_VALIDATE_PATH = '/api/v1/firewall/ip/validate';
+  var IP_VALIDATE_PATH = API + 'firewall.ipValidate';
   function isDottedQuad(value) {
     var m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(value);
     if (!m) return false;
@@ -509,7 +509,7 @@
     }
     return { ok: true, family: family, normalized: normalized, cidr: false };
   }
-  // remoteIPCheck 请求主壳权威校验（handlers_firewall_v6.go）；端点未接线（404）或
+  // remoteIPCheck 请求插件权威校验（firewall.ipValidate）；插件不可用（404）或
   // 网络失败返回 null，由调用方退回本地结果——预览流程不被未接线端点卡死。
   function remoteIPCheck(ip) {
     var init = { method: 'POST', credentials: 'same-origin', cache: 'no-store',

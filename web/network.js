@@ -14,7 +14,7 @@
    本页不轮询：进页与用户点刷新各查一次，切走时 destroy。 */
 (function () {
   'use strict';
-  var API = '/api/v1/invoke/network/', VALIDATE = '/api/v1/network/validate', TIMEOUT_MS = 15000;
+  var API = '/api/v1/invoke/network/', VALIDATE = API + 'network.validate', TIMEOUT_MS = 15000;
 
   // 写后端（info.json 的 method_capabilities 与之对应）。
   var WRITE_METHODS = ['ifaceSet', 'ifaceUp', 'ifaceDown', 'routeAdd', 'routeDelete', 'dnsSet'];
