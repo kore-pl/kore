@@ -24,6 +24,10 @@ import (
 	"unicode/utf8"
 )
 
+// siteRewriteDomainPattern 与 site 插件 validateDomain 同口径的小写域名形状。
+// 伪静态迁移的域名来自文件名，必须先判形状再拼进 vhost 路径（防路径穿越）。
+var siteRewriteDomainPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`)
+
 const (
 	// rewriteImportMaxFiles 是单次扫描的文件上限（rewrite 目录通常只有几十个站点）。
 	rewriteImportMaxFiles = 240

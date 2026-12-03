@@ -1,8 +1,6 @@
 package httpapi
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,8 +16,10 @@ import (
 //  2. **反向**：旧方案（vhost include 一个 rewrite `.inc`）必须被内核拒绝——这就是
 //     0.11.0 结构性妥协「规则写了但不生效」的根因，本文件把它钉成回归断言；
 //  3. **危险面**：内联块里混入 include / access_log / 越界 root / 本机 8787 反代 /
-//     非法 if 条件，内核校验器必须逐条拒绝；
-//  4. **接线**：New() 里 `registerSiteRewrite()` 真的把 3 条 REST 路由注册进了主 mux。
+//     非法 if 条件，内核校验器必须逐条拒绝。
+//
+// 注：站点伪静态的 REST 通道已下线，前端统一走 /invoke 调 site.rewrite.*；本文件只保留
+// 内核内容策略（pluginapi.ValidateNginxVHostV2Fragment）的回归断言。
 //
 // fixture 与插件渲染同源：kore-plugin-site 的
 // TestRenderVHostMatchesKernelGoldens 断言 renderVHost(state) 逐字节等于这些文件；
@@ -159,29 +159,5 @@ func TestSiteRewriteDangerousInlineRulesRejected(t *testing.T) {
 				t.Fatalf("错误未点名 %q，实际: %v", tc.want, err)
 			}
 		})
-	}
-}
-
-// TestSiteRewriteRouteRegisteredByNew 证明接线真的生效（不是只有 handler 文件）。
-//
-// 用 ServeMux.Handler 取匹配到的 pattern：空 pattern = 没有这条路由。
-func TestSiteRewriteRouteRegisteredByNew(t *testing.T) {
-	srv := newTestServer()
-	cases := []struct {
-		method  string
-		path    string
-		pattern string
-	}{
-		{http.MethodGet, "/api/v1/sites/example.com/rewrite", "GET /api/v1/sites/{domain}/rewrite"},
-		{http.MethodPut, "/api/v1/sites/example.com/rewrite", "PUT /api/v1/sites/{domain}/rewrite"},
-		{http.MethodDelete, "/api/v1/sites/example.com/rewrite", "DELETE /api/v1/sites/{domain}/rewrite"},
-	}
-	for _, tc := range cases {
-		request := httptest.NewRequest(tc.method, tc.path, nil)
-		_, pattern := srv.mux.Handler(request)
-		if pattern != tc.pattern {
-			t.Fatalf("%s %s 路由未注册：匹配 pattern=%q，期望 %q（检查 New() 里 registerSiteRewrite() 是否在位）",
-				tc.method, tc.path, pattern, tc.pattern)
-		}
 	}
 }
