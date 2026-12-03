@@ -225,7 +225,7 @@ func (s *Server) handleMigrateRewritePreview(w http.ResponseWriter, r *http.Requ
 	ctx, cancel := context.WithTimeout(r.Context(), migrateRewritePreviewTimeout)
 	defer cancel()
 
-	body, err := scanRewriteImport(ctx, root, panel)
+	body, err := s.scanRewriteImport(ctx, root, panel, requestIDFrom(r.Context()))
 	if err != nil {
 		writeError(w, http.StatusBadRequest, pluginapi.E_INVALID, err.Error(),
 			"请确认目录存在且当前账号可读；图省事可以先留空让 Kore 自动检测")
@@ -397,7 +397,7 @@ func (s *Server) handleMigrateRewriteApply(w http.ResponseWriter, r *http.Reques
 	migrateRewriteApplyMu.Lock()
 	defer migrateRewriteApplyMu.Unlock()
 
-	scan, err := scanRewriteImport(ctx, req.Root, req.Panel)
+	scan, err := s.scanRewriteImport(ctx, req.Root, req.Panel, reqID)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, pluginapi.E_INVALID, "伪静态迁移未开始："+err.Error(),
 			"请先修正源目录，再刷新预览重新勾选")

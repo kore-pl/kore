@@ -103,6 +103,30 @@ func (b *migRewriteFakeBackend) Invoke(_ context.Context, plugin, method string,
 		b.removes++
 		delete(b.texts, p.Domain)
 		return json.RawMessage(`{"removed":true}`), nil
+	case "site.import.rewriteParse":
+		// 进程内替身：只区分「含 include 的危险规则」与「白名单规则」，
+		// 真正的白名单语义由 kore-plugin-site 的单测覆盖。
+		var p rewriteParseParams
+		if err := json.Unmarshal(params, &p); err != nil {
+			return nil, &pluginapi.Error{Code: pluginapi.E_INVALID, Message: "参数解析失败"}
+		}
+		out := rewriteParseResult{Files: make([]rewriteParseParsed, 0, len(p.Files))}
+		for _, f := range p.Files {
+			text := normalizeRewriteNewlines(f.Text)
+			item := rewriteParseParsed{
+				Path: f.Path, Domain: f.Domain, Text: text,
+				Lines: countRewriteLines(text), Bytes: len(text),
+				Issues: []migrateRewriteIssue{},
+			}
+			if strings.Contains(text, "include") {
+				item.Issues = []migrateRewriteIssue{{Line: 1, Reason: "第 1 行：拒绝 include"}}
+			} else {
+				item.Valid = true
+			}
+			out.Files = append(out.Files, item)
+		}
+		raw, err := json.Marshal(out)
+		return raw, err
 	}
 	return nil, &pluginapi.Error{Code: pluginapi.E_NOTFOUND, Message: "未知方法: " + method}
 }

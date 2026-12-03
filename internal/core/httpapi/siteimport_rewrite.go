@@ -2,26 +2,25 @@ package httpapi
 
 // 伪静态迁移：只读解析宝塔 / 1Panel 的站点 rewrite 文件（竞品清单条目 7 的伪静态面）。
 //
-// 设计红线（与 siteimport_parse.go / siteimport_cron.go 同口径）：
-//   - 只读：仅 os.Stat / ReadDir / ReadFile，不写、不改、不删源面板任何文件；
-//     源面板必须保持可用，迁移失败不能把别人的面板弄坏。
-//   - 不碰 nginx：不执行 nginx -t / reload；真正写入走 site 插件的 site.rewrite.set。
-//   - 不引第三方依赖（G-02）：只读文本，不解析面板 SQLite（宝塔 rewrite 是平铺文件，
-//     1Panel 也是文件；站点归属由文件名映射到域名）。
-//   - G-01：本文件是只读适配层 + 写入前的**同口径预检**，不含站点生命周期逻辑；
-//     最终校验仍由 site 插件负责（本层只保证「过本校验 ⇒ 过插件校验」）。
-//   - G-24：对外结构全部显式字段，无 any / object / map[string]any。
-//   - G-19：无定时器；单次扫描用请求级 ctx。
+// 分层（P2 架构）：
+//   - 内核 = 特权只读宿主适配：探测 rewrite 目录、列文件、按上限读原文；
+//   - site 插件 = 业务语义：换行归一、白名单校验、行数字节数（site.import.rewriteParse）。
+//     规则「能不能迁移」由插件判定，内核不复制第二份白名单（第二份真源必然漂移）。
+//
+// 设计红线（与 siteimport_parse.go 同口径）：
+//   - 只读：仅 os.Stat / WalkDir / ReadFile，不写、不改、不删源面板任何文件；
+//   - 不碰 nginx：不执行 nginx -t / reload；真正写入走 site 插件的 site.rewrite.set；
+//   - G-24：对外结构全部显式字段；G-19：无定时器，单次扫描用请求级 ctx。
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
-	"unicode/utf8"
 )
 
 // siteRewriteDomainPattern 与 site 插件 validateDomain 同口径的小写域名形状。
@@ -36,12 +35,8 @@ const (
 	rewriteImportMaxFileBytes = 256 << 10
 	// rewriteImportMaxSites 是单次返回的站点条数上限。
 	rewriteImportMaxSites = 240
-	// 以下三项与 site 插件 rewrite_custom.go 逐字同值（改一处必须同步另一处）。
-	rewriteImportMaxBytes     = 32 << 10
-	rewriteImportMaxLines     = 100
-	rewriteImportMaxLineRunes = 512
-	// rewriteImportMaxIssues 是单个站点返回的校验问题条数上限（避免异常文本刷屏）。
-	rewriteImportMaxIssues = 20
+	// rewriteImportMaxPayloadBytes 是单次传给插件的原文总量上限（帧上限 8 MiB 留足余量）。
+	rewriteImportMaxPayloadBytes = 4 << 20
 )
 
 // ── 面板与目录发现 ─────────────────────────────────────────────────────────
@@ -289,10 +284,40 @@ func rewriteStatusLabel(status string) string {
 	}
 }
 
+// ── 与 site 插件的方法级契约（显式字段，G-24）───────────────────────────
+
+// rewriteParseFile 是传给插件的单个源伪静态文件。
+type rewriteParseFile struct {
+	Path   string `json:"path"`
+	Domain string `json:"domain"`
+	Text   string `json:"text"`
+}
+
+// rewriteParseParams 是 site.import.rewriteParse 的入参。
+type rewriteParseParams struct {
+	Files []rewriteParseFile `json:"files"`
+}
+
+// rewriteParseParsed 是插件对单个文件的规范化与校验结果。
+type rewriteParseParsed struct {
+	Path   string                `json:"path"`
+	Domain string                `json:"domain"`
+	Text   string                `json:"text"`
+	Lines  int                   `json:"lines"`
+	Bytes  int                   `json:"bytes"`
+	Valid  bool                  `json:"valid"`
+	Issues []migrateRewriteIssue `json:"issues"`
+}
+
+// rewriteParseResult 是 site.import.rewriteParse 的结果。
+type rewriteParseResult struct {
+	Files []rewriteParseParsed `json:"files"`
+}
+
 // ── 扫描主流程 ────────────────────────────────────────────────────────────
 
 // scanRewriteImport 只读解析源面板的 rewrite 目录，产出逐站点规则与校验结果。
-func scanRewriteImport(ctx context.Context, root, panel string) (rewriteImportPreviewBody, error) {
+func (s *Server) scanRewriteImport(ctx context.Context, root, panel, reqID string) (rewriteImportPreviewBody, error) {
 	body := rewriteImportPreviewBody{
 		Sites: []rewriteImportSite{}, Skipped: []rewriteImportSkipped{},
 		Warnings: []string{}, Detected: detectRewriteImportSources(root),
@@ -335,6 +360,59 @@ func scanRewriteImport(ctx context.Context, root, panel string) (rewriteImportPr
 		return body, nil
 	}
 
+	// 特权只读：读原文；读不到/超大的文件由内核给出可读原因。
+	payload := make([]rewriteParseFile, 0, len(files))
+	payloadBytes := 0
+	parsedByPath := make(map[string]rewriteParseParsed, len(files))
+	for _, f := range files {
+		if ctx.Err() != nil {
+			body.Partial = true
+			body.Warnings = append(body.Warnings, "扫描超时，部分文件未解析；请缩小到具体站点目录后再扫一次")
+			break
+		}
+		info, err := os.Stat(f.Path)
+		if err != nil {
+			body.Skipped = append(body.Skipped, rewriteImportSkipped{
+				Path: f.Path, Reason: "文件读不到：" + err.Error(),
+				Hint: "请确认当前账号有读取权限；也可把该文件复制到其它目录后再扫",
+			})
+			continue
+		}
+		if info.Size() > rewriteImportMaxFileBytes {
+			body.Skipped = append(body.Skipped, rewriteImportSkipped{
+				Path:   f.Path,
+				Reason: fmt.Sprintf("文件超过 %d KiB，本页只解析正常大小的伪静态文件", rewriteImportMaxFileBytes/1024),
+				Hint:   "请到原面板确认该文件内容；必要时手工整理后再迁移",
+			})
+			continue
+		}
+		raw, err := os.ReadFile(f.Path)
+		if err != nil {
+			body.Skipped = append(body.Skipped, rewriteImportSkipped{
+				Path: f.Path, Reason: "文件读不到：" + err.Error(), Hint: "请确认当前账号有读取权限",
+			})
+			continue
+		}
+		if payloadBytes+len(raw) > rewriteImportMaxPayloadBytes {
+			body.Partial = true
+			body.Warnings = append(body.Warnings,
+				"本次要解析的伪静态总量超过上限，剩余文件未解析；请缩小到具体站点目录后再扫一次")
+			break
+		}
+		payloadBytes += len(raw)
+		payload = append(payload, rewriteParseFile{Path: f.Path, Domain: f.Domain, Text: string(raw)})
+	}
+
+	if len(payload) > 0 {
+		parsed, err := s.callRewriteParse(ctx, payload, reqID)
+		if err != nil {
+			return body, fmt.Errorf("伪静态解析失败：%w", err)
+		}
+		for _, item := range parsed {
+			parsedByPath[item.Path] = item
+		}
+	}
+
 	seen := make(map[string]bool, len(files))
 	for _, f := range files {
 		if len(body.Sites) >= rewriteImportMaxSites {
@@ -356,14 +434,14 @@ func scanRewriteImport(ctx context.Context, root, panel string) (rewriteImportPr
 				"域名 "+f.Domain+" 出现在多个 rewrite 文件里，只解析第一个："+f.Path)
 			continue
 		}
-		site, skip := loadRewriteImportSite(ctx, def.ID, f)
-		if skip != nil {
-			body.Skipped = append(body.Skipped, *skip)
+		parsed, ok := parsedByPath[f.Path]
+		if !ok {
+			// 未进入 payload 的文件（读失败/超限）已在上面的循环里登记跳过原因。
 			continue
 		}
 		seen[f.Domain] = true
 		body.Scanned++
-		body.Sites = append(body.Sites, site)
+		body.Sites = append(body.Sites, newRewriteImportSite(def.ID, f, parsed))
 	}
 	sort.Slice(body.Sites, func(i, j int) bool { return body.Sites[i].Domain < body.Sites[j].Domain })
 	sort.Slice(body.Skipped, func(i, j int) bool { return body.Skipped[i].Path < body.Skipped[j].Path })
@@ -375,41 +453,34 @@ func scanRewriteImport(ctx context.Context, root, panel string) (rewriteImportPr
 	return body, nil
 }
 
-// loadRewriteImportSite 读并校验单个 rewrite 文件。
-func loadRewriteImportSite(ctx context.Context, panel string, f rewriteImportFile) (rewriteImportSite, *rewriteImportSkipped) {
-	skip := &rewriteImportSkipped{Path: f.Path}
-	if ctx.Err() != nil {
-		skip.Reason = "扫描超时，未解析该文件"
-		skip.Hint = "请缩小到具体站点目录后再扫一次"
-		return rewriteImportSite{}, skip
-	}
-	info, err := os.Stat(f.Path)
+// callRewriteParse 调 site.import.rewriteParse，返回逐文件规范化与校验结果。
+func (s *Server) callRewriteParse(ctx context.Context, files []rewriteParseFile, reqID string) ([]rewriteParseParsed, error) {
+	raw, err := s.invokeSitePlugin(ctx, siteImportPluginID+".import.rewriteParse",
+		rewriteParseParams{Files: files}, reqID)
 	if err != nil {
-		skip.Reason = "文件读不到：" + err.Error()
-		skip.Hint = "请确认当前账号有读取权限；也可把该文件复制到其它目录后再扫"
-		return rewriteImportSite{}, skip
+		return nil, err
 	}
-	if info.Size() > rewriteImportMaxFileBytes {
-		skip.Reason = fmt.Sprintf("文件超过 %d KiB，本页只解析正常大小的伪静态文件", rewriteImportMaxFileBytes/1024)
-		skip.Hint = "请到原面板确认该文件内容；必要时手工整理后再迁移"
-		return rewriteImportSite{}, skip
+	var result rewriteParseResult
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &result); err != nil {
+			return nil, fmt.Errorf("解析 site.import.rewriteParse 结果失败：%w", err)
+		}
 	}
-	raw, err := os.ReadFile(f.Path)
-	if err != nil {
-		skip.Reason = "文件读不到：" + err.Error()
-		skip.Hint = "请确认当前账号有读取权限"
-		return rewriteImportSite{}, skip
-	}
-	text := normalizeRewriteNewlines(string(raw))
-	_, issues := validateMigrateRewrite(text)
+	return result.Files, nil
+}
+
+// newRewriteImportSite 把插件解析结果翻成预览 DTO，并写清状态与说明。
+func newRewriteImportSite(panel string, f rewriteImportFile, parsed rewriteParseParsed) rewriteImportSite {
 	site := rewriteImportSite{
 		ID: panel + ":" + f.Domain, Panel: panel, Domain: f.Domain, ConfPath: f.Path,
-		Text: text, Lines: countRewriteLines(text), Bytes: len(text),
-		Issues: issues, Notes: []string{},
+		Text: parsed.Text, Lines: parsed.Lines, Bytes: parsed.Bytes,
+		Issues: parsed.Issues, Notes: []string{}, Valid: parsed.Valid,
 	}
-	site.Valid = len(issues) == 0
+	if site.Issues == nil {
+		site.Issues = []migrateRewriteIssue{}
+	}
 	switch {
-	case strings.TrimSpace(text) == "":
+	case strings.TrimSpace(site.Text) == "":
 		site.Status = "empty"
 		site.Notes = append(site.Notes, "源侧伪静态文件是空的，没有需要迁移的规则。")
 	case !site.Valid:
@@ -422,7 +493,7 @@ func loadRewriteImportSite(ctx context.Context, panel string, f rewriteImportFil
 		site.Notes = append(site.Notes, fmt.Sprintf("规则共 %d 行 / %d 字节，将写入目标站点 vhost 的内联受管块。", site.Lines, site.Bytes))
 	}
 	site.StatusLabel = rewriteStatusLabel(site.Status)
-	return site, nil
+	return site
 }
 
 // recountRewritePreview 重算汇总计数。
@@ -479,448 +550,4 @@ func countRewriteLines(text string) int {
 		return 0
 	}
 	return strings.Count(norm, "\n") + 1
-}
-
-// ── 白名单校验（与 site 插件 rewrite_custom.go 同口径）────────────────────
-//
-// 性质：过本校验 ⇒ 过 site 插件校验 ⇒ 过内核 nginx.vhost.v1/v2 策略。
-// 本层只做写入前的可读预检，不替代插件；任何一处放宽都会破坏这个性质。
-
-const (
-	rwCtxServer = 1 << iota
-	rwCtxLocation
-	rwCtxIf
-)
-
-type migrateRewriteRule struct {
-	contexts int
-	block    bool
-	validate func(args []string, lineNo int) string
-}
-
-// migrateRewriteRules 是唯一白名单：location / if / rewrite / return / try_files。
-var migrateRewriteRules = map[string]migrateRewriteRule{
-	"location":  {contexts: rwCtxServer, block: true, validate: validateMigrateLocationArgs},
-	"if":        {contexts: rwCtxLocation, block: true, validate: validateMigrateIfArgs},
-	"rewrite":   {contexts: rwCtxLocation | rwCtxIf, validate: validateMigrateRewriteArgs},
-	"return":    {contexts: rwCtxServer | rwCtxLocation, validate: validateMigrateReturnArgs},
-	"try_files": {contexts: rwCtxLocation, validate: validateMigrateTryFilesArgs},
-}
-
-// migrateRewriteDenied 是白名单之外额外逐条拒绝的危险指令（只为给可读原因）。
-var migrateRewriteDenied = map[string]string{
-	"include":              "可读取任意 root 可读文件，并把目标文件内容带进站点配置",
-	"js_include":           "加载任意 njs 脚本文件，等于在本 server 内注入代码",
-	"load_module":          "加载任意 .so，等于把代码注入 root nginx 进程",
-	"root":                 "站点根由建站参数 / 站点迁移持有，伪静态不得改",
-	"alias":                "可把宿主任意目录映射成站点路径（越界读）",
-	"proxy_pass":           "反代由 site.setProxy 持有，且与伪静态互斥（都占用 location /）",
-	"fastcgi_pass":         "PHP-FPM 由 site.setPHP 持有",
-	"fastcgi_param":        "FastCGI 参数由 PHP 面板持有",
-	"auth_basic":           "访问控制由登录保护面板持有",
-	"auth_basic_user_file": "指向宿主口令文件",
-	"ssl_certificate":      "证书记录由 SSL 面板持有",
-	"ssl_certificate_key":  "私钥由 SSL 面板持有",
-	"access_log":           "以 root master 打开/创建任意文件（可写 /etc/cron.d 等）",
-	"error_log":            "同 access_log：以 root master 创建/截断任意文件",
-	"server":               "每个 vhost 只允许一个 server 块（防 default_server 抢占）",
-	"listen":               "监听端口由建站参数 / SSL 面板持有",
-	"server_name":          "域名由建站参数持有",
-	"index":                "默认文档由 site.setIndex 持有",
-	"user":                 "进程身份不可由站点配置改",
-	"worker_processes":     "仅 main 上下文合法",
-	"env":                  "仅 main 上下文合法",
-	"http":                 "仅 main 上下文合法",
-	"stream":               "仅 main 上下文合法",
-	"upstream":             "仅 http 上下文合法",
-	"map":                  "仅 http 上下文合法",
-	"types":                "仅 http 上下文合法",
-	"resolver":             "DNS 解析不可由站点配置改",
-	"mirror":               "镜像请求可把本站流量导出到外部主机",
-	"dav_methods":          "WebDAV 写面，等于给站点开文件写入口",
-	"perl":                 "嵌入 Perl 解释器",
-	"lua_package_path":     "加载任意 Lua 模块路径",
-	"set_by_lua_block":     "在本 server 内执行 Lua 代码",
-	"content_by_lua_block": "在本 server 内执行 Lua 代码",
-}
-
-// migrateRewriteDeniedPrefixes 是前缀拒绝（Lua / Perl / njs 全家桶一次覆盖）。
-var migrateRewriteDeniedPrefixes = []string{"lua_", "perl_", "js_", "njs_"}
-
-var (
-	migrateRewriteURIPattern    = regexp.MustCompile(`^/[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]*$`)
-	migrateRewriteTokenPattern  = regexp.MustCompile("^[A-Za-z0-9._~:/?#\\[\\]@!$&'()*+,;=%^|\\-\\\\ ]+$")
-	migrateRewriteStatusPattern = regexp.MustCompile(`^[1-5][0-9]{2}$`)
-	migrateRewriteFSRootPattern = regexp.MustCompile(`^/(etc|usr|var|proc|sys|dev|run|tmp|root|home|opt|srv|mnt|media|boot|lib|lib64|bin|sbin)(/|$)`)
-)
-
-// validateMigrateRewrite 把用户文本校验成「可渲染的受管块行」，并返回逐条可读原因。
-// 返回的 lines 保留缩进、只去行尾空白、裁掉首尾空行（与插件落盘形态一致）。
-func validateMigrateRewrite(text string) ([]string, []migrateRewriteIssue) {
-	var issues []migrateRewriteIssue
-	addIssue := func(line int, reason string) {
-		if len(issues) >= rewriteImportMaxIssues {
-			return
-		}
-		issues = append(issues, migrateRewriteIssue{
-			Line: line, Reason: reason,
-			Hint: "只能写 location / if / rewrite / return / try_files；涉及站点根、反代、证书、日志请用站点详情对应设置项。",
-		})
-	}
-	text = normalizeRewriteNewlines(text)
-	if !utf8.ValidString(text) {
-		addIssue(0, "伪静态文本不是合法 UTF-8")
-		return nil, issues
-	}
-	if len(text) > rewriteImportMaxBytes {
-		addIssue(0, fmt.Sprintf("伪静态文本 %d 字节超过上限 %d 字节", len(text), rewriteImportMaxBytes))
-	}
-	rawLines := strings.Split(text, "\n")
-	if len(rawLines) > rewriteImportMaxLines {
-		addIssue(0, fmt.Sprintf("伪静态文本 %d 行超过上限 %d 行", len(rawLines), rewriteImportMaxLines))
-	}
-	var (
-		lines []string
-		stack []string
-	)
-	for index, raw := range rawLines {
-		lineNo := index + 1
-		line := strings.TrimRight(raw, " \t")
-		if utf8.RuneCountInString(line) > rewriteImportMaxLineRunes {
-			addIssue(lineNo, fmt.Sprintf("第 %d 行超过 %d 字符", lineNo, rewriteImportMaxLineRunes))
-			continue
-		}
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" {
-			lines = append(lines, "")
-			continue
-		}
-		if strings.HasPrefix(trimmed, "#") {
-			lines = append(lines, line)
-			continue
-		}
-		tokens, reason := tokenizeMigrateRewriteLine(trimmed, lineNo)
-		if reason != "" {
-			addIssue(lineNo, reason)
-			continue
-		}
-		if len(tokens) == 0 {
-			lines = append(lines, line)
-			continue
-		}
-		if tokens[0] == "}" {
-			if len(tokens) != 1 {
-				addIssue(lineNo, fmt.Sprintf("第 %d 行：} 必须独占一行", lineNo))
-				continue
-			}
-			if len(stack) == 0 {
-				addIssue(lineNo, fmt.Sprintf("第 %d 行：多余的 }", lineNo))
-				continue
-			}
-			stack = stack[:len(stack)-1]
-			lines = append(lines, line)
-			continue
-		}
-		badBlock := false
-		for _, token := range tokens[:len(tokens)-1] {
-			if token == "{" || token == "}" {
-				addIssue(lineNo, fmt.Sprintf("第 %d 行：一行只允许一条指令（块符号 { } 必须在行尾或独占一行）", lineNo))
-				badBlock = true
-				break
-			}
-		}
-		if badBlock {
-			continue
-		}
-		block := tokens[len(tokens)-1] == "{"
-		if !block && tokens[len(tokens)-1] != ";" {
-			addIssue(lineNo, fmt.Sprintf("第 %d 行：指令必须以 ; 或 { 结尾", lineNo))
-			continue
-		}
-		name := tokens[0]
-		args := tokens[1 : len(tokens)-1]
-		context := migrateRewriteContext(stack)
-		if context == 0 {
-			addIssue(lineNo, fmt.Sprintf("第 %d 行：结构不合法（%s 未闭合）", lineNo, strings.Join(stack, ">")))
-			continue
-		}
-		if reason := checkMigrateRewriteDirective(name, args, context, lineNo); reason != "" {
-			addIssue(lineNo, reason)
-			continue
-		}
-		if reason := checkMigrateRewritePaths(args, lineNo); reason != "" {
-			addIssue(lineNo, reason)
-			continue
-		}
-		rule := migrateRewriteRules[name]
-		if rule.block {
-			stack = append(stack, name)
-		}
-		lines = append(lines, line)
-	}
-	if len(stack) != 0 {
-		addIssue(len(rawLines), "伪静态文本结构不合法："+strings.Join(stack, ">")+" 块未闭合")
-	}
-	for len(lines) > 0 && strings.TrimSpace(lines[0]) == "" {
-		lines = lines[1:]
-	}
-	for len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) == "" {
-		lines = lines[:len(lines)-1]
-	}
-	if len(lines) == 0 {
-		return nil, issues
-	}
-	return lines, issues
-}
-
-// migrateRewriteContext 依据块栈推导当前行的上下文；未知嵌套返回 0。
-func migrateRewriteContext(stack []string) int {
-	switch len(stack) {
-	case 0:
-		return rwCtxServer
-	case 1:
-		if stack[0] == "location" {
-			return rwCtxLocation
-		}
-	case 2:
-		if stack[0] == "location" && stack[1] == "if" {
-			return rwCtxIf
-		}
-	}
-	return 0
-}
-
-// checkMigrateRewriteDirective 判指令是否放行、上下文是否合法、参数形状是否合规。
-func checkMigrateRewriteDirective(name string, args []string, context, lineNo int) string {
-	if reason, ok := migrateRewriteDenied[name]; ok {
-		return fmt.Sprintf("第 %d 行：拒绝 %s —— %s", lineNo, name, reason)
-	}
-	for _, prefix := range migrateRewriteDeniedPrefixes {
-		if strings.HasPrefix(name, prefix) {
-			return fmt.Sprintf("第 %d 行：拒绝 %s —— %s* 指令族（可执行代码注入面）", lineNo, name, prefix)
-		}
-	}
-	rule, ok := migrateRewriteRules[name]
-	if !ok {
-		return fmt.Sprintf("第 %d 行：%s 不在伪静态白名单内（只允许 location / if / rewrite / return / try_files）", lineNo, name)
-	}
-	if rule.contexts&context == 0 {
-		return fmt.Sprintf("第 %d 行：%s 不允许出现在 %s 内（伪静态只支持 server 级 location/return、location 内 if/rewrite/return/try_files、if 内 rewrite）",
-			lineNo, name, migrateRewriteContextName(context))
-	}
-	return rule.validate(args, lineNo)
-}
-
-// migrateRewriteContextName 返回上下文中文名（错误信息用）。
-func migrateRewriteContextName(context int) string {
-	switch context {
-	case rwCtxServer:
-		return "server"
-	case rwCtxLocation:
-		return "location"
-	case rwCtxIf:
-		return "if"
-	default:
-		return "未知上下文"
-	}
-}
-
-// checkMigrateRewritePaths 拒绝绝对文件系统路径与路径穿越。
-func checkMigrateRewritePaths(args []string, lineNo int) string {
-	for _, arg := range args {
-		if strings.Contains(arg, "..") {
-			return fmt.Sprintf("第 %d 行：参数 %q 含路径穿越（..），已拒绝", lineNo, arg)
-		}
-		if migrateRewriteFSRootPattern.MatchString(arg) {
-			return fmt.Sprintf("第 %d 行：参数 %q 是绝对文件系统路径，伪静态只允许 URI（以 / 开头的站点内路径）", lineNo, arg)
-		}
-	}
-	return ""
-}
-
-func validateMigrateLocationArgs(args []string, lineNo int) string {
-	if len(args) == 0 || len(args) > 2 {
-		return fmt.Sprintf("第 %d 行：location 应为 [修饰符] <path|regex>", lineNo)
-	}
-	if len(args) == 1 {
-		return checkMigrateLocationPath(args[0], lineNo)
-	}
-	switch args[0] {
-	case "=", "^~":
-		return checkMigrateLocationPath(args[1], lineNo)
-	case "~", "~*":
-		if utf8.RuneCountInString(args[1]) > 256 {
-			return fmt.Sprintf("第 %d 行：location 正则超过 256 字符", lineNo)
-		}
-		if !migrateRewriteTokenPattern.MatchString(args[1]) {
-			return fmt.Sprintf("第 %d 行：location 正则含非法字符 %q", lineNo, args[1])
-		}
-		return ""
-	default:
-		return fmt.Sprintf("第 %d 行：location 修饰符 %q 不在 {=, ^~, ~, ~*} 内", lineNo, args[0])
-	}
-}
-
-func checkMigrateLocationPath(value string, lineNo int) string {
-	if !strings.HasPrefix(value, "/") {
-		return fmt.Sprintf("第 %d 行：location 路径必须以 / 开头：%q", lineNo, value)
-	}
-	if !migrateRewriteURIPattern.MatchString(value) {
-		return fmt.Sprintf("第 %d 行：location 路径含非法字符：%q", lineNo, value)
-	}
-	return ""
-}
-
-func validateMigrateIfArgs(args []string, lineNo int) string {
-	if len(args) != 2 || args[0] != "(!-e" || args[1] != "$request_filename)" {
-		return fmt.Sprintf(`第 %d 行：if 条件只允许未加引号的两个 token "(!-e" + "$request_filename)"（当前 %d 项：%q）`,
-			lineNo, len(args), args)
-	}
-	return ""
-}
-
-func validateMigrateReturnArgs(args []string, lineNo int) string {
-	if len(args) == 0 || len(args) > 2 {
-		return fmt.Sprintf("第 %d 行：return 参数应为 <code> [target]", lineNo)
-	}
-	if !migrateRewriteStatusPattern.MatchString(args[0]) {
-		return fmt.Sprintf("第 %d 行：return 状态码 %q 不是三位数字", lineNo, args[0])
-	}
-	if len(args) == 1 {
-		if code := args[0]; code[0] != '4' && code[0] != '5' {
-			return fmt.Sprintf("第 %d 行：单参数 return 只允许 4xx/5xx（跳转必须给目标）", lineNo)
-		}
-		return ""
-	}
-	switch args[0] {
-	case "301", "302", "303", "307", "308":
-	default:
-		return fmt.Sprintf("第 %d 行：带目标的 return 只允许 301/302/303/307/308", lineNo)
-	}
-	target := args[1]
-	if !strings.HasPrefix(target, "http://") && !strings.HasPrefix(target, "https://") &&
-		!strings.HasPrefix(target, "$scheme://") && !strings.HasPrefix(target, "/") {
-		return fmt.Sprintf("第 %d 行：跳转目标必须以 http(s)://、$scheme:// 或 / 开头：%q", lineNo, target)
-	}
-	if !migrateRewriteTokenPattern.MatchString(target) {
-		return fmt.Sprintf("第 %d 行：跳转目标含非法字符：%q", lineNo, target)
-	}
-	return ""
-}
-
-func validateMigrateRewriteArgs(args []string, lineNo int) string {
-	if len(args) < 2 || len(args) > 3 {
-		return fmt.Sprintf("第 %d 行：rewrite 参数应为 <regex> <replacement> [flag]", lineNo)
-	}
-	if utf8.RuneCountInString(args[0]) > 256 {
-		return fmt.Sprintf("第 %d 行：rewrite 正则超过 256 字符", lineNo)
-	}
-	if !migrateRewriteTokenPattern.MatchString(args[0]) {
-		return fmt.Sprintf("第 %d 行：rewrite 正则含非法字符：%q", lineNo, args[0])
-	}
-	replacement := args[1]
-	if !strings.HasPrefix(replacement, "/") && !strings.HasPrefix(replacement, "$") &&
-		!strings.HasPrefix(replacement, "http://") && !strings.HasPrefix(replacement, "https://") {
-		return fmt.Sprintf("第 %d 行：rewrite 目标必须以 /、$ 或 http(s):// 开头：%q", lineNo, replacement)
-	}
-	if !migrateRewriteTokenPattern.MatchString(replacement) {
-		return fmt.Sprintf("第 %d 行：rewrite 目标含非法字符：%q", lineNo, replacement)
-	}
-	if len(args) == 3 {
-		switch args[2] {
-		case "last", "break", "redirect", "permanent":
-		default:
-			return fmt.Sprintf("第 %d 行：rewrite flag %q 不在 {last, break, redirect, permanent} 内", lineNo, args[2])
-		}
-	}
-	return ""
-}
-
-func validateMigrateTryFilesArgs(args []string, lineNo int) string {
-	if len(args) == 0 || len(args) > 16 {
-		return fmt.Sprintf("第 %d 行：try_files 参数应为 1–16 个候选", lineNo)
-	}
-	for _, candidate := range args {
-		switch {
-		case candidate == "$uri" || candidate == "$uri/" || candidate == "$uri/index.html":
-			continue
-		case strings.HasPrefix(candidate, "="):
-			code := strings.TrimPrefix(candidate, "=")
-			if !migrateRewriteStatusPattern.MatchString(code) || (code[0] != '4' && code[0] != '5') {
-				return fmt.Sprintf("第 %d 行：try_files fallback %q 必须是 4xx/5xx 三位状态码", lineNo, candidate)
-			}
-		case strings.HasPrefix(candidate, "/"):
-			if !migrateRewriteURIPattern.MatchString(candidate) {
-				return fmt.Sprintf("第 %d 行：try_files 候选 %q 含非法字符", lineNo, candidate)
-			}
-		default:
-			return fmt.Sprintf("第 %d 行：try_files 候选 %q 既不是 $uri 形式、也不是 /URI 或 =状态码", lineNo, candidate)
-		}
-	}
-	return ""
-}
-
-// tokenizeMigrateRewriteLine 与 site 插件 tokenizeCustomRewriteLine（以及内核 tokenizer）
-// 同口径：`#` 只允许出现在 token 起点；引号只能包住整个 token；`${}` 不支持；
-// `{` / `}` 只在 token 起点是块符号。
-func tokenizeMigrateRewriteLine(line string, lineNo int) ([]string, string) {
-	var tokens []string
-	var current strings.Builder
-	var quote rune
-	flush := func() {
-		if current.Len() == 0 {
-			return
-		}
-		tokens = append(tokens, current.String())
-		current.Reset()
-	}
-	runes := []rune(line)
-	for index := 0; index < len(runes); index++ {
-		r := runes[index]
-		if quote != 0 {
-			if r == quote {
-				quote = 0
-				continue
-			}
-			current.WriteRune(r)
-			continue
-		}
-		switch r {
-		case '"', '\'':
-			if current.Len() > 0 {
-				return nil, fmt.Sprintf("第 %d 行：未加引号的 token 中出现引号（nginx 内核解析会直接报错，请把整个参数加引号）", lineNo)
-			}
-			quote = r
-		case '#':
-			if current.Len() == 0 {
-				flush()
-				return tokens, ""
-			}
-			return nil, fmt.Sprintf("第 %d 行：# 只能出现在 token 起点（注释必须独占一行；URI 里的 # 需加引号）", lineNo)
-		case ' ', '\t':
-			flush()
-		case ';':
-			flush()
-			tokens = append(tokens, ";")
-		case '{', '}':
-			if current.Len() == 0 {
-				tokens = append(tokens, string(r))
-				continue
-			}
-			return nil, fmt.Sprintf("第 %d 行：块符号 %q 不能出现在 token 中间（正则量词 {2,3} 请改写；nginx 内核解析同样不接受）",
-				lineNo, string(r))
-		case '$':
-			if index+1 < len(runes) && runes[index+1] == '{' {
-				return nil, fmt.Sprintf("第 %d 行：不支持 ${} 复合变量写法（nginx 内核解析不支持，请用 $name）", lineNo)
-			}
-			current.WriteRune(r)
-		default:
-			current.WriteRune(r)
-		}
-	}
-	if quote != 0 {
-		return nil, fmt.Sprintf("第 %d 行：引号未闭合", lineNo)
-	}
-	flush()
-	return tokens, ""
 }
