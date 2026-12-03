@@ -158,7 +158,7 @@ func (s *Server) handleMigrateCronPreview(w http.ResponseWriter, r *http.Request
 
 // buildCronImportPreview 扫描 + 与本机 crontab 对照，产出预览体。
 func (s *Server) buildCronImportPreview(ctx context.Context, root, panel, reqID string) cronImportPreviewBody {
-	scan := scanCronImport(ctx, root, panel)
+	scan := s.scanCronImport(ctx, root, panel, reqID)
 	body := cronImportPreviewBody{
 		Panel: scan.Panel, PanelLabel: scan.PanelLabel, SourceDB: scan.SourceDB,
 		Total: len(scan.Tasks), Partial: scan.Partial,
@@ -300,12 +300,13 @@ func (s *Server) handleMigrateCronApply(w http.ResponseWriter, r *http.Request) 
 
 	ctx, cancel := context.WithTimeout(r.Context(), migrateCronTimeout)
 	defer cancel()
+	reqID := requestIDFrom(r.Context())
 
 	// 串行化：避免双击造成的并发重复写入；写锁只覆盖「判定 + 写入 + 回读」这一段。
 	migrateCronApplyMu.Lock()
 	defer migrateCronApplyMu.Unlock()
 
-	scan := scanCronImport(ctx, req.Root, req.Panel)
+	scan := s.scanCronImport(ctx, req.Root, req.Panel, reqID)
 	byID := make(map[string]cronImportTask, len(scan.Tasks))
 	for _, task := range scan.Tasks {
 		byID[task.ID] = task
