@@ -273,3 +273,18 @@ mode 一致、0600 片段保持、重复回滚幂等、被篡改的 0777 备份�
 | §2 备份落点 `<CopyRoot>/<plugin>/<UTC 20060102T150405Z>/<basename>` | 备份目录名改为 `<UTC 20060102T150405Z>-<纳秒 9 位>-<进程内序号>`（示例 `20261130T154719Z-123456789-1`）；写 / 删共用，修同一秒两次写同一文件时备份目录 `O_EXCL` 碰撞导致回滚失败 | `internal/core/filewrite/filewrite.go:456-464`；[`kfix-inc.md`](../../.agents/verify/kfix-inc.md) §3 |
 
 **不改变的**：原子写 / 属主复核 / 审计只存哈希 / 回滚 `purge_op: file.restore` 的语义不变；不新增类目、不扩白名单、不放宽 `.conf` 之外的直接写入口。
+
+## 12. 修订记录：单文件受控块写 `block_write`（2026-12-04，append-only）
+
+> 本节是 **append-only 修订记录**，不改 §1–§11 原文。它记录 `/etc/hosts` 与 `/etc/fstab` 如何在「禁止整文件覆盖主配置」的前提下被纳入受控写。
+
+| 原文 | 追加后口径 | 依据 |
+| --- | --- | --- |
+| §7#1「禁止整文件覆盖主配置」 | 新增第四种文件语义 `block_write`：目标文件**唯一**（`hosts` → `/etc/hosts`、`fstab` → `/etc/fstab`），只替换 `# kore:begin <plugin>` / `# kore:end <plugin>` 之间的内容，其余字节逐字保留；0 对标记追加、1 对替换、多对/未闭合/标记变形 → `E_CONFLICT`；块体内禁止标记前缀 | `pkg/pluginapi/fileblock.go`、`internal/core/filewrite/block.go` |
+| §3 白名单目录表 | **不扩**：块写类别指向固定文件而非目录，`AllowedPrefixes` 不变；强行把 `/etc/` 建模成目录会把任意 `/etc/*.conf` 纳入白名单，属实打实的放宽，故不采用 | `pkg/pluginapi/fileblock.go` |
+| §5.7「接线前必须补路径锁」 | 已补：`WriteBlock` 对目标文件加进程内互斥锁，覆盖「读 → 合并 → 备份 → 原子写」整段临界区 | `internal/core/filewrite/block.go` |
+| §2 / §4 备份与审计 | 沿用：写前**整文件**备份到 `<CopyRoot>/<plugin>/<ts>/`，审计只记 `sha256`/`size`/`mode`/`previous_sha256`/`backup_path`；审计不可用即拒绝写入 | 沿用既有 `Write` 的辅助函数，不复制第二份实现 |
+| §2 失败模式 / ADR-0023 回滚 | 不新增 `PurgeOp` kind：旧文件存在 → `file.restore(备份, 目标)`；新文件 → `file.remove(目标)`。运行时生成，声明里不得有静态 `purge_op` | `internal/core/privilege/fileblock.go` |
+| §8 内容策略 | 新增 `hosts.lines.v1` / `fstab.lines.v1`：只接受纯 `IP hostname...` 行与 6 字段挂载记录，逐字段校验，注释与空行由内核标记承担 | `pkg/pluginapi/hostsconf.go`、`fstabconf.go` |
+
+**不改变的**：插件永不提权、root-action 单一端点、confirm 判据（仅显式 `irreversible`）、审计 fail-closed、备份 + 原子写、变更账本字段口径。

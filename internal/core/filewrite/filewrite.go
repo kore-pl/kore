@@ -99,6 +99,7 @@ const (
 	CodeAuditDenied  = "E_AUDIT_DENIED"
 	CodeOwnerDenied  = "E_OWNER_MISMATCH"
 	CodeBadDecl      = "E_BAD_DECL"
+	CodeConflict     = "E_CONFLICT"
 	CodeIO           = "E_IO"
 )
 

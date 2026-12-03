@@ -46,6 +46,12 @@ type RootAction struct {
 	// 请求体只用 `args[0]`（单层文件名），不带 content。删除前内核**强制备份**，
 	// 失败即中止——回滚信息（备份路径）由内核运行时生成，声明里不得有静态 purge_op。
 	FileDelete *FileDelete `json:"file_delete,omitempty"`
+	// FileBlockWrite 声明本动作是**单文件受控块写**（ADR-0028 §12）。
+	//
+	// 与 argv / file_write / file_delete 互斥：只替换目标主配置文件里属于本插件的
+	// `# kore:begin/end <plugin>` 标记块，其余字节逐字保留。请求体用 `content`
+	// （块体），不带 args。
+	FileBlockWrite *FileBlockWrite `json:"block_write,omitempty"`
 }
 
 // PurgeOp 是结构化回滚操作：白名单 kind + 参数，由内核分派执行，永不拼 shell。
@@ -177,7 +183,25 @@ func ValidateRootAction(action RootAction) error {
 	if action.FileWrite != nil && action.FileDelete != nil {
 		return fmt.Errorf("file_write 与 file_delete 不能同时声明：一个动作只能有一种文件语义")
 	}
-	if action.FileWrite != nil {
+	// block_write 是第三种文件语义：与前面两种、与 exec argv 都互斥。
+	fileSemantics := 0
+	for _, declared := range []bool{action.FileWrite != nil, action.FileDelete != nil, action.FileBlockWrite != nil} {
+		if declared {
+			fileSemantics++
+		}
+	}
+	if fileSemantics > 1 {
+		return fmt.Errorf("file_write / file_delete / block_write 不能同时声明：一个动作只能有一种文件语义")
+	}
+	if action.FileBlockWrite != nil {
+		if err := validateFileBlockAction(action); err != nil {
+			return err
+		}
+		// 块写不跑子进程，timeout_s 无意义；允许缺省 0，填了就必须合法。
+		if action.TimeoutS != 0 && (action.TimeoutS < MinRootTimeoutS || action.TimeoutS > MaxRootTimeoutS) {
+			return fmt.Errorf("timeout_s=%d 超出 %d–%d", action.TimeoutS, MinRootTimeoutS, MaxRootTimeoutS)
+		}
+	} else if action.FileWrite != nil {
 		if err := validateFileWriteAction(action); err != nil {
 			return err
 		}

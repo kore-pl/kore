@@ -100,6 +100,9 @@ func (s *Service) Execute(ctx context.Context, req Request) (Result, error) {
 	if req.Action.FileDelete != nil {
 		return s.executeFileDelete(ctx, req)
 	}
+	if req.Action.FileBlockWrite != nil {
+		return s.executeFileBlockWrite(ctx, req)
+	}
 	if req.Content != "" {
 		// exec 动作不接受正文：允许它会让「同一请求一半走参数、一半走文件」的语义
 		// 无法审计。显式拒绝，不静默丢弃。
