@@ -1,97 +1,181 @@
-# kore 对 1Panel / 宝塔面板 能力对标矩阵（2026-12-04 现场核验版）
+# 对标矩阵（2026-12）：服务器运维管理面 / 软件生命周期口径
 
-> 口径：以代码 + 测试 + `info.json` 声明为准，不采信历史文档自述。
-> 必须项 = **能力**与**性能**；依赖数量、资源红线只作目标参考，不作一票否决。
-> 结构性约束不变：插件独立进程 + UDS 协议、内核不承载业务语义、不引入常驻中间件。
->
-> 本轮核验方式：逐插件读 `info.json` / 方法分发 / 写路径 / 测试，并在 kore、
-> service、sysconfig 三仓跑 `gofmt` / `go vet` / `go test`（详见文末证据）。
+> 本文件**取代**旧版「功能点勾对」矩阵。旧版以方法数量计分，导致数据库/Redis 插件把
+> 「库表内容 / 键值数据」当成核心能力，抽象层错误。本版以**软件/服务的生命周期**为
+> 唯一对比维度，先界定每个插件管理什么、不管理什么，再评估达标度。
 
-## 1. 总览（27 个插件）
+## 0. 产品定位（硬标准）
 
-| 插件 | 版本 | 方法数 | root_actions | 对标能力（1Panel / 宝塔） | 状态 |
-|---|---|---:|---:|---|---|
-| site | 0.11.1 | 31 | 6 | 网站创建 / 删除 / 启停 / 伪静态 / 反向代理 | 达标 |
-| ssl | 0.9.0 | 25 | 0 | 证书签发 / 续期 / 部署 / 强制 HTTPS | 达标 |
-| app-deploy | 0.4.3 | 11 | 0 | 一键应用部署 | 达标（依赖运行环境） |
-| backup | 0.7.0 | 17 | 0 | 备份 / 恢复 / 定时备份 | 达标 |
-| container | 0.6.3 | 15 | 0 | Docker 容器 / 镜像 / 网络 | 基本达标（compose 编排未落地） |
-| cron | 0.9.1 | 15 | 0 | 计划任务 | 达标 |
-| db-mysql | 0.7.1 | 26 | 0 | MySQL 管理 | 达标 |
-| db-postgres | 0.7.1 | 31 | 0 | PostgreSQL 管理 | 达标 |
-| redis | 0.7.0 | 30 | 0 | Redis 管理 | 达标 |
-| runtime-php | 0.4.0 | 16 | 0 | PHP 环境 | 达标 |
-| runtime-node | 0.4.2 | 16 | 0 | Node 环境 | 达标 |
-| runtime-python | 0.5.1 | 20 | 0 | Python 环境 | 达标 |
-| file | 0.3.7 | 23 | 0 | 文件管理 | 达标 |
-| firewall | 0.5.0 | 23 | 19 | 防火墙 | 达标（nft 规则面） |
-| waf | 0.9.0 | 18 | 20 | WAF | 达标（本地规则；云规则不做） |
-| ssh-guard | 0.6.0 | 12 | 5 | SSH 防护 | 部分（真实 sshd 写未验证） |
-| monitor | 0.7.0 | 17 | 0 | 监控 | 达标 |
-| process | 0.3.1 | 9 | 0 | 进程管理 | 达标 |
-| logs | 0.5.5 | 16 | 0 | 日志 | 达标 |
-| service | 0.2.0 | 13 | 6 | 服务管理 | **本轮补齐写面** |
-| sysconfig | 0.2.0 | 16 | 7 | 系统设置 | **本轮补齐写面（部分）** |
-| network | 0.1.0 | 13 | 0 | 网络配置 | **未达标（写路径阻塞）** |
-| dns | 0.5.4 | 11 | 1 | DNS 管理 | 部分（zone 新增未落地） |
-| integrity | 0.6.1 | 8 | 0 | 完整性校验 | 基本达标 |
-| discover | 0.3.2 | 4 | 0 | 环境发现 | 达标 |
-| terminal | 0.2.2 | 9 | 0 | 终端 | 达标 |
-| echo | 0.1.7 | 0 | 0 | 协议自检 | 非业务 |
+这是**服务器运维管理产品**（对标宝塔面板 / 1Panel 的运维管理面），不是开发调试工具。
 
-## 2. 未达标项清单（按优先级）
+插件能力只围绕以下八类：
 
-### P0：影响「可用 / 可对标」的核心缺口
+1. 安装部署
+2. 配置调优
+3. 启停与自启
+4. 版本升级 / 回滚
+5. 备份恢复
+6. 监控告警
+7. 安全加固
+8. 日志排查
 
-| # | 缺口 | 现状 | 影响 | 处理 |
-|---|---|---|---|---|
-| 1 | **network 写路径** | `net:write` 已声明，`info.json` 无 `root_actions`；工作树有未完成的直跑实现与形状探测，且仍按「Tail=0」旧结论拒绝 | 改 IP / 路由 / DNS 不可用，对标项缺失 | 下一批：接入内核 root-action（`ip addr/route/link set`、`resolvectl` 形状已在 v0.5.0） |
-| 2 | **sysconfig hosts / sysctl.persist / swap create·remove** | 参数校验完整，执行未接线 | `/etc/hosts`、参数持久化、交换文件创建不可用 | 需要内核 filewrite 单文件受控块写入（ADR-0028 扩展，另出 ADR） |
-| 3 | **ssh-guard 真实 sshd 写** | 加固建议可生成，5 条 root_actions 已声明；真实 `sshd_config` 写入/回滚未在集成环境验证 | 「一键加固」可信度不足 | 补集成验证 + 受控块写；失败必须回滚 |
+**不作为核心 / 不做对标主线**（可以有，但优先级低、不占主要设计投入）：
 
-### P1：能力对齐但深度不足
+- 代码调试、断点、变量查看；
+- 开发环境 / 构建工具 / 包管理开发工作流；
+- 代码级性能剖析（profiler）；
+- 业务数据内容工作台（数据库库表行浏览、Redis 键值浏览等）。
 
-| # | 缺口 | 说明 |
-|---|---|---|
-| 4 | container compose 编排 | 单容器 CRUD 达标；compose 项目级编排未落地 |
-| 5 | dns zone 新增 / 删除 | 记录级操作可用，zone 生命周期未开放（需 DNS 服务端 reload 受控动作） |
-| 6 | waf 云规则 / 高级语义 | 本地规则达标；云 WAF、语义引擎属明确非目标 |
-| 7 | 多用户 / RBAC | 明确非本阶段目标（单管理员 + 审计） |
+已有且合理的数据面能力**保留**，但在矩阵中标注为「次级」，不参与 D1–D10 评分，
+也不因为「有数据面」就判定插件达标。
 
-## 3. 本轮已补齐（含验证）
+## 1. 判定维度
 
-### 3.1 service 插件 0.1.x → 0.2.0
+| 代号 | 维度 | 判据 |
+| --- | --- | --- |
+| D1 | 软件发现与版本 | 能识别已安装软件、版本、运行实例 |
+| D2 | 安装 / 部署 | 能安装软件或部署应用实例 |
+| D3 | 实例生命周期 | 能创建 / 销毁 / 纳管独立实例 |
+| D4 | 配置调优 | 能读取并修改服务配置，且能持久化 |
+| D5 | 启停 / 自启 | start / stop / restart / reload / enable / disable |
+| D6 | 备份 / 恢复 | 能做服务级备份与恢复 |
+| D7 | 监控 / 告警 | 状态、指标、健康检查、告警 |
+| D8 | 安全加固 | 认证、TLS、访问控制、加固建议 |
+| D9 | 日志排查 | 能定位并检索服务日志 |
+| D10 | 升级 / 回滚 | 能升级版本并在失败时回滚 |
 
-- `service.start / stop / restart / reload / enable / disable` 落地：
-  root 直跑或低权经内核 root-action（`systemctl <verb>` + unit 受控 Tail）。
-- 执行后回读 `ActiveState` / `UnitFileState`；未生效返回 `E_UPSTREAM`，不伪成功。
-- 受保护单元（sshd / dbus / systemd-* / kore 等）未带 `danger_ack` → `E_CONFIRM_REQUIRED`。
-- `config.set`（drop-in 写入）仍 `E_UNSUPPORTED`：内核无对应受控写类别。
-- 新增 6 条 `root_actions`、`system:admin` 能力、`requires_kore >=0.1.15`。
+工具型插件（文件、终端、进程、日志查看、监控采集、服务发现）不按 D1–D10 逐项评分，
+只判断「是否越界成开发工具」与「是否稳定可用」。
 
-### 3.2 sysconfig 插件 0.1.1 → 0.2.0
+## 2. 插件边界总表
 
-- `hostname.set` / `timezone.set` / `sysctl.set` / `swap.set(enable|disable)` /
-  `disk.mount` / `disk.umount` 落地，参数走 ADR-0073 受控 Tail。
-- 执行后回读 `/proc/sys/...`、时区解析、`/proc/swaps`、`/proc/self/mountinfo`；
-  未生效 → `E_UPSTREAM`。
-- 协议层 SDK 升级 `pkg/pluginapi v0.4.0 → v0.5.0`（Tail 形状随该版本发布）。
-- `hosts.set` / `sysctl.persist` / `swap create·remove` 继续如实 `E_UNSUPPORTED`，
-  不虚构文件写类别。
+| 插件 | 管理对象 | 对象类型 | 应做 | 不应做 | 结论 |
+| --- | --- | --- | --- | --- | --- |
+| service | systemd 单元 | 系统服务 | 列表/详情/日志、启停/自启、受保护单元门控、drop-in 配置 | 任意命令执行、绕过 systemd 管进程 | 定位正确；drop-in 配置写入缺失 |
+| network | 主机网络栈 | 系统能力 | 网卡/路由/DNS 配置与启停、链路状态 | 业务流量分析、抓包调试 | 定位正确；写路径未收口 |
+| sysconfig | 主机基础配置 | 系统能力 | 主机名/时区/Swap/hosts/sysctl/挂载 | 业务应用配置 | 定位正确；写路径未收口 |
+| firewall | 防火墙策略 | 安全服务 | 规则、端口、封禁、转发、启停 | 业务 WAF 规则 | 定位正确 |
+| waf | WAF 策略 | 安全服务 | 规则、封禁、L7 开关、日志 | 替用户改业务代码 | 定位正确 |
+| ssh-guard | sshd 加固 | 安全服务 | 审计、封禁、加固 drop-in、回滚 | 管理用户业务文件 | 定位正确；真机验证缺失 |
+| ssl | TLS 证书 | 安全服务 | 签发/续期/绑定/强制 HTTPS/部署 | 业务密钥托管之外的代码接入 | 定位正确 |
+| integrity | 文件完整性 | 安全服务 | 基线、校验、恢复、计划任务 | 代码审计 | 定位正确 |
+| backup | 备份任务与数据 | 运维任务 | 创建/恢复/校验/保留/目标/计划 | 备份软件自身的安装升级 | 定位正确（对象是备份数据，不是备份软件） |
+| cron | 计划任务 | 运维任务 | 任务 CRUD、启停、日志、模板、迁移 | 管理业务代码 | 定位正确（cron 守护进程由 service 管） |
+| monitor | 系统监控 | 运维工具 | 指标采集、告警规则/通知、保留策略 | 业务 APM / 代码级剖析 | 定位正确 |
+| logs | 日志 | 运维工具 | 采集、检索、轮转、清理与恢复 | 代码调试 | 定位正确 |
+| process | 进程 | 运维工具 | 列表、树、端口、kill/renice、趋势 | 代码级性能剖析 | 定位正确；`trend` 只做系统级 |
+| file | 文件 | 运维工具 | 浏览、上传下载、权限、压缩、回收站 | 代码编辑 IDE、构建 | 定位正确 |
+| terminal | 交互终端 | 运维工具 | Web 终端会话 | 远程 IDE | 定位正确 |
+| discover | 本机服务发现 | 运维工具 | 服务/端口/摘要 | 业务拓扑推测 | 定位正确 |
+| container | 容器与镜像 | 软件运行面 | 镜像/容器/网络/日志/启停/更新/健康 | 镜像构建流水线（CI）、代码调试 | 定位正确；引擎安装/版本/升级缺失 |
+| runtime-php/node/python | 语言运行时软件 | 软件 | 版本、启用、扩展安装/卸载、守护进程、日志、诊断 | 项目代码构建、代码调试 | 定位正确 |
+| site | 站点 / vhost | 应用实例 | 站点 CRUD、启停、SSL、代理、重写、PHP 绑定、流量 | 管理 nginx 软件本身（归 service） | 定位正确；需明确 nginx 软件边界 |
+| app-deploy | 应用实例 | 应用实例 | 模板部署、升级、启停、日志、任务 | 代码编译/构建、调试 | 定位正确 |
+| dns | DNS 服务与区域 | 网络服务 | 区域/记录、引擎状态、重载 | 递归解析内容运营 | 定位正确；引擎生命周期（版本/启停/配置/备份）缺失 |
+| **db-mysql** | MySQL/MariaDB 软件与实例 | 数据库软件 | D1/D4/D5/D6/D7/D8/D9/D10（数据面为次级） | 数据面不作为对标主线 | **核心偏移（P0）：生命周期缺失，数据面占主导** |
+| **db-postgres** | PostgreSQL 软件与实例 | 数据库软件 | D1/D4/D5/D6/D7/D8/D9/D10（数据面为次级） | 同上 | **核心偏移（P0）** |
+| **redis** | Redis 软件与实例 | 缓存软件 | D1/D4/D5/D6/D7/D8/D9（数据面为次级） | 数据面不作为对标主线 | **核心偏移（P0）** |
+| echo | 协议自检 | 基础设施 | 协议回显 | 业务能力 | 非业务插件 |
 
-## 4. 性能与资源（参考线，非门禁）
+## 3. P0：核心偏移（补生命周期，保留已有数据面）
 
-- 主壳空载 RSS、常驻插件数、单二进制体积仍高于目标线，但按用户口径**只作方向参考**。
-- 本轮未引入新常驻进程、未引入新第三方依赖；写动作均为按需 root-action，
-  空闲期无额外 goroutine/fd。
+### 3.1 db-mysql
 
-## 5. 验证证据（2026-12-04）
+**实施状态（2026-12-04）：已完成**（`c00524f`）。新增 `server.start/stop/restart/reload/enable/disable` + `server.logs`，经内核 root-action 执行 systemctl 并回读；数据面保留并降级标注。
 
-| 仓库 | 命令 | 结果 |
-|---|---|---|
-| kore-plugin-service | `gofmt -l . ; go vet ./... ; go test ./...` | 通过 |
-| kore-plugin-sysconfig | `gofmt -l . ; go vet ./... ; go test ./...` | 通过（含 boundary / e2e / fault） |
-| kore | 新增本地 tag `pkg/pluginapi/v0.5.0`（Tail 形状已在内核 HEAD） | 通过 |
+**现状能力（错误核心）**
 
-> 未跑 `-race` 的仓库：本轮改动集中在参数校验 + 单次受控调用 + 回读，
-> 无共享可变状态新增；下一批 network 改动会补 `-race`。
+- 数据内容：`query`、`exec`、`tables`、`tableRows`、`describeTable`、`indexes`、
+  `explain`、`insertRow`、`updateRow`、`deleteRow`、`createIndex`、`dropIndex`
+- 服务面（保留）：`instances`、`status`、`slowlog`、`config.get/set`、
+  `databases`、`createDatabase/dropDatabase`、用户与授权、`export/import`
+- 缺口：安装/版本管理、实例启停、配置持久化、升级/回滚、错误日志
+
+**目标设计**
+
+- 核心对象：MySQL/MariaDB **软件与实例**。
+- 保留：实例探测、版本、状态、慢日志、运行时变量调优、逻辑库/用户/授权、
+  逻辑备份恢复（export/import 归入 D6）。
+- 降级：上列 12 个数据内容/开发工具方法**保留**，在文档与前端标注为「数据工作台（次级）」，
+  不纳入 D1–D10 评分，不作为对标主线。
+- 新增：`server.start/stop/restart/reload/enable/disable`、`server.version`、
+  `server.logs`、`config.persist`（写 `conf.d`，待内核文件类别）。
+
+### 3.2 db-postgres
+
+**实施状态（2026-12-04）：已完成**（`551d719`）。新增 `server.start/stop/restart/reload/enable/disable` + `server.logs`，支持版本化/集群单元探测；数据面保留并降级标注。
+
+与 MySQL 同构：
+
+- 降级：`query`、`exec`、`tables`、`tableRows`、`insertRow`、`updateRow`、
+  `deleteRow`、`describeTable`、`indexes`、`createIndex`、`dropIndex`、`explain`
+  **保留**为次级数据工作台，不纳入对标主线。
+- 核心保留：实例/状态/慢日志（含 slowlogEntries）、配置、库/用户/授权、
+  backup/restore/backupList/backupDelete/backupDownload。
+- 新增：`server.start/stop/restart/reload/enable/disable`、`server.version`、`server.logs`。
+
+### 3.3 redis
+
+**实施状态（2026-12-04）：已完成**（`d397abd`）。新增 `server.start/stop/restart/reload/enable/disable`、`server.logs`、`config.rewrite`（CONFIG REWRITE）；systemd/journalctl 调用隔离到 `internal/redislife`，保持执行面无 `os/exec`；键值面保留并降级标注。
+
+**现状能力（错误核心）**
+
+- 数据内容：`keys`、`get`、`keyInfo`、`ttl`、`delete`、`set`、`expire`、`persist`、
+  `rename`、`move`、`copy`、`dbList`、`dbSelect`、`keyScan`、`keyValue`、`keySet`、
+  `keyDelete`、`keyTtl`、`keyRename`、`dbFlush`
+- 服务面（保留）：`instances`、`info`、`memory`、`persistence`、`slowlog`、
+  `serverConfig.get/set`、`config.get/set`、`bgsave`
+- 缺口：启停/自启、版本显式探测、配置持久化（CONFIG REWRITE）、备份文件落盘/恢复、
+  错误日志
+
+**目标设计**
+
+- 核心对象：Redis **软件与实例**。
+- 保留服务观测与调优面；`bgsave` 归入 D6 的备份动作。
+- 降级：上列 20 个键值/数据方法**保留**为次级数据工作台，不纳入 D1–D10 评分。
+- 新增：`server.start/stop/restart/reload/enable/disable`、`server.version`、
+  `config.rewrite`、`server.logs`、`backup`（RDB 落盘到备份目录）。
+
+## 4. P1：定位正确但生命周期不完整
+
+| 插件 | 缺口 | 处理 |
+| --- | --- | --- |
+| container | 引擎安装/版本/升级（D1/D2/D10） | 增加 engine 探测与版本；安装/升级需包管理受控面 |
+| dns | 引擎版本/启停/配置/备份（D1/D5/D6/D10） | 增加 engine 状态与启停；区域/记录保留 |
+| service | drop-in 配置写入（D4） | 复用 ADR-0028 受控写，补 `conf.d` 类别 |
+| network | 写路径未接内核通道 | 按 ADR-0073 Tail 接入（批次 2 原计划） |
+| sysconfig | hosts/sysctl/swap 持久化未接线 | 依赖 ADR-0028 单文件受控块写（批次 2 原计划） |
+| ssh-guard | 真机 sshd 落盘/回滚证据缺失 | 门禁 e2e 验证 |
+| cron | cron 守护进程生命周期 | 由 service 插件覆盖，cron 不再重复 |
+
+## 5. P2：定位正确、按生命周期补齐
+
+按 D1–D10 逐项补缺口，优先顺序：安全类（ssl/ssh-guard/firewall/waf）→ 运行面
+（container/runtime/site/app-deploy）→ 观测类（monitor/logs/process）→ 工具类。
+
+## 6. 实施顺序（自主推进）
+
+1. **P0-a db-mysql**：新增实例启停/版本/日志，数据面保留并降级标注；`-race` 验证提交。
+2. **P0-b db-postgres**：同上。
+3. **P0-c redis**：新增实例启停/配置重写/版本/备份，键值面保留并降级标注。
+4. **P1** container / dns 引擎生命周期。
+5. 回到批次 2 的主机写路径（network root-action、ADR-0028 块写、sysconfig 接线、
+   ssh-guard 真机验证）——这些属于「配置调优/启停」核心能力，不再被当作次要项。
+
+## 7. 实施进度（2026-12-04）
+
+| 项 | 状态 | 证据 |
+| --- | --- | --- |
+| P0-a db-mysql | 已完成 | `c00524f`；`make check` + `-race` 全绿 |
+| P0-b db-postgres | 已完成 | `551d719`；`make check` + `-race` 全绿 |
+| P0-c redis | 已完成 | `d397abd`；`make check` + `-race` 全绿 |
+| P1 container / dns | 待开始 | — |
+| 批次 2（network root-action / ADR-0028 块写 / ssh-guard 真机验证） | 暂停后待恢复 | 规格见 `.agents/specs/0007-parity-batch2/spec.md` |
+
+## 8. 判定口径
+
+- 「达标」= 该插件在其管理对象上覆盖 D1–D10 中适用维度，且有真实执行与回读证据；
+- 「不适用」= 该维度对工具型插件无意义；
+- 「未达标」= 维度适用但缺失或只有计划没有执行；
+- 「核心偏移」= 管理对象的核心生命周期能力缺失，而开发工具/数据面能力占主导
+  （判 P0：补生命周期、保留数据面并降级，不砍已有合理能力）。
