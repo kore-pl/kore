@@ -1,0 +1,1 @@
+{"code":"E_UPSTREAM","message":"pg_upgradecluster 执行失败，已回退到升级前状态：命令退出码 1: injected pg_upgradecluster failure（回退：已删除目标集群 17/main；已启动旧集群 16/main）","detail":""}

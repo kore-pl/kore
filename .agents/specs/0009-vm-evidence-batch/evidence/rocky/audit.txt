@@ -1,0 +1,8 @@
+01796352770509303206-000000	admin	root.action	db-mysql	pkg-dnf-install	ok		argv=dnf install -y mariadb-server,decision=allow,dur_ms=0,exit_code=-1,phase=begin,unit=kore-root-db-mysql-pkg-dnf-install-9f69cabb
+01796352789850983457-000000	admin	root.action	db-mysql	pkg-dnf-install	ok		argv=dnf install -y mariadb-server,decision=allow,dur_ms=19339,exit_code=0,phase=end,unit=kore-root-db-mysql-pkg-dnf-install-9f69cabb
+01796352790615619159-000000	admin	root.action	db-mysql	pkg-dnf-upgrade	ok		argv=dnf upgrade -y mariadb-server,decision=allow,dur_ms=0,exit_code=-1,phase=begin,unit=kore-root-db-mysql-pkg-dnf-upgrade-5e09d6ac
+01796352794247553785-000000	admin	root.action	db-mysql	pkg-dnf-upgrade	ok		argv=dnf upgrade -y mariadb-server,decision=allow,dur_ms=3625,exit_code=0,phase=end,unit=kore-root-db-mysql-pkg-dnf-upgrade-5e09d6ac
+01796352794259970766-000000	admin	root.action	db-mysql	ledger-rollback-query	ok		decision=allow,dur_ms=0,exit_code=-1,phase=begin,unit=kore-root-db-mysql-ledger-rollback-query-7deb704e
+01796352794262316859-000000	admin	root.action	db-mysql	ledger-rollback-query	ok		decision=allow,dur_ms=0,exit_code=0,phase=end,unit=kore-root-db-mysql-ledger-rollback-query-7deb704e
+01796352794279167086-000000	admin	root.action	db-mysql	ledger-rollback-execute	ok		decision=allow,dur_ms=0,exit_code=-1,phase=begin,unit=kore-root-db-mysql-ledger-rollback-execute-c167a3d6
+01796352799043234088-000000	admin	root.action	db-mysql	ledger-rollback-execute	ok		decision=allow,dur_ms=4761,exit_code=0,phase=end,unit=kore-root-db-mysql-ledger-rollback-execute-c167a3d6

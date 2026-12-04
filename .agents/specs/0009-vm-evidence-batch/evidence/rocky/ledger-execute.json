@@ -1,0 +1,1 @@
+{"executed":true,"exit_code":0,"stdout":"","stderr":"","dur_ms":4761,"unit":"kore-root-db-mysql-ledger-rollback-execute-c167a3d6","ledger":{"found":true,"entry_count":1,"ts":"2026-12-04T02:53:09Z","summary":"安装 MySQL/MariaDB 软件包（包名由插件按受控闭集追加）","target":"数据库软件包","purge_kind":"package.remove","outcome":"applied","hint":"回滚已完成。"}}

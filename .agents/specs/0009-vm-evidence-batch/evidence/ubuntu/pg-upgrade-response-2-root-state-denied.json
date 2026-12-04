@@ -1,0 +1,1 @@
+{"code":"E_UPSTREAM","message":"拉起插件 db-postgres 失败：fork/exec /root/kore/state/plugins/db-postgres/0.10.0/bin/db-postgres: permission denied","detail":""}

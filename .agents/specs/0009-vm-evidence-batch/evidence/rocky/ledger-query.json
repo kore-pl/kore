@@ -1,0 +1,1 @@
+{"executed":false,"exit_code":0,"stdout":"","stderr":"","dur_ms":0,"unit":"kore-root-db-mysql-ledger-rollback-query-7deb704e","ledger":{"found":true,"entry_count":1,"ts":"2026-12-04T02:53:09Z","summary":"安装 MySQL/MariaDB 软件包（包名由插件按受控闭集追加）","target":"数据库软件包","purge_kind":"package.remove","outcome":"","hint":"已找到最近一次可回滚的变更，确认无误后可以执行回滚。"}}

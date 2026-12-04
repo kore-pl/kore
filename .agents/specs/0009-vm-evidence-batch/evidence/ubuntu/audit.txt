@@ -1,0 +1,9 @@
+01796353327651645233-000000	db-postgres	root.action	db-postgres	pg-dropcluster	ok		argv=pg_dropcluster 17 main --stop,decision=allow,dur_ms=0,exit_code=-1,phase=begin,unit=kore-root-db-postgres-pg-dropcluster-ba01584c
+01796353328447900456-000000	db-postgres	root.action	db-postgres	pg-dropcluster	ok		argv=pg_dropcluster 17 main --stop,decision=allow,dur_ms=794,exit_code=0,phase=end,unit=kore-root-db-postgres-pg-dropcluster-ba01584c
+01796353328455621237-000000	db-postgres	root.action	db-postgres	pg-upgradecluster	ok		argv=pg_upgradecluster 16 main 17,decision=allow,dur_ms=0,exit_code=-1,phase=begin,unit=kore-root-db-postgres-pg-upgradecluster-f29051b4
+01796353329087400547-000000	db-postgres	root.action	db-postgres	pg-upgradecluster	error		argv=pg_upgradecluster 16 main 17,decision=allow,dur_ms=627,exit_code=1,phase=end,unit=kore-root-db-postgres-pg-upgradecluster-f29051b4
+01796353329107159705-000000	db-postgres	root.action	db-postgres	pg-dropcluster	ok		argv=pg_dropcluster 17 main --stop,decision=allow,dur_ms=0,exit_code=-1,phase=begin,unit=kore-root-db-postgres-pg-dropcluster-35013e9f
+01796353329775596073-000000	db-postgres	root.action	db-postgres	pg-dropcluster	ok		argv=pg_dropcluster 17 main --stop,decision=allow,dur_ms=666,exit_code=0,phase=end,unit=kore-root-db-postgres-pg-dropcluster-35013e9f
+01796353329786387255-000000	db-postgres	root.action	db-postgres	pg-ctlcluster	ok		argv=pg_ctlcluster 16 main start,decision=allow,dur_ms=0,exit_code=-1,phase=begin,unit=kore-root-db-postgres-pg-ctlcluster-44540e6e
+01796353329810451579-000000	db-postgres	root.action	db-postgres	pg-ctlcluster	ok		argv=pg_ctlcluster 16 main start,decision=allow,dur_ms=22,exit_code=0,phase=end,unit=kore-root-db-postgres-pg-ctlcluster-44540e6e
+audit_exit=0

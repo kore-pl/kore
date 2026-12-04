@@ -1,0 +1,2 @@
+package mariadb-server is not installed
+rpm_exit=1

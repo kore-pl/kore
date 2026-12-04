@@ -1,0 +1,2 @@
+{"ts":"2026-12-04T02:53:09Z","summary":"安装 MySQL/MariaDB 软件包（包名由插件按受控闭集追加）","plugin":"db-mysql","action":"pkg-dnf-install","target":"数据库软件包","reversible":true,"purge_op":{"kind":"package.remove","args":["mariadb-server"]}}
+{"ts":"2026-12-04T02:53:19Z","summary":"回滚：安装 MySQL/MariaDB 软件包（包名由插件按受控闭集追加）","plugin":"db-mysql","action":"ledger-rollback-execute","target":"数据库软件包","reversible":false}
