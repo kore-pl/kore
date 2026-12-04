@@ -173,7 +173,10 @@
 | P1 container / dns | 待开始 | — |
 | ADR-0028 单文件受控块写（hosts/fstab） | 已完成 | kore `block_write`（协议 + `filewrite.Block` + `privilege.fileblock`）；`-race` 全绿 |
 | sysconfig hosts / sysctl / swap·挂载持久化接线 | 已完成 | sysconfig `3cd5e61`；SDK v0.6.0；`go test ./... -race` 全绿（含 fake 通道块写/drop-in 单测） |
-| 数据库软件安装 / 版本升级（包管理受控面） | 未开始（已暂停） | 需先在 rootpolicy 增加窄形状（apt/dnf install·upgrade），并同步 ADR；本批未动 |
+| 数据库软件安装 / 版本升级（包管理受控面） | 已完成 | kore `5877c2e`（apt/dnf 窄形状 + ADR-0074，白名单 22→24）；db-mysql `f97bd2a`、db-postgres `2dbfeae`（`package.plan` / `install` / `upgrade`，执行走 root-action 并回读版本）；`go test ./...` 与 `internal -race` 全绿 |
+| resolvectl dns 每链路追加形状（内核侧） | 已完成 | kore `5877c2e`：`dns` + `[iface, servers...]` Tail；network/dns 插件侧由并行会话接入 |
+| 未做：包卸载 / 回滚、PostgreSQL 跨大版本升级 | 明确排除 | 卸载需 ADR-0023 扩展 purge kind；跨大版本需 `pg_upgradecluster`，接口返回 `E_UNSUPPORTED` |
+| fault 测试 scope 隔离 | 已完成 | db 两仓 `tests/fault/real_cgroup_test.go` 统一使用 `--slice=kore-test.slice`，OOM 不再污染系统日志 |
 | ssh-guard 真实 sshd 落盘/回滚验证 | 交由并行会话 | 本线不再修改 ssh-guard 仓 |
 
 ## 8. 判定口径
