@@ -334,6 +334,94 @@ func TestHostAdminAppendedArgsJudgement(t *testing.T) {
 	}
 }
 
+// TestPackageManagerAndResolvectlAppendedShapes 锁定 ADR-0074 的包管理窄形状，
+// 以及 resolvectl dns 的「iface 与 server 均走追加」形状。
+//
+// 判据两侧：闭集内的包名必须放行（db 插件真的能装/升级），闭集外的一律拒绝
+// （安装任意包 = 任意 root 代码执行）。
+func TestPackageManagerAndResolvectlAppendedShapes(t *testing.T) {
+	legal := []struct {
+		name     string
+		declared []string
+		appended []string
+	}{
+		{"apt_update", []string{"apt-get", "update"}, nil},
+		{"apt_install_mysql", []string{"apt-get", "install", "-y", "--no-install-recommends"},
+			[]string{"mysql-server"}},
+		{"apt_install_mariadb", []string{"apt-get", "install", "-y", "--no-install-recommends"},
+			[]string{"mariadb-server"}},
+		{"apt_upgrade_postgres", []string{"apt-get", "install", "-y", "--only-upgrade", "--no-install-recommends"},
+			[]string{"postgresql-16"}},
+		{"dnf_makecache", []string{"dnf", "makecache"}, nil},
+		{"dnf_install_mariadb", []string{"dnf", "install", "-y"}, []string{"mariadb-server"}},
+		{"dnf_upgrade_postgres", []string{"dnf", "upgrade", "-y"}, []string{"postgresql-server"}},
+		{"resolvectl_dns_iface_and_servers", []string{"resolvectl", "dns"},
+			[]string{"eth0", "1.1.1.1"}},
+		{"resolvectl_dns_iface_multi_servers", []string{"resolvectl", "dns"},
+			[]string{"eth0", "1.1.1.1", "8.8.8.8"}},
+	}
+	for _, tc := range legal {
+		tc := tc
+		t.Run("合法_"+tc.name, func(t *testing.T) {
+			if err := ValidateRootArgv(tc.declared); err != nil {
+				t.Fatalf("声明段应合法：%v", err)
+			}
+			if err := ValidateRootAppendedArgv(tc.declared, tc.appended); err != nil {
+				t.Fatalf("合法追加应放行：%v", err)
+			}
+		})
+	}
+
+	illegalDeclared := [][]string{
+		{"apt-get", "install", "-y", "--no-install-recommends", "openssh-server"},
+		{"apt-get", "install", "-y", "--no-install-recommends", "mysql-server=8.0"},
+		{"apt-get", "install", "-y", "--no-install-recommends", "mysql-*"},
+		{"apt-get", "install", "-y"},
+		{"apt-get", "-o", "APT::Get::AllowUnauthenticated=true", "install", "-y", "mysql-server"},
+		{"apt-get", "remove", "-y", "mysql-server"},
+		{"apt-get", "dist-upgrade", "-y"},
+		{"apt-get", "upgrade", "-y"},
+		{"dnf", "upgrade", "-y", "kernel"},
+	}
+	for _, argv := range illegalDeclared {
+		argv := argv
+		t.Run("声明拒绝_"+strings.Join(argv, "_"), func(t *testing.T) {
+			mustReject(t, "不在受控形状内", argv...)
+		})
+	}
+
+	illegalAppended := []struct {
+		name     string
+		declared []string
+		appended []string
+	}{
+		{"包名不在闭集", []string{"apt-get", "install", "-y", "--no-install-recommends"},
+			[]string{"openssh-server"}},
+		{"版本钉", []string{"apt-get", "install", "-y", "--no-install-recommends"},
+			[]string{"mysql-server=8.0"}},
+		{"通配符", []string{"apt-get", "install", "-y", "--no-install-recommends"},
+			[]string{"mysql-*"}},
+		{"架构后缀", []string{"apt-get", "install", "-y", "--no-install-recommends"},
+			[]string{"mysql-server:amd64"}},
+		{"多包", []string{"apt-get", "install", "-y", "--no-install-recommends"},
+			[]string{"mysql-server", "mariadb-server"}},
+		{"dnf_任意包", []string{"dnf", "upgrade", "-y"}, []string{"kernel"}},
+		{"dns_首值不是网卡", []string{"resolvectl", "dns"}, []string{"1.1.1.1"}},
+		{"dns_非法服务地址", []string{"resolvectl", "dns"}, []string{"eth0", "--bad"}},
+		{"dns_网卡注入", []string{"resolvectl", "dns"}, []string{"eth0;rm", "1.1.1.1"}},
+		{"dns_过多", []string{"resolvectl", "dns"},
+			[]string{"eth0", "1.1.1.1,8.8.8.8,9.9.9.9,4.4.4.4,5.5.5.5"}},
+	}
+	for _, tc := range illegalAppended {
+		tc := tc
+		t.Run("追加拒绝_"+tc.name, func(t *testing.T) {
+			if err := ValidateRootAppendedArgv(tc.declared, tc.appended); err == nil {
+				t.Fatalf("非法追加应拒绝：declared=%v appended=%v", tc.declared, tc.appended)
+			}
+		})
+	}
+}
+
 // TestHostAdminAppendedArgsCountLimit 锁定「追加超出条数必须拒」。
 func TestHostAdminAppendedArgsCountLimit(t *testing.T) {
 	// 单参数 Tail：多给一个就超条数。

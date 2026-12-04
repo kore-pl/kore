@@ -293,6 +293,34 @@ var RootCommandPolicies = map[string]CommandPolicy{
 		// 网卡走 shapeIfaceName。
 		{Tokens: []TokenSpec{lit("dns"), shp(shapeIfaceName)},
 			Tail: []ArgShape{shapeDNSServerList}, Note: "设置链路 DNS 上游（server 走追加）"},
+
+		// 2026-12-04：iface 也走追加。原形状的 iface 在声明段，插件在 info.json 里
+		// 只能写死网卡，运行期无法按用户选择改链路；这里把 iface 与 server 都放到 Tail。
+		// 安全性不降低：iface 复用 shapeIfaceName，server 复用 shapeDNSServerList。
+		{Tokens: []TokenSpec{lit("dns")},
+			Tail: []ArgShape{shapeDNSLink, shapeDNSServerList}, TailRepeat: true,
+			Note: "设置链路 DNS 上游（iface 与 server 均走追加）"},
+	}},
+
+	// apt-get：只开放元数据刷新、安装与「仅升级」三类语句（ADR-0074）。
+	//
+	// 包名必须走 Tail 且限定 shapeManagedDBPackage 闭集：安装任意包等价于任意
+	// root 代码执行（postinst / 仓库内新版本），不是「装个软件」这种低危动作。
+	"apt-get": {Patterns: []CommandPattern{
+		{Tokens: []TokenSpec{lit("update")}, Note: "刷新包索引"},
+		{Tokens: []TokenSpec{lit("install"), lit("-y"), lit("--no-install-recommends")},
+			Tail: []ArgShape{shapeManagedDBPackage}, Note: "安装数据库软件包（包名走追加）"},
+		{Tokens: []TokenSpec{lit("install"), lit("-y"), lit("--only-upgrade"), lit("--no-install-recommends")},
+			Tail: []ArgShape{shapeManagedDBPackage}, Note: "仅升级已安装的数据库软件包（包名走追加）"},
+	}},
+
+	// dnf：与 apt-get 同口径（RHEL 系）。
+	"dnf": {Patterns: []CommandPattern{
+		{Tokens: []TokenSpec{lit("makecache")}, Note: "刷新包索引"},
+		{Tokens: []TokenSpec{lit("install"), lit("-y")},
+			Tail: []ArgShape{shapeManagedDBPackage}, Note: "安装数据库软件包（包名走追加）"},
+		{Tokens: []TokenSpec{lit("upgrade"), lit("-y")},
+			Tail: []ArgShape{shapeManagedDBPackage}, Note: "升级数据库软件包（包名走追加）"},
 	}},
 
 	// unbound-control：只读统计 + 区域/缓存刷新；不改配置（set_option 不外露）。
@@ -705,6 +733,15 @@ var shapeNftHandle = ArgShape{Name: "nft-handle",
 var shapeIfaceName = ArgShape{Name: "iface-name",
 	Pattern: regexp.MustCompile(`^[A-Za-z0-9_.@-]{1,15}$`)}
 
+// shapeDNSLink 是 resolvectl 追加段里的链路名。
+//
+// 在 shapeIfaceName 之上拒绝「看起来像 IP」的值：`resolvectl dns 1.1.1.1` 会被
+// 程序解释成链路名 1.1.1.1，而调用方通常想传的是上游服务器——首值位置必须
+// 明确是网卡，避免「少写一个 iface 就静默写错链路」。
+var shapeDNSLink = ArgShape{Name: "dns-link",
+	Pattern: regexp.MustCompile(`^[A-Za-z0-9_.@-]{1,15}$`),
+	Check:   func(value string) bool { return net.ParseIP(value) == nil }}
+
 // shapeDNSName 是 DNS 域名 / FQDN（端点允许尾点，标签允许下划线）。
 var shapeDNSName = ArgShape{Name: "dns-name",
 	Pattern: regexp.MustCompile(`^[A-Za-z0-9_](?:[A-Za-z0-9_.-]{0,251}[A-Za-z0-9_])?\.?$`),
@@ -817,13 +854,13 @@ type hostSysctlKey struct {
 // 刻意只有性能调优键：不含 kernel.*（core_pattern 是提权面）、
 // 不含 net.ipv4.ip_forward（改转发拓扑）、不含 vm.overcommit*（改内存承诺语义）。
 var hostSysctlKeys = map[string]hostSysctlKey{
-	"net.core.somaxconn":       {min: 1, max: 65535},
-	"net.core.netdev_max_backlog": {min: 1, max: 100000},
+	"net.core.somaxconn":           {min: 1, max: 65535},
+	"net.core.netdev_max_backlog":  {min: 1, max: 100000},
 	"net.ipv4.ip_local_port_range": {min: 1, max: 65535, pair: true},
-	"vm.swappiness":            {min: 0, max: 100},
-	"vm.dirty_ratio":           {min: 1, max: 99},
-	"vm.dirty_background_ratio": {min: 0, max: 99},
-	"fs.file-max":              {min: 1024, max: 2147483647},
+	"vm.swappiness":                {min: 0, max: 100},
+	"vm.dirty_ratio":               {min: 1, max: 99},
+	"vm.dirty_background_ratio":    {min: 0, max: 99},
+	"fs.file-max":                  {min: 1024, max: 2147483647},
 }
 
 // shapeSysctlAssignment 是 `sysctl -w` 的单个 `key=value` 参数。
@@ -973,6 +1010,14 @@ var shapeDNSServerList = ArgShape{Name: "dns-server-list",
 		}
 		return true
 	}}
+
+// shapeManagedDBPackage 是 kore 允许安装/升级的数据库软件包闭集（ADR-0074）。
+//
+// 刻意不是通用包名形状：apt-get/dnf 的 postinst 以 root 执行，安装任意包等价于
+// 任意 root 代码执行。闭集也是「未使用的包不进表」的延续：新增软件包属安全边界
+// 调整，必须改本表并走 ADR。
+var shapeManagedDBPackage = ArgShape{Name: "managed-db-package",
+	Pattern: regexp.MustCompile(`^(?:mysql-server|default-mysql-server|mariadb-server|postgresql|postgresql-1[0-9]|postgresql-server)$`)}
 
 // shapeIPOrCIDR 是 IPv4/IPv6 地址或 CIDR（集合元素与封禁参数用）。
 var shapeIPOrCIDR = ArgShape{Name: "ipv4-or-ipv6[/cidr]",

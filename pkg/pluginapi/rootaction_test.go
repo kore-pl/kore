@@ -414,10 +414,12 @@ func TestRootCommandAllowlist(t *testing.T) {
 	// ADR-0073 追加宿主机管理面 9 个命令：hostnamectl / timedatectl / sysctl / mount /
 	// umount / swapon / swapoff / ip / nmcli（service / sysconfig / network 三插件写能力
 	// 所需，每命令只开放固定子命令 + 强形状参数；未使用的 netplan/networkctl 不进表）。
-	want := []string{"chmod", "chown", "crontab", "dig", "docker", "fail2ban-client",
-		"hostnamectl", "ip", "iptables", "mount", "nginx", "nft", "nmcli", "resolvectl",
-		"swapoff", "swapon", "sysctl", "systemctl", "timedatectl", "ufw", "umount",
-		"unbound-control"}
+	// ADR-0074 追加包管理面 apt-get / dnf（只开放元数据刷新、安装、仅升级，包名走
+	// shapeManagedDBPackage 闭集追加）。
+	want := []string{"apt-get", "chmod", "chown", "crontab", "dig", "dnf", "docker",
+		"fail2ban-client", "hostnamectl", "ip", "iptables", "mount", "nginx", "nft", "nmcli",
+		"resolvectl", "swapoff", "swapon", "sysctl", "systemctl", "timedatectl", "ufw",
+		"umount", "unbound-control"}
 	if len(pluginapi.RootCommandAllowlist) != len(want) {
 		t.Fatalf("白名单数量 = %d，期望 %d", len(pluginapi.RootCommandAllowlist), len(want))
 	}
