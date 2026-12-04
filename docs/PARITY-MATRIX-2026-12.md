@@ -175,7 +175,10 @@
 | sysconfig hosts / sysctl / swap·挂载持久化接线 | 已完成 | sysconfig `3cd5e61`；SDK v0.6.0；`go test ./... -race` 全绿（含 fake 通道块写/drop-in 单测） |
 | 数据库软件安装 / 版本升级（包管理受控面） | 已完成 | kore `5877c2e`（apt/dnf 窄形状 + ADR-0074，白名单 22→24）；db-mysql `f97bd2a`、db-postgres `2dbfeae`（`package.plan` / `install` / `upgrade`，执行走 root-action 并回读版本）；`go test ./...` 与 `internal -race` 全绿 |
 | resolvectl dns 每链路追加形状（内核侧） | 已完成 | kore `5877c2e`：`dns` + `[iface, servers...]` Tail；network/dns 插件侧由并行会话接入 |
-| 未做：包卸载 / 回滚、PostgreSQL 跨大版本升级 | 明确排除 | 卸载需 ADR-0023 扩展 purge kind；跨大版本需 `pg_upgradecluster`，接口返回 `E_UNSUPPORTED` |
+| 未做：包卸载 / 回滚、PostgreSQL 跨大版本升级 | 已完成 | kore `379d3c3`（apt/dnf remove、`purge_kind=package.remove`、账本回滚执行）；db-mysql `b7fbd69`（`package.uninstall` + 安装闭环）；db-postgres `fcaa3a2` / `ca1b9f9`（`cluster.upgradePlan` / `upgrade`，`reset_target` 清理自动创建的空目标集群） |
+| 包卸载语义 | 已完成（保留数据目录） | 使用 `remove` 而非 `purge`；卸载动作不声明 `writes_host`（无可靠回滚），只进提权审计 |
+| VM 真实取证（2026-12-04） | 已完成（成功路径） | Ubuntu 24.04：`mysql-server` 8.0.46 安装/卸载成功；PostgreSQL 16/main → 17/main 升级成功，迁移后探针数据 `count=1`；日志 `.agents/specs/0008-db-package-surface/vm-evidence.md` |
+| VM 未取证项 | 如实记录 | PostgreSQL 失败回退、dnf 路径、kore 内核+插件端到端未在 VM 复现；仅单测/形状测试覆盖 |
 | fault 测试 scope 隔离 | 已完成 | db 两仓 `tests/fault/real_cgroup_test.go` 统一使用 `--slice=kore-test.slice`，OOM 不再污染系统日志 |
 | ssh-guard 真实 sshd 落盘/回滚验证 | 交由并行会话 | 本线不再修改 ssh-guard 仓 |
 
