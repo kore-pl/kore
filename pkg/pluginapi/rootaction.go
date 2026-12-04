@@ -36,6 +36,12 @@ type RootAction struct {
 	// PurgeOp 是**结构化**回滚操作；账本不存 shell 命令字符串（ADR-0023 §3.4）。
 	// 为 nil 时动作不可回滚：只能作为 confirmation 后的不可逆动作执行。
 	PurgeOp *PurgeOp `json:"purge_op,omitempty"`
+	// PurgeKind 声明回滚操作**在运行时由追加参数生成**（与静态 PurgeOp 互斥）。
+	//
+	// 适用场景：安装软件包的回滚目标是「卸载运行期选定的那个包」，包名只能来自
+	// 追加参数，声明里写不出来。内核在动作成功后用 args 构造 PurgeOp 写入账本；
+	// 由于回滚信息确定，NeedsConfirm 不会把它当成不可逆动作。
+	PurgeKind string `json:"purge_kind,omitempty"`
 	// FileWrite 声明本动作是**受控文件写**而不是执行外部命令（ADR-0052 裁决 A）。
 	//
 	// 与 Argv 互斥：file_write 动作不声明 argv，请求体改用 `args[0]`（文件名）+
@@ -71,6 +77,9 @@ const (
 	PurgeKindFileRemove = "file.remove"
 	// PurgeKindFileRestore 用备份覆盖目标文件（rename）。
 	PurgeKindFileRestore = "file.restore"
+	// PurgeKindPackageRemove 卸载单个受控软件包（args: [package]）。
+	// 只用于运行时生成的回滚：包名来自动作的追加参数，且必须在受控闭集内。
+	PurgeKindPackageRemove = "package.remove"
 )
 
 // ValidatePurgeOp 校验结构化回滚操作：kind 白名单 + 参数个数 + 绝对路径（非根、无 ..）。
@@ -86,6 +95,26 @@ func ValidatePurgeOp(op *PurgeOp) error {
 // 导出供内核 root 侧账本回滚的目标前缀校验复用（与 PurgeOp 参数同口径）。
 func ValidatePurgePath(path string) error {
 	return validatePurgePath(path)
+}
+
+// RuntimePurgeOp 用动作的追加参数生成结构化回滚操作。
+//
+// 只有显式声明了 purge_kind 的动作可以调用；kind 与参数都按 ValidatePurgeOp 的
+// 同一口径校验，非法时返回错误（调用方必须拒绝执行，不能静默降级为不可回滚）。
+func RuntimePurgeOp(kind string, args []string) (*PurgeOp, error) {
+	switch kind {
+	case PurgeKindPackageRemove:
+		op := &PurgeOp{Kind: kind, Args: []string{}}
+		if len(args) == 1 {
+			op.Args = []string{args[0]}
+		}
+		if err := validatePurgeOp(op); err != nil {
+			return nil, err
+		}
+		return op, nil
+	default:
+		return nil, fmt.Errorf("purge_kind=%q 不能由运行时参数生成", kind)
+	}
 }
 
 // validatePurgeOp 校验结构化回滚操作：kind 白名单 + 参数个数 + 绝对路径（非根、无 ..）。
@@ -105,9 +134,17 @@ func validatePurgeOp(op *PurgeOp) error {
 		if len(args) != 2 {
 			return fmt.Errorf("purge_op kind=file.restore 需要 2 个参数（原文件, 目标），当前 %d 个", len(args))
 		}
+	case PurgeKindPackageRemove:
+		if len(op.Args) != 1 {
+			return fmt.Errorf("purge_op kind=package.remove 需要 1 个参数（包名），当前 %d 个", len(op.Args))
+		}
+		if !IsManagedPackage(op.Args[0]) {
+			return fmt.Errorf("purge_op kind=package.remove 的包名 %q 不在受控闭集内", op.Args[0])
+		}
+		return nil
 	default:
-		return fmt.Errorf("purge_op kind=%q 不在白名单内（允许：%s / %s）",
-			op.Kind, PurgeKindFileRemove, PurgeKindFileRestore)
+		return fmt.Errorf("purge_op kind=%q 不在白名单内（允许：%s / %s / %s）",
+			op.Kind, PurgeKindFileRemove, PurgeKindFileRestore, PurgeKindPackageRemove)
 	}
 	for index, arg := range args {
 		if err := validatePurgePath(arg); err != nil {
@@ -246,6 +283,18 @@ func ValidateRootAction(action RootAction) error {
 		}
 		if err := validatePurgeOp(action.PurgeOp); err != nil {
 			return err
+		}
+	}
+	if action.PurgeKind != "" {
+		if !action.WritesHost {
+			return fmt.Errorf("purge_kind 仅在 writes_host=true 时有效（回滚信息必须绑定写宿主动作）")
+		}
+		if action.PurgeOp != nil {
+			return fmt.Errorf("purge_kind 与 purge_op 互斥：一个动作只能有一种回滚来源")
+		}
+		if action.PurgeKind != PurgeKindPackageRemove {
+			return fmt.Errorf("purge_kind=%q 不在允许的运行时回滚类型内（允许：%s）",
+				action.PurgeKind, PurgeKindPackageRemove)
 		}
 	}
 	return nil

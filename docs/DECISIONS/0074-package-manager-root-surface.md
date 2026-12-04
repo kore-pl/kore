@@ -80,3 +80,36 @@ mysql-server | default-mysql-server | mariadb-server | postgresql | postgresql-1
 2. 需要卸载/降级/跨大版本升级（PostgreSQL `pg_upgradecluster`）。
 3. 需要把包安装纳入 `changes.jsonl` 可回滚账本（ADR-0023 扩展）。
 4. 发行版包管理器不再只有 apt/dnf（如 apk / pacman）且出现真实消费者。
+
+## 5. 增补（2026-12-04）：卸载、回滚与 PostgreSQL 跨版本工具
+
+### 5.1 新增形状（白名单 24 → 27）
+
+| 命令 | 声明 argv | Tail | 用途 / 拒绝面 |
+| --- | --- | --- | --- |
+| `apt-get` | `remove -y` | `shapeManagedDBPackage`（1 个） | 卸载数据库软件包；`purge` / `autoremove` / 版本钉 / 通配符仍拒绝 |
+| `dnf` | `remove -y` | `shapeManagedDBPackage`（1 个） | 同上 |
+| `pg_upgradecluster` | 零参数 | `[shapePGMajor, shapePGCluster, shapePGMajor]` | 跨大版本升级（旧主版本 集群名 新主版本）；只接受 10–19 与合法集群名，不接受 `--link` / `--method` 等选项 |
+| `pg_dropcluster` | 零参数 | `[shapePGMajor, shapePGCluster, kwShape("--stop")]` | 失败回退时删除新建集群 |
+| `pg_ctlcluster` | 零参数 | `[shapePGMajor, shapePGCluster, start\|stop\|restart]` | 回退后重启旧集群；每个动词单独一条形状 |
+
+`shapePGMajor = ^1[0-9]$`，`shapePGCluster = ^[a-z][a-z0-9_-]{0,31}$`。
+
+### 5.2 安装动作闭环（purge_kind）
+
+`pkg-apt-install` / `pkg-dnf-install` 改为 `writes_host=true`、`target="数据库软件包"`、`purge_kind="package.remove"`：
+
+- 卸载动作（`pkg-apt-remove` / `pkg-dnf-remove`）**不声明** `writes_host`：卸载的回滚需要重装旧版本，当前无法保证，不能伪造回滚信息；
+- 升级动作同样只进审计、不进 `changes.jsonl`；
+- 安装动作要求目标包**执行前未安装**（插件侧强制），否则回滚会误删用户已有的软件。
+
+purge kind 的协议与执行细节见 [ADR-0023 §12](./0023-zero-intrusion.md)。
+
+### 5.3 PostgreSQL 跨大版本路径
+
+- 仅 Debian/Ubuntu（`pg_upgradecluster` 存在）；RHEL 系返回 `E_UNSUPPORTED`。
+- 前置检查：旧主版本集群存在、新主版本软件包已安装、同名目标集群不存在。
+- 执行：`pg_upgradecluster <old> <cluster> <new>`；成功后用 `pg_lsclusters` 回读目标集群在线。
+- 失败回退：尽力执行 `pg_dropcluster <new> <cluster> --stop` 与 `pg_ctlcluster <old> <cluster> start`，并把回退结果如实返回；回退失败不得报告成功。
+
+风险：这三个命令可迁移/删除数据库集群，属高影响面；仅由 db-postgres 的 admin 方法在用户显式确认后调用，并留 begin/end 审计。跨版本升级不写入 `changes.jsonl`（无可信回滚）。

@@ -359,6 +359,12 @@ func TestPackageManagerAndResolvectlAppendedShapes(t *testing.T) {
 			[]string{"eth0", "1.1.1.1"}},
 		{"resolvectl_dns_iface_multi_servers", []string{"resolvectl", "dns"},
 			[]string{"eth0", "1.1.1.1", "8.8.8.8"}},
+		{"apt_remove_mysql", []string{"apt-get", "remove", "-y"}, []string{"mysql-server"}},
+		{"dnf_remove_mariadb", []string{"dnf", "remove", "-y"}, []string{"mariadb-server"}},
+		{"pg_upgradecluster", []string{"pg_upgradecluster"}, []string{"16", "main", "17"}},
+		{"pg_dropcluster", []string{"pg_dropcluster"}, []string{"17", "main", "--stop"}},
+		{"pg_ctlcluster_start", []string{"pg_ctlcluster"}, []string{"16", "main", "start"}},
+		{"pg_ctlcluster_restart", []string{"pg_ctlcluster"}, []string{"16", "main", "restart"}},
 	}
 	for _, tc := range legal {
 		tc := tc
@@ -381,7 +387,14 @@ func TestPackageManagerAndResolvectlAppendedShapes(t *testing.T) {
 		{"apt-get", "remove", "-y", "mysql-server"},
 		{"apt-get", "dist-upgrade", "-y"},
 		{"apt-get", "upgrade", "-y"},
-		{"dnf", "upgrade", "-y", "kernel"},
+		{"apt-get", "remove", "-y", "openssh-server"},
+		{"dnf", "remove", "-y", "kernel"},
+		{"pg_upgradecluster", "16", "main", "9.6"},
+		{"pg_upgradecluster", "16", "main", "17", "extra"},
+		{"pg_dropcluster", "17", "main"},
+		{"pg_dropcluster", "17", "main", "--force"},
+		{"pg_ctlcluster", "16", "main", "kill"},
+		{"pg_ctlcluster", "16", "main;rm", "start"},
 	}
 	for _, argv := range illegalDeclared {
 		argv := argv

@@ -38,7 +38,7 @@ func NeedsConfirm(action Action) bool {
 	if action.Irreversible {
 		return true
 	}
-	return action.WritesHost && action.PurgeOp == nil
+	return action.WritesHost && action.PurgeOp == nil && action.PurgeKind == ""
 }
 
 // NeedsConfirmFileWrite 报告 file_write 动作是否需要一次性 confirm 令牌。
@@ -55,13 +55,23 @@ func NeedsConfirmFileWrite(action Action) bool {
 	return action.Irreversible
 }
 
-// HostChangeOf 把动作声明映射为账本条目（执行成功后由 Execute 调用）。
-func HostChangeOf(pluginID string, action Action) HostChange {
+// HostChangeOf 把动作声明与本次追加参数映射为账本条目（执行成功后由 Execute 调用）。
+//
+// 静态 purge_op 原样透传；声明了 purge_kind 的动作用**本次追加参数**构造回滚操作
+// （如 package.remove 的包名）。参数非法时保持 PurgeOp=nil，让账本条目退化为不可回滚，
+// 而不是编造一个错误的回滚命令。
+func HostChangeOf(pluginID string, action Action, args []string) HostChange {
+	purgeOp := action.PurgeOp
+	if action.PurgeKind != "" {
+		if runtimeOp, err := pluginapi.RuntimePurgeOp(action.PurgeKind, args); err == nil {
+			purgeOp = runtimeOp
+		}
+	}
 	return HostChange{
 		PluginID: pluginID,
 		ActionID: action.ID,
 		Summary:  action.Description,
 		Target:   action.Target,
-		PurgeOp:  action.PurgeOp,
+		PurgeOp:  purgeOp,
 	}
 }

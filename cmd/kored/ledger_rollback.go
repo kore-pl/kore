@@ -93,6 +93,10 @@ func purgeTarget(op *pluginapi.PurgeOp) string {
 		if len(op.Args) == 2 {
 			return op.Args[1]
 		}
+	case pluginapi.PurgeKindPackageRemove:
+		if len(op.Args) == 1 {
+			return op.Args[0]
+		}
 	}
 	return ""
 }

@@ -277,3 +277,23 @@ lead 裁决后先落地"默认值 + 判据"，阶段 B（uninstall / changes.jso
 4. **对应 §8 复审条件的追加**：若出现第二个安装目录外写入需求，必须另开 ADR 逐项裁决，不得援引本次 #5 类推（U3「有限放宽」边界）。
 
 实现排期见 [self-update-implementation-plan.md](./self-update-implementation-plan.md) M5（本 append 落地即解除该任务的 ADR 门槛）。
+
+## 12. 追加修订记录（2026-12-04，package.remove purge kind accept；§0–§11 原文不动）
+
+**背景**：ADR-0074 让 `apt-get` / `dnf` 的安装动作可以执行，但安装的**包名只能来自运行期追加参数**，声明里写不出静态 `purge_op`。若不给回滚信息，`writes_host=true` 会按不可逆动作要求 confirm 令牌，而插件 bearer 拿不到令牌 → 安装动作不可用；若不给 `writes_host`，则改了宿主却进不了 `changes.jsonl`。
+
+**决策（append-only）**：
+
+1. **`purge_op` kind 白名单新增 `package.remove`**，参数固定为 1 个包名，且必须在受控闭集内（`pkg/pluginapi` 的 `shapeManagedDBPackage` / `IsManagedPackage`）。与 `file.remove` / `file.restore` 共用 `ValidatePurgeOp`，未知 kind 仍一律拒绝。
+2. **声明面新增 `root_actions[].purge_kind`**：表示回滚操作在**运行时由本次追加参数生成**（当前仅 `package.remove`）。约束：`purge_kind` 必须与 `writes_host=true`、`target` 同时出现，且与静态 `purge_op` 互斥。内核在动作成功后用 `RuntimePurgeOp(kind, args)` 构造结构化 op 写入账本；执行前先校验参数，非法则**执行前拒绝**，避免「改了宿主但账本里没有回滚信息」。
+3. **`NeedsConfirm` 口径**：`writes_host` 且（静态 `purge_op` 或 `purge_kind` 任一存在）即视为可回滚，不再要求一次性 confirm 令牌；两者都没有时才降级为不可逆。
+4. **账本回滚执行**：`package.remove` 由内核 root 侧执行固定 argv `apt-get remove -y <pkg>`（无 apt-get 时回退 `dnf remove -y <pkg>`），不经 shell；`remove` 而非 `purge`，保留数据目录。
+5. **不新增豁免路径**：不新增安装目录外文件、不新增 unit / 用户 / 常驻任务；仅扩展账本条目的结构化 op 类型与执行分派。
+
+**边界与已知限制（必须如实披露）**：
+
+- 卸载软件包只回滚「软件本体」，**不恢复** postinst 产生的服务启停、系统用户、配置目录等副作用；
+- `package.remove` 只用于**安装**动作（安装要求目标包在执行前未安装）；升级动作不声明该 kind（回滚升级需要旧版本仍可获取，当前不支持，仍只进审计而不进账本）；
+- 若包在安装后、回滚前被其他途径重装/改版本，回滚会按当前系统状态卸载，属于用户可见账本的固有限制。
+
+**判据**：`pkg/pluginapi/rootaction_purge_test.go`（闭集与互斥）、`internal/core/privilege/hostwrite_test.go`（免 confirm + 运行时 op + 非法参数执行前拒绝）、`cmd/kored` 既有账本测试不回归。

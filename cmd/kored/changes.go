@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -29,6 +30,8 @@ const (
 	purgeKindFileRemove = pluginapi.PurgeKindFileRemove
 	// purgeKindFileRestore 用备份覆盖目标文件。
 	purgeKindFileRestore = pluginapi.PurgeKindFileRestore
+	// purgeKindPackageRemove 卸载单个受控软件包。
+	purgeKindPackageRemove = pluginapi.PurgeKindPackageRemove
 )
 
 // changeEntry 是一条"用户批准的宿主变更"。
@@ -185,9 +188,48 @@ func executePurgeOp(op purgeOp) error {
 			return fmt.Errorf("file.restore %s → %s 失败: %w", src, dst, err)
 		}
 		return nil
+	case purgeKindPackageRemove:
+		if len(op.Args) != 1 {
+			return fmt.Errorf("package.remove 需要 1 个参数（包名）")
+		}
+		if !pluginapi.IsManagedPackage(op.Args[0]) {
+			return fmt.Errorf("package.remove 包名 %q 不在受控闭集内", op.Args[0])
+		}
+		return runPackageRemove(op.Args[0])
 	default:
-		return fmt.Errorf("未知 purge kind %q（仅支持 file.remove / file.restore）", op.Kind)
+		return fmt.Errorf("未知 purge kind %q（仅支持 file.remove / file.restore / package.remove）", op.Kind)
 	}
+}
+
+// runPackageRemove 用系统包管理器卸载受控包（apt-get 优先，其次 dnf）。
+//
+// 结构与 argv 全部由内核固定，不经 shell；包名已由 ValidatePurgeOp 限定在闭集内。
+// 卸载保留数据目录（remove 而非 purge），回滚语义与「安装」对称。
+func runPackageRemove(pkg string) error {
+	type packageManager struct {
+		bin  string
+		args []string
+	}
+	candidates := []packageManager{
+		{bin: "apt-get", args: []string{"remove", "-y", pkg}},
+		{bin: "dnf", args: []string{"remove", "-y", pkg}},
+	}
+	for _, manager := range candidates {
+		path, err := exec.LookPath(manager.bin)
+		if err != nil {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 300*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, path, manager.args...)
+		var stderr strings.Builder
+		cmd.Stderr = &stderr
+		if err := cmd.Run(); err != nil {
+			return fmt.Errorf("%s remove %s 失败: %v（%s）", manager.bin, pkg, err, strings.TrimSpace(stderr.String()))
+		}
+		return nil
+	}
+	return fmt.Errorf("未找到 apt-get / dnf，无法执行 package.remove")
 }
 
 // validatePurgePath 拒绝空路径 / 根目录 / 含 .. 的路径，避免误删。

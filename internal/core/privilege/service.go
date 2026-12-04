@@ -115,6 +115,15 @@ func (s *Service) Execute(ctx context.Context, req Request) (Result, error) {
 	if perr := s.validateRequest(req); perr != nil {
 		return Result{}, s.deny(ctx, req, argvText, "schema: "+perr.Message, perr)
 	}
+	// purge_kind 依赖本次追加参数生成回滚操作：参数不合法就必须在执行前拒绝，
+	// 否则会先改了宿主、再发现账本里没有可用的回滚信息。
+	if req.Action.PurgeKind != "" {
+		if _, err := pluginapi.RuntimePurgeOp(req.Action.PurgeKind, req.Args); err != nil {
+			return Result{}, s.deny(ctx, req, argvText, "schema: purge_kind 参数不合法",
+				errCode(pluginapi.E_INVALID, "运行时回滚参数不合法："+err.Error(),
+					"按动作声明传入唯一受控包名后重试"))
+		}
+	}
 	if NeedsConfirm(req.Action) {
 		if err := s.confirm.Consume(req.Confirm, req.PluginID, req.Action.ID); err != nil {
 			return Result{}, s.deny(ctx, req, argvText, "confirm 校验失败", asProtocolError(err))
@@ -177,7 +186,7 @@ func (s *Service) Execute(ctx context.Context, req Request) (Result, error) {
 	// 顺序在 end 审计之后：审计是 fail-closed 的事前凭证，账本是事后产品记录；
 	// 账本写失败不回滚已执行的动作（做不到），但必须 WARN 留痕且结果里可见。
 	if req.Action.WritesHost && runErr == nil && !timedOut && exitCode == 0 {
-		if err := s.opts.ChangeRecorder.RecordHostChange(ctx, HostChangeOf(req.PluginID, req.Action)); err != nil {
+		if err := s.opts.ChangeRecorder.RecordHostChange(ctx, HostChangeOf(req.PluginID, req.Action, req.Args)); err != nil {
 			s.logger.Warn("宿主变更账本写入失败（动作已执行）", "plugin_id", req.PluginID,
 				"action_id", req.Action.ID, "target", req.Action.Target, "err", err)
 		} else {

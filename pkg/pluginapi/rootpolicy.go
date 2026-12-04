@@ -312,6 +312,8 @@ var RootCommandPolicies = map[string]CommandPolicy{
 			Tail: []ArgShape{shapeManagedDBPackage}, Note: "安装数据库软件包（包名走追加）"},
 		{Tokens: []TokenSpec{lit("install"), lit("-y"), lit("--only-upgrade"), lit("--no-install-recommends")},
 			Tail: []ArgShape{shapeManagedDBPackage}, Note: "仅升级已安装的数据库软件包（包名走追加）"},
+		{Tokens: []TokenSpec{lit("remove"), lit("-y")},
+			Tail: []ArgShape{shapeManagedDBPackage}, Note: "卸载数据库软件包（保留数据目录；包名走追加）"},
 	}},
 
 	// dnf：与 apt-get 同口径（RHEL 系）。
@@ -321,6 +323,26 @@ var RootCommandPolicies = map[string]CommandPolicy{
 			Tail: []ArgShape{shapeManagedDBPackage}, Note: "安装数据库软件包（包名走追加）"},
 		{Tokens: []TokenSpec{lit("upgrade"), lit("-y")},
 			Tail: []ArgShape{shapeManagedDBPackage}, Note: "升级数据库软件包（包名走追加）"},
+		{Tokens: []TokenSpec{lit("remove"), lit("-y")},
+			Tail: []ArgShape{shapeManagedDBPackage}, Note: "卸载数据库软件包（保留数据目录；包名走追加）"},
+	}},
+
+	// PostgreSQL 集群工具（Debian/Ubuntu 的 postgresql-common）：跨大版本升级与回退。
+	//
+	// 此类动作会迁移/删除数据库集群，属高风险面：版本限 10–19，集群名强形状，
+	// 每个动词单独一条形状；不开放 --link / --method / 任意选项。
+	"pg_upgradecluster": {Patterns: []CommandPattern{
+		{Tokens: nil, Tail: []ArgShape{shapePGMajor, shapePGCluster, shapePGMajor},
+			Note: "跨大版本升级集群（旧主版本 集群名 新主版本）"},
+	}},
+	"pg_dropcluster": {Patterns: []CommandPattern{
+		{Tokens: nil, Tail: []ArgShape{shapePGMajor, shapePGCluster, kwShape("--stop")},
+			Note: "停止并删除指定主版本集群（失败回退用）"},
+	}},
+	"pg_ctlcluster": {Patterns: []CommandPattern{
+		{Tokens: nil, Tail: []ArgShape{shapePGMajor, shapePGCluster, kwShape("start")}, Note: "启动集群"},
+		{Tokens: nil, Tail: []ArgShape{shapePGMajor, shapePGCluster, kwShape("stop")}, Note: "停止集群"},
+		{Tokens: nil, Tail: []ArgShape{shapePGMajor, shapePGCluster, kwShape("restart")}, Note: "重启集群"},
 	}},
 
 	// unbound-control：只读统计 + 区域/缓存刷新；不改配置（set_option 不外露）。
@@ -1018,6 +1040,15 @@ var shapeDNSServerList = ArgShape{Name: "dns-server-list",
 // 调整，必须改本表并走 ADR。
 var shapeManagedDBPackage = ArgShape{Name: "managed-db-package",
 	Pattern: regexp.MustCompile(`^(?:mysql-server|default-mysql-server|mariadb-server|postgresql|postgresql-1[0-9]|postgresql-server)$`)}
+
+// IsManagedPackage 报告包名是否在受控闭集内（账本回滚与运行时 purge op 复用）。
+func IsManagedPackage(pkg string) bool { return shapeManagedDBPackage.Match(pkg) }
+
+// shapePGMajor 是 PostgreSQL 主版本号（10–19）。
+var shapePGMajor = ArgShape{Name: "pg-major", Pattern: regexp.MustCompile(`^1[0-9]$`)}
+
+// shapePGCluster 是 PostgreSQL 集群名（postgresql-common 的命名约束）。
+var shapePGCluster = ArgShape{Name: "pg-cluster", Pattern: regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)}
 
 // shapeIPOrCIDR 是 IPv4/IPv6 地址或 CIDR（集合元素与封禁参数用）。
 var shapeIPOrCIDR = ArgShape{Name: "ipv4-or-ipv6[/cidr]",

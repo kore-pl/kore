@@ -180,3 +180,59 @@ func TestWritesHostWithoutRecorderDenied(t *testing.T) {
 		t.Fatalf("拒绝审计不对: %+v", last)
 	}
 }
+
+// pkgInstallHostWrite 是声明了运行时回滚（package.remove）的写宿主动作。
+func pkgInstallHostWrite() Action {
+	return Action{
+		ID: "pkg-apt-install", Argv: []string{"apt-get", "install", "-y", "--no-install-recommends"},
+		TimeoutS: 300, Description: "安装数据库软件包", WritesHost: true, Target: "数据库软件包",
+		PurgeKind: pluginapi.PurgeKindPackageRemove,
+	}
+}
+
+// TestRuntimePurgeKindIsReversibleWithoutConfirm 声明 purge_kind 的动作不应被当成
+// 不可逆动作，且账本里的回滚操作由本次追加参数生成。
+func TestRuntimePurgeKindIsReversibleWithoutConfirm(t *testing.T) {
+	action := pkgInstallHostWrite()
+	if NeedsConfirm(action) {
+		t.Fatal("声明了 purge_kind 的写宿主动作不应要求 confirm")
+	}
+	runner := &ledgerRunner{exit: 0}
+	recorder := &fakeChangeRecorder{}
+	svc := testServiceWithLedger(t, runner, &fakeAuditor{}, recorder)
+
+	if _, err := svc.Execute(context.Background(), Request{
+		Actor: "admin", PluginID: "db-mysql", Action: action, Args: []string{"mysql-server"},
+	}); err != nil {
+		t.Fatalf("执行失败: %v", err)
+	}
+	if len(recorder.changes) != 1 {
+		t.Fatalf("账本条目 %d 条，期望 1 条", len(recorder.changes))
+	}
+	op := recorder.changes[0].PurgeOp
+	if op == nil || op.Kind != pluginapi.PurgeKindPackageRemove ||
+		len(op.Args) != 1 || op.Args[0] != "mysql-server" {
+		t.Fatalf("运行时回滚操作错误: %+v", op)
+	}
+}
+
+// TestRuntimePurgeKindRejectsIllegalArgs 运行时参数非法 → 执行前拒绝，不碰宿主。
+func TestRuntimePurgeKindRejectsIllegalArgs(t *testing.T) {
+	runner := &ledgerRunner{exit: 0}
+	recorder := &fakeChangeRecorder{}
+	svc := testServiceWithLedger(t, runner, &fakeAuditor{}, recorder)
+
+	_, err := svc.Execute(context.Background(), Request{
+		Actor: "admin", PluginID: "db-mysql", Action: pkgInstallHostWrite(),
+		Args: []string{"openssh-server"},
+	})
+	if err == nil {
+		t.Fatal("闭集外的包名必须被拒绝")
+	}
+	if code := codeOf(t, err); code != pluginapi.E_INVALID {
+		t.Fatalf("拒绝码 = %s，期望 %s", code, pluginapi.E_INVALID)
+	}
+	if len(runner.calls) != 0 || len(recorder.changes) != 0 {
+		t.Fatalf("被拒绝的动作仍执行/落账: calls=%v changes=%v", runner.calls, recorder.changes)
+	}
+}
