@@ -2,7 +2,7 @@
 
 # Kore
 
-Kore ist ein schlanker Kernel, der nur plant: Er definiert Regeln für Plugin-Lebenszyklus, Berechtigungsprüfung, Nachrichtenweiterleitung und Ressourcenisolierung; 24 eigenständige Plugin-Repositories liefern die eigentlichen Funktionen. Standardmäßig gibt es keine Konten, keine Online-Prüfung und keine Telemetrie; die Konfiguration ist Klartext. Die erste veröffentlichte Version ist 0.1.1 (0.1.0 wurde nie veröffentlicht).
+Kore ist ein schlanker Kernel, der nur plant: Er definiert Regeln für Plugin-Lebenszyklus, Berechtigungsprüfung, Nachrichtenweiterleitung und Ressourcenisolierung; 27 eigenständige Plugin-Repositories liefern die eigentlichen Funktionen. Standardmäßig gibt es keine Konten, keine Online-Prüfung und keine Telemetrie; die Konfiguration ist Klartext. Die erste veröffentlichte Version ist 0.1.1 (0.1.0 wurde nie veröffentlicht).
 
 Sprache: [简体中文](DETAIL.md) · [English](DETAIL.en.md) · [Español](DETAIL.es.md) · [Français](DETAIL.fr.md) · [Deutsch](DETAIL.de.md) · [Русский](DETAIL.ru.md) · [Português](DETAIL.pt.md)
 

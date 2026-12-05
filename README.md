@@ -55,14 +55,14 @@ Kore 是**多仓库项目**：内核一仓、插件中心一仓、每个插件�
 | GitHub（公开镜像） | <https://github.com/kore-pl/kore> | 镜像 + CI badge 宿主、release 基线；release 全量保留 |
 | Gitee（国内镜像） | <https://gitee.com/pengtang1024/kore> | 同步 `main` 与 tag；release 只保留最新 5 个 |
 
-26 个仓库（内核 + 插件中心 + 24 个插件仓）同一策略；推送约定、失败处理与清理脚本见 [docs/GITEE-MIRROR.md](docs/GITEE-MIRROR.md)，拓扑决策见 [ADR-0024](docs/DECISIONS/0024-repo-topology-and-gitea.md)。
+29 个仓库（内核 + 插件中心 + 27 个插件仓）同一策略；推送约定、失败处理与清理脚本见 [docs/GITEE-MIRROR.md](docs/GITEE-MIRROR.md)，拓扑决策见 [ADR-0024](docs/DECISIONS/0024-repo-topology-and-gitea.md)。
 
 ## 能力来源
 
-内核不含任何运维业务：功能由 **24 个插件仓库**提供（20 个产品插件：18 项生产级 + 2 项基础级；另有 `echo` 验证件与 `terminal` / `process` / `discover` 3 个通用能力插件），每个插件独立仓库、独立版本线、独立 CI，可以只装需要的那些。
+内核不含任何运维业务：功能由 **27 个插件仓库**提供（22 个产品插件：19 项生产级 + 3 项基础级；另有 `echo` 验证件、`terminal` / `process` / `discover` 3 个通用能力插件与 `network` 网络能力插件），每个插件独立仓库、独立版本线、独立 CI，可以只装需要的那些。
 首次安装可选 **8 类场景预设**一键成型——预设 embed 在二进制里，可刷新到新版本，离线环境下也有目录兜底；装完之后由软件商店自管：装什么、卸什么、升不升，用户说了算，没有审核队列、没有账号。
 
-**和宝塔 / 1Panel 的关系**（不贬低竞品，只说取舍）：Kore 覆盖 **22 项能力域——18 项生产级 / 2 项基础级（能力边界延 v1.1：`ssh-guard` / `integrity`）/ 6 项明确不做**（分级口径见 [ADR-0064](docs/DECISIONS/0064-product-grading-17-3.md) §8 与 [ADR-0070](docs/DECISIONS/0070-waf-product-grade-18-2.md)）。**明示不做，比含糊对标更可信**：不做的 6 项是多用户 RBAC、集群 / 多机、模板市场、厂商云存储深度集成、拖拽建站、多语言（i18n）。
+**和宝塔 / 1Panel 的关系**（不贬低竞品，只说取舍）：Kore 覆盖 **23 项能力域——19 项生产级 / 3 项基础级（能力边界延 v1.1：`ssh-guard` / `integrity` / `sysconfig`）/ 6 项明确不做**（分级口径见 [ADR-0064](docs/DECISIONS/0064-product-grading-17-3.md) §8 与 [ADR-0070](docs/DECISIONS/0070-waf-product-grade-18-2.md)）。**明示不做，比含糊对标更可信**：不做的 6 项是多用户 RBAC、集群 / 多机、模板市场、厂商云存储深度集成、拖拽建站、多语言（i18n）。
 
 **现状**：v1.0 = **Linux GA**；macOS 12+ / Windows 10 1809+ 为 **preview**（可用，隔离与限额降级，见上文「支持的平台」）。
 
@@ -220,9 +220,9 @@ go work use kore-plugins              # 需要联调索引脚本时再加
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-Kore 以 **MIT** 协议开源。**版权人**是 [`pengtang1024`](https://github.com/pengtang1024)（自然人），**仓库归属**是 GitHub 组织 [`kore-pl`](https://github.com/kore-pl)——两者是不同概念，Go module 路径仍是 `github.com/pengtang1024/kore`（见 [ADR-0024](docs/DECISIONS/0024-repo-topology-and-gitea.md)）。内核、索引与 24 个插件仓放同一份 `LICENSE`；治理规则（贡献、决策、发版、安全披露）唯一真源见 [docs/OPEN-SOURCE.md](docs/OPEN-SOURCE.md)。
+Kore 以 **MIT** 协议开源。**版权人**是 [`pengtang1024`](https://github.com/pengtang1024)（自然人），**仓库归属**是 GitHub 组织 [`kore-pl`](https://github.com/kore-pl)——两者是不同概念，Go module 路径仍是 `github.com/pengtang1024/kore`（见 [ADR-0024](docs/DECISIONS/0024-repo-topology-and-gitea.md)）。内核、索引与 27 个插件仓放同一份 `LICENSE`；治理规则（贡献、决策、发版、安全披露）唯一真源见 [docs/OPEN-SOURCE.md](docs/OPEN-SOURCE.md)。
 
-**25 个兄弟仓统一九件套**（24 个插件仓 + `kore-plugins`：`CONTRIBUTING` / `SECURITY` / `CODE_OF_CONDUCT` / `AGENTS` / PR 模板 / issue 模板三件 / `ci.yml` / README 开源段）：唯一真源是 `scripts/plugin-templates/`，幂等同步 `bash scripts/plugin-oss-sync.sh`，跨仓校验 `bash scripts/plugin-oss-check.sh`，并由 `make check` **第 13 段**逐仓复核（口径见 [OPEN-SOURCE.md §3–§4](docs/OPEN-SOURCE.md)）。
+**28 个兄弟仓统一九件套**（27 个插件仓 + `kore-plugins`：`CONTRIBUTING` / `SECURITY` / `CODE_OF_CONDUCT` / `AGENTS` / PR 模板 / issue 模板三件 / `ci.yml` / README 开源段）：唯一真源是 `scripts/plugin-templates/`，幂等同步 `bash scripts/plugin-oss-sync.sh`，跨仓校验 `bash scripts/plugin-oss-check.sh`，并由 `make check` **第 13 段**逐仓复核（口径见 [OPEN-SOURCE.md §3–§4](docs/OPEN-SOURCE.md)）。
 
 - **如何贡献**：[CONTRIBUTING.md](CONTRIBUTING.md)——PR 即按 MIT 授权（inbound = outbound），**不要求 CLA**，签名用 `git commit -s`（DCO）；行为准则见 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。
 - **安全披露**：[SECURITY.md](SECURITY.md)（披露流程，72 小时确认 / 90 天协调披露）与 [docs/SECURITY.md](docs/SECURITY.md)（安全设计）——**两者不要混**。

@@ -81,14 +81,14 @@
 
 为什么只有这两个常驻：站点要接请求（晚 300 ms 冷启动不可接受）、监控要连续采样（lazy 会让采样断档）。`cron` 看似必须常驻，其实它不自己跑调度：`shell` / `http` 任务写**本插件用户 crontab**（由系统 cron 直接 exec 插件二进制的 `__task-run`，全程不经内核），`plugin` 任务只返回 `scheduler_task` 建议、由内核 scheduler（ADR-0019，`POST /api/v1/scheduler/tasks`）到点经 bus 拉起插件，因此 `cron` 仍转 lazy。**没有对外 CLI 唤醒入口**（`kored invoke` 未实现，ADR-0046 裁为设计选择、不再计划）。其余能力都可以"用户点开/事件到达时才拉起"，代价是首次点击多 100–300 ms。
 
-### 6.1 深度等级（18 生产级 / 2 基础级）
+### 6.1 深度等级（19 生产级 / 3 基础级）
 
 | 等级 | 数量 | 插件 | 要求 | 用户可见 |
 | --- | --- | --- | --- | --- |
 | **生产级** | 19 | `site` `ssl` `runtime-php` `db-mysql` `file` `backup` `cron` `logs` `monitor` `firewall` `redis` `app-deploy` `runtime-node` `runtime-python` `db-postgres` `dns` `container` `waf` `service` | 边界用例 + 故障注入 + 完整错误处理；`tests/fault/` 必须存在 | 商店标「生产级」 |
 | **基础级** | 3 | `ssh-guard` `integrity` `sysconfig` | 核心路径可用；边界用例与高级配置延到 v1.1 | 商店标「基础级 · 边界能力 v1.1」 |
 
-> 口径澄清：索引中 `echo` 的 depth_level 为 `production`（0.1.7，与仓库 `info.json` 一致），但它是 M1 验证件、不参与 18 生产级 / 2 基础级评级；18/2 统计只数 21 个产品插件。**索引 / 仓库 `info.json` 的 `depth_level` 口径为 24 production / 1 basic（仅 `integrity`）；`echo` 计入 25 仓 depth 统计、不参与产品评级。**（2026-12-01 新增 `network` 0.1.0 production）
+> 口径澄清：索引中 `echo` 的 depth_level 为 `production`（0.1.7，与仓库 `info.json` 一致），但它是 M1 验证件、不参与 19 生产级 / 3 基础级评级；19/3 统计只数 22 个产品插件。**索引 / 仓库 `info.json` 的 `depth_level` 口径为 24 production / 1 basic（仅 `integrity`）；`echo` 计入 25 仓 depth 统计、不参与产品评级。**（2026-12-01 新增 `network` 0.1.0 production）
 
 **升级判据**（基础级 → 生产级，两条都要满足）：① 边界用例覆盖（异常输入、并发、权限不足、资源耗尽各 ≥1 例并进 CI）；② 故障注入通过（`kill -9`、超时、磁盘满、cgroup 超限四类各 1 次，行为符合 `PLUGIN-CATALOG` §8 DoD）。等级不是永久标签，v1.1 目标是把剩余 2 个基础级（`ssh-guard` / `integrity`）升到生产级；`waf` 已按 [ADR-0070](./DECISIONS/0070-waf-product-grade-18-2.md) 升生产级（附 B1–B3 技术债）。
 
