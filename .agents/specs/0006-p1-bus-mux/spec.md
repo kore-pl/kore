@@ -1,6 +1,6 @@
 # P1 规格：bus 多路复用 / 请求级 deadline / 背压 / 事件扇出
 
-> 状态: 待批准 · 来源: `.agents/proposals/0006-kernel-architecture-redesign.md` §5 P1
+> 状态: 待批准 · 里程碑: M5 · 来源: `.agents/proposals/0006-kernel-architecture-redesign.md` §5 P1
 > 用户已确认按提案推进并从 P1 开始；本规格只覆盖 P1，不改门禁文档、不引入运行时开关或双执行路径。
 
 ## 1. 范围
