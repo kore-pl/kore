@@ -133,7 +133,7 @@ gpg.ssh.allowedSignersFile=<repo>/.git/allowed_signers
 4. 一个 PR 只做一件事；无关重构拆开提。
 5. 评审意见用证据回应（命令 + 输出），不空口争论。
 
-## 5. 门禁清单（G-01 ~ G-27 摘要）
+## 5. 门禁清单（G-01 ~ G-33 摘要）
 
 完整定义见 [AGENTS.md](AGENTS.md) §2 与 [.agents/QUALITY-GATES.md](.agents/QUALITY-GATES.md)。
 
@@ -166,6 +166,12 @@ gpg.ssh.allowedSignersFile=<repo>/.git/allowed_signers
 | G-25 | worktree 卫生：无残留 worktree 与 `wt-*` / `tmp-*` 分支 |
 | G-26 | 开源资产完整：根资产（`LICENSE`(MIT) / `CONTRIBUTING` / `CODE_OF_CONDUCT` / `SECURITY` / `CHANGELOG` / CI）+ 27 个兄弟仓九件套（含 GitHub 只手动触发 + Gitea 按版本触发） |
 | G-27 | 大小写一致性：module 全小写无 `!` 转义、无同目录大小写冲突、插件 id 小写、文档 URL owner 小写 |
+| G-28 | UI 交付双端证据：PC + 手机截图 + 产品定位自评三件套齐备 |
+| G-29 | 运行态写边界：不改主实例运行态；测试用隔离实例，改后回切 + 重启 + 复核 |
+| G-30 | 明文凭据：`docs/` 与 `.agents/verify/` 不得出现明文口令 |
+| G-31 | 零侵入：安装目录外只允许 ADR-0023 §3.5 的 4 项豁免 |
+| G-32 | 图表规范：满足 FRONTEND §13 工程判据，每点可读、首屏不增长 |
+| G-33 | 产品可用性：7 条自动判据 + 4 条人工 WARN，新增违规 FAIL |
 
 > G-26 由 `make oss-check`（本仓根资产，第 8 段）+ `make check` 第 13 段 `plugin-oss-check`（27 个兄弟仓九件套）共同守护；G-27 由 `make case-check`（第 9 段）守护。
 

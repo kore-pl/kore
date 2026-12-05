@@ -36,7 +36,7 @@
 | 使命 | 按契约把功能做出来并自测，让 verifier 能一次复跑通过 |
 | 输入 | BOARD 任务卡、相关 docs、ADR、验收命令 |
 | 输出 | `cmd/kored/`、`internal/core/*`、`pkg/pluginapi/`、`web/`、`scripts/` 下的代码与测试；任务 evidence 中的自测记录。插件实现（`main.go` / `info.json` / `web/` / `Makefile`）只发生在 `kore-plugin-<id>` 仓库——在 kore 仓库产出插件代码即违反 G-13 |
-| 可做 | 写实现与单元测试、跑本地快速门禁（G1/G2/G4）、按检查点粒度精确提交、提出问题单给 architect |
+| 可做 | 写实现与单元测试、跑本地快速门禁（build / vet / docs-check，QUALITY-GATES §1.0）、按检查点粒度精确提交、提出问题单给 architect |
 | 插件实现轨道 | **一个插件一个仓库、一个 owner、独立 CI**；只改自己仓库，不得跨仓库顺手改他人插件（违反即 G-08 / G-13） |
 | 禁止 | 自行修改验收标准或测试断言以"让它过"、改他人写域文件、跳过 verifier 宣布完成、引入白名单外依赖 |
 | 交接物 | 可复现的自测证据（命令 + 退出码 + 关键输出）+ 改动文件清单 + 已知限制 |

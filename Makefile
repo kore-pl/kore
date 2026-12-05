@@ -239,7 +239,7 @@ frontend: web-dist ## 构建前端产物并核对首屏体积（M2-D：零依赖
 
 mem: ## 采样 VmRSS：日常 5 点 ≈10s（默认）/ 收口 MEM_POINTS=60 ≈65s；含 RssAnon/RssFile 诊断（目标 8192 / 红线 16384 KiB）
 	@echo "[INFO] 预算（G-03）：主壳 VmRSS 目标 $(MAIN_RSS_KIB_GOAL) / 红线 $(MAIN_RSS_KIB_RED) KiB · 单插件 目标 $(PLUGIN_RSS_KIB_GOAL) / 红线 $(PLUGIN_RSS_KIB_RED) KiB · 合计 目标 $(TOTAL_RSS_KIB_GOAL) / 红线 $(TOTAL_RSS_KIB_RED) KiB · 常驻插件数 ≤$(MAX_PLUGINS)"
-	@echo "[INFO] 采样规格（G6）：稳定期 $(MEM_SETTLE)s → $(MEM_POINTS) 点 × $(MEM_INTERVAL)s 间隔；主值 VmRSS（ps -o rss=，等价 /proc/<pid>/status 的 VmRSS）；RssAnon/RssFile 仅诊断，不设绝对上限；GC 档位以启动日志「资源锚点」行为准（environ 不可见程序内 SetGCPercent）"
+	@echo "[INFO] 采样规格（G-03）：稳定期 $(MEM_SETTLE)s → $(MEM_POINTS) 点 × $(MEM_INTERVAL)s 间隔；主值 VmRSS（ps -o rss=，等价 /proc/<pid>/status 的 VmRSS）；RssAnon/RssFile 仅诊断，不设绝对上限；GC 档位以启动日志「资源锚点」行为准（environ 不可见程序内 SetGCPercent）"
 	@echo "[CMD ] ps -o rss= -p \$$(pgrep -x kored)"
 	@pids=$$(pgrep -x kored 2>/dev/null || true); \
 	if [ -z "$$pids" ]; then echo "[SKIP] 未发现运行中的 kored 进程（M0 阶段正常）；需启动 kored 后实测（默认 60 点 × $(MEM_INTERVAL)s ≈ $(MEM_SETTLE)s + $$(( $(MEM_POINTS) * $(MEM_INTERVAL) ))s）"; exit 0; fi; \

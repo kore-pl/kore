@@ -4,36 +4,54 @@
 
 门禁不是建议清单，是"能不能交付"的判定条件。命令必须原样执行——改参数、加跳过、换更宽松的选项，都视为伪造通过。
 
-## 1. 门禁表（G1–G19 + G-28/G-29/G-30/G-31/G-32/G-33；`make check` 段内门禁另见 §1.1（G-17/G-18）与 §1.2（第 18 段 race）、§1.3（第 19 段全仓 race）、§1.4（第 16 段·market 子检查）、§1.5（第 21 段嵌套 module race）、§7（第 20 段 G-33））
+## 1. 门禁表（G-01…G-33；`make check` 段内门禁另见 §1.1（G-17/G-18）与 §1.2（第 18 段 race）、§1.3（第 19 段全仓 race）、§1.4（第 16 段·market 子检查）、§1.5（第 21 段嵌套 module race）、§7（第 20 段 G-33））
+
+**基础执行命令（检查点，无独立 G 编号）**：
+
+| 命令 | 目标 | 期望 | 失败处理 | 执行者 | 层级 |
+| --- | --- | --- | --- | --- | --- |
+| `CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" ./...`（等价 `make build`，后者另注入版本号并输出 `bin/kored`） | build | 退出码 0，无输出 | 修到绿；不得用参数压制告警或跳过包 | implementer | 检查点 |
+| `go vet ./...` | vet | 退出码 0，无诊断 | 修到绿；vet 报错不得用 `//nolint` 掩盖 | implementer | 检查点 |
+| `go test -timeout 200s ./...` | test | 退出码 0，无 FAIL / panic | 修实现或修测试（不得删断言、不得 `-short` 跳过失败用例） | verifier | 合并前 |
+| `make docs-check` | docs-check | 退出码 0，输出 PASS | 补元信息 / 修链接 / 去占位词后重跑 | implementer + verifier | 检查点 |
 
 | ID | 名称 | 命令 | 期望 | 失败处理 | 执行者 | 层级 |
 | --- | --- | --- | --- | --- | --- | --- |
-| G1 | build | `CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" ./...`（等价 `make build`，后者另注入版本号并输出 `bin/kored`） | 退出码 0，无输出 | 修到绿；不得用参数压制告警或跳过包 | implementer | 检查点 |
-| G2 | vet | `go vet ./...` | 退出码 0，无诊断 | 修到绿；vet 报错不得用 `//nolint` 掩盖 | implementer | 检查点 |
-| G3 | test | `go test -timeout 200s ./...` | 退出码 0，无 FAIL / panic | 修实现或修测试（不得删断言、不得 `-short` 跳过失败用例） | verifier | 合并前 |
-| G4 | docs-check | `make docs-check` | 退出码 0，输出 PASS | 补元信息 / 修链接 / 去占位词后重跑 | implementer + verifier | 检查点 |
-| G5 | 依赖白名单 | `go list -m all` 与 3 项白名单（`yaml.v3` / `bbolt` / `protobuf`）逐项比对 | 白名单外直接依赖数 = 0 | 移除或提 ADR 申请扩白名单，未批准不得合入 | verifier | 合并前 |
-| G6 | 资源预算实测 | `make mem`（等价 `ps -o rss= -p $(pgrep -x kored)` 取 60s 中位数）。内存证据：三档 `GOGC=50`（默认档）/ `100` / `200`（对照臂）**各 60 点中位数**；`VmRSS` 为主值，`RssAnon` / `RssFile` **只作诊断拆分、不设绝对上限**；来源须标注（`smaps_rollup` / `status`）；**原始数据落 `.agents/verify/`**（如 `m1-memory-baseline.md`） | 空载 RSS ≤ 8192 KiB（目标 5–6 MiB，**运行时默认 `GOGC=50` + `GOMEMLIMIT=512MiB`**，对照臂 100 / 200）；**常驻插件单 ≤ 12288 KiB、合计 ≤ 24576 KiB**；oneshot 空闲 0；**空闲 CPU ≤ 0.1%、空载 goroutine ≤ 20**；缺档 / 未标注来源 / 单次采样 → 证据不成立 | 定位泄漏/膨胀点，回阶段四优化；调参顺序：先确认 `GOMEMLIMIT=512MiB` 生效，仍超再把 `GOGC` 降到 50 以下并复测三档；**GOGC 调高只放大堆峰值，守上限的是 GOMEMLIMIT**；不得靠调大预算通过 | verifier | 里程碑 |
-| G7 | 薄壳边界 | `grep -rn "plugins/" internal/core` + 业务词扫描（`create/list/restart/deploy/backup/site/nginx/mysql/docker`） | 两份 grep 命中数均为 0 | 把业务逻辑移进插件；core 只留规则 | verifier | 合并前 |
-| G8 | 二进制体积 | `ls -l bin/kored` | `bin/kored` ≤ 26214400 字节（25 MiB） | 检查依赖与 embed 内容；不得用 UPX 之类混淆手段凑数 | verifier | 里程碑 |
-| G9 | 前端体积 | `du -sb web/dist` + 首屏资源 gzip 后合计 | 首屏 ≤ 307200 字节（300 KiB gzip） | 拆分路由懒加载、按需引入组件；不得删功能充当优化 | verifier | 里程碑 |
-| G10 | 无联网 / 无遥测 | 对 `internal/core` 执行出网客户端与上报关键词扫描：`http.Client`、`net.Dial`（UDS 除外）、`telemetry`、`analytics`、`report`、`phone-home` | 命中数 = 0（UDS 与本机 127.0.0.1 监听不计） | 删除出网代码；确需联网的功能必须进插件并走能力白名单 | verifier | 里程碑 |
-| G11 | 仓库边界（含 `replace` 边界） | `grep -rn "plugins/" internal/ cmd/`；另查仓库内是否存在 `plugins/*/main.go` 形态的插件代码；插件仓查 `go.mod` 的 `replace`：`grep -rn "=> \.\./" ` 与绝对路径形式 | 前两项命中数均为 0；跨仓 `replace`（`=> ../` 或绝对路径）命中数 = 0；**同仓嵌套 module 的 `replace => ./pkg/pluginapi` 不拦** | 插件代码迁出到 `kore-plugin-<id>`；跨仓联调改走 `go.work`（不提交）；同仓 `replace => ./` 保留 | verifier | 合并前 |
-| G12 | 协议兼容 | 读插件仓库 `info.json` 的 `requires_kore`，与 `kore` 的 `VERSION` 做区间比对；**lifecycle 三值均已运行期支持**：`resident` 常驻、`lazy` 首次 invoke 冷启并在 `idle_timeout_s` 后退出、`oneshot` 单次调用用完即停 | 语义化区间包含当前 `kore` 版本；破坏性改动必须主版本 + ADR；三值行为与 `supervisor` 实现一致，不得退回 `E_UNSUPPORTED` | 插件侧改 `requires_kore`；或按 ADR 升主版本并同步索引 | verifier | 里程碑（跨仓库变更前移到合并前） |
-| G13 | 兼容性（三平台） | ① `make cross-build`（`make check` **第 17 段，阻断级**；复用 `make cross` 五目标**全仓** `go build ./...` + `kored` 五产物真编译——含 ③④ 两条 G-16 明文命令的 GOOS/GOARCH；失败贴**首个编译错误原文**并 exit 1）；② `make compat-info`（**信息入口，不阻断**：build flags 与 link flags + `file` + `go version -m`）；③ `GOOS=windows GOARCH=amd64 go build ./...`；④ `GOOS=darwin GOARCH=arm64 go build ./...`；⑤ `grep -rn --exclude-dir=platform "syscall\." internal/core`；⑥ `grep -rn "可能不支持" docs/`；⑦ `make cross-vet`（**信息入口，不阻断**：`GOOS=windows/darwin go vet ./...`，唯一覆盖**测试包**跨平台类型检查的手段——`go build` 不编译 `_test.go`；实测热 +1.7s / 冷 +4.0s，故不入第 17 段）。flags 口径：**build flags** = `CGO_ENABLED=0 GOAMD64=v1 GOARM64=v8.0 -trimpath -buildvcs=false`（`-buildvcs` 是 build flag，塞进 `-ldflags` 会报 `flag provided but not defined`）；**link flags** = `-s -w` | ① 退出码 0（五目标**真编译**，不只验参数）；② build flags 与上述一致、`file` 为静态无 interpreter、`go version -m` 无 `-buildvcs` 污染；③④ 退出码 0（M1 起）；⑤ 零命中；⑥ 零命中 | ①③④ 挂 → 把平台分支收进 `internal/platform` 或修构建标签；⑤ 有命中 → 迁进 `internal/platform`；⑥ 有命中 → 把“可能不支持”改成明确降级行为。**2026-11-23 教训**：旧 `make check` 第 2 段只 grep Makefile 里「是否列了五个 target 名字」，真正编译的 `cross` 只挂在 `compat-info` 上而 `check` 从不调用——`cmd/kored/uninstall.go` 引用仅 linux-tagged 的 `platform.UnitFileName`，windows/darwin 全红数小时无人发现。**门禁必须真跑构建，不能只验参数文本** | verifier | 里程碑 |
-| G14 | 空闲行为 | `make idle`（可用，约 65s）；等价手工取证：`/proc/<pid>/stat` 取 utime+stime 前后差、`/proc/<pid>/task` 计数、`/proc/<pid>/fd` 计数、`ss -tnp` | 空载 60s CPU 时间 ≤ 60ms、goroutine ≤ 20、fd ≤ 64、出站连接 0、定时器仅 `scheduler`（单实例单 ticker，ADR-0019；`cert_renew` 已迁移为内置任务）；`make idle` 扫描白名单 = `internal/core/scheduler/` 目录 + `cert_renew`，其余 `NewTicker/AfterFunc` 仍判 FAIL；不得有轮询循环，lazy 插件不得用内部 ticker 续命 | 去掉轮询改事件推送；lazy 插件必须在空闲后真正退出；超预算先砍定时器再谈优化 | verifier | 里程碑 |
-| G15 | 深度等级（M3 起） | `grep -r "depth_level" <插件仓>/info.json`；查对标矩阵标注；查 `production` 插件的 `tests/fault/` 与 `tests/boundary/` | `depth_level` 存在且 ∈ {`production`,`basic`}；`basic` 在对标矩阵中不得标"生产级"；`production` 必须有 `tests/fault/` 且故障注入用例可跑；`tests/boundary/` 须有含 `func Test` 的用例 + 并发证据 ≥1（`t.Parallel`/`go func`/`sync.`）+ 四类覆盖（异常输入/并发/权限/资源耗尽） | 缺 `depth_level` → 不进商店；标错等级 → 改矩阵并复核；没有 `tests/fault/` → 降级为 `basic` 或补测试（判据②硬判据）；没有 `tests/boundary/` → 降级为 `basic` 或补测试（存量按 `scripts/boundary-pending.txt` 记 WARN） | verifier | 里程碑（M3 起） |
-| G16 | 无副作用的诊断代码（M1 起） | `grep -rn "SetGCPercent(-1)" --include='*.go' .` 与 `grep -rn "SetMemoryLimit(-1)" --include='*.go' .` **双零命中**；另查同形态"设置即读取"API（`debug.SetMemoryLimit` / `debug.SetGCPercent` / `debug.SetMaxThreads` 等传负数的写法） | 两条 grep 命中数均为 0；读取运行时配置只允许 `runtime/metrics`，或记录"自己设置过的值" | 视为 **P0**（会静默改变运行时行为）：日志里的 `SetGCPercent(-1)` 实测会**关闭 GC**；改为记录自己设置的值或走 `runtime/metrics`，并补回归测试（`setRuntimeLimits()` 后分配内存必须观察到 GC 次数增长） | verifier | 合并前 |
-| G17 | 无 any / object 逃逸 | `grep -rn "map[string]any" --include='*.go' internal/ cmd/`（排除 `_test.go` 与 `testdata/`）；`grep -rn "类型：object" docs/`；`grep -rn "json.RawMessage" --include='*.go' internal/ cmd/` | 对外 schema / 对外结构体零 `object` / `any` / `map[string]any`；docs 无「类型：object」；`json.RawMessage` 仅出现在插件方法参数与结果载荷处且写明原因 | 评审退回：字段改成显式结构体，或改用带类型前缀的标量；解析期临时 `any` 必须在一处收口转具体类型 | verifier | 合并前（判定型部分由评审回答） |
-| G18 | worktree 卫生 | `make wt-check`（F 落地）；等价手工：`git worktree list` + `git branch --list 'wt-*' 'tmp-*'` | `git worktree list` 仅 1 行（主工作树）；临时分支清单为空；残留的 `/tmp/*` 检出目录已删除 | 先 `git worktree remove`，再 `git branch -d`，最后 `git worktree prune`；有改动未合并则先合并或写明放弃原因 | verifier | 里程碑收口 |
-| G19 | 开源资产完整 | `make oss-check`（第 8 段，阻断级）+ `make check` 第 13 段 `plugin-oss-check`（27 仓九件套/CI）；等价手工：逐个检查根 `LICENSE` / `CONTRIBUTING.md` / `CODE_OF_CONDUCT.md` / `SECURITY.md` / `CHANGELOG.md` / `.github/workflows/ci.yml`，并 `grep -n "MIT License" LICENSE` 与 `grep -n "Permission is hereby granted" LICENSE` | 六件资产齐备；`LICENSE` 含上述两个特征串；无 GPL / Apache / AGPL 等非 MIT 协议头混入 | 缺件即补；协议头冲突则统一为 MIT 并在 PR 中说明；不得以「以后再补」放行 | verifier | 里程碑收口 / 发布前 |
+| G-01 | 薄壳红线 | `grep -rn "plugins/" internal/core` + 业务词扫描（`create/list/restart/deploy/backup/site/nginx/mysql/docker`） | 两份 grep 命中数均为 0 | 把业务逻辑移进插件；core 只留规则 | verifier | 合并前 |
+| G-02 | 依赖白名单 | `go list -m all` 与 3 项白名单（`yaml.v3` / `bbolt` / `protobuf`）逐项比对；同仓嵌套 module 仅允许 `pengtang1024/kore/` 前缀且 `replace => ./` | 白名单外第三方直接依赖数 = 0；跨仓 / 绝对路径 `replace` = 0 | 移除或提 ADR 申请扩白名单，未批准不得合入 | verifier | 合并前 |
+| G-03 | 资源预算（红线 / 目标见 §3） | `make budget-check` + `make mem MEM_POINTS=60`（等价 `ps -o rss= -p $(pgrep -x kored)` 取 60s 中位数）。内存证据：三档 `GOGC=50`（默认档）/ `100` / `200`（对照臂）**各 60 点中位数**；`VmRSS` 为主值，`RssAnon` / `RssFile` **只作诊断拆分、不设绝对上限**；来源须标注（`smaps_rollup` / `status`）；**原始数据落 `.agents/verify/`**（如 `m1-memory-baseline.md`）。另含二进制 `ls -l bin/kored` 与前端 `du -sb web/dist` + 首屏资源 gzip 合计 | 空载 RSS ≤ 8192 KiB（目标 5–6 MiB，**运行时默认 `GOGC=50` + `GOMEMLIMIT=512MiB`**，对照臂 100 / 200）；**常驻插件单 ≤ 12288 KiB、合计 ≤ 24576 KiB**；oneshot 空闲 0；**空闲 CPU ≤ 0.1%、空载 goroutine ≤ 20**；单二进制 ≤ 26214400 字节（25 MiB）；前端首屏 ≤ 307200 字节（300 KiB gzip）；缺档 / 未标注来源 / 单次采样 → 证据不成立 | 定位泄漏/膨胀点，回阶段四优化；调参顺序：先确认 `GOMEMLIMIT=512MiB` 生效，仍超再把 `GOGC` 降到 50 以下并复测三档；**GOGC 调高只放大堆峰值，守上限的是 GOMEMLIMIT**；不得靠调大预算通过；二进制不得用 UPX 之类混淆手段凑数；前端拆分路由懒加载、按需引入组件，不得删功能充当优化 | verifier | 里程碑 |
+| G-04 | 进程隔离 | 评审 [PLUGIN-PROTOCOL](../docs/PLUGIN-PROTOCOL.md) 与 supervisor 启动路径 | 插件必须是独立进程 + 独立 socket，禁止同进程动态库插件 | 架构级拒绝 | verifier | 合并前 |
+| G-05 | 无中间件 | 依赖白名单 + 进程清单核对 | 不引入 Redis / NATS / MQ / 容器运行时等常驻组件，隔离直接走 systemd + cgroup v2 + 文件系统 | 架构级拒绝 | verifier | 合并前 |
+| G-06 | 文档同步 | `make docs-check`（§1.0）+ 评审逐项对照 | 路径 / 协议 / 预算数字 / 角色名改动必须在同一检查点内同步对应文档；代码与文档不一致不得合并 | 合并拒绝 | implementer + verifier | 检查点 |
+| G-07 | 证据验收 | 任务 evidence 或验收报告逐项核对 | 贴命令原文 + 退出码 + 关键输出，禁止"应该没问题" | 任务不得 complete | verifier | 检查点 |
+| G-08 | 写域不相交 | 派发前核对 [BOARD](BOARD.md) `scope` 列 | 同层并行任务 `write_scopes` 不得重叠，跨角色不改他人文件 | 冲突任务回滚重派 | lead | 派发前 |
+| G-09 | 角色不可兼任 | 核对 BOARD owner 与验收报告署名 | implementer ≠ verifier，red-team ≠ implementer | 该次验收作废 | lead | 验收时 |
+| G-10 | 无联网 / 无遥测 | 对 `internal/core` 执行出网客户端与上报关键词扫描：`http.Client`、`net.Dial`（UDS 除外）、`telemetry`、`analytics`、`report`、`phone-home` | 命中数 = 0（UDS 与本机 127.0.0.1 监听不计） | 删除出网代码；确需联网的功能必须进插件并走能力白名单 | verifier | 里程碑 |
+| G-11 | 非目标保护 | 提案评审对照 23 项能力域与 6 项不做清单，命中即退回 | **6 项明确不做**：多用户 RBAC、集群 / 多机、模板市场、厂商云存储深度集成、拖拽建站、多语言**全量框架**（「中文为主 + 英文可选」UI 骨架例外，见 [ADR-0021](../docs/DECISIONS/0021-i18n.md)）；另不做容器编排、多租户 SaaS、移动 App、重型主题 | 需求退回提案阶段 | lead + architect | 提案评审 |
+| G-12 | 提交纪律 | 提交前 `git status --short` 人工核对；共享工作树用 `git commit -m "<msg>" -- <精确路径>` 或 `GIT_INDEX_FILE` 临时索引 | 精确 `git add <file>`，禁 `git add .` / `git add -A`；不提交未验证或与他人未完成改动混在一起的变更 | 提交回退 | implementer | 每次提交 |
+| G-13 | 仓库边界（含 `replace` 边界） | `grep -rn "plugins/" internal/ cmd/`；另查仓库内是否存在 `plugins/*/main.go` 形态的插件代码；插件仓查 `go.mod` 的 `replace`：`grep -rn "=> \.\./" ` 与绝对路径形式 | 前两项命中数均为 0；跨仓 `replace`（`=> ../` 或绝对路径）命中数 = 0；**同仓嵌套 module 的 `replace => ./pkg/pluginapi` 不拦** | 插件代码迁出到 `kore-plugin-<id>`；跨仓联调改走 `go.work`（不提交）；同仓 `replace => ./` 保留 | verifier | 合并前 |
+| G-14 | 协议兼容 | 读插件仓库 `info.json` 的 `requires_kore`，与 `kore` 的 `VERSION` 做区间比对；**lifecycle 三值均已运行期支持**：`resident` 常驻、`lazy` 首次 invoke 冷启并在 `idle_timeout_s` 后退出、`oneshot` 单次调用用完即停 | 语义化区间包含当前 `kore` 版本；破坏性改动必须主版本 + ADR；三值行为与 `supervisor` 实现一致，不得退回 `E_UNSUPPORTED` | 插件侧改 `requires_kore`；或按 ADR 升主版本并同步索引 | verifier | 里程碑（跨仓库变更前移到合并前） |
+| G-15 | 跨仓库变更集 | 核对 [BOARD](BOARD.md)「变更集」区 | 一次跨仓库改动登记为一个变更集（各仓库 commit/tag + 合并顺序），否则不算完成 | 任务不得 complete | lead | 跨仓交付时 |
+| G-16 | 兼容性（三平台） | ① `make cross-build`（`make check` **第 17 段，阻断级**；复用 `make cross` 五目标**全仓** `go build ./...` + `kored` 五产物真编译——含 ③④ 两条 G-16 明文命令的 GOOS/GOARCH；失败贴**首个编译错误原文**并 exit 1）；② `make compat-info`（**信息入口，不阻断**：build flags 与 link flags + `file` + `go version -m`）；③ `GOOS=windows GOARCH=amd64 go build ./...`；④ `GOOS=darwin GOARCH=arm64 go build ./...`；⑤ `grep -rn --exclude-dir=platform "syscall\." internal/core`；⑥ `grep -rn "可能不支持" docs/`；⑦ `make cross-vet`（**信息入口，不阻断**：`GOOS=windows/darwin go vet ./...`，唯一覆盖**测试包**跨平台类型检查的手段——`go build` 不编译 `_test.go`；实测热 +1.7s / 冷 +4.0s，故不入第 17 段）。flags 口径：**build flags** = `CGO_ENABLED=0 GOAMD64=v1 GOARM64=v8.0 -trimpath -buildvcs=false`（`-buildvcs` 是 build flag，塞进 `-ldflags` 会报 `flag provided but not defined`）；**link flags** = `-s -w` | ① 退出码 0（五目标**真编译**，不只验参数）；② build flags 与上述一致、`file` 为静态无 interpreter、`go version -m` 无 `-buildvcs` 污染；③④ 退出码 0（M1 起）；⑤ 零命中；⑥ 零命中 | ①③④ 挂 → 把平台分支收进 `internal/platform` 或修构建标签；⑤ 有命中 → 迁进 `internal/platform`；⑥ 有命中 → 把“可能不支持”改成明确降级行为。**2026-11-23 教训**：旧 `make check` 第 2 段只 grep Makefile 里「是否列了五个 target 名字」，真正编译的 `cross` 只挂在 `compat-info` 上而 `check` 从不调用——`cmd/kored/uninstall.go` 引用仅 linux-tagged 的 `platform.UnitFileName`，windows/darwin 全红数小时无人发现。**门禁必须真跑构建，不能只验参数文本** | verifier | 里程碑 |
+| G-17 | 插件仓规范 | 见 §1.1（`make store-check`） | 三件套（`info.json` / `Makefile` 的 `dist` 目标 / `CHANGELOG.md`）+ `info.json` 必填 14 字段（清单以 [PLUGIN-PROTOCOL](../docs/PLUGIN-PROTOCOL.md) §3.1 为唯一真源）+ `id` 与目录名一致 + `replace` 只拦 `=> ../` 与绝对路径 + 本地 dist sha / README 版本一致（WARN） | 商店索引拒绝收录；跨仓 `replace` 拒绝合并 | implementer + verifier | 检查点（M1 起） |
+| G-18 | 预设一致性 | 见 §1.1（`make presets-check`） | 插件 id / 版本区间可在索引解析 + 常驻 RSS ≤ 48 MiB 红线（目标 ≤24 MiB WARN）+ 同时常驻 ≤3 + 单插件包体积 ≤25 MiB + G-20 判据①② | 预设不得发布 | implementer + verifier | 合并前（M2 起） |
+| G-19 | 空闲行为 | `make idle`（可用，约 65s）；等价手工取证：`/proc/<pid>/stat` 取 utime+stime 前后差、`/proc/<pid>/task` 计数、`/proc/<pid>/fd` 计数、`ss -tnp` | 空载 60s CPU 时间 ≤ 60ms、goroutine ≤ 20、fd ≤ 64、出站连接 0、定时器仅 `scheduler`（单实例单 ticker，ADR-0019；`cert_renew` 已迁移为内置任务）；`make idle` 扫描白名单 = `internal/core/scheduler/` 目录 + `cert_renew`，其余 `NewTicker/AfterFunc` 仍判 FAIL；不得有轮询循环，lazy 插件不得用内部 ticker 续命 | 去掉轮询改事件推送；lazy 插件必须在空闲后真正退出；超预算先砍定时器再谈优化 | verifier | 里程碑 |
+| G-20 | 深度等级 | `grep -r "depth_level" <插件仓>/info.json`；查对标矩阵标注；查 `production` 插件的 `tests/fault/` 与 `tests/boundary/` | `depth_level` 存在且 ∈ {`production`,`basic`}；`basic` 在对标矩阵中不得标"生产级"；`production` 必须有 `tests/fault/` 且故障注入用例可跑；`tests/boundary/` 须有含 `func Test` 的用例 + 并发证据 ≥1（`t.Parallel`/`go func`/`sync.`）+ 四类覆盖（异常输入/并发/权限/资源耗尽） | 缺 `depth_level` → 不进商店；标错等级 → 改矩阵并复核；没有 `tests/fault/` → 降级为 `basic` 或补测试（判据②硬判据）；没有 `tests/boundary/` → 降级为 `basic` 或补测试（存量按 `scripts/boundary-pending.txt` 记 WARN） | verifier | 里程碑（M3 起） |
+| G-21 | 无副作用的诊断代码（M1 起） | `grep -rn "SetGCPercent(-1)" --include='*.go' .` 与 `grep -rn "SetMemoryLimit(-1)" --include='*.go' .` **双零命中**；另查同形态"设置即读取"API（`debug.SetMemoryLimit` / `debug.SetGCPercent` / `debug.SetMaxThreads` 等传负数的写法） | 两条 grep 命中数均为 0；读取运行时配置只允许 `runtime/metrics`，或记录"自己设置过的值" | 视为 **P0**（会静默改变运行时行为）：日志里的 `SetGCPercent(-1)` 实测会**关闭 GC**；改为记录自己设置的值或走 `runtime/metrics`，并补回归测试（`setRuntimeLimits()` 后分配内存必须观察到 GC 次数增长） | verifier | 合并前 |
+| G-22 | 优化顺序 | 判定型门禁，无需 grep：评审逐条回答"为什么不能少一个进程 / 一个依赖 / 改生命周期 / 改触发方式" | 资源 / 性能类改动说明所处层级（设计层 / 架构层 / 代码层）；只有设计层与架构层已穷尽，才允许纯代码层调参，且调参必须记 ADR + 标注临时性 | 改动不予合入（先补设计层评估） | verifier | 合并前 |
+| G-23 | 判断留痕 | 里程碑收口时人工核对；`make check` 不强制 | 任何"多选一"决定写入 `.agents/LOG/DECISIONS.md`（含被否决选项与依据）；任何派发写入 `.agents/LOG/DISPATCH.md`（task / owner / 写域 / 依赖 / 交付 / commit） | 里程碑不得收口 | verifier | 里程碑收口 |
+| G-24 | 无 any / object 逃逸 | `grep -rn "map[string]any" --include='*.go' internal/ cmd/`（排除 `_test.go` 与 `testdata/`）；`grep -rn "类型：object" docs/`；`grep -rn "json.RawMessage" --include='*.go' internal/ cmd/` | 对外 schema / 对外结构体零 `object` / `any` / `map[string]any`；docs 无「类型：object」；`json.RawMessage` 仅出现在插件方法参数与结果载荷处且写明原因 | 评审退回：字段改成显式结构体，或改用带类型前缀的标量；解析期临时 `any` 必须在一处收口转具体类型 | verifier | 合并前（判定型部分由评审回答） |
+| G-25 | worktree 卫生 | `make wt-check`（F 落地）；等价手工：`git worktree list` + `git branch --list 'wt-*' 'tmp-*'` | `git worktree list` 仅 1 行（主工作树）；临时分支清单为空；残留的 `/tmp/*` 检出目录已删除 | 先 `git worktree remove`，再 `git branch -d`，最后 `git worktree prune`；有改动未合并则先合并或写明放弃原因 | verifier | 里程碑收口 |
+| G-26 | 开源资产完整 | `make oss-check`（第 8 段，阻断级）+ `make check` 第 13 段 `plugin-oss-check`（27 仓九件套/CI）；等价手工：逐个检查根 `LICENSE` / `CONTRIBUTING.md` / `CODE_OF_CONDUCT.md` / `SECURITY.md` / `CHANGELOG.md` / `.github/workflows/ci.yml`，并 `grep -n "MIT License" LICENSE` 与 `grep -n "Permission is hereby granted" LICENSE` | 六件资产齐备；`LICENSE` 含上述两个特征串；无 GPL / Apache / AGPL 等非 MIT 协议头混入 | 缺件即补；协议头冲突则统一为 MIT 并在 PR 中说明；不得以「以后再补」放行 | verifier | 里程碑收口 / 发布前 |
+| G-27 | 大小写一致性 | `make case-check`（第 9 段） | module 路径全小写且无 `!` 转义；同一目录无仅大小写不同文件 / 目录；插件 `info.json` 的 `id` 匹配 `^[a-z][a-z0-9-]*$`；文档 GitHub URL owner 全小写 | 阻塞级 FAIL（冲突文件在 Windows / macOS clone 时丢失）；历史组织名与 URL owner 大小写为 WARN 级 | verifier | 合并前 |
 | G-28 | UI 交付双端证据 | 触发：任何涉及用户界面（页面 / 视图 / 组件 / 样式 / 交互 / 文案）的交付，在声明"完成"前；取证：`.agents/verify/screenshots/` 下同时存在 `<场景>-desktop-*.png`（1440×900 或 1280×800，full-page）与 `<场景>-mobile-*.png`（390×844），并用 `file <png>` / `identify -format '%wx%h'` 读实际宽高；另附一段产品定位自评（本页解决什么用户问题 / 与宝塔、1Panel 同类功能的差距 / 当前是"可用"还是"占位"） | 三件套齐备，分辨率与命名匹配；自评三段齐全、不出现"应该是 / 大概"式措辞 | 缺任一项即不得声明完成：补截图（不得缩放糊弄分辨率、不得拿桌面图裁成手机图）或补自评；证据缺失时任务记 BLOCKED，不记 PASS | implementer 取证 + verifier 核对 | 检查点（UI 交付） |
 | G-29 | 运行态写边界 | 触发：任务涉及 `.kore-local.yaml` / `.kore-local-state/` / `.kore-local-run/` / `bin/kored` 或任何被运行中 `kored` 持有的文件（`git status` 看不出，untracked）。取证：① `curl -s localhost:8787/api/v1/system/info \| jq .paths.index_dir` 必须**逐字等于**配置里的 `kore-plugins/index`（不得指向 `.kore-local-state/` 下任何索引快照）② 商店 `/api/v1/store/plugins` 返回的插件版本必须等于 `kore-plugins/index/plugins.json` 里的版本 ③ 验收报告必须显式声明"本轮是否改动过主实例的运行态配置"，改过则附回切 + 重启 + 复核三行证据 ④ 测试要"不同索引 / 配置 / 状态"时附隔离实例命令（独立 `--config` + state/run/log 落 `/tmp`）⑤ 运行态资产必须进 `.gitignore`——`.kore-local*` 覆盖 yaml/state/run/log/index 全系列，`git check-ignore` 对 `.kore-local.yaml` / `.kore-local-state/` / `.kore-local-run/` 必须全部命中（否则一次 `git add .` 就把 123 MiB 的 state.db 带进提交） | ①② 必须相等（`paths.index_dir` == `kore-plugins/index`、商店版本 == 索引版本）；③ 声明齐全且与事实一致；④ 有隔离实例证据或写明"未触碰主实例"。防的事故：2026-11-23 为测试把 `index_dir` 指向 `signed-index` 快照（04:53:06），恰逢另一轮重签完成（04:53:40），04:59:59 回切前 8787 商店把 discover 0.2.0 显示成 0.1.0——配置回写了、主实例读到的仍是旧数据 | 任一不符即判未完成：回切 + 重启 + 复核后再验一次；未回切或只改配置文件不验 `/api/v1/system/info` 的，任务记 BLOCKED，不记 PASS；workaround 无过期条件（"当 X 发生时失效"）的，记 WARN 并要求补写 | implementer 取证 + verifier 独立复跑 | 检查点（运行态变更） |
 | G-30 | 明文凭据入库 | 触发：任何写 `docs/` 或 `.agents/verify/` 的提交 / 验收报告；取证：`make secret-check`，扫描 `MYSQL_ROOT_PASSWORD=` / `MYSQL_PWD=` / `REDIS_PASSWORD=` / `REDISCLI_AUTH=` / `KORE_MYSQL_PASSWORD=` / `KORE_REDIS_PASSWORD=` / `ADMIN_PASSWORD=` 以及 JSON 的 `"password"` / `"secret"` / `"token"` 键 | 非占位值零命中；占位只允许 `***` / `[REDACTED]` / `$VAR` / `<placeholder>` / `********` / `...` / `…`。防的事故：2026-11-23 `.agents/verify/round3-live.md` 把 `common-mysql` 的 root 明文口令写进验收报告并推送公开仓库（`3fa40f2`） | 命中即阻断：把凭据字面量替换为 `***` 后重跑；**禁止**为了让门禁变绿删证据或改判定结论——本门禁扫 `.agents/verify/` 是 §5.6 豁免规则的唯一例外，只许替换凭据字面量 | implementer 自跑 + verifier 复跑 | 检查点 |
+| G-31 | 零侵入 | 评审对照 [ADR-0023](../docs/DECISIONS/0023-zero-intrusion.md) §3.5；`make zero-intrusion-check`（第 11 段，判据见 ADR §3.6） | 安装目录外只允许 4 项——systemd unit（`/etc/systemd/system/kore.service` + enable 软链）、插件系统用户 `kore-<id>`、用户批准的宿主变更（须有 `<install>/data/changes.jsonl` 可回滚）、显式 `make install` 的二进制；新增任何安装目录外写入必须先改 ADR-0023 | 改动退回 | verifier | 合并前 |
 | G-32 | 图表规范（十一条判据） | 评审对照 [docs/FRONTEND.md](../docs/FRONTEND.md) §13 十一条判据；机械可回读项：有数据点的时序 / 柱状图 `grep -rn "tooltip: *{ *show: *false" web/` **零命中**；`make frontend` 首屏 gzip 与改前逐字节一致；`find web/dist -name '*.map'` 为空；**真浏览器复核**（桌面 hover + 手机 390×844 tap 各必须出读数面板，<20 点可见逐点标注） | ① 首屏 `FILES` 不含图表产物、首屏 gzip 不因图表增长；② 图表实例 ≤12 且第 13 个**硬拒绝**（非静默降级）；③ 切走视图 dispose 后实例计数 `=== 0`；④ 单图 ≤1000 点（超出采样）；⑤ 时序用 Canvas / 等效位图 + 采样、静态占比优先 SVG；⑥ 全局 resize 单点 100ms 防抖；⑦ 懒加载、不进首屏；⑧ 不需要的坐标轴 / 装饰性 tooltip / 高亮 / 标记点显式关闭；⑨ 精简配置与可读性不冲突——**读数面板不在精简范围内**；⑩ 短窗口多轮验收（3 轮 × 60s，实例数与 heap 不单调增长）；⑪ **每个数据点可读**：hover 与 tap 都出面板、显示准确数值 + 单位（`12.3 MiB` 不是 `12.3`），面板 `pointer-events:none`，数据点 <20 可直接标注，图注 / `aria-label` 保留区间与最近值 | 缺读数面板、只给取整值、或把 `tooltip` 一刀切关掉 → 返工；拿「库默认支持 tooltip」替代实测 → 同判不通过；首屏 gzip 增长 → 按 G-03 阻断级失败 | implementer 自测 + verifier 按 §13-11 真浏览器复跑 | 检查点（UI 交付） |
 | G-33 | 产品可用性（7 自动 + 4 人工） | `bash scripts/usability-check.sh`（`make check` **第 20 段，WARN 级**；`--self-test` 为正反例自证）：A1 插件仓 `Test.*ZeroParam` in-process 用例并 `go test -run ZeroParam` 真跑；A2 `info.json.presets`；A3 `invalid("...")` 文案；A4 `web/*.js` 用户字符串术语；A5 视图空状态+跳转；A6 `web/app.js` 一级菜单；A7 `web/usability.yaml` 主流程 | 正例 `backup` PASS；四反例（去 presets / message 改纯码 / UI 加「实例」/ 导航 11 项）必须 FAIL；无新增 FAIL | 新增违规修插件/视图，或登记 `scripts/usability-pending.txt` 并写裁决期限；存量条目修好即删（移出清单 = 转硬判据）；`make check` 段内 FAIL 只 WARN 不阻断，脚本单跑 exit 1 | implementer 自跑 + verifier 复跑 | 检查点（UI/插件交付） |
 
-> **F-2 边界（第 17 段 / G13 兼容性，即 G-16 交叉编译门禁的覆盖范围，勿误读）**：`make check` 第 17 段（`make cross-build` 复用 `make cross`）的编译口径自 2026-11-24 起是**全仓**——五个目标下每个**非测试**包都要编译过（`go build ./...`），同时仍产出 `./cmd/kored` 五目标二进制。旧口径只编译 `./cmd/kored` 依赖闭包，只被测试 / 工具 / 未来入口引用、不在该闭包内的包会被漏掉（反例实测见下）。因此「17 段绿」=「全仓非测试包可跨平台 + 主程序可构建」。
+> **F-2 边界（第 17 段 / G-16 兼容性基线，即交叉编译门禁的覆盖范围，勿误读）**：`make check` 第 17 段（`make cross-build` 复用 `make cross`）的编译口径自 2026-11-24 起是**全仓**——五个目标下每个**非测试**包都要编译过（`go build ./...`），同时仍产出 `./cmd/kored` 五目标二进制。旧口径只编译 `./cmd/kored` 依赖闭包，只被测试 / 工具 / 未来入口引用、不在该闭包内的包会被漏掉（反例实测见下）。因此「17 段绿」=「全仓非测试包可跨平台 + 主程序可构建」。
 >
 > **仍未覆盖的一层（真边界，别假装覆盖）**：`go build` **不编译 `_test.go`**，所以「全仓可跨平台」≠「测试包可跨平台」。只在测试文件里出现的平台专有用法（如 linux-only 助手被无 tag 的 `_test.go` 引用）第 17 段抓不到；补位手段是 `make cross-vet`（**信息入口，不进第 17 段**）：`GOOS=windows/darwin GOARCH=… go vet ./...`，`go vet` 会类型检查测试包。不进 check 的原因已实测：热 +1.7s（windows 1.06s + darwin 0.69s）、冷 +4.0s——与第 17 段本体（热 1.65s）同量级，会让该段热态翻倍；改测试包时显式跑一次即可。
 >
@@ -43,7 +61,7 @@
 
 ### 1.1 G-17（插件仓规范）/ G-18（预设一致性）判据与严重级别
 
-> **编号说明**：本节用**带横杠**的 `G-17` / `G-18`，指 [AGENTS.md](../AGENTS.md) §2 硬门禁表里的「插件仓规范」与「预设一致性」；**不要**和上表里的 `G17`（无 any/object 逃逸）/ `G18`（worktree 卫生）混淆——两套编号并存是历史遗留，本次不改号以避免大范围漂移。
+> **编号说明**：本节是 `G-17`（插件仓规范）/ `G-18`（预设一致性）的判据原文与严重级别；主表 §1 只给命令与出口。编号与 [AGENTS.md](../AGENTS.md) §2 硬门禁表统一为同一套 `G-01…G-33`，不再并存旧号。
 
 | ID | 名称 | 命令 | 期望 | 失败处理 | 执行者 | 层级 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -71,11 +89,11 @@
 | `store-check` | 14/18 | **WARN**（判据本身未放宽，单跑仍 exit 1） | 现状**以实跑为准**（warn 数随插件仓收敛/回退而变动、不恒为 0：2026-11-24 快照见过 `24 pass / 0 fail / 1 warn` = `logs` 的文档版本漂移（现判决码 `DOC_VERSION_DRIFT`），收敛后为 `24 pass / 0 fail / 0 warn`）。`DIST 检查(按 dist 文件计)` 汇总行分账「N 一致 / D 漂移 / M 缺件跳过 / K 索引未收录跳过」，缺件只 `[SKIP]` 不加 warn。判据已与 G-17 / 协议 §3.1 对账：`description` 不在必填 9 字段内，改按描述类字段四选一（`description`/`title`/`summary`/`name`）判、全缺只 WARN——原先「23 仓缺同一个 `description`」的阻断理由已消失，但**是否转阻断级需单独裁决**（本段不擅自升级） | 转阻断级条件：单独裁决确认后续插件仓变更不会大面积打红后切换 |
 | `presets-check` | 15/18 | **阻断** | 现状 **8 pass / 20 warn / 2 fail**（2026-12-01 判据② 方案 B 接入后）：20 warn = `scripts/fault-synthetic-pending.txt` 合成登记（v1.1 期限）；2 fail = `dns` 缺 cgroup、`echo` 缺磁盘/cgroup（缺类硬 FAIL，按 [ADR-0072](../docs/DECISIONS/0072-fault-gate-b.md) 明确列出，不静默绿）；判据② 23 仓实跑 23/23 PASS（dns UDS 长度用例已修）；判据① 23 仓真跑 PASS。2026-11-24 清空 `scripts/boundary-pending.txt`（10 条陈旧条目逐条经 `go test ./tests/boundary/ -count=1` + `go test -race` 复核 PASS 后移除），判据①已全硬；强化验证 `BOUNDARY_PENDING_FILE=/dev/null`（模拟清单外）同样 PASS、0 FAIL。新增 production 声明判据①/②不满足 → FAIL。判据先把「新增空口声明」钉死为 FAIL；且 preset 是用户可见的装配入口，版本区间解析失败 / 深度等级错标 / 空口 production 都会直接误导安装 | 已达成：判据①全硬；判据② 四类硬检查 + 合成登记（v1.1 期限）+ 实跑，维持阻断级 |
 
-> 前提：G1 / G8 的 `bin/kored` 由 `Makefile` 的 `BIN ?= ./bin/kored` 产出（2026-11-21 已对齐：`APP ?= kored`、`BIN ?= ./bin/kored`）。若后续 `BIN` 再被改动导致路径不符，G1 / G8 记「阻塞」而不是 PASS，由 implementer 按 G-06 先对齐 Makefile。
+> 前提：build（§1.0）与 G-03 的 `bin/kored` 由 `Makefile` 的 `BIN ?= ./bin/kored` 产出（2026-11-21 已对齐：`APP ?= kored`、`BIN ?= ./bin/kored`）。若后续 `BIN` 再被改动导致路径不符，build / G-03 记「阻塞」而不是 PASS，由 implementer 按 G-06 先对齐 Makefile。
 
 ### 1.2 第 18 段 · race 门禁（跨仓，阻断级，2026-11-24 接入）
 
-**防的事故**：在此之前 kore 与 24 个插件仓的 `Makefile` / CI 都只跑 `go test ./...`，**全链没有 `-race`**。并发边界用例（`tests/boundary/`）写着「必须过 `-race`」，但没有任何门禁真的以 `-race` 跑过——等于**写了并发断言却从没验过数据竞争**，下一次改动引入竞争不会被任何一层发现。这是「只写不跑」的第二种形态：不是判据文本写错，而是**判据根本没有执行面**（对照 G13 的 2026-11-23 教训：只 grep 目标名、从不编译）。
+**防的事故**：在此之前 kore 与 24 个插件仓的 `Makefile` / CI 都只跑 `go test ./...`，**全链没有 `-race`**。并发边界用例（`tests/boundary/`）写着「必须过 `-race`」，但没有任何门禁真的以 `-race` 跑过——等于**写了并发断言却从没验过数据竞争**，下一次改动引入竞争不会被任何一层发现。这是「只写不跑」的第二种形态：不是判据文本写错，而是**判据根本没有执行面**（对照 G-16 的 2026-11-23 教训：只 grep 目标名、从不编译）。
 
 **执行方式**（`bash scripts/race-gate-check.sh`，`make check` 第 18/19 段，阻断级；不联网、不调用 git、不写状态）：
 
@@ -130,7 +148,7 @@
 
 ### 1.4 第 16 段 · market 子检查（索引 → 市场页派生一致，阻断级，2026-11-24 接入 kore 侧）
 
-**防的事故**：`kore-plugins` 侧本来就有两道判据——`validate-index.sh` 第 1c 步与 `build-market.sh --check`——但 `kore` 自己的 `make check` **从不调用它们**，第 16 段只比公钥（`scripts/pubkey-sync-check.sh`）。日常反馈的权威入口是本地 `kore` 的 `make check`（§6：CI 只手动触发 / Gitea 按版本 tag 触发），于是「改了 `index/plugins.json` 没同轮重建 `market/plugins.js`」在 kore 仓跑门禁时**抓不到**：商店页把旧版本当现行版本展示，只能靠 `cd kore-plugins && make check` 或索引仓 CI 才拦得住。判据存在、执行面缺失——与 G13 的 2026-11-23 教训同型（只验参数不真跑 = 假绿）。
+**防的事故**：`kore-plugins` 侧本来就有两道判据——`validate-index.sh` 第 1c 步与 `build-market.sh --check`——但 `kore` 自己的 `make check` **从不调用它们**，第 16 段只比公钥（`scripts/pubkey-sync-check.sh`）。日常反馈的权威入口是本地 `kore` 的 `make check`（§6：CI 只手动触发 / Gitea 按版本 tag 触发），于是「改了 `index/plugins.json` 没同轮重建 `market/plugins.js`」在 kore 仓跑门禁时**抓不到**：商店页把旧版本当现行版本展示，只能靠 `cd kore-plugins && make check` 或索引仓 CI 才拦得住。判据存在、执行面缺失——与 G-16 的 2026-11-23 教训同型（只验参数不真跑 = 假绿）。
 
 **执行方式**（`make market-check`，`make check` 第 16 段·market 子步骤，阻断级；不联网、不调用 git、不写状态）：
 
@@ -189,11 +207,11 @@
 
 | 层级 | 时机 | 必跑 | 说明 |
 | --- | --- | --- | --- |
-| 检查点 | 每个自洽改动完成时 | G1、G2、G4、G-30（不跑 G13：构建产物未就绪）；改动过主实例运行态的加 G-29 | 快速反馈，防止把坏代码攒成"大提交" |
-| 合并前 | 任务进入验证阶段 / 合入主干前 | G1–G5、G7、G11、G16、G17（跨仓库变更另加 G12） | 加上测试、依赖、边界、仓库边界；缺一不得合并 |
-| 里程碑 | 里程碑收尾 | 上述全部 + G6、G8、G9、G10、G12、G13、G14、G18、G19；G15 自 M3 起加入 | 加实测预算、体积、协议兼容与发行版可移植性，决定里程碑是否成立 |
+| 检查点 | 每个自洽改动完成时 | 基础命令 build / vet / docs-check（§1.0）、G-30（不跑 G-16：构建产物未就绪）；改动过主实例运行态的加 G-29 | 快速反馈，防止把坏代码攒成"大提交" |
+| 合并前 | 任务进入验证阶段 / 合入主干前 | 基础命令 test（§1.0）、G-01、G-02、G-13、G-21、G-24（跨仓库变更另加 G-14 / G-15） | 加上测试、依赖、边界、仓库边界；缺一不得合并 |
+| 里程碑 | 里程碑收尾 | 上述全部 + G-03、G-10、G-14、G-16、G-19、G-25、G-26；G-20 自 M3 起加入 | 加实测预算、体积、协议兼容与发行版可移植性，决定里程碑是否成立 |
 
-聚合入口：`make check`。M0 阶段只有 G4 真实可跑，其余按第 4 节记 N/A。
+聚合入口：`make check`。M0 阶段只有 docs-check 真实可跑，其余按第 4 节记 N/A。
 
 ## 3. 证据格式
 
@@ -256,19 +274,17 @@ M0 只有文档与骨架，没有业务源码，以下门禁记 **N/A + 原因**
 
 | 门禁 | M0 状态 | 原因 |
 | --- | --- | --- |
-| G1 build | N/A | 无 `cmd/kored` 与 `internal/**` 源码，`go build ./...` 无包可构建 |
-| G2 vet | N/A | 同上，无 Go 包 |
-| G3 test | N/A | 无测试文件 |
-| G5 依赖白名单 | N/A | M0 未引入 `go.mod` 依赖；M1 首次 `go mod tidy` 后转为必跑 |
-| G6 资源预算 | N/A | 无可运行的 `kored` 进程 |
-| G7 薄壳边界 | N/A | `internal/core` 尚无源码；M1 起转为合并前必跑 |
-| G8 二进制体积 | N/A | 无构建产物 |
-| G9 前端体积 | N/A | `web/dist` 尚未产出 |
-| G10 无联网/无遥测 | N/A | 无 `internal/core` 源码可扫描 |
-| G11 仓库边界 | N/A | `cmd/`、`internal/`、`pkg/` 目录尚未创建（M0 无 Go 源码），无可扫对象；M1 骨架落地后转为合并前必跑 |
-| G12 协议兼容 | N/A | M0 无插件仓库、无 `info.json`；M1 随 `kore-plugin-echo` 生效 |
-| G13 兼容性 | N/A | M0 无 Go 源码、无 `go.mod`，三平台交叉编译与 `syscall` 隔离检查无从跑起；`make compat-info` 尚未提供（F 落地）。M1 骨架落地后在里程碑层必跑 |
-| **G4 docs-check** | **必跑** | 文档是 M0 的主要交付物，G4 是本阶段唯一真门禁 |
+| build（§1.0） | N/A | 无 `cmd/kored` 与 `internal/**` 源码，`go build ./...` 无包可构建 |
+| vet（§1.0） | N/A | 同上，无 Go 包 |
+| test（§1.0） | N/A | 无测试文件 |
+| G-02 依赖白名单 | N/A | M0 未引入 `go.mod` 依赖；M1 首次 `go mod tidy` 后转为必跑 |
+| G-03 资源预算（含二进制 / 前端体积） | N/A | 无可运行的 `kored` 进程、无构建产物、`web/dist` 尚未产出 |
+| G-01 薄壳边界 | N/A | `internal/core` 尚无源码；M1 起转为合并前必跑 |
+| G-10 无联网/无遥测 | N/A | 无 `internal/core` 源码可扫描 |
+| G-13 仓库边界 | N/A | `cmd/`、`internal/`、`pkg/` 目录尚未创建（M0 无 Go 源码），无可扫对象；M1 骨架落地后转为合并前必跑 |
+| G-14 协议兼容 | N/A | M0 无插件仓库、无 `info.json`；M1 随 `kore-plugin-echo` 生效 |
+| G-16 兼容性基线 | N/A | M0 无 Go 源码、无 `go.mod`，三平台交叉编译与 `syscall` 隔离检查无从跑起；`make compat-info` 尚未提供（F 落地）。M1 骨架落地后在里程碑层必跑 |
+| **docs-check（§1.0）** | **必跑** | 文档是 M0 的主要交付物，docs-check 是本阶段唯一真门禁 |
 
 规则：N/A 必须在 evidence 里写"门禁 + N/A + 原因"三件套；缺原因视为未验证，任务不得 complete。
 
@@ -279,14 +295,14 @@ M0 只有文档与骨架，没有业务源码，以下门禁记 **N/A + 原因**
 1. **新增门禁必须写明防的是哪类事故**：写清"哪类故障因为这个门禁被提前拦住"，否则不进表。
 2. **门禁只收紧不放宽**：放宽阈值必须给实测数据 + ADR 修订记录，否则视为降低标准。
 3. **减法比加法需要更多证据**：删除或合并一条门禁，必须证明其覆盖已被其他门禁完全替代，并保留一个里程碑周期的回滚窗口。
-4. 命令变更必须同步三处：本文件、`Makefile`、[AGENTS.md](../AGENTS.md) 的命令速查表（G6 文档同步）——三处不一致即门禁失效。
+4. 命令变更必须同步三处：本文件、`Makefile`、[AGENTS.md](../AGENTS.md) 的命令速查表（G-06 文档同步）——三处不一致即门禁失效。
 6. **grep 类门禁的豁免规则**（防止为了变绿而毁证）：
    > grep 类门禁必须区分「现役口径」与「对照 / 证据」。以下三类命中**不算违规**，禁止为了变绿删除：
    > ① 对照实验臂（如内存双跑的 `GOGC=200`）；② 验收 / 评审报告中的判定对象（`.agents/verify/`、`.agents/reviews/` 是冻结证据）；③ 反模式记录与 ADR 中的"曾用 / 被拒"叙述。
    > 判据：命中行是否在**描述现状 / 给出指令**。是则违规；否则豁免。门禁命令应显式排除 `.agents/verify/` 与 `.agents/reviews/`，而不是要求改写证据。
    > **唯一例外（G-30 明文凭据）**：凭据值不是「判定对象」，是必须脱敏的泄露面；只允许把凭据字面量替换为 `***`，不得删改证据结论。
 
-5. 每条门禁的负责人：G1/G2/G4 由 implementer 自跑，G3/G5/G6/G7/G8/G9/G10 由 verifier 复跑；verifier 不复用实现者输出。
+5. 每条门禁的负责人：build / vet / docs-check（§1.0）由 implementer 自跑，test（§1.0）与 G-01 / G-02 / G-03 / G-10 由 verifier 复跑；verifier 不复用实现者输出。
 
 ## 6. CI 执行策略（2026-11-25 用户裁决：gitea 可以按版本 ci，github 必须是主动触发）
 

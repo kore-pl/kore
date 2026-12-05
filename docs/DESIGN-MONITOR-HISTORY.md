@@ -115,7 +115,7 @@
 | 内核门禁 | `make check`（21 段）全绿；`make frontend` 首屏 gzip 不变；`docs-check` exit 0（既有行数 WARN 如实保留） | 命令 + 退出码贴证据 |
 | 插件门禁 | `make check`（gofmt→vet→test）、`make build`、`go test -race ./...`；`g19_test.go` 零 ticker 扫描零命中 | 全绿 |
 | 测试替身 / 期望表 | `method_capabilities_test.go` implementedMethods 加 `{"monitor.sample", "{}"}`，recordingExecutor 加 `Sample`，e2e 加 `TestSampleAppends`（连续调用跨间隔断言点数增长）；`config_contract_test.go` / `zeroparam_test.go` 覆盖 sample 零参路径 | 新增方法声明 vs 实现双向断言绿（kore AGENTS §4：同写域串行做，预算 ≥20 分钟防涟漪红） |
-| 依赖 | 预计**无新依赖**（仅标准库 + `kore/pkg/pluginapi`）；若确有新增，按已授权 goproxy 披露并过 G-2 白名单 | `go list -m all` 比对，第三方 ≤3 |
+| 依赖 | 预计**无新依赖**（仅标准库 + `kore/pkg/pluginapi`）；若确有新增，按已授权 goproxy 披露并过 G-02 白名单 | `go list -m all` 比对，第三方 ≤3 |
 
 ## 4. 影响范围（实现期文件清单，本卡不落）
 

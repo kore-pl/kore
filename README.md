@@ -115,7 +115,7 @@ M4 ░░░░░░░░░░░░ 生态开放
 | [docs/MILESTONE-M0.md](docs/MILESTONE-M0.md) | 本次交付文件级清单与可执行验收标准 | 验收时 |
 | [.agents/README.md](.agents/README.md) | agent 体系为什么存在、角色总览、产物地图 | 新加入的 agent |
 | [.agents/WORKFLOW.md](.agents/WORKFLOW.md) | Kore Loop 七阶段门禁、讨论协议、状态机 | 每个任务 |
-| [.agents/QUALITY-GATES.md](.agents/QUALITY-GATES.md) | G1–G10 门禁命令与分层 | 交付前 |
+| [.agents/QUALITY-GATES.md](.agents/QUALITY-GATES.md) | G-01…G-33 门禁命令与分层 | 交付前 |
 
 ## 目录结构
 
@@ -190,12 +190,12 @@ go work use kore-plugins              # 需要联调索引脚本时再加
 
 - **一个静态二进制**：`CGO_ENABLED=0` + `-buildvcs=false`，不依赖 glibc / musl 运行期；Linux 上 `file bin/kored` 应为 static、无 interpreter。
 - **架构基线**：`GOAMD64=v1`（SSE2 起步，不依赖 AVX）、`GOARM64=v8.0`。
-- **平台专有 API 隔离**：`internal/core` 不得直接调用 `syscall` / 平台分支，一律收进 `internal/platform`（G-16 / G13 双门禁）。
+- **平台专有 API 隔离**：`internal/core` 不得直接调用 `syscall` / 平台分支，一律收进 `internal/platform`（G-16 双门禁）。
 - **不要求升级内核、不要求关闭 SELinux**：cgroup v2 不可用时降级为只监控；降级矩阵写死"能做什么 / 不能做什么"，**禁止静默降级**。
 
 > **Windows 上插件与主壳同用户运行**，靠 Job Objects 限额 + HMAC 身份校验；隔离强度低于 Linux，生产敏感场景建议用 Linux。
 
-门禁：`make compat-info`（参数 + `file` + `go version -m`）+ Windows / macOS 交叉编译 + `syscall` 隔离检查，三项都进 G13，里程碑层必跑。
+门禁：`make compat-info`（参数 + `file` + `go version -m`）+ Windows / macOS 交叉编译 + `syscall` 隔离检查，三项都进 G-16，里程碑层必跑。
 
 ## 资源承诺
 
@@ -245,7 +245,7 @@ Kore 由 6 个固定角色的 agent 协作推进：lead 拆解与验收、archit
 ## License / Contributing / Security
 
 - [License](LICENSE) — MIT，版权人 `pengtang1024`
-- [Contributing](CONTRIBUTING.md) — 开发环境、提交规范、PR 要求与 G-01 ~ G-25 门禁清单
+- [Contributing](CONTRIBUTING.md) — 开发环境、提交规范、PR 要求与 G-01 ~ G-33 门禁清单
 - [Security](SECURITY.md) — 漏洞披露流程；安全设计见 [docs/SECURITY.md](docs/SECURITY.md)
 
 ## 支持本项目

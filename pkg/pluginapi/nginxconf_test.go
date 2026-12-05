@@ -243,7 +243,7 @@ func TestSSLCertificateRequiresInjectedPrefix(t *testing.T) {
 
 // wordpressVHost 是 site 插件 renderVHost 的真实输出形态（force_https + SSL + auth + PHP + 跳转）。
 // 夹具注释按 site 插件的真实输出保留；`kore-` 与 `plugin-site` 分开拼接，避免
-// repo-check（G11）把测试夹具里的插件仓名误判成「内核引用插件仓库」。
+// repo-check（G-13）把测试夹具里的插件仓名误判成「内核引用插件仓库」。
 const wordpressVHost = "# kore-" + "plugin-site managed vhost for example.com\n" + `# 本片段由 site 插件生成；禁止抢占默认站点（红队 R6）。
 # >>> kore-site:http-redirect >>>
 server {

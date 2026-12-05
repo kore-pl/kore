@@ -49,15 +49,15 @@
 ## 4. 阶段四：实现
 
 - 入口条件：任务 `status=pending` 且 `blocked_by` 全部 complete；implementer 已 claim（带当前 revision）。
-- 动作：按契约写实现与测试；每完成一个自洽检查点就跑 G1/G2/G4 并精确提交；不动写域外文件。
+- 动作：按契约写实现与测试；每完成一个自洽检查点就跑 build / vet / docs-check（[QUALITY-GATES.md](QUALITY-GATES.md) §1.0）并精确提交；不动写域外文件。
 - 产出文件：代码与测试（`cmd/kored/`、`internal/core/*`、`pkg/pluginapi/`、`web/`、`scripts/`）、任务 evidence 中的自测记录。**插件实现（`main.go` / `info.json` / `web/` / `Makefile`）只发生在 `kore-plugin-<id>` 仓库；在 kore 仓库产出插件代码即违反 G-13。**
-- 门禁：检查点层 G1（build）/ G2（vet）/ G4（docs-check）。
+- 门禁：检查点层 build / vet / docs-check（[QUALITY-GATES.md](QUALITY-GATES.md) §1.0）。
 - 失败回退：门禁挂 → 自己修到绿；实现中发现契约矛盾 → 停止编码，回提案/双评审补决策，不许"先凑合实现"。
 
 ## 5. 阶段五：验证（verifier）
 
 - 入口条件：implementer 声明自测通过并贴出证据；verifier 与被验任务无兼任关系。
-- 动作：按 [QUALITY-GATES.md](QUALITY-GATES.md) 原文复跑合并前层门禁（G1–G5、G7），抽样核对文档与代码一致性，逐项写 PASS/FAIL。
+- 动作：按 [QUALITY-GATES.md](QUALITY-GATES.md) 原文复跑合并前层门禁（基础命令 + G-01、G-02、G-13、G-21、G-24；跨仓库变更另加 G-14），抽样核对文档与代码一致性，逐项写 PASS/FAIL。
 - 产出文件：`.agents/verify/<YYYY-MM-DD>-<范围>.md`（含命令、退出码、关键输出、问题清单）。
 - 门禁：合并前层全绿；出现 FAIL 即不得进入蓝军阶段。
 - 失败回退：FAIL → 回派**原 owner** 修复并重新验证；怀疑验收标准本身有误 → 升级 lead 裁决，verifier 不得自行放宽命令。并行轨道对同一契约读数不一致时，lead 回派前必须先 `grep` 核实事实（文件:行 + 命令输出），不得直接按报告派单。
@@ -75,7 +75,7 @@
 - 入口条件：验证 PASS + 蓝军问题单全部签收关闭。
 - 动作：同步 `docs/**` 与 CHANGELOG；更新 BOARD 状态；写复盘；里程碑收尾时跑里程碑层门禁。
 - 产出文件：[JOURNAL.md](JOURNAL.md) 新记录、`CHANGELOG.md`、被改动文档的同步更新。
-- 门禁：里程碑层 G4（文档同步，`make docs-check`）/ G6（资源预算实测）/ G8（二进制体积）/ G9（前端体积）/ G10（无联网 / 无遥测）；单任务层以 G4 为准。
+- 门禁：里程碑层 docs-check（文档同步，基础命令）/ G-03（资源预算实测，含二进制与前端体积）/ G-10（无联网 / 无遥测）；单任务层以 docs-check 为准。
 - 失败回退：文档与代码不一致 → 回阶段四补齐或回阶段一改提案，不许只改文档掩盖差异。
 
 ## 8. 讨论协议（文件式异步）
@@ -192,7 +192,7 @@ kore 协议影响: 新增事件 `cert.renew`（向后兼容，旧插件可忽略
 1. **五锚点逐条自评**：形态 / 架构 / 资源 / 开放 / 体验，每条给"符合 / 偏离 / 待观察"与证据。
 2. **资源实测**：主壳空载 RSS 60s 中位数（`ps -o rss= -p <pid>`）、二进制体积、前端首屏 gzip 体积，与预算表逐项对比。
 3. **依赖体检**：`go list -m all` 与白名单比对，与上次审计结果 diff，新增依赖必须能指到 ADR。
-4. **文档一致性**：路径、socket、预算数字、里程碑编号、角色名在 docs 与代码中是否一致（G4 + 抽样人工核对）。
+4. **文档一致性**：路径、socket、预算数字、里程碑编号、角色名在 docs 与代码中是否一致（docs-check + 抽样人工核对）。
 5. 任一项偏离 → 转成提案进入下一轮 Loop，不许"心里记着下次改"。
 
 ## 13. 停止与失败规则
