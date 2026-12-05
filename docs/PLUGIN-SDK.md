@@ -168,7 +168,7 @@ tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
 | --- | --- | --- |
 | 未用 `GOWORK=off` 构建 | 本地 `go.work` 把 `pluginapi` 编成 `(devel)`，与按 tag 构建的发布物 sha 不同 | 构建/`dist` 统一加 `GOWORK=off`；发布前干净 clone 复验 |
 | 环境变量用错名/别名 | 连不上 socket 或身份校验失败 | 只用 `KORE_PLUGIN_ID`/`KORE_PLUGIN_SOCK`/`KORE_PLUGIN_TOKEN`/`KORE_STATE_DIR`/`KORE_LOG_DIR`；未知变量忽略而非报错 |
-| lazy 与 resident 混淆 | lazy 插件 enable 后无进程，误判启动失败 | lazy 首次 invoke 才冷启、空闲 `idle_timeout_s` 后真退出；显式 `resident` 才常驻；`oneshot` 运行期仍 `E_UNSUPPORTED` |
+| lazy 与 resident 混淆 | lazy 插件 enable 后无进程，误判启动失败 | lazy 首次 invoke 才冷启、空闲 `idle_timeout_s` 后真退出；显式 `resident` 才常驻；`oneshot` 单次调用后进程退出，不能当作常驻进程复用 |
 | 生产级缺故障注入 | 升生产级被拒（G-20） | 补 `tests/fault/` 四类：kill -9、超时、磁盘满、cgroup 超限，各 1 例并进 CI |
 | 依赖越界 | 构建期直接失败或门禁拒绝 | 只依赖 `pluginapi`；禁 import `kore/internal/*`（Go internal 规则编译期拒绝），禁 Web 框架/gRPC/NATS/Redis 客户端 |
 
