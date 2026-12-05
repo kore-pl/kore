@@ -125,7 +125,7 @@ kore             ──✗ 不 import 任何 kore-plugin-* ───────
 
 ## 4. 组件职责
 
-`internal/core` 7 个子包 + 公开的 `pkg/pluginapi`，一行一职责一禁止。中文名与包名对照：注册表（registry）、监督器（supervisor）、总线（bus）、配置（config）、存储（store）、鉴权（auth）、HTTP 入口（httpapi）。
+`internal/core` 15 个子包 + 公开的 `pkg/pluginapi`，一行一职责一禁止。中文名与包名对照：注册表（registry）、监督器（supervisor）、总线（bus）、配置（config）、存储（store）、鉴权（auth）、凭据库（credential）、受控文件写（filewrite）、安装器（installer）、市场派生（market）、资源采样（metrics）、提权通道（privilege）、调度器（scheduler）、环境探测（envprobe）、HTTP 入口（httpapi）。
 
 | 组件 | 单一职责 | 明确禁止 |
 | --- | --- | --- |
@@ -136,6 +136,14 @@ kore             ──✗ 不 import 任何 kore-plugin-* ───────
 | `internal/core/bus` | 帧编解码、请求-响应关联、超时、事件分发、SSE 订阅扇出 | 业务路由决策；持久化消息；重试业务失败 |
 | `internal/core/store` | bbolt 打开/关闭/bucket 定义、事务封装、schema 版本迁移 | 暴露 SQL；存业务数据；跨 bucket 长事务 |
 | `internal/core/config` | 默认值、YAML 解析、字段校验、SIGHUP 热重载白名单 | 热更不可热更字段；静默忽略未知字段（必须报错） |
+| `internal/core/credential` | 内核托管凭据库：`<install>/data/credentials/` 下 0700 目录 / 0600 原子写，元数据显式字段，按 owner 或显式 grantee 放行读取 | 目录外写；把密钥写进日志或索引；越权读取 |
+| `internal/core/filewrite` | 受控文件写原语：只允许往白名单目录下的指定文件写受控内容 | 任意路径写；越出白名单；绕过变更清单 |
+| `internal/core/installer` | 插件包安全校验、解包与原子落位；错误分类映射退出码 | 启进程；写插件业务数据；跳过签名/校验 |
+| `internal/core/market` | 批量更新的只读计算层：从已验签索引算出待更新项并按依赖序排列 | 安装、写缓存、改对外 schema；发网络请求 |
+| `internal/core/metrics` | 请求路径上惰性采集宿主资源快照（`/proc` 现读，零后台 goroutine、零周期定时器） | 起后台采集循环；阻塞请求路径；假设非 Linux 平台 |
+| `internal/core/privilege` | ADR-0018 提权通道：按插件声明执行固定 argv 的 `root_actions`（systemd-run transient unit，uid=0） | 执行插件任意命令；拼接 shell；绕过 confirm-token |
+| `internal/core/scheduler` | 内核唯一周期执行机制（ADR-0019）：任务注册、触发、内置 `cert_renew` 映射 | 引入第二套定时器；执行插件业务逻辑；持久化业务数据 |
+| `internal/core/envprobe` | 启动期一次性探测宿主能力，产出不可变 Report；硬要求不满足即 `ErrUnsupportedEnv` | 周期复探；静默降级；写宿主配置 |
 | `pkg/pluginapi` | 协议类型（hello/ping/shutdown/reload + `kore.event` 事件通道）、错误码、帧编解码、限长校验；对外公开 SDK | 依赖 core；含业务方法；引入第三方库 |
 
 ## 5. 三条关键数据流
