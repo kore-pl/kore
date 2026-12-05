@@ -13,7 +13,7 @@
 | G3 | test | `go test -timeout 200s ./...` | 退出码 0，无 FAIL / panic | 修实现或修测试（不得删断言、不得 `-short` 跳过失败用例） | verifier | 合并前 |
 | G4 | docs-check | `make docs-check` | 退出码 0，输出 PASS | 补元信息 / 修链接 / 去占位词后重跑 | implementer + verifier | 检查点 |
 | G5 | 依赖白名单 | `go list -m all` 与 3 项白名单（`yaml.v3` / `bbolt` / `protobuf`）逐项比对 | 白名单外直接依赖数 = 0 | 移除或提 ADR 申请扩白名单，未批准不得合入 | verifier | 合并前 |
-| G6 | 资源预算实测 | `make mem`（等价 `ps -o rss= -p $(pgrep -x kored)` 取 60s 中位数）。内存证据：三档 `GOGC=50`（默认档）/ `100` / `200`（对照臂）**各 60 点中位数**；`VmRSS` 为主值，`RssAnon` / `RssFile` **只作诊断拆分、不设绝对上限**；来源须标注（`smaps_rollup` / `status`）；**原始数据落 `.agents/verify/`**（如 `m1-memory-baseline.md`） | 空载 RSS ≤ 8192 KiB（目标 5–6 MiB，**运行时默认 `GOGC=50` + `GOMEMLIMIT=6MiB`**，对照臂 100 / 200）；**常驻插件单 ≤ 12288 KiB、合计 ≤ 24576 KiB**；oneshot 空闲 0；**空闲 CPU ≤ 0.1%、空载 goroutine ≤ 20**；缺档 / 未标注来源 / 单次采样 → 证据不成立 | 定位泄漏/膨胀点，回阶段四优化；调参顺序：先确认 `GOMEMLIMIT=6MiB` 生效，仍超再把 `GOGC` 降到 50 以下并复测三档；**GOGC 调高只放大堆峰值，守上限的是 GOMEMLIMIT**；不得靠调大预算通过 | verifier | 里程碑 |
+| G6 | 资源预算实测 | `make mem`（等价 `ps -o rss= -p $(pgrep -x kored)` 取 60s 中位数）。内存证据：三档 `GOGC=50`（默认档）/ `100` / `200`（对照臂）**各 60 点中位数**；`VmRSS` 为主值，`RssAnon` / `RssFile` **只作诊断拆分、不设绝对上限**；来源须标注（`smaps_rollup` / `status`）；**原始数据落 `.agents/verify/`**（如 `m1-memory-baseline.md`） | 空载 RSS ≤ 8192 KiB（目标 5–6 MiB，**运行时默认 `GOGC=50` + `GOMEMLIMIT=512MiB`**，对照臂 100 / 200）；**常驻插件单 ≤ 12288 KiB、合计 ≤ 24576 KiB**；oneshot 空闲 0；**空闲 CPU ≤ 0.1%、空载 goroutine ≤ 20**；缺档 / 未标注来源 / 单次采样 → 证据不成立 | 定位泄漏/膨胀点，回阶段四优化；调参顺序：先确认 `GOMEMLIMIT=512MiB` 生效，仍超再把 `GOGC` 降到 50 以下并复测三档；**GOGC 调高只放大堆峰值，守上限的是 GOMEMLIMIT**；不得靠调大预算通过 | verifier | 里程碑 |
 | G7 | 薄壳边界 | `grep -rn "plugins/" internal/core` + 业务词扫描（`create/list/restart/deploy/backup/site/nginx/mysql/docker`） | 两份 grep 命中数均为 0 | 把业务逻辑移进插件；core 只留规则 | verifier | 合并前 |
 | G8 | 二进制体积 | `ls -l bin/kored` | `bin/kored` ≤ 26214400 字节（25 MiB） | 检查依赖与 embed 内容；不得用 UPX 之类混淆手段凑数 | verifier | 里程碑 |
 | G9 | 前端体积 | `du -sb web/dist` + 首屏资源 gzip 后合计 | 首屏 ≤ 307200 字节（300 KiB gzip） | 拆分路由懒加载、按需引入组件；不得删功能充当优化 | verifier | 里程碑 |
@@ -362,3 +362,12 @@ M0 只有文档与骨架，没有业务源码，以下门禁记 **N/A + 原因**
 `bash scripts/usability-check.sh --self-test` 内置 5 个 fixture：正例 PASS；反例① 去 `presets` → A2 FAIL；
 反例② message 改纯错误码 → A3 FAIL；反例③ UI 加「实例」→ A4 FAIL；反例④ 导航 11 项 → A6 FAIL。
 新加判据必须同时补 fixture，否则视为判据不可信。
+
+## 8. fault 真跑串行纪律（2026-12-02 OOM 失控复盘后落地）
+
+> 事故：`oom-source-guard` 已把**单轮**全量真跑的 OOM 从「1500+/天」降到 23 次/轮，但某轮并发开了十几条轨道、多张卡各自直接 `go test ./tests/fault/...`（绕过串行入口），叠加后持续 OOM——近 20 分钟 50 次，全部落在 `kore-test-echo-cg` / `kore-test-dns-cg` / `kore-test-ssh-guard-cgroup-real` 三个 scope 前缀，节奏约 47 秒一轮、每轮 2 次。**真因是并发失控，不是单轮修复没生效。**
+
+- **硬规则**：`KORE_REAL_FAULT=1` 真跑**只能**经 `scripts/fault-oom-run.sh` 串行执行。该脚本对 `/tmp/kore-fault-oom.lock` 持有 `flock` 全局锁，同一时刻只允许一个 fault 真跑；拿不到锁时阻塞等待并打印「已有 fault 真跑在跑，等待中」。任何 agent **不得**直接 `go test ./tests/fault/...`。
+- **触发条件（只在触及相关代码时才跑）**：本次改动触及 `tests/fault/**` 或故障分类代码（classify / `FaultKind` / 故障注入实现）才需要真跑；**改谁跑谁用 `--repo=<id>`**，不要全量。**未改 fault 代码的卡不需要真跑**——默认 `go test`（不带 `KORE_REAL_FAULT`）只跑 skip 路径，足够且**不产生任何 OOM**。
+- **代价预期**：真跑会让内核真的 OOM（每仓 1~2 次 memcg 击杀），这是判据要求的物理事实、不是缺陷；脚本入口会打印「预计 OOM 次数 = 参与仓数 × 1~2」。
+- **验收**：`bash -n scripts/fault-oom-run.sh` exit 0；并发测试证明第二个进程等待（见 [.agents/verify/fault-serial.md](verify/fault-serial.md)）；违反正门禁的并发真跑一经发现即回滚该次真跑结果。

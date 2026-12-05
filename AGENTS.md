@@ -96,6 +96,7 @@ kore 是一个**多仓库项目**：内核 + 插件中心 + 每插件一仓。�
 - verifier 必须独立于 implementer：不复用实现者结论，门禁命令按 [.agents/QUALITY-GATES.md](.agents/QUALITY-GATES.md) 原文复跑并落验收报告。
 - 失败回派**原 owner**，不跨角色改他人文件；确需新增写域时先回到拆解阶段重画 `write_scopes`。
 - 派发必须自包含：目标、写域、验收命令、完成判据写进任务卡，缺一项不派。
+- **fault 真跑串行纪律（硬规则，2026-12-02 OOM 失控复盘后落地）**：`KORE_REAL_FAULT=1` 真跑**只能**经 `scripts/fault-oom-run.sh` 串行执行——该脚本持有 `/tmp/kore-fault-oom.lock` 的 `flock` 全局锁，后到者阻塞等待（打印「已有 fault 真跑在跑，等待中」），**同一时刻只允许一个 fault 真跑**；任何 agent 都**不得**直接 `go test ./tests/fault/...`（绕过串行入口是「OOM 没停过」的真因）。真跑的代价是内核真的 OOM（每仓 1~2 次），所以**只在本次改动触及 `tests/fault/**` 或故障分类代码（classify / FaultKind / 故障注入实现）时才跑**；改谁跑谁用 `--repo=<id>`，**未改 fault 代码的卡不需要真跑**——默认 `go test`（不带 `KORE_REAL_FAULT`）的 skip 路径足够且不产生 OOM。判据原文见 [.agents/QUALITY-GATES.md](.agents/QUALITY-GATES.md) §8。
 - **同仓并行纪律**：**同一插件仓 / 同一 module 内，涉及「公共接口新增方法、测试替身（fake/mock）、方法清单类断言（期望表）」的改动视为同一写域，禁止并行派发**——即使文件不同：接口加方法的涟漪会穿过所有实现与期望表（实测：`kore-plugin-container` 两人并行，`exec.go` 被另一人打包进 `b37e90b`，4 个测试替身 + 6 条断言连锁变红、`file-changed` 冲突、`AssertionError` 半路中断，最后只剩一行 `c504ded` 补绿）。
 - **预算校准（接口涟漪类）**：这类卡必须单列 **≥8 分钟**的"涟漪改造"预算；`实现 + 编译` 12 分钟，`测试涟漪 + 版本/dist` 再加 10 分钟——因此**「加方法 + 改公共接口」类任务窗口给 ≥20 分钟**，或拆成两张卡：「实现 + 编译」与「测试涟漪 + 版本/dist」。
 - **验收口径（接手他人未完成改动）**：必须核对该改动的**测试断言覆盖面**（不能只看 `go test` 绿——绿可能只是断言还没跟上），并在提交信息里写明「**吸收了他人的未提交实现**」及来源（文件 / 行 / 原 owner）。
