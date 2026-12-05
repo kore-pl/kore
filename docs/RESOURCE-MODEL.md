@@ -262,7 +262,7 @@ oneshot 不参与心跳，不注册 bus 常驻路由；并发 2 是硬上限，�
 | 手段 | 具体做法 | 预期收益 |
 | --- | --- | --- |
 | GOGC | **运行时默认 `GOGC=50`**（配 `GOMEMLIMIT=512MiB` + `GOMAXPROCS=min(NumCPU,8)`）；证据对照臂另跑 100 / 200 | M1 观测（02d0154）：默认档 7688 KiB 中位（min 7608 / max 7688），低于目标 8 MiB（硬红线 16 MiB）；历史 7832 / 8472 已作废（GC 关闭或线程异常），仅留档 |
-| GOMEMLIMIT | 主壳固定 `6MiB`（低于目标 8 MiB，留运行时余量） | 防止突发分配顶穿 RSS；低于稳定工作集会引发 GC 抖动，按 p95 CPU 复核 |
+| GOMEMLIMIT | 主壳固定 `512MiB`（软上限，由 `setRuntimeLimits()` 设置） | 防止突发分配顶穿 RSS；远高于目标 8 MiB / 硬红线 16 MiB，正常空载不触发强制 GC |
 | GOMAXPROCS | 主壳 `GOMAXPROCS=min(NumCPU,8)`：≤8 核不收敛，>8 核收敛到 8 | 薄壳无 CPU 密集业务；24 线程时 Go runtime 预留更多栈与 mcache，实测多耗约 600 KiB；2 核小机上保持 2，避免线程超配 |
 | 链接裁剪 | `CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"` | 去符号表与调试信息，单二进制通常减 25%–35% |
 | 静态构建 | `CGO_ENABLED=0`，不引 cgo 依赖 | 无 libc 差异、无额外线程与映射，RSS 更可控 |

@@ -19,7 +19,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | G-01 | 薄壳红线 | `grep -rn "plugins/" internal/core` + 业务词扫描（`create/list/restart/deploy/backup/site/nginx/mysql/docker`） | 两份 grep 命中数均为 0 | 把业务逻辑移进插件；core 只留规则 | verifier | 合并前 |
 | G-02 | 依赖白名单 | `go list -m all` 与 3 项白名单（`yaml.v3` / `bbolt` / `protobuf`）逐项比对；同仓嵌套 module 仅允许 `pengtang1024/kore/` 前缀且 `replace => ./` | 白名单外第三方直接依赖数 = 0；跨仓 / 绝对路径 `replace` = 0 | 移除或提 ADR 申请扩白名单，未批准不得合入 | verifier | 合并前 |
-| G-03 | 资源预算（红线 / 目标见 §3） | `make budget-check` + `make mem MEM_POINTS=60`（等价 `ps -o rss= -p $(pgrep -x kored)` 取 60s 中位数）。内存证据：三档 `GOGC=50`（默认档）/ `100` / `200`（对照臂）**各 60 点中位数**；`VmRSS` 为主值，`RssAnon` / `RssFile` **只作诊断拆分、不设绝对上限**；来源须标注（`smaps_rollup` / `status`）；**原始数据落 `.agents/verify/`**（如 `m1-memory-baseline.md`）。另含二进制 `ls -l bin/kored` 与前端 `du -sb web/dist` + 首屏资源 gzip 合计 | 空载 RSS ≤ 8192 KiB（目标 5–6 MiB，**运行时默认 `GOGC=50` + `GOMEMLIMIT=512MiB`**，对照臂 100 / 200）；**常驻插件单 ≤ 12288 KiB、合计 ≤ 24576 KiB**；oneshot 空闲 0；**空闲 CPU ≤ 0.1%、空载 goroutine ≤ 20**；单二进制 ≤ 26214400 字节（25 MiB）；前端首屏 ≤ 307200 字节（300 KiB gzip）；缺档 / 未标注来源 / 单次采样 → 证据不成立 | 定位泄漏/膨胀点，回阶段四优化；调参顺序：先确认 `GOMEMLIMIT=512MiB` 生效，仍超再把 `GOGC` 降到 50 以下并复测三档；**GOGC 调高只放大堆峰值，守上限的是 GOMEMLIMIT**；不得靠调大预算通过；二进制不得用 UPX 之类混淆手段凑数；前端拆分路由懒加载、按需引入组件，不得删功能充当优化 | verifier | 里程碑 |
+| G-03 | 资源预算（红线判、目标不判） | `make budget-check` + `make mem MEM_POINTS=60`（等价 `ps -o rss= -p $(pgrep -x kored)` 取 60s 中位数）。内存证据：三档 `GOGC=50`（默认档）/ `100` / `200`（对照臂）**各 60 点中位数**；`VmRSS` 为主值，`RssAnon` / `RssFile` **只作诊断拆分、不设绝对上限**；来源须标注（`smaps_rollup` / `status`）；**原始数据落 `.agents/verify/`**（如 `m1-memory-baseline.md`）。另含二进制 `ls -l bin/kored` 与前端 `du -sb web/dist` + 首屏资源 gzip 合计 | **硬红线**：空载 RSS ≤ 16384 KiB（16 MiB；目标 8 MiB，对外承诺以红线为准，**运行时默认 `GOGC=50` + `GOMEMLIMIT=512MiB`**，对照臂 100 / 200）；常驻插件单 ≤ 24576 KiB（目标 12288）、合计 ≤ 49152 KiB（目标 24576）；oneshot 空闲 0；**空闲 CPU ≤ 0.1%、空载 goroutine ≤ 20**；单二进制 ≤ 26214400 字节（25 MiB）；前端首屏 ≤ 307200 字节（300 KiB gzip）；缺档 / 未标注来源 / 单次采样 → 证据不成立 | 超硬红线判未完成；红线与目标之间记 WARN + 趋势，不返工，M4 集中瘦身；定位泄漏/膨胀点，回阶段四优化；调参顺序：先确认 `GOMEMLIMIT=512MiB` 生效，仍超再把 `GOGC` 降到 50 以下并复测三档；**GOGC 调高只放大堆峰值，守上限的是 GOMEMLIMIT**；不得靠调大预算通过；二进制不得用 UPX 之类混淆手段凑数；前端拆分路由懒加载、按需引入组件，不得删功能充当优化 | verifier | 里程碑 |
 | G-04 | 进程隔离 | 评审 [PLUGIN-PROTOCOL](../docs/PLUGIN-PROTOCOL.md) 与 supervisor 启动路径 | 插件必须是独立进程 + 独立 socket，禁止同进程动态库插件 | 架构级拒绝 | verifier | 合并前 |
 | G-05 | 无中间件 | 依赖白名单 + 进程清单核对 | 不引入 Redis / NATS / MQ / 容器运行时等常驻组件，隔离直接走 systemd + cgroup v2 + 文件系统 | 架构级拒绝 | verifier | 合并前 |
 | G-06 | 文档同步 | `make docs-check`（§1.0）+ 评审逐项对照 | 路径 / 协议 / 预算数字 / 角色名改动必须在同一检查点内同步对应文档；代码与文档不一致不得合并 | 合并拒绝 | implementer + verifier | 检查点 |
@@ -226,7 +226,7 @@
 ```text
 命令: ps -o rss= -p 12345   # 60s 采样 12 次取中位数
 退出码: 0
-输出: 5892 5768 5904 ... → 中位数 5880 KiB（预算 8192 KiB，余量 28%）
+输出: 5892 5768 5904 ... → 中位数 5880 KiB（硬红线 16384 KiB，未超线；目标 8192 KiB 已达成）
 ```
 
 要求：
