@@ -584,7 +584,7 @@ check: ## 聚合门禁（21 段）：docs-check + 明文凭据 + 依赖白名单
 	echo "[RUN ] 12/21 secret-check（G-30：docs/ 与 .agents/verify/ 明文凭据扫描）"; \
 	if ! bash scripts/secret-check.sh; then fail=1; fi; \
 	echo ""; \
-	echo "[RUN ] 13/21 插件仓开源资产（G-26 延伸：25 仓九件套 + .github 模板 + CI，见 scripts/plugin-oss-check.sh）"; \
+	echo "[RUN ] 13/21 插件仓开源资产（G-26 延伸：27 仓九件套 + .github 模板 + CI，见 scripts/plugin-oss-check.sh）"; \
 	if ! bash scripts/plugin-oss-check.sh; then fail=1; fi; \
 	echo ""; \
 	echo "[RUN ] 14/21 store-check（G-17：插件仓三件套 + info.json 必填字段 + id/目录一致 + info/manifest 版本一致 + 本地 dist sha ↔ 索引记录 sha（WARN，DIST_SHA_DIFF）+ README / CONTRIBUTING 全文 dist/<id>-<ver>.tar.gz 引用版本 ↔ info.json.version（WARN，DOC_VERSION_DRIFT，带 file:line）；WARN 级）"; \

@@ -30,7 +30,7 @@ sha256sum dist/<id>-<version>.tar.gz          # 与索引同版本 sha 比对
 
 2026-11-23 `firewall@0.2.3` 就是栽在这里：12:38 在 `3325ce7` 上把 `go.mod` / `go.sum` 从 pluginapi v0.1.1 升到 v0.1.2，**`info.json` 版本仍是 0.2.3**；13:28 在该树上跑 `make dist` → 本地 `dist/firewall-0.2.3.tar.gz` 变成 `9c637faa…`，而已发布资产与索引记录的仍是 `353d5626…`。同 `id@version` 双 sha 由此产生，并按 §0 只能「新版本 + 新 release」修正（§3）；本地那份野产物**没有任何发布物对应**，却让 round5 验收报了 `SHA_DIFF firewall 0.2.3`——索引没错，核对口径被污染。
 
-**自检（打包前必看）**：`git diff --stat` 里只要出现 `go.mod` / `go.sum`，就当作会改 dist，先按 §1 表 bump、再打包；禁止用"只升了个依赖"当不 bump 的理由。本地 dist 与索引不一致现由 `make store-check` 的 `DIST_SHA_DIFF` WARN 检出（`make check` 14/17 段）——**检出不等于允许**，它只是把野产物暴露出来，不允许据此改索引或覆盖同版本资产。
+**自检（打包前必看）**：`git diff --stat` 里只要出现 `go.mod` / `go.sum`，就当作会改 dist，先按 §1 表 bump、再打包；禁止用"只升了个依赖"当不 bump 的理由。本地 dist 与索引不一致现由 `make store-check` 的 `DIST_SHA_DIFF` WARN 检出（`make check` 14/21 段）——**检出不等于允许**，它只是把野产物暴露出来，不允许据此改索引或覆盖同版本资产。
 
 ### 1.2 `make dist` 会改写工作区 `info.json` 的 `size_bytes`
 
@@ -195,7 +195,7 @@ SDK `v0.1.3` 起提供统一自检入口 `pluginapitest.CheckInfoJSON(t, "info.j
 
 ### 6.0 覆盖面（task-177 扩展，2026-12-01）
 
-`--only` 支持逐插件 id；target 集固定为 **17 个 target = kore + 15 个插件仓 + index**，canonical 顺序与版本声明来源：
+`--only` 支持逐插件 id；target 集固定为 **18 个 target = kore + 16 个插件仓 + index**，canonical 顺序与版本声明来源：
 
 | # | target | 仓（GitHub `kore-pl/...`） | 权威 remote | 版本声明 | 序列形态 |
 | --- | --- | --- | --- | --- | --- |
@@ -203,6 +203,7 @@ SDK `v0.1.3` 起提供统一自检入口 `pluginapitest.CheckInfoJSON(t, "info.j
 | 2–5 | `site` / `waf` / `dns` / `ssh-guard` | `kore-plugin-<id>` | `origin` | 仓内 `info.json.version` | 前置 → tag → push → release |
 | 6–9 | `monitor` / `ssl` / `backup` / `network` | `kore-plugin-<id>` | `origin` | 仓内 `info.json.version` | 前置 → tag → push → release（2026-12-01 release-ext 扩展） |
 | 10–16 | `container` / `db-postgres` / `runtime-node` / `runtime-python` / `db-mysql` / `redis` / `app-deploy` | `kore-plugin-<id>` | `origin` | 仓内 `info.json.version` | 前置 → tag → push → release |
+| 17 | `firewall` | `kore-plugin-firewall` | `origin` | 仓内 `info.json.version` | 前置 → tag → push → release（2026-12-02 fw-release-fix 补发纳入） |
 | 17 | `index` | `kore-plugins` | `origin` | static（推 `main`） | 仅推索引（恒最后） |
 
 - **每仓步骤**（代码仓）：前置（tracked 干净树 / HEAD+分支记录 / 本地与三端 tag 不存在 / dist sha+size 与索引逐字一致 / URL 预检）→ annotated tag（显式钉 sha，§2.1）→ 三端 push（权威源先、`github`/`gitee` 镜像后）→ `gh release create` 挂 `dist/<id>-<ver>.tar.gz` + `.sha256` → **打印** Gitee 补建引用（`scripts/gitee-release-fill.sh --dir <仓> --require-dist`，不代跑，见 GITEE-MIRROR §8.4）。

@@ -6,7 +6,7 @@
 
 - **Go 1.26+**（`go.mod` 已声明 `go 1.26`）；构建统一 `CGO_ENABLED=0`。
 - `make build`：构建 `bin/kored`（`-trimpath -buildvcs=false -s -w`）。
-- `make check`：聚合门禁，必须全绿。当前为 **13 段**（顺序即执行顺序）：
+- `make check`：聚合门禁，必须全绿。当前为 **21 段**（顺序即执行顺序）：
   1. `docs-check`——文档元信息 / 相对链接 / 占位词 / 行数 / 关键口径
   2. 依赖白名单 + 兼容基线（第三方直接依赖 ≤3，`CGO_ENABLED=0` / `GOAMD64=v1` / `GOARM64=v8.0` / `-buildvcs=false`）
   3. 薄壳边界（`internal/core` 只做规则、不写业务、不 import 插件）
@@ -19,7 +19,15 @@
   10. `frontend`——首屏体积 ≤300 KiB gzip（G-03 阻断级）
   11. 零侵入门禁（ADR-0023：安装目录外零新增写入）
   12. `secret-check`——明文凭据扫描（G-30）
-  13. `plugin-oss-check`——**25 个兄弟仓九件套**（24 个插件仓 + `kore-plugins`：`CONTRIBUTING` / `SECURITY` / `CODE_OF_CONDUCT` / `AGENTS` / PR 模板 / issue 模板三件 / `ci.yml` / README 开源段）；任一仓缺件或 CI 触发漂移即整段红
+  13. `plugin-oss-check`——**27 个兄弟仓九件套**（26 个插件仓 + `kore-plugins`：`CONTRIBUTING` / `SECURITY` / `CODE_OF_CONDUCT` / `AGENTS` / PR 模板 / issue 模板三件 / `ci.yml` / README 开源段）；任一仓缺件或 CI 触发漂移即整段红
+  14. `store-check`——插件仓规范（G-17，WARN 级）
+  15. `presets-check`——预设一致性（G-18，阻断级）
+  16. 公钥单一真源（ADR-0025）
+  17. `cross-build`——交叉编译五目标全仓真编译（G-16，阻断级）
+  18. race 门禁——`./tests/boundary/` 跨仓接线核对 + `-race` 真跑
+  19. `race-full`——全仓 `-race`（阻断级）
+  20. `usability-check`——产品可用性（G-33，WARN 级）
+  21. `pluginapi-race`——嵌套 module `pkg/pluginapi` 全量 `-race`（阻断级）
 - 单测 / 静态检查：`make vet`、`make test`。
 - 资源类改动额外跑 `make mem`；里程碑收口再跑 `make idle` / `make budget-check`（需要真实进程，不在 CI 跑）。
 
@@ -44,7 +52,7 @@ go work sync
 
 ### 2.1 插件仓九件套与模板
 
-**25 个兄弟仓**（24 个 `kore-plugin-<id>` + `kore-plugins`）各自必须带同一套开源资产，唯一真源是 [scripts/plugin-templates/](scripts/plugin-templates/README.md)。**不要直接编辑兄弟仓里的这些文件**——下一次同步会覆盖。
+**27 个兄弟仓**（26 个 `kore-plugin-<id>` + `kore-plugins`）各自必须带同一套开源资产，唯一真源是 [scripts/plugin-templates/](scripts/plugin-templates/README.md)。**不要直接编辑兄弟仓里的这些文件**——下一次同步会覆盖。
 
 | 文件 | 硬要求 |
 | --- | --- |
@@ -119,7 +127,7 @@ gpg.ssh.allowedSignersFile=<repo>/.git/allowed_signers
 
 ## 4. PR 要求
 
-1. 先 `make check` **13/13 绿**（含第 13 段 `plugin-oss-check` 覆盖 25 个兄弟仓九件套），把关键输出贴进 PR 模板。
+1. 先 `make check` **21/21 绿**（含第 13 段 `plugin-oss-check` 覆盖 27 个兄弟仓九件套），把关键输出贴进 PR 模板。
 2. 插件 PR 必须带 `info.json`、`Makefile` 的 `dist` 目标、`CHANGELOG.md` 三件套。
 3. 改协议或数据格式（`pkg/pluginapi`、`info.json`、索引、预设 schema）**必须附 ADR**，写清兼容性与版本影响。
 4. 一个 PR 只做一件事；无关重构拆开提。
@@ -156,10 +164,10 @@ gpg.ssh.allowedSignersFile=<repo>/.git/allowed_signers
 | G-23 | 判断留痕：`DECISIONS.md` / `DISPATCH.md` 台账 |
 | G-24 | 无 any / object 逃逸：对外 schema 禁 `any` / `object` / `map[string]any` |
 | G-25 | worktree 卫生：无残留 worktree 与 `wt-*` / `tmp-*` 分支 |
-| G-26 | 开源资产完整：根资产（`LICENSE`(MIT) / `CONTRIBUTING` / `CODE_OF_CONDUCT` / `SECURITY` / `CHANGELOG` / CI）+ 25 个兄弟仓九件套（含 GitHub 只手动触发 + Gitea 按版本触发） |
+| G-26 | 开源资产完整：根资产（`LICENSE`(MIT) / `CONTRIBUTING` / `CODE_OF_CONDUCT` / `SECURITY` / `CHANGELOG` / CI）+ 27 个兄弟仓九件套（含 GitHub 只手动触发 + Gitea 按版本触发） |
 | G-27 | 大小写一致性：module 全小写无 `!` 转义、无同目录大小写冲突、插件 id 小写、文档 URL owner 小写 |
 
-> G-26 由 `make oss-check`（本仓根资产，第 8 段）+ `make check` 第 13 段 `plugin-oss-check`（25 个兄弟仓九件套）共同守护；G-27 由 `make case-check`（第 9 段）守护。
+> G-26 由 `make oss-check`（本仓根资产，第 8 段）+ `make check` 第 13 段 `plugin-oss-check`（27 个兄弟仓九件套）共同守护；G-27 由 `make case-check`（第 9 段）守护。
 
 ## 6. 如何新增插件
 

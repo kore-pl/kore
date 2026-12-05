@@ -227,7 +227,7 @@ lead 裁决后先落地"默认值 + 判据"，阶段 B（uninstall / changes.jso
 | portable 默认 | `config` / `data`（state+plugins+index）/ `run`（socket）/ `logs` 全部 `<install>` 内；配置默认 `<install>/config/config.yaml` | `defaultsFor` / `defaultLayout` / `DefaultConfigPath` |
 | fhs 告警 | 选 fhs 启动打 WARN（"非零侵入模式，删目录不清理系统路径"） | `profileWarnings`；`docs/CORE.md` §2.1 |
 | 旧路径迁移提示 | 检测旧配置/旧 `state.db` 且新路径为空 → 只打可操作 WARN，**不自动迁移** | `profileWarnings`；`docs/RUNBOOK.md` §6.3 |
-| 门禁 | `make zero-intrusion-check`（隔离安装根、不设 `KORE_HOME`/`--config`）：系统路径零新增 / portable 目录与 socket 在内 / 未新建 `kore-*` 用户与 unit；既有用户、unit 单列为豁免项 | `scripts/zero-intrusion-check.sh`；接入 `make check` 11/12 段 |
+| 门禁 | `make zero-intrusion-check`（隔离安装根、不设 `KORE_HOME`/`--config`）：系统路径零新增 / portable 目录与 socket 在内 / 未新建 `kore-*` 用户与 unit；既有用户、unit 单列为豁免项 | `scripts/zero-intrusion-check.sh`；接入 `make check` 第 11/21 段 |
 | 文档 | CORE §2.1（profile 与环境变量 5 个）、RUNBOOK §6（安装/卸载/迁移/门禁）、ARCHITECTURE §2.2、AGENTS G-31 | 本 ADR + 上述文件 |
 
 **首跑结果（2026-11-23，本机）**：隔离根 `/tmp/kore-zero-intrusion.XXXX`，11 PASS / 0 INFO / 0 FAIL——`<install>/data|run|logs` 齐备、socket 在 `<install>/run/kore.sock`、`/-/healthz` 200、`/etc/kore` `/var/lib/kore` `/var/log/kore` `/run/kore` 零新增、无新用户/组/unit。
