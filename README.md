@@ -213,7 +213,7 @@ go work use kore-plugins              # 需要联调索引脚本时再加
 
 - **依赖白名单**：主壳直接依赖上限 3 = `yaml.v3` / `bbolt` / `protobuf`（M3 引入）；禁 Web 框架、gRPC、NATS、SQLite、Redis 客户端、容器 SDK。
 - **禁常驻中间件**：不引入 Redis / MQ / 容器运行时，隔离直接用 systemd + cgroup v2 + 文件系统。
-- **资源门禁**：**硬红线（判未完成）** 主壳空载 RSS ≤ 16 MiB、常驻插件单 ≤ 24 MiB / 合计 ≤ 48 MiB、同时常驻 ≤ 3（推荐 ≤2）、单二进制 ≤ 25 MiB、前端首屏 ≤ 300 KiB gzip、空闲 CPU ≤ 0.1%、空载 goroutine ≤ 20 / fd ≤ 64 / 出站 0；**目标（争取，不判）** 主壳 8 MiB、单插件 12 MiB、合计 24 MiB、单二进制 15 MiB。运行时锚点默认 `GOGC=50` + `GOMEMLIMIT=6MiB` + `GOMAXPROCS=8`（仅 >8 核时收敛；ADR-0015，可被同名环境变量覆盖做消融对照）；GOGC 调高只会放大堆峰值，不是压上限的旋钮，且属设计层穷尽后的临时手段。证据口径：`GOGC=50`（默认档，必测）/ `100` / 对照 `200` 各 60 点中位数 × `smaps` 拆 `RssAnon` / `RssFile`，报告必须标档位。
+- **资源门禁**：**硬红线（判未完成）** 主壳空载 RSS ≤ 16 MiB、常驻插件单 ≤ 24 MiB / 合计 ≤ 48 MiB、同时常驻 ≤ 3（推荐 ≤2）、单二进制 ≤ 25 MiB、前端首屏 ≤ 300 KiB gzip、空闲 CPU ≤ 0.1%、空载 goroutine ≤ 20 / fd ≤ 64 / 出站 0；**目标（争取，不判）** 主壳 8 MiB、单插件 12 MiB、合计 24 MiB、单二进制 15 MiB。运行时锚点默认 `GOGC=50` + `GOMEMLIMIT=512MiB` + `GOMAXPROCS=8`（仅 >8 核时收敛；ADR-0015，可被同名环境变量覆盖做消融对照）；GOGC 调高只会放大堆峰值，不是压上限的旋钮，且属设计层穷尽后的临时手段。证据口径：`GOGC=50`（默认档，必测）/ `100` / 对照 `200` 各 60 点中位数 × `smaps` 拆 `RssAnon` / `RssFile`，报告必须标档位。
 - **前端栈**：Vue3 + Vite + TS + Element Plus（按需）+ UnoCSS + unplugin-icons；composables 不引 Pinia；插件前端是 ES module，用原生 `import()` 动态加载；`web/dist` 经 `go:embed` 进主壳；默认暗色高密度。
 
 ## 开源

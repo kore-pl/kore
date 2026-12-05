@@ -100,7 +100,7 @@ kore             ──✗ 不 import 任何 kore-plugin-* ───────
 | --- | --- | --- | --- | --- |
 | 生命周期 | systemd 托管，常驻 | 跟随 enable 常驻；热升级新旧短暂共存 | 调用拉起 → 空闲 300 s 退出 → RSS 归 0 | 触发拉起 → 执行 → 立即退出 |
 | 实例数 | 单实例（flock 保证） | 每插件 1 个，**同时 ≤3 个** | 每插件 1 个（按需），不计入常驻配额 | 同一插件同一时刻 ≤ 1 个（串行队列） |
-| 内存预算 | 空载 **目标 ≤8 MiB / 红线 ≤16 MiB**（`GOGC=50` + `GOMEMLIMIT=6MiB`） | 单 ≤ 12 MiB；**推荐 2 个/16 MiB**，上限 3 个/24 MiB | 峰值 ≤ 12 MiB；空闲 0 | 峰值 ≤ 16 MiB；空闲 0 |
+| 内存预算 | 空载 **目标 ≤8 MiB / 红线 ≤16 MiB**（`GOGC=50` + `GOMEMLIMIT=512MiB`） | 单 ≤ 12 MiB；**推荐 2 个/16 MiB**，上限 3 个/24 MiB | 峰值 ≤ 12 MiB；空闲 0 | 峰值 ≤ 16 MiB；空闲 0 |
 | 运行用户 | root（M3 起收窄 capabilities） | `kore-<id>` 系统用户 | 同左 | 同左 |
 | 隔离手段 | systemd unit + 单实例锁 | cgroup v2 `/sys/fs/cgroup/kore/<id>.slice` | 同左，退出即释放 | 同左，退出即释放 |
 | socket | `/run/kore/kore.sock`（可选 `127.0.0.1:8787`） | `/run/kore/plugins/<id>.sock` | 同左，退出后清理 | 同左，退出后清理 |

@@ -63,7 +63,7 @@
 - **含义**：平时几乎不可见（内存个位数 MB、无后台任务噪音），需要时被唤起，用完即退；用户只在"要操作"时感知到它。
 - **反例**：开机自启一堆采集器、面板首页堆 6 个实时图表轮询、每次打开先拉 3 个统计接口。
 - **可验证判据**：
-  - 主壳空载 RSS **硬红线 ≤ 16 MiB、目标 8 MiB**（对外承诺以硬红线为准；运行时默认 `GOGC=50` + `GOMEMLIMIT=6MiB` + `GOMAXPROCS` 上限 8（仅 CPU>8 时收敛），锚点在 `cmd/kored/serve.go` 的 `setRuntimeLimits()`，见 ADR-0015）：`ps -o rss= -p $(pgrep -x kored) | awk '{printf "%.2f\n",$1/1024}'`
+  - 主壳空载 RSS **硬红线 ≤ 16 MiB、目标 8 MiB**（对外承诺以硬红线为准；运行时默认 `GOGC=50` + `GOMEMLIMIT=512MiB` + `GOMAXPROCS` 上限 8（仅 CPU>8 时收敛），锚点在 `cmd/kored/serve.go` 的 `setRuntimeLimits()`，见 ADR-0015）：`ps -o rss= -p $(pgrep -x kored) | awk '{printf "%.2f\n",$1/1024}'`
   - 无触发时一次性插件进程数 = 0：`pgrep -fc 'kore-(backup)'` 输出 `0`
   - 默认零后台定时器：`grep -rn "time.NewTicker\|time.NewTimer" internal/` 仅命中证书续期检查包，且该功能默认关闭（唯一允许的常驻定时器，开关由 `DATA-MODEL.md` §3 登记）
 

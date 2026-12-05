@@ -327,7 +327,7 @@ NoNewPrivileges=no
 WantedBy=multi-user.target
 ```
 
-内存调优（三者均由 `cmd/kored/serve.go` 的 `setRuntimeLimits()` **显式设置**（锚点在此钉死），且都可被同名环境变量覆盖，供消融实验）：运行时默认 **`GOGC=50` + `GOMEMLIMIT=6MiB`（`debug.SetMemoryLimit(6 << 20)`）+ `GOMAXPROCS` 上限 8（仅 CPU>8 时收敛）**。依据（M1-02 实测）：默认档空载 **8472 KiB 超预算**，调整后 **7832 KiB**；详见 ADR-0015。为什么不调高 GOGC：GOGC 越高，下一次 GC 在 live heap 的更高倍数处触发，只会放大堆峰值；GOMEMLIMIT 是软上限，GC 会为守住上限更主动。**systemd unit 里不再单独设 `GOGC`**，以 `main` 的显式设置为准（环境变量仍可覆盖）。
+内存调优（三者均由 `cmd/kored/serve.go` 的 `setRuntimeLimits()` **显式设置**（锚点在此钉死），且都可被同名环境变量覆盖，供消融实验）：运行时默认 **`GOGC=50` + `GOMEMLIMIT=512MiB`（`debug.SetMemoryLimit(512 << 20)`）+ `GOMAXPROCS` 上限 8（仅 CPU>8 时收敛）**。依据（M1-02 实测）：默认档空载 **8472 KiB 超预算**，调整后 **7832 KiB**；详见 ADR-0015。为什么不调高 GOGC：GOGC 越高，下一次 GC 在 live heap 的更高倍数处触发，只会放大堆峰值；GOMEMLIMIT 是软上限，GC 会为守住上限更主动。**systemd unit 里不再单独设 `GOGC`**，以 `main` 的显式设置为准（环境变量仍可覆盖）。
 
 **内存下限建议（task-94 / task-102）**：64 MiB cgroup 下自适应预算为 12.8 MiB，8 MiB 顶格 body 的 16 MiB 计价在**读 body 前即 413**，不再进入 OOM 边缘；64 MiB 下单请求 body 建议 **≤6 MiB**（12 MiB 计价，留约 0.8 MiB 余量），要支持 8 MiB 顶格 body 请把 cgroup `memory.max` 提到 **≥128 MiB**（预算封顶 16 MiB，8 MiB body 恰好准入）。仍可在 64 MiB 下显式下调 `KORE_INVOKE_BUDGET`（只降不升）进一步收紧预算，或让客户端改用插件声明的分片/下载方法；生产 unit 未设 `MemoryMax` 时自适应部分取默认 16 MiB。启动日志 `memory_hint` 与 `/-/healthz` 的 `memory_advice` 会按启动时实测 cgroup 限额给出只读提示——只报告，不改预算、unit 或任何运行时状态。
 

@@ -261,7 +261,7 @@ oneshot 不参与心跳，不注册 bus 常驻路由；并发 2 是硬上限，�
 
 | 手段 | 具体做法 | 预期收益 |
 | --- | --- | --- |
-| GOGC | **运行时默认 `GOGC=50`**（配 `GOMEMLIMIT=6MiB` + `GOMAXPROCS=min(NumCPU,8)`）；证据对照臂另跑 100 / 200 | M1 观测（02d0154）：默认档 7688 KiB 中位（min 7608 / max 7688），低于目标 8 MiB（硬红线 16 MiB）；历史 7832 / 8472 已作废（GC 关闭或线程异常），仅留档 |
+| GOGC | **运行时默认 `GOGC=50`**（配 `GOMEMLIMIT=512MiB` + `GOMAXPROCS=min(NumCPU,8)`）；证据对照臂另跑 100 / 200 | M1 观测（02d0154）：默认档 7688 KiB 中位（min 7608 / max 7688），低于目标 8 MiB（硬红线 16 MiB）；历史 7832 / 8472 已作废（GC 关闭或线程异常），仅留档 |
 | GOMEMLIMIT | 主壳固定 `6MiB`（低于目标 8 MiB，留运行时余量） | 防止突发分配顶穿 RSS；低于稳定工作集会引发 GC 抖动，按 p95 CPU 复核 |
 | GOMAXPROCS | 主壳 `GOMAXPROCS=min(NumCPU,8)`：≤8 核不收敛，>8 核收敛到 8 | 薄壳无 CPU 密集业务；24 线程时 Go runtime 预留更多栈与 mcache，实测多耗约 600 KiB；2 核小机上保持 2，避免线程超配 |
 | 链接裁剪 | `CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"` | 去符号表与调试信息，单二进制通常减 25%–35% |
@@ -271,7 +271,7 @@ oneshot 不参与心跳，不注册 bus 常驻路由；并发 2 是硬上限，�
 | 避免全量加载 | 插件列表/任务列表分页，单页 ≤ 50；图片/前端资源不预读 | 列表请求不产生线性内存 |
 | 日志不缓存 | 日志直写文件 + 10 MiB 轮转，不在内存攒批量 | 避免日志峰值叠加 |
 
-运行时锚点：`cmd/kored/serve.go` 的 `setRuntimeLimits()` 钉死 `GOGC=50` / `GOMEMLIMIT=6MiB` / `GOMAXPROCS=min(NumCPU,8)`（仅 CPU>8 时收敛），依据 ADR-0015；改动这三个值必须同步本文件与 ADR。
+运行时锚点：`cmd/kored/serve.go` 的 `setRuntimeLimits()` 钉死 `GOGC=50` / `GOMEMLIMIT=512MiB` / `GOMAXPROCS=min(NumCPU,8)`（仅 CPU>8 时收敛），依据 ADR-0015；改动这三个值必须同步本文件与 ADR。
 
 禁止用「调大 GOGC」或「调小 GOMAXPROCS」这类掩耳手段达标：预算看 RSS 中位数，且必须同时过空闲 CPU 与 goroutine 门禁。
 

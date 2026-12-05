@@ -16,7 +16,7 @@ const (
 	// defaultGOGC 是默认档 GC 目标比例（未设 GOGC 时生效）。
 	defaultGOGC = 50
 	// defaultMemLimit 是默认档 Go 堆软上限（未设 GOMEMLIMIT 时生效）。
-	defaultMemLimit int64 = 6 << 20
+	defaultMemLimit int64 = 512 << 20
 	// maxProcs 是主壳并行度上限（未设 GOMAXPROCS 且 CPU 核数超限时收敛）。
 	maxProcs = 8
 )

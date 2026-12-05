@@ -34,7 +34,7 @@
 
 | 目标 | 量化判据 | 验收命令或方式 | 责任里程碑 |
 | --- | --- | --- | --- |
-| 管理者不变成负担 | **硬红线 / 目标**两档：主壳空载 **红线 ≤16 MiB / 目标 ≤8 MiB**；单常驻插件 **红线 ≤24 MiB / 目标 ≤12 MiB**；常驻合计 **红线 ≤48 MiB / 目标 ≤24 MiB**；同时常驻 **≤3（推荐 ≤2）**；单二进制 ≤25 MiB；首屏 ≤300 KiB gzip；空闲 CPU ≤0.1%（60 s ≤60 ms）；goroutine ≤20；fd ≤64；空载出站 0。运行时默认 `GOGC=50` + `GOMEMLIMIT=6MiB` + `GOMAXPROCS` 上限 8（仅 CPU>8 时收敛） | `make mem`、`make idle`、`make budget-check`（三件套同时绿）；**红线超即判未完成，目标未达只记趋势** | M1 主壳 / M2 常驻 / M4 全量 |
+| 管理者不变成负担 | **硬红线 / 目标**两档：主壳空载 **红线 ≤16 MiB / 目标 ≤8 MiB**；单常驻插件 **红线 ≤24 MiB / 目标 ≤12 MiB**；常驻合计 **红线 ≤48 MiB / 目标 ≤24 MiB**；同时常驻 **≤3（推荐 ≤2）**；单二进制 ≤25 MiB；首屏 ≤300 KiB gzip；空闲 CPU ≤0.1%（60 s ≤60 ms）；goroutine ≤20；fd ≤64；空载出站 0。运行时默认 `GOGC=50` + `GOMEMLIMIT=512MiB` + `GOMAXPROCS` 上限 8（仅 CPU>8 时收敛） | `make mem`、`make idle`、`make budget-check`（三件套同时绿）；**红线超即判未完成，目标未达只记趋势** | M1 主壳 / M2 常驻 / M4 全量 |
 | 预算定案 | 依据 **ADR-0016**：上表红线与目标为最终值，**除安全事故或用户明确要求外不再调整**；任何再调整必须新 ADR + 全链同步 | `docs/DECISIONS/` 中对应 ADR 存在且被 V1-GOALS/VISION/RESOURCE-MODEL 引用 | M4（冻结） |
 | **当前基线（M1 观测）** | 二进制 **6.0 MiB**（`stat -c%s bin/kored` = 6,209,698 B）；空载 VmRSS 中位 **7688 KiB**、Threads 12、空闲 CPU 0ms/60s（**GC 修复后观测，commit `02d0154`；M4 前不判**，证据 `.agents/verify/m1-memory-baseline.md` §9 修复后附录） | `make budget-check` + 基线证据文件；M1-19 需 pprof 复核（复核不改判定口径） | M1（基线）/ M1-19（复核） |
 
