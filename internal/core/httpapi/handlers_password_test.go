@@ -136,7 +136,7 @@ func TestMustChangeIsNotAnAccessGate(t *testing.T) {
 	}
 
 	// ② 改密端点可用，且成功后清标志 + 吊销旧会话（凭据消费钩子保持不变）。
-	bodyStr := `{"username":"admin","current_password":"`+pwOld+`","new_password":"`+pwNew+`"}`
+	bodyStr := `{"username":"admin","current_password":"` + pwOld + `","new_password":"` + pwNew + `"}`
 	changeRec := passwordChange(env.server, session, csrf, bodyStr)
 	if changeRec.Code != http.StatusOK {
 		t.Fatalf("must_change 下改密端点应可用，实际 %d: %s", changeRec.Code, changeRec.Body.String())
@@ -157,7 +157,9 @@ func TestMustChangeIsNotAnAccessGate(t *testing.T) {
 func sessionCookieFrom(t *testing.T, rec *httptest.ResponseRecorder) string {
 	t.Helper()
 	for _, c := range rec.Result().Cookies() {
-		if c.Name == auth.CookieName { return c.Value }
+		if c.Name == auth.CookieName {
+			return c.Value
+		}
 	}
 	t.Fatal("登录响应未下发会话 cookie")
 	return ""
@@ -165,11 +167,14 @@ func sessionCookieFrom(t *testing.T, rec *httptest.ResponseRecorder) string {
 func csrfCookieFrom(t *testing.T, rec *httptest.ResponseRecorder) string {
 	t.Helper()
 	for _, c := range rec.Result().Cookies() {
-		if c.Name == csrfCookieName { return c.Value }
+		if c.Name == csrfCookieName {
+			return c.Value
+		}
 	}
 	t.Fatal("登录响应未下发 CSRF cookie")
 	return ""
 }
+
 const (
 	pwOld = "old-pass-1234"
 	pwNew = "brand-new-pass-9999"

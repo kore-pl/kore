@@ -316,11 +316,11 @@ func TestPublicGateUnchangedOverUDS(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	sock := filepath.Join(dir, "kore.sock")
 	srv := New(Options{
-		Version:      "0.1.0-test",
-		SocketPath:   sock,
-		Auth:         auth.NewManager(db, hashForLocalTest(t), time.Hour, false),
-		Backend:      auditTestBackend{},
-		Market:       nil, // store/install 未装配 → 但鉴权在前，未登录应 401
+		Version:    "0.1.0-test",
+		SocketPath: sock,
+		Auth:       auth.NewManager(db, hashForLocalTest(t), time.Hour, false),
+		Backend:    auditTestBackend{},
+		Market:     nil, // store/install 未装配 → 但鉴权在前，未登录应 401
 	}, localTestTransport{})
 	if err := srv.Start(); err != nil {
 		t.Fatalf("启动隔离 UDS 失败: %v", err)

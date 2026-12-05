@@ -68,13 +68,13 @@ const (
 
 // sessionView 是会话列表的一行（显式字段，G-24；不含明文 token 与完整 hash）。
 type sessionView struct {
-	ID        string `json:"id"`
-	CreatedAt string `json:"createdAt"`
+	ID         string `json:"id"`
+	CreatedAt  string `json:"createdAt"`
 	LastSeenAt string `json:"lastSeenAt"`
-	ExpiresAt string `json:"expiresAt"`
-	IP        string `json:"ip"`
-	UserAgent string `json:"userAgent"`
-	Current   bool   `json:"current"`
+	ExpiresAt  string `json:"expiresAt"`
+	IP         string `json:"ip"`
+	UserAgent  string `json:"userAgent"`
+	Current    bool   `json:"current"`
 }
 
 // sessionListBody 是 GET /api/v1/security/sessions 的响应体。

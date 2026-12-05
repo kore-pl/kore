@@ -19,7 +19,6 @@ var credentialConsumedHook func()
 // SetCredentialConsumedHook 注入「凭据已消费」回调（cmd 装配期调用一次）。
 func SetCredentialConsumedHook(fn func()) { credentialConsumedHook = fn }
 
-
 // passwordHintHeader 是 must_change_password 的**非阻断**提示信号：
 // 会话鉴权通过后，若标志仍为 true，在响应上写 X-Kore-Password-Hint: 1。
 // 前端据此给一条可关闭的「建议修改初始口令」提示；"以后再说"关掉就不再出现。
