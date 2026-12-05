@@ -1,4 +1,4 @@
-> 状态: accepted · 归属: architect（rootpolicy-ext2 落地）· 更新: 2026-12-01 · 里程碑: M5
+> 状态: accepted · 归属: architect（rootpolicy-ext2 落地；rootpolicy-tail 补 §2.3 Tail）· 更新: 2026-12-02 · 里程碑: M5
 > ADR 状态: accepted（2026-12-01：lead 裁决「按形状白名单扩」；否决「全放开」与「不做」）
 > 关联: [ADR-0022](./0022-root-command-shapes.md)、[ADR-0018](./0018-privilege-model.md)、[ADR-0028](./0028-controlled-file-write.md)、[ADR-0052](./0052-nginx-vhost-controlled-write.md)、[ADR-0023](./0023-zero-intrusion.md)、[PLUGIN-PROTOCOL](../PLUGIN-PROTOCOL.md) §3.1.3、[SECURITY](../SECURITY.md) §15
 > 纪律: 本 ADR 只登记证据、裁决、被否项与复审条件；不改三个插件仓（各仓 owner 跟进）。`file:line` 相对 `kore` 仓根，兄弟仓路径相对 `kore-pl`。
@@ -35,6 +35,8 @@
 ### 2.1 设计红线（与 ADR-0022 一致，不放宽）
 
 1. **无 Tail 追加面**：本节新增的所有形状都不声明 `Tail`，即「追加参数 = 直接拒绝」。参数全部在声明 argv 里定死形状，插件无法在执行期把动作改写。
+
+   > **2026-12-02 增补（推翻本条第 1 项，见 §2.3）**：本条第 1 项与内核执行模型冲突，导致写能力**名义开放、实际不可用**。§2.3 改为「用户值位置必须有强形状 Tail」，安全判据与 §2.1 其余四项一致、不放松。第 2–4 项继续有效。
 2. **语义级拒绝优先于字符集**：argv 不经 shell，所以真正的注入面是**程序自己的语义**。因此 `sysctl` 锁键白名单、`mount` 锁挂载点前缀、`systemctl` 在形状层拒绝受保护 unit、`swapon` 锁 kore 数据目录——这些不是正则能替代的。
 3. **只开放有真实消费者的语句**：`netplan` / `networkctl` / `ipset` 不进表（无消费者或已按裁决移除），沿用「未使用的命令不进表」。
 4. **写动词必须成对锁定**：受保护 unit 名单在形状层拒绝（见 §3.3）。
@@ -54,8 +56,81 @@
 | `nmcli` | 读：`-t -f NAME,DEVICE connection show`、`-t -f NAME connection show`、`connection show <conn>`、`device show <iface>`、`-t -f ipv4.addresses,ipv4.gateway,ipv4.dns device show <iface>`；写：`connection up <conn>`、`connection modify <conn> <单一已闭合属性> <值>` | 只开放 5 个已闭合属性（`ipv4.method`、`ipv4.addresses`、`ipv4.gateway`、`ipv4.dns`、`connection.autoconnect`），每条语句只改**一个**属性；不开放通用 `key value`（属性名开放、值类型各异，扁平 argv 无法表达安全形状） |
 | `systemctl` | 只读（原有 9 条）+ 写：`start|stop|restart|reload|enable|disable <unit>` | `<unit>` 严格 `^[a-zA-Z0-9:_.@-]+\.(service|timer|socket)$`；**受保护 unit 在形状层拒绝**（见 §3.3） |
 
-### 3.3 受保护 unit 名单（形状层拒绝，不可由插件覆盖）
+### 2.3 Tail 增补（2026-12-02）：让写能力真正可用，且不放松安全面
 
+#### 问题（实测，不是推测）
+
+ADR-0073 首版把 9 条命令加进形状表时，全部 `Tail` 为空。而内核执行路径是
+**「声明 argv（来自 info.json，安装期校验）+ 运行期追加参数（来自插件进程，执行期校验）」**
+（`internal/core/privilege/service.go:208` 调 `pluginapi.ValidateRootAppendedArgv`）。
+插件在 `info.json` 里只能写死声明部分；用户要改的主机名、时区、unit、CIDR 只能在运行期给。
+于是：
+
+```
+ValidateRootArgv(["systemctl","start","nginx.service"])            → nil      （值写死才行）
+ValidateRootArgv(["systemctl","start"])                            → 拒绝     （"start" 后无 unit，不匹配形状）
+ValidateRootAppendedArgv(["systemctl","start"], ["nginx.service"]) → 拒绝     （Tail 为空）
+```
+
+结论：**服务器管理写能力名义开放、实际不可用**。三个插件只能继续诚实返回 `E_UNSUPPORTED`
+（`kore-plugin-sysconfig/internal/sysconfig/gate.go` 的 `tailGapNextStep` 已把这个缺口写进代码）。
+
+#### 决策
+
+对「用户值必须在运行期决定」的动词，声明段只保留**固定头**，用户值全部落在带形状的 `Tail` 上：
+
+| 命令 | 声明段（info.json 固定） | Tail 形状（运行期，逐位） | 复用/新增 |
+| --- | --- | --- | --- |
+| `systemctl` | `start` / `stop` / `restart` / `reload` / `enable` / `disable` | `shapeWritableServiceUnit` | 复用（**含受保护 unit 拒绝**） |
+| `hostnamectl` | `set-hostname` | `shapeStaticHostname` | 复用 |
+| `timedatectl` | `set-timezone` | `shapeIANATimezone` | 复用 |
+| `sysctl` | `-w` | `shapeSysctlAssignment` | 复用（键白名单 + 逐键区间） |
+| `mount` | 零参数 / `-o` | `shapeDevicePath`, `shapeMountPoint` / + `shapeMountOptions` 在前 | 复用 |
+| `umount` | 零参数 | `shapeMountPoint` | 复用 |
+| `swapon` / `swapoff` | 零参数 | `shapeKoreSwapPath` | 复用 |
+| `ip` | `addr replace|add|del` / `addr flush dev` / `route add|replace` / `route del` / `link set dev` | `shapeCIDRBits`, `kwShape("dev")`, `shapeIfaceName` / `shapeRouteDst`, `kwShape("via")`, `shapeIPAddress` / `shapeIfaceName`, `shapeLinkState` | 复用 + `kwShape` + 新增 `shapeLinkState` |
+| `nmcli` | `connection up` / `connection show` / `device show` / `connection modify` | `shapeNmcliConn` / `shapeIfaceName` / `shapeNmcliConn` + 已闭合属性名（`kwShape`）+ `shapeNmcliBool` / `shapeNmcliMethod` / `shapeCIDRBits` / `shapeIPAddress` / `shapeDNSServerList` | 复用 + 新增 `shapeNmcliMethod`、`shapeDNSServerList` |
+| `resolvectl` | `dns <iface>` | `shapeDNSServerList` | 新增 |
+
+配套机制：`kwShape(word)` 把**追加段里的关键字**（`dev` / `via` / `up` / `down` /
+`connection.autoconnect` / `ipv4.addresses` …）锁成字面量。没有它，追加段可以塞任意 token，
+形状形同虚设——这是 Tail 设计的关键一环，不是细节。
+
+#### 为什么这不是放宽（逐条对照）
+
+| 维度 | 首版（Tail 全空） | 本增补 | 是否放宽 |
+| --- | --- | --- | --- |
+| 放行条件 | 任何追加都拒 | 追加必须**逐位匹配已定义 ArgShape** | 否：放行的是「已定义合法形状的位置」，不是「任意值」 |
+| 形状来源 | — | 与声明段**同一批** `ArgShape`（含结构化 `Check`） | 否：没有为 Tail 造更弱的形状 |
+| 受保护 unit | 形状层拒绝（但追加路径走不到） | 追加路径**同样**走 `shapeWritableServiceUnit` ⇒ `sshd.service` 追加仍拒 | 否：保护名单在两条路径都生效 |
+| sysctl 键白名单 | 声明期校验 | 追加路径复用 `shapeSysctlAssignment` ⇒ `kernel.core_pattern` 仍拒 | 否 |
+| hostname / CIDR / 挂载点 | 声明期校验 | 追加路径复用同一正则 + `Check` | 否 |
+| 条数 | 追加=0（隐式上限 0） | 非 `TailRepeat` 时**个数必须精确等于** `len(Tail)`；`TailRepeat` 仍 ≤28 | 否：新增了显式条数判据与反例测试 |
+| 判据 | 「全部追加必拒」单侧 | 三段：无 Tail 必拒（保留）+ 有 Tail 合法放行 + 有 Tail 非法仍拒 | 否：从单侧变双侧，覆盖面只增不减 |
+
+一句话：**从「全部拒绝」到「按形状放行」，前提是先给每个值定义了合法形状**。
+这与 ADR-0022「命令名白名单 → 语句形状」是同一设计语言，不是回退到命令名白名单。
+
+#### 判据（`pkg/pluginapi/rootpolicy_hostadmin_test.go`）
+
+- `TestHostAdminAppendedArgsJudgement`（取代 `TestHostAdminAppendedArgsRejected`）三段式，
+  覆盖合法放行（systemctl 6 动词 / hostnamectl / timedatectl / sysctl / mount / umount /
+  swapon / swapoff / ip / nmcli / resolvectl）与非法拒绝（受保护 unit、畸形 hostname、
+  越界 CIDR、非白名单 sysctl 键、关键字改写、属性名越界、DNS 上游主机名/超条数）。
+- `TestHostAdminAppendedArgsCountLimit` 锁定「追加超出条数必拒」。
+- `TestRootCommandPoliciesWellFormed` 的「空语句」判据精确化为「`Tokens` 与 `Tail` 同时为空」——
+  `mount`/`umount`/`swapon`/`swapoff` 没有子命令关键字，第一个参数就是设备/路径，
+  只能靠 Tail 承载，这是合法形态。
+
+#### 新增风险与缓解
+
+| 风险 | 说明 | 缓解 |
+| --- | --- | --- |
+| R6 | Tail 让「参数由插件定」成为常态，形状表的每一处弱化都会被直接利用 | 所有 Tail 元素必须复用既有 `ArgShape`；新增形状（`shapeLinkState` / `shapeNmcliMethod` / `shapeDNSServerList`）都是**闭集**，每个都有反例测试 |
+| R7 | `ip link set <dev> up|down` 属 §2.2 原口径明确拒绝的面（断网 DoS） | 本轮开放是因为 `kore-plugin-network/internal/netop/write.go:253-274` 有真实消费者（网卡启停 + 回滚），且形状只允许 `up|down` 闭集，无法表达拓扑改写（`type`/`master`/`mtu`）。按 §6 复审条件 2 在此登记，残余风险与 R5 同级（形状层无法判断「这块网卡是不是你正在用的那条」） |
+| R8 | `nmcli` 写属性从 1 个扩到 4 个（`ipv4.method`/`addresses`/`gateway`/`dns`） | 每个仍是**单一已闭合属性名 + 强形状值**（`kwShape` 锁属性名），不是通用 `key value`；`ipv4.method` 只有 `auto|manual|disabled` 三值（排除 `shared`，它会起 dnsmasq） |
+
+### 3.3 受保护 unit 名单（形状层拒绝，不可由插件覆盖）
 `systemctl` 写动词的 `<unit>` 即使形状合法，命中下列前缀也直接拒绝：
 
 | 模式 | 保护理由 |
@@ -134,6 +209,7 @@
 | 9 个新命令形状 | `pkg/pluginapi/rootpolicy.go`（`RootCommandPolicies`） |
 | `systemctl` 写动词 + 保护名单 | 同上（`shapeWritableServiceUnit`） |
 | 判据成对化 + 各命令正反例 | `pkg/pluginapi/rootpolicy_test.go`、`rootaction_test.go:408`（want 13 → 22） |
+| **Tail 增补 + 三段判据** | `pkg/pluginapi/rootpolicy.go`（§2.3 表）、`rootpolicy_hostadmin_test.go`（`TestHostAdminAppendedArgsJudgement` / `...CountLimit`） |
 | `sysctl.conf.d` 类别 + 内容策略 | `pkg/pluginapi/filewrite.go`、`sysctlconf.go` |
 | 文档同步 | `docs/PLUGIN-PROTOCOL.md` §3.1.3、`docs/SECURITY.md` §15 |
-| 验证证据 | `.agents/verify/rootpolicy-ext2.md` |
+| 验证证据 | `.agents/verify/rootpolicy-ext2.md`（首版）、`.agents/verify/rootpolicy-tail.md`（§2.3 Tail 增补） |

@@ -418,7 +418,9 @@ Tier A 与 Tier B 的隔离能力**不是同一量级**，必须在文档与 UI 
 
 ### 15.1.1 宿主机管理面的受控写（ADR-0073）
 
-[ADR-0073](./DECISIONS/0073-host-admin-root-surface.md) 在**不新增任何提权机制**的前提下，把受控命令形状表从 13 扩到 22：`hostnamectl` / `timedatectl` / `sysctl` / `mount` / `umount` / `swapon` / `swapoff` / `ip` / `nmcli`，并给 `systemctl` 增加 6 个写动词（`<unit>` 严格形状 + 形状层保护名单 `kore.service` / `systemd-*` / `dbus*` / `ssh*` / `sshd*`）。全部是「固定子命令 + 强形状参数、无 Tail 追加面」，仍走 §15.1 已实现的 root-action 通道（审计 fail-closed + 逐动作授权 + 不可回滚动作一次性 confirm）。
+[ADR-0073](./DECISIONS/0073-host-admin-root-surface.md) 在**不新增任何提权机制**的前提下，把受控命令形状表从 13 扩到 22：`hostnamectl` / `timedatectl` / `sysctl` / `mount` / `umount` / `swapon` / `swapoff` / `ip` / `nmcli`，并给 `systemctl` 增加 6 个写动词（`<unit>` 严格形状 + 形状层保护名单 `kore.service` / `systemd-*` / `dbus*` / `ssh*` / `sshd*`）。全部是「固定子命令 + 强形状参数」，仍走 §15.1 已实现的 root-action 通道（审计 fail-closed + 逐动作授权 + 不可回滚动作一次性 confirm）。
+
+**ADR-0073 §2.3 增补（2026-12-02）**：首版「无 Tail 追加面」与内核执行模型（声明 argv + 运行期追加参数）冲突，导致写能力名义开放、实际不可用。修正为「用户值位置必须有强形状 Tail」：`systemctl` 写动词、`hostnamectl set-hostname`、`timedatectl set-timezone`、`sysctl -w`、`mount`/`umount`、`swapon`/`swapoff`、`ip` 写面、`nmcli` 写面、`resolvectl dns` 的**声明段只保留固定头，用户值走带形状的 Tail**。Tail 元素与声明段是**同一批 `ArgShape`（含结构化 Check）**，追加段关键字用 `kwShape` 锁成字面量；受保护 unit、hostname 正则、CIDR 前缀长度复核、sysctl 键白名单在追加路径上原样生效——从「全部拒绝」到「按形状放行」不是放宽，是先给每个值位置定义了合法形状。
 
 **新增风险必须明示**：插件被攻破后可 `systemctl stop <任意非保护业务服务>`（如 postgresql / nginx / docker）造成业务中断；保护名单只挡基础设施与 kore 自身，**不挡业务服务**。缓解是四层：保护名单（形状层）→ 审计（begin/end + 真实 argv）→ 两级确认（UI 二次确认 + irreversible 令牌）→ 逐动作授权（`root_actions` 启用时逐条确认，不是「插件获得 systemctl 权限」）。文件写面只新增 `/etc/sysctl.d/kore-*.conf`（该目录本就在 ADR-0028 白名单内，内容策略 `host.sysctl.v1` 逐行拒绝非白名单键/注入）；`/etc/hosts` 与 `/etc/fstab` 是固定单文件，现有 file_write 模型不支持，本轮**不开放**（详见 ADR-0073 §3.4）。
 
