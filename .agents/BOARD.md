@@ -325,3 +325,29 @@ go: github.com/pengtang1024/kore/pkg/pluginapi@v0.5.0:
 
 - `kore-plugin-sysconfig` `767c841`：`manifest.json` 版本 0.2.0 → 0.3.0，对齐 `info.json`（`3cd5e61` 只升了 info.json，store-check G-17 因此 FAIL）；
 - `kore-plugin-db-postgres` `fa0b4f5`：README / CONTRIBUTING 的 dist 产物引用与 tag 示例从 0.7.1 对齐到 0.11.0，消除两条 DOC_VERSION_DRIFT WARN。
+
+### CS-20261206-02 · v0.1.16 发布与商店可安装性收口（2026-12-06 → 07）
+
+> 用户授权「推送发布、目标产品化成品」后执行。本轮把「本地全绿」推到「外人能装、能下、能验签」。
+
+**发布结果**：
+
+| 项 | 结果 |
+| --- | --- |
+| `kore` | `v0.1.16` 已发布：三端 main + annotated tag `v0.1.16`（peeled `88f9c71`），GitHub Release 挂 `kore-0.1.16.tar.gz`（5,457,309 B，sha `dc7368ae…`），下载复测 HTTP 200 |
+| `kore-plugins` | 索引扩至 **27** 个插件（新增 `service` 0.2.0 / `sysconfig` 0.3.0），Gitea/GitHub/Gitee 三端内容逐字节一致（`plugins.json` `3b2c0eb0`、`plugins.json.sig` `efb25d0f`） |
+| 新增仓 | `kore-plugin-service` / `kore-plugin-sysconfig` 首次在三端建仓（GitHub 用 `gh repo create`、Gitea 用 API org repos、Gitee 用 API user repos），均 **public** 并推送完整历史 |
+
+**本轮抓出并修掉的「装不上」缺陷（都是索引与发布物不一致，测试全绿也发现不了）**：
+
+1. **两个插件下载 404**：`ssh-guard v0.7.0`、`firewall v0.5.0` 的代码与 dist 早就升上去了，但**从未打 tag、也从未建 GitHub Release**，索引里的 `download_url` 必然 404。已补 annotated tag（firewall 因 git 通道不通，改用 `POST /git/refs` 建引用）与 Release（挂 tar.gz + .sha256），复测 HTTP 200。
+2. **`size_bytes` 与实际包体不符**：`sysconfig` 差 1 B（2903853→2903854）、`ssh-guard` 差 2 B（2902022→2902020），都是包内 `info.json` 自指 `size_bytes` 的已知抖动；商店按 `size_bytes` 校验会判包体不符，已按 curl 实测值对齐并重签。
+3. **full 预设漏 6 个插件**：索引 27 个但 `presets/full.json` 只引 21 个（漏 `discover`/`network`/`process`/`service`/`sysconfig`/`terminal`），已按原分组顺序补齐，`validate-presets.sh` 8 预设 / 27 插件 / 0 FAIL。
+
+**最终验收（实测，非推断）**：27 个索引条目的 `download_url` 逐个 `curl -sL` → **全部 HTTP 200，且 `size_download` 与索引 `size_bytes` 逐项相等**。这是「商店能真正装上一个插件」的最小充分证据。
+
+**通道踩坑（沉淀）**：
+
+- **Gitee Contents API 会损坏二进制**：把 `plugins.json.sig`（64 B）按 UTF-8 解码写入，非法字节替换为 `EF BF BD`，落盘变 36 B。**签名/二进制文件只能走 git 协议**（`https://<user>:<token>@gitee.com/...` 可用；SSH 因 `~/.cache/ssh-mux` 只读与 gitee.com 握手超时不可用）。文本文件用 API 无损。
+- **GitHub git 通道该时段不可达**（`git push` 反复 `rc=124`/`GnuTLS` 断连），改用 Contents API + `git/blobs` 回读校验，**必须用 blob 接口验内容**——Contents API 的 `content` 字段有缓存，会返回旧值误导判断。
+- **`gh api -f content=<base64>` 会损坏二进制**：`-f` 走字符串参数化，改为 `--input <json文件>` 才保真。
