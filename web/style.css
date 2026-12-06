@@ -2595,6 +2595,14 @@ button:disabled, .btn:disabled {
    手机断点下表格改为卡片式堆叠，不横向滚动。 */
 .kore-sysconfig { display: block; }
 .kore-sysconfig .kore-view-head { margin-bottom: 12px; }
+
+/* 操作结果提示：成功/失败/进行中三态用底色与左侧色条区分，不留纯文本 */
+.kore-sysconfig .kore-msg { display: none; margin: 8px 0 0; padding: 8px 12px; border-radius: 6px;
+  font-size: 13px; border-left: 3px solid var(--kore-border, #d1d5db); background: #f9fafb; }
+.kore-sysconfig .kore-msg:not(:empty) { display: block; }
+.kore-sysconfig .kore-msg-ok { border-left-color: var(--kore-success, #16a34a); background: #f0fdf4; color: #15803d; }
+.kore-sysconfig .kore-msg-err { border-left-color: var(--kore-danger, #dc2626); background: #fef2f2; color: #b91c1c; }
+.kore-sysconfig .kore-msg-info { border-left-color: var(--kore-info, #2563eb); background: #eff6ff; color: #1d4ed8; }
 .kore-sysconfig-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
 @media (min-width: 900px) { .kore-sysconfig-grid { grid-template-columns: 1fr 1fr; } }
 

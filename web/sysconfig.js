@@ -114,7 +114,7 @@
       ['disk', tr('sysconfig.tab.disk', '磁盘挂载')]
     ];
     TAB_DEFS.forEach(function (def) {
-      var b = add(tabs, el('button', 'kore-tab' + (S.tab === def[0] ? ' active' : ''), def[1]));
+      var b = add(tabs, el('button', 'kore-hub-tab' + (S.tab === def[0] ? ' is-active' : ''), def[1]));
       b.type = 'button'; b.dataset.tab = def[0];
       on(b, function () { S.tab = def[0]; Array.prototype.forEach.call(tabs.children, function (c) { c.classList.toggle('active', c.dataset.tab === def[0]); }); paintTab(); });
     });
