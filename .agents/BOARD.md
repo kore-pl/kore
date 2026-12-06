@@ -268,3 +268,45 @@ M0 / M1 期间产生过分歧、且必须以裁决收口的口径。后续任何
 | 硬编码版本断言清理（dns / runtime-node / runtime-python） | kore-pl/kore-plugin-dns#1 |
 
 **状态**：以上均 open、未认领；标签体系（Gitea 仓级）`P0` / `P1` / `P2` / `zero-intrusion` / `frontend` / `protocol` / `capability` / `release-chain`。GitHub 侧 8 个 issue 已加迁移标注（不关闭，保留历史）。
+
+### CS-20261206-01 · SDK tag 未推送导致跨仓门禁红灯（发布链挂账）
+
+> **发现于 2026-12-06 全量 `make check`（exit 2）**。现象是一条链，不是四个独立缺陷。
+
+**根因**：`pkg/pluginapi` 在 `pkg/pluginapi/v0.5.0`（`87fdbfb`，2026-12-03 23:20）之后仍有 4 个提交未进任何 tag，
+且**已打的 tag 一个都没推到三端**。插件仓 `go.mod` 按 `require ... v0.5.0` / `v0.6.1` 拉取时，
+`go mod download` 在 proxy.golang.org 与 goproxy.cn 都取不到 revision，编译即失败：
+
+```
+go: github.com/pengtang1024/kore/pkg/pluginapi@v0.5.0:
+    invalid version: unknown revision pkg/pluginapi/v0.5.0
+```
+
+**实测证据（2026-12-06）**：
+
+| 项 | 事实 |
+| --- | --- |
+| 本地 tag | 止于 `pkg/pluginapi/v0.5.0`；`v0.6.0` / `v0.6.1` **本地根本没有** |
+| 远端 tag（origin） | 止于 `pkg/pluginapi/v0.4.0`；`v0.5.0` 未推 |
+| `v0.5.0` 之后的 4 个提交 | `df98ed7` block_write 单文件受控块写 / `5877c2e` apt-get·dnf 包管理窄形状 + resolvectl dns 追加形状 / `379d3c3` 包卸载与 `package.remove` 运行时回滚 + PG 跨版本形状 / `7d1a321` 文档 |
+| 受影响插件仓（`go.mod` require 版本） | `container` v0.5.0 / `network` v0.5.0 / `dns` **v0.6.1（无此 tag）** / `sysconfig` **v0.6.0（无此 tag）** |
+
+**连锁失败面**（同一根因，四处显形）：
+
+1. `presets-check`（G-18 判据①②阻断级）：container / dns / network 的 `go test ./tests/fault/` 与 `./tests/boundary/` 编译失败；
+2. `make check` 第 18 段 race：container / dns / network / sysconfig 四仓 `make race` 未通过；
+3. G-33 A1 ZeroParam 真跑：container / sysconfig 同样卡在 `unknown revision`；
+4. `db-postgres` 新增的 `package.uninstall` 正是依赖 `379d3c3` 的 SDK 形状——**本地能编过是因为 `go.mod` 仍钉 v0.1.3，不是真的用上了新形状**。
+
+**处置（需用户裁决，不在本卡擅自执行）**：
+
+- 方案 A（推荐）：把 `pkg/pluginapi/v0.5.0` 推到 origin/github/gitee 三端，再按需为 dns / sysconfig 补 `v0.6.0` / `v0.6.1` tag（钉 `7d1a321` 或对应提交），随后四仓 `go test` / `make race` 复跑；
+- 方案 B：把四个仓的 `require` 回退到已发布的 `v0.4.0`（会丢 `package.uninstall` 等新形状，不推荐）；
+- 方案 C：本地用 `go.work` 联调（`.gitignore` 已禁 `go.work` 入库），只能让开发期编译通过，**不能修复 CI 与发布链**。
+
+**状态**：`blocked`（待用户决定方案；本条只做留痕，未推 tag、未改任何插件仓的 `go.mod`）。
+
+**同时闭合的两项**（本卡顺带修复，与本条无关）：
+
+- `kore-plugin-sysconfig` `767c841`：`manifest.json` 版本 0.2.0 → 0.3.0，对齐 `info.json`（`3cd5e61` 只升了 info.json，store-check G-17 因此 FAIL）；
+- `kore-plugin-db-postgres` `fa0b4f5`：README / CONTRIBUTING 的 dist 产物引用与 tag 示例从 0.7.1 对齐到 0.11.0，消除两条 DOC_VERSION_DRIFT WARN。
