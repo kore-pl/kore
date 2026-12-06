@@ -23,8 +23,11 @@
   var HIGH_RISK = { 'root.action': '提权动作被拒绝', 'capability.denied': '权限不足被拒绝' };
   var SEV = { critical: '严重', warning: '警告', info: '提示' };
   var HISTORY_LIMIT = 100;
+  // 本地告警确认集合：key = severity|title，value = 确认时的 epoch ms，>24h 视为过期。
+  var ACK_KEY = 'kore.alerts.ack.v1';
+  var ACK_TTL_MS = 24 * 60 * 60 * 1000;
   var S = { root: null, backdrop: null, panel: null, body: null, head: null,
-    seenBtn: null, history: [], historyUnread: 0, busy: false };
+    seenBtn: null, ackBtn: null, history: [], historyUnread: 0, acks: null, busy: false };
 
   // 遮罩与面板从顶栏下沿开始：顶栏保持可见（铃铛红点与面板同屏可核对）。
   var CSS = '.kore-alert-backdrop{position:fixed;inset:var(--kore-topbar-h) 0 0 0;z-index:70;' +
@@ -115,6 +118,44 @@
   }
   // 去重键：title + 分钟（两边同一事件在同一分钟内只显示一条，历史记录优先——它带 seen 状态）。
   function dedupKey(a) { return (a.title || '') + '|' + String(a.time || '').slice(0, 16); }
+
+  // 本地告警确认：只作用于「本地实时聚合」那一路（历史那一路有服务端 seen，不混用）。
+  // 存 localStorage，24 小时自动过期：现场告警通常是一次性事件，过期后重新出现是有意的。
+  function ackKey(a) { return (a.severity || 'info') + '|' + (a.title || ''); }
+  function loadAcks() {
+    if (S.acks) return S.acks;
+    var out = Object.create(null);
+    try {
+      var raw = window.localStorage.getItem(ACK_KEY);
+      var nowMs = Date.now();
+      if (raw) {
+        var saved = JSON.parse(raw);
+        if (saved && typeof saved === 'object') {
+          Object.keys(saved).forEach(function (k) {
+            var ts = Number(saved[k]);
+            if (isFinite(ts) && nowMs - ts < ACK_TTL_MS) out[k] = ts;
+          });
+        }
+      }
+    } catch (e) { out = Object.create(null); } // 隐私模式 / 配额满：静默降级为不记忆
+    S.acks = out;
+    return out;
+  }
+  function saveAcks() {
+    try {
+      window.localStorage.setItem(ACK_KEY, JSON.stringify(loadAcks()));
+    } catch (e) { /* 存储不可用：本次会话内仍然生效，只是不跨刷新 */ }
+  }
+  function ackedCount() { return Object.keys(loadAcks()).length; }
+  function ackItem(a) {
+    var acks = loadAcks();
+    acks[ackKey(a)] = Date.now();
+    saveAcks();
+  }
+  function clearAcks() {
+    S.acks = Object.create(null);
+    saveAcks();
+  }
 
   // 历史：后端 alerts bucket；失败返回 ok=false（回退纯本地，不报错）。
   function fetchHistory() {
@@ -231,10 +272,13 @@
   }
 
   // 红点数 = 后端未读 + 本地实时告警中未与历史合并的条数；critical 取两路任一。
+  // 被本机「忽略」的本地条目不计入红点；它们仍留在列表里，渲染时不再出现。
   function emitCounts(history, local, mergedCount) {
     var localExtra = local.filter(function (a) {
       return !history.some(function (h) { return dedupKey(h) === dedupKey(a); });
     });
+    var acks = loadAcks();
+    localExtra = localExtra.filter(function (a) { return !acks[ackKey(a)]; });
     var count = S.historyUnread + localExtra.length;
     var critical = history.some(function (a) { return a.severity === 'critical' && !a.seen; }) ||
       localExtra.some(function (a) { return a.severity === 'critical'; });
@@ -250,14 +294,22 @@
   function render(items, historyOk) {
     if (!S.body) return;
     S.body.textContent = '';
+    // 本机已忽略的本地条目在本面板里不再显示（历史条目有服务端 seen，不受影响）。
+    var acks = loadAcks();
+    items = items.filter(function (a) { return a.history || !acks[ackKey(a)]; });
     var unread = unreadCount(items);
     if (S.seenBtn) {
       S.seenBtn.hidden = unread === 0;
+    }
+    if (S.ackBtn) {
+      S.ackBtn.hidden = ackedCount() === 0;
     }
     if (S.head) {
       var bits = [];
       if (items.length) bits.push('共 ' + items.length + ' 条');
       if (unread) bits.push('未读 ' + unread);
+      var acked = ackedCount();
+      if (acked) bits.push('已忽略 ' + acked);
       S.head.textContent = bits.join(' · ');
     }
     if (!items.length) {
@@ -291,6 +343,17 @@
         btn.type = 'button';
         btn.addEventListener('click', function () { go(a.action); });
         item.appendChild(btn);
+      }
+      // 本地实时告警额外给一个「忽略」：只影响本机 24 小时，不写服务端。
+      if (!a.history) {
+        var ack = el('button', 'btn btn-ghost kore-alert-act', '忽略');
+        ack.type = 'button';
+        ack.title = '24 小时内不再提示这条（只在本机浏览器生效）';
+        ack.addEventListener('click', function () {
+          ackItem(a);
+          refresh();
+        });
+        item.appendChild(ack);
       }
       S.body.appendChild(item);
     });
@@ -353,6 +416,16 @@
     S.seenBtn.hidden = true;
     S.seenBtn.addEventListener('click', markAllSeen);
     ops.appendChild(S.seenBtn);
+    // 恢复被忽略的本地告警：清空本机确认集合（不碰服务端 seen 状态）。
+    S.ackBtn = el('button', 'btn btn-ghost', '恢复已忽略');
+    S.ackBtn.type = 'button';
+    S.ackBtn.hidden = true;
+    S.ackBtn.title = '清空本机 24 小时内的「忽略」记录，被忽略的告警会重新出现';
+    S.ackBtn.addEventListener('click', function () {
+      clearAcks();
+      refresh();
+    });
+    ops.appendChild(S.ackBtn);
     var again = el('button', 'btn btn-ghost', '重新检查');
     again.type = 'button';
     again.addEventListener('click', refresh);
