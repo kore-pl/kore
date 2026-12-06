@@ -2595,6 +2595,10 @@ button:disabled, .btn:disabled {
    手机断点下表格改为卡片式堆叠，不横向滚动。 */
 .kore-sysconfig { display: block; }
 .kore-sysconfig .kore-view-head { margin-bottom: 12px; }
+.kore-sysconfig .kore-view-sub { margin: 4px 0 0; font-size: 13px; color: var(--kore-muted, #6b7280); }
+/* 卡片内容区：panel 本身无内边距，内容靠这里撑开 */
+.kore-sysconfig .kore-card-body { padding: var(--kore-space-3, 12px) var(--kore-space-4, 16px); }
+.kore-sysconfig .panel-title { margin: 0; padding: var(--kore-space-3, 12px) var(--kore-space-4, 16px) 0; }
 
 /* 操作结果提示：成功/失败/进行中三态用底色与左侧色条区分，不留纯文本 */
 .kore-sysconfig .kore-msg { display: none; margin: 8px 0 0; padding: 8px 12px; border-radius: 6px;
