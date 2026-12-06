@@ -5,11 +5,55 @@
 
 ## [Unreleased]
 
+## [0.1.16] - 2026-12-06
+
+> 本次是 **插件总线与 SDK 受控写面收口的一版**：总线多路复用 / 请求级超时 / 背压 / 事件 SSE
+> 落地；SDK 新增 block_write、apt·dnf 包管理窄形、resolvectl dns 追加形与 package.remove
+> 运行时回滚，为 sysconfig / dns / container / network / db-postgres 提供协议前置；
+> 内核侧把站点迁移、伪静态、网络与防火墙校验下沉到插件，薄壳边界进一步收紧。
+> 均为**非破坏性扩展**，0.1.16 < 0.2.0 仍落在 27 仓 `requires_kore` 上界内（G-14）；
+> 升级顺序内核 → 各插件（按各自新版本）。
+
+### Added
+
+- **插件总线：多路复用 / 请求级超时 / 背压 / 事件 SSE**（`6c8b3a8`）：单插件连接复用承载并发调用，
+  每次调用独立超时预算，队列满时按背压拒绝而不是排队等待；任务进度经 SSE 推送。
+- **SDK · block_write 单文件受控块写**（`df98ed7`）：新增 `FileBlockClasses` /
+  `FileWritePrefixClasses`，覆盖 `/etc/hosts` 与 `/etc/fstab` 的整块受控写，与内核
+  rootpolicy 同一形状真源；配套 `fstabconf.go` / `hostsconf.go` 内容策略。
+- **SDK · apt-get/dnf 包管理窄形状**（`5877c2e`）：受控 argv 白名单，供 db-postgres / sysconfig
+  等以窄形状调用包管理器；同批追加 `resolvectl dns` 形状（DHCP 诊断与上游设置）。
+- **SDK · package.remove 运行时回滚与 PostgreSQL 跨版本形状**（`379d3c3`）：包卸载与回滚动作形状，
+  以及 PG 跨大版本升级所需的受控形状。
+- **SDK · sysctl 受控写类别与主机管理面形状表**（`af6d99e` / `b92ff74` / `155f7db`，ADR-0073）：
+  sysctl 写类别与内容策略、宿主机管理面成对判据；形状表补 Tail，宿主机写能力运行期可用。
+- **告警中心 · 本地忽略**（`ecc10bc`）：本地实时告警可「忽略」，写入 localStorage、
+  24 小时 TTL 自动过期，不写服务端；头部显示已忽略数量，可一键恢复。
+
+### Changed
+
+- **内核薄壳再收紧**（`a147000` / `1d6eef2` / `1fa39c6` / `f5d3807`）：下线站点伪静态 REST 薄代理，
+  统一走插件 invoke；站点迁移解析与伪静态校验下沉到 site，计划任务迁移解析下沉到 cron，
+  网络与防火墙参数校验迁出内核。
+
 ### Fixed
 
 - **商店批量升级用过期 `latest_version` 整批失败**：商店页批量升级沿用打开面板时的旧
   `latest_version`，索引刷新后与当前版本不一致，逐项报「索引版本为 X，请求 Y」整批失败；
   已改为先刷新索引/插件列表并按当前 `latest_version` 重试。实现 `530e171`。
+- **发版脚本 target 集缺 firewall**（`3520b2d`）：`docs/RELEASE.md` 已按 2026-12-02 把 firewall
+  记为第 17 个 target，脚本侧一直没跟上，`--only=firewall` 会被判非法；已补入 `TARGETS_ALL`
+  与 `--only` 白名单。
+- **RELEASE.md 目标表编号重复与版本断言示例过期**（`8b3fbd5`）：firewall 与 index 同为第 17 行、
+  firewall 同时出现在「已纳入」与「未纳入」两处；`--version` 示例只给 12 个值却标称 16 个，
+  按各仓实际版本重算为 17 个。
+
+### Known Issues
+
+- **SDK tag 补发**：`pkg/pluginapi` 的 `v0.5.0` 之后 4 个提交当时既未打 tag 也未推送，
+  导致 sysconfig / dns 等仓的 `go.mod` 引用无法解析。本版补打并三端推送
+  `pkg/pluginapi/v0.5.0` / `v0.6.0` / `v0.6.1`，四个受影响插件仓（container / network /
+  dns / sysconfig）的 `go.sum` 已按真实 tag 内容重新计算。
 
 ## [0.1.15] - 2026-12-01
 
