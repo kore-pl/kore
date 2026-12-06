@@ -2645,6 +2645,15 @@ button:disabled, .btn:disabled {
 }
 .kore-sysconfig .kore-input:disabled { background: #f3f4f6; color: #9ca3af; cursor: not-allowed; }
 
+/* 写操作行：输入控件与提交按钮同排，窄屏自动换行 */
+.kore-sysconfig .kore-write-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.kore-sysconfig .kore-write-row .btn { min-height: var(--kore-touch); white-space: nowrap; }
+.kore-sysconfig .kore-table .kore-input { margin-top: 0; min-height: 32px; font-size: 13px; }
+.kore-sysconfig .kore-table .kore-write-row { margin-top: 4px; }
+@media (max-width: 640px) {
+  .kore-sysconfig .kore-table .kore-input { min-height: var(--kore-touch); }
+}
+
 /* 手机断点：表格转卡片式（每条记录一块，标签在左值在右），避免横向滚动 */
 @media (max-width: 640px) {
   .kore-sysconfig .kore-table, .kore-sysconfig .kore-table thead,

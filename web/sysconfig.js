@@ -146,6 +146,42 @@
   }
   function isWritable(method) { var cap = S.writable[method]; return !!(cap && cap.available); }
 
+  // 写操作：统一入口。成功后就地刷新对应数据并给成功提示；失败按错误码给可读原因。
+  // 不伪装成功——插件侧已做执行后回读校验，这里只负责把结论如实呈现。
+  function submitWrite(method, params, okText, reload) {
+    if (S.busy) return Promise.resolve();
+    S.busy = true;
+    setMsg(tr('sysconfig.write.running', '正在执行…'), 'info');
+    return invoke(method, params).then(function (data) {
+      S.busy = false;
+      setMsg(okText, 'ok');
+      if (typeof reload === 'function') reload(data);
+      return data;
+    }).catch(function (err) {
+      S.busy = false;
+      var why = err.message || tr('sysconfig.write.failed', '执行失败');
+      if (err.code === 'E_UNSUPPORTED' || err.code === 'E_NEED_ROOT') {
+        why += ' ' + tr('sysconfig.write.blocked', '宿主未开放受控提权通道，请按「能力」页的说明补齐。');
+      } else if (err.code === 'E_UPSTREAM') {
+        why += ' ' + tr('sysconfig.write.upstream', '命令已执行但回读校验未通过，配置可能未生效。');
+      }
+      setMsg(why, 'err');
+      throw err;
+    });
+  }
+  // 提交按钮：不可写时禁用并挂原因（不是点了才报错）。
+  function writeButton(label, method, onClick) {
+    var btn = el('button', 'btn btn-primary', label);
+    btn.type = 'button';
+    if (!isWritable(method)) {
+      btn.disabled = true;
+      btn.title = writeReason(method);
+    } else {
+      btn.addEventListener('click', function () { if (!S.busy) onClick(); });
+    }
+    return btn;
+  }
+
   function paintTab() {
     var body = S.body; if (!body) return;
     body.innerHTML = '';
@@ -226,6 +262,15 @@
       add(hb, kvTable([[tr('sysconfig.hostname', '主机名'), S.host.hostname || '—'], [tr('sysconfig.fqdn', 'FQDN'), S.host.fqdn || '—']]));
       var input = add(hb, el('input', 'kore-input')); input.type = 'text'; input.value = S.host.hostname || ''; input.disabled = !isWritable('sysconfig.hostname.set');
       input.placeholder = tr('sysconfig.hostname.ph', '新主机名（如 web-01）');
+      var hRow = add(hb, el('div', 'kore-write-row'));
+      add(hRow, writeButton(tr('sysconfig.hostname.apply', '修改主机名'), 'sysconfig.hostname.set', function () {
+        var v = (input.value || '').trim();
+        if (!v) { setMsg(tr('sysconfig.hostname.empty', '请先填写新主机名。'), 'err'); return; }
+        if (v === S.host.hostname) { setMsg(tr('sysconfig.nochange', '与当前值相同，无需提交。'), 'info'); return; }
+        submitWrite('sysconfig.hostname.set', { hostname: v }, tr('sysconfig.hostname.done', '主机名已修改并回读校验通过。'), function () {
+          S.host = null; paintTab();
+        });
+      }));
       if (!isWritable('sysconfig.hostname.set')) add(hb, el('p', 'kore-hint', writeReason('sysconfig.hostname.set')));
     }
 
@@ -237,6 +282,15 @@
       add(tb, kvTable([[tr('sysconfig.timezone', '时区'), S.tz.timezone || '—'], [tr('sysconfig.utc_offset', 'UTC 偏移'), S.tz.utc_offset || '—'], [tr('sysconfig.ntp', 'NTP'), ntpLabel(S.tz.ntp_synchronized)]]));
       var sel = add(tb, el('select', 'kore-input')); sel.disabled = !isWritable('sysconfig.timezone.set');
       (S.tz.timezones || []).forEach(function (zone) { var o = add(sel, el('option', null, zone)); o.value = zone; if (zone === S.tz.timezone) o.selected = true; });
+      var tRow = add(tb, el('div', 'kore-write-row'));
+      add(tRow, writeButton(tr('sysconfig.timezone.apply', '修改时区'), 'sysconfig.timezone.set', function () {
+        var v = sel.value;
+        if (!v) { setMsg(tr('sysconfig.timezone.empty', '请先选择时区。'), 'err'); return; }
+        if (v === S.tz.timezone) { setMsg(tr('sysconfig.nochange', '与当前值相同，无需提交。'), 'info'); return; }
+        submitWrite('sysconfig.timezone.set', { timezone: v }, tr('sysconfig.timezone.done', '时区已修改并回读校验通过。'), function () {
+          S.tz = null; paintTab();
+        });
+      }));
       if (!isWritable('sysconfig.timezone.set')) add(tb, el('p', 'kore-hint', writeReason('sysconfig.timezone.set')));
     }
   }
@@ -333,7 +387,7 @@
     add(b, el('h4', 'kore-sub', tr('sysconfig.disk.mounts', '当前挂载')));
     var table = add(b, el('table', 'kore-table'));
     var thead = add(table, el('thead')); var hr = add(thead, el('tr'));
-    ['设备', '挂载点', '类型', '只读', '选项'].forEach(function (h) { add(hr, el('th', null, h)); });
+    ['设备', '挂载点', '类型', '只读', '选项', '操作'].forEach(function (h) { add(hr, el('th', null, h)); });
     var tbody = add(table, el('tbody'));
     (dk.mounts || []).forEach(function (m) {
       var r = add(tbody, el('tr'));
@@ -342,16 +396,37 @@
       add(r, el('td', null, m.fstype || '—'));
       add(r, el('td', null, m.read_only ? tr('sysconfig.yes', '是') : tr('sysconfig.no', '否')));
       add(r, el('td', null, (m.mount_options || []).join(',')));
+      var actCell = add(r, el('td'));
+      // 卸载是危险操作：二次确认后再提交（插件侧另有系统关键挂载点拒绝）。
+      var btn = writeButton(tr('sysconfig.disk.umount', '卸载'), 'sysconfig.disk.umount', function () {
+        if (!window.confirm(tr('sysconfig.disk.umount.confirm', '确定卸载 ') + (m.mount_point || '') +
+            tr('sysconfig.disk.umount.confirm2', ' ？正在使用该挂载点的进程会受影响。'))) return;
+        submitWrite('sysconfig.disk.umount', { mount_point: m.mount_point },
+          tr('sysconfig.disk.umount.done', '已卸载并回读校验通过。'),
+          function () { S.disk = null; paintTab(); });
+      });
+      add(actCell, btn);
     });
     if ((dk.candidates || []).length) {
       add(b, el('h4', 'kore-sub', tr('sysconfig.disk.candidates', '未挂载分区')));
       var ctable = add(b, el('table', 'kore-table'));
       var cthead = add(ctable, el('thead')); var chr = add(cthead, el('tr'));
-      ['设备', '大小', '文件系统'].forEach(function (h) { add(chr, el('th', null, h)); });
+      ['设备', '大小', '文件系统', '挂载'].forEach(function (h) { add(chr, el('th', null, h)); });
       var ctbody = add(ctable, el('tbody'));
       dk.candidates.forEach(function (c) {
         var r = add(ctbody, el('tr'));
         add(r, el('td', 'kore-mono', c.device)); add(r, el('td', null, fmtBytes(c.size_bytes))); add(r, el('td', null, c.fstype || '—'));
+        var mpCell = add(r, el('td'));
+        var mp = add(mpCell, el('input', 'kore-input')); mp.type = 'text'; mp.placeholder = tr('sysconfig.disk.mp.ph', '挂载点，如 /mnt/data');
+        mp.disabled = !isWritable('sysconfig.disk.mount');
+        var mRow = add(mpCell, el('div', 'kore-write-row'));
+        add(mRow, writeButton(tr('sysconfig.disk.mount', '挂载'), 'sysconfig.disk.mount', function () {
+          var target = (mp.value || '').trim();
+          if (!target) { setMsg(tr('sysconfig.disk.mp.empty', '请先填写挂载点。'), 'err'); return; }
+          submitWrite('sysconfig.disk.mount', { device: c.device, mount_point: target },
+            tr('sysconfig.disk.mount.done', '已挂载并回读校验通过。'),
+            function () { S.disk = null; paintTab(); });
+        }));
       });
     }
     if (!isWritable('sysconfig.disk.mount')) add(b, el('p', 'kore-hint', writeReason('sysconfig.disk.mount')));
