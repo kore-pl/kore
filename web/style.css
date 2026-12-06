@@ -2595,6 +2595,18 @@ button:disabled, .btn:disabled {
    手机断点下表格改为卡片式堆叠，不横向滚动。 */
 .kore-sysconfig { display: block; }
 .kore-sysconfig .kore-view-head { margin-bottom: 12px; }
+.kore-sysconfig .kore-view-sub { margin: 4px 0 0; font-size: 13px; color: var(--kore-muted, #6b7280); }
+/* 卡片内容区：panel 本身无内边距，内容靠这里撑开 */
+.kore-sysconfig .kore-card-body { padding: var(--kore-space-3, 12px) var(--kore-space-4, 16px); }
+.kore-sysconfig .panel-title { margin: 0; padding: var(--kore-space-3, 12px) var(--kore-space-4, 16px) 0; }
+
+/* 操作结果提示：成功/失败/进行中三态用底色与左侧色条区分，不留纯文本 */
+.kore-sysconfig .kore-msg { display: none; margin: 8px 0 0; padding: 8px 12px; border-radius: 6px;
+  font-size: 13px; border-left: 3px solid var(--kore-border, #d1d5db); background: #f9fafb; }
+.kore-sysconfig .kore-msg:not(:empty) { display: block; }
+.kore-sysconfig .kore-msg-ok { border-left-color: var(--kore-success, #16a34a); background: #f0fdf4; color: #15803d; }
+.kore-sysconfig .kore-msg-err { border-left-color: var(--kore-danger, #dc2626); background: #fef2f2; color: #b91c1c; }
+.kore-sysconfig .kore-msg-info { border-left-color: var(--kore-info, #2563eb); background: #eff6ff; color: #1d4ed8; }
 .kore-sysconfig-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
 @media (min-width: 900px) { .kore-sysconfig-grid { grid-template-columns: 1fr 1fr; } }
 
@@ -2644,6 +2656,15 @@ button:disabled, .btn:disabled {
   font-size: 14px; background: #fff;
 }
 .kore-sysconfig .kore-input:disabled { background: #f3f4f6; color: #9ca3af; cursor: not-allowed; }
+
+/* 写操作行：输入控件与提交按钮同排，窄屏自动换行 */
+.kore-sysconfig .kore-write-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.kore-sysconfig .kore-write-row .btn { min-height: var(--kore-touch); white-space: nowrap; }
+.kore-sysconfig .kore-table .kore-input { margin-top: 0; min-height: 32px; font-size: 13px; }
+.kore-sysconfig .kore-table .kore-write-row { margin-top: 4px; }
+@media (max-width: 640px) {
+  .kore-sysconfig .kore-table .kore-input { min-height: var(--kore-touch); }
+}
 
 /* 手机断点：表格转卡片式（每条记录一块，标签在左值在右），避免横向滚动 */
 @media (max-width: 640px) {
