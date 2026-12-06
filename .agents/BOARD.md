@@ -351,3 +351,45 @@ go: github.com/pengtang1024/kore/pkg/pluginapi@v0.5.0:
 - **Gitee Contents API 会损坏二进制**：把 `plugins.json.sig`（64 B）按 UTF-8 解码写入，非法字节替换为 `EF BF BD`，落盘变 36 B。**签名/二进制文件只能走 git 协议**（`https://<user>:<token>@gitee.com/...` 可用；SSH 因 `~/.cache/ssh-mux` 只读与 gitee.com 握手超时不可用）。文本文件用 API 无损。
 - **GitHub git 通道该时段不可达**（`git push` 反复 `rc=124`/`GnuTLS` 断连），改用 Contents API + `git/blobs` 回读校验，**必须用 blob 接口验内容**——Contents API 的 `content` 字段有缓存，会返回旧值误导判断。
 - **`gh api -f content=<base64>` 会损坏二进制**：`-f` 走字符串参数化，改为 `--input <json文件>` 才保真。
+
+### CS-20261207-01 · sysconfig 写能力「后端已通、前端点不到」收口
+
+> 发布于 v0.1.16 之后的产品化补齐。**不是新功能，是把已交付能力接到用户手上。**
+
+**缺口事实（可复核）**：`sysconfig` 插件 0.2.0 起 7 类写能力已真实可用（10 条 `root_actions`、
+执行后回读 `/proc/sys`、时区、`/proc/swaps`、mountinfo，不符即 `E_UPSTREAM`），但
+`web/sysconfig.js` 停留在写面未打通时期的形态：
+
+| 证据 | 改前 |
+| --- | --- |
+| `grep -c "el('button'" web/sysconfig.js` | **1**（且是 tab 按钮） |
+| 8 个写方法被 `invoke` 的次数 | **全部为 0** |
+| 主机名 / 时区 | 只渲染 input/select，**没有提交动作** |
+| 磁盘页 | 只有挂载列表，**连卸载按钮都没有** |
+
+即：用户看得到状态、改不了任何东西；而后端每次都如实返回「可用」。这是「能力已交付但无入口」，
+比功能缺失更难被发现——所有测试都是绿的。
+
+**本次改动（3 个提交）**：
+
+- `9499f1d` feat：新增 `submitWrite`（统一执行 + 三档错误人话 + 成功后重拉对应数据）与
+  `writeButton`（不可写时禁用并挂 title 原因，不是点了才报错）；接通主机名 / 时区 /
+  挂载 / 卸载四处写入口，卸载加二次确认。
+- `c1b7460` fix：页签类 `kore-tab` → `kore-hub-tab`（全站约定，样式由 `shell.js` 注入），
+  激活态 `active` → `is-active`；新增 `.kore-msg` 三态样式（成功绿 / 失败红 / 进行中蓝）。
+- `9d02e66` fix：`panel` 只给边框圆角不给内边距，`sysconfig` 用的 `kore-card-body` /
+  `kore-view-sub` 全站无样式 → 文字贴边、副标题无层级；补内边距与弱化色。
+
+**方法论教训（本轮差点做错两次）**：
+
+1. 先按「方法名 grep」判断 UI 覆盖，得出 `service` 的 6 个写方法「未接」——实际它们是
+   `invoke('service.' + verb)` 拼接调用，**假阴性**；`sysconfig` 用 `API + verb` 前缀拼接，
+   同样被误判 9 个。**判断 UI 覆盖不能只 grep 字面量**，要看调用点的构造方式。
+2. 由此才用「数 `el('button'` 数量 + 数写方法 invoke 次数」这种结构性证据确认真缺口——
+   `sysconfig` 是 1 个按钮、0 次写调用；`service` 是完整写按钮 + `attemptWrite`。
+   **结构性证据 > 字符串匹配**。
+
+**验证**：`node --check` 通过；`make frontend` exit 0（首屏 88,385 B ≤ 300 KiB，无漂移告警）；
+`docs-check` / `canonical-check` exit 0；`usability-check` 中 `web/sysconfig.js` 相关 FAIL 为 0。
+诚实边界：本机无 playwright（`ui-shot.sh` 报「未找到 playwright 模块」），**G-28 双端截图未出**，
+视觉结论来自产物中类名与 CSS 定义的逐项配对核对，不是看图。
