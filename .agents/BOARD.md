@@ -304,7 +304,22 @@ go: github.com/pengtang1024/kore/pkg/pluginapi@v0.5.0:
 - 方案 B：把四个仓的 `require` 回退到已发布的 `v0.4.0`（会丢 `package.uninstall` 等新形状，不推荐）；
 - 方案 C：本地用 `go.work` 联调（`.gitignore` 已禁 `go.work` 入库），只能让开发期编译通过，**不能修复 CI 与发布链**。
 
-**状态**：`blocked`（待用户决定方案；本条只做留痕，未推 tag、未改任何插件仓的 `go.mod`）。
+**状态**：`closed`（2026-12-06 按方案 A 已解除，用户授权推送发布后执行）。
+
+**处置结果（实测证据）**：
+
+| 动作 | 结果 |
+| --- | --- |
+| 补推 `pkg/pluginapi/v0.5.0` | origin / github / gitee 三端全部 `[new tag]` |
+| 补打并推 `v0.6.0` / `v0.6.1` | 分别钉 `df98ed7`（block_write）/ `5877c2e`（apt·dnf + resolvectl），三端全推 |
+| `container` / `network` go.sum | v0.5.0 哈希按真实 tag 重算（`DQ5RqLfg…` → `KRVagtl1…`） |
+| `dns` / `sysconfig` go.sum | v0.6.1 / v0.6.0 哈希按真实 tag 重算（旧值是探测期幽灵哈希） |
+| 四仓复跑 | `go build ./...` + `go test ./...` 全部 exit 0（container/network/dns/sysconfig） |
+| 全量门禁 | `make check` 由 exit 2 转为 **exit 0（门禁全部通过）**，21 段全绿 |
+
+**根因教训（沉淀）**：SDK 的 tag 是跨仓编译的真依赖，`go.sum` 里的哈希若来自「本地探测」而非
+「已发布 tag」，会在 tag 真正推送后立刻 checksum mismatch。发 SDK 形状必须同时做到
+「打 annotated tag + 三端推送 + 下游 `go mod tidy` 重算哈希」，缺一步下游就编不过。
 
 **同时闭合的两项**（本卡顺带修复，与本条无关）：
 
