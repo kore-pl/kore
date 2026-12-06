@@ -204,22 +204,22 @@ SDK `v0.1.3` 起提供统一自检入口 `pluginapitest.CheckInfoJSON(t, "info.j
 | 6–9 | `monitor` / `ssl` / `backup` / `network` | `kore-plugin-<id>` | `origin` | 仓内 `info.json.version` | 前置 → tag → push → release（2026-12-01 release-ext 扩展） |
 | 10–16 | `container` / `db-postgres` / `runtime-node` / `runtime-python` / `db-mysql` / `redis` / `app-deploy` | `kore-plugin-<id>` | `origin` | 仓内 `info.json.version` | 前置 → tag → push → release |
 | 17 | `firewall` | `kore-plugin-firewall` | `origin` | 仓内 `info.json.version` | 前置 → tag → push → release（2026-12-02 fw-release-fix 补发纳入） |
-| 17 | `index` | `kore-plugins` | `origin` | static（推 `main`） | 仅推索引（恒最后） |
+| 18 | `index` | `kore-plugins` | `origin` | static（推 `main`） | 仅推索引（恒最后） |
 
 - **每仓步骤**（代码仓）：前置（tracked 干净树 / HEAD+分支记录 / 本地与三端 tag 不存在 / dist sha+size 与索引逐字一致 / URL 预检）→ annotated tag（显式钉 sha，§2.1）→ 三端 push（权威源先、`github`/`gitee` 镜像后）→ `gh release create` 挂 `dist/<id>-<ver>.tar.gz` + `.sha256` → **打印** Gitee 补建引用（`scripts/gitee-release-fill.sh --dir <仓> --require-dist`，不代跑，见 GITEE-MIRROR §8.4）。
 - `--only` 只影响预检与序列**范围**，不影响顺序（固定 canonical 序，`index` 恒最后）；逗号分隔可多选。
-- **未纳入 target 集**的插件（echo / file / integrity / cron / logs / runtime-php / firewall / terminal / process / discover）不在本脚本范围；需要发版时先扩 `scripts/release.sh` 的 `TARGETS_ALL` 与本表，再跑 dry-run。
+- **未纳入 target 集**的插件（echo / file / integrity / cron / logs / runtime-php / terminal / process / discover）不在本脚本范围；需要发版时先扩 `scripts/release.sh` 的 `TARGETS_ALL` 与本表，再跑 dry-run。（`firewall` 已于 2026-12-02 纳入，见上表第 17 行。）
 - 全量 dry-run 实跑记录（原 13 target，exit 0，零写操作复核）见 `.agents/verify/release-full.md`；4 插件扩展与真实发布回读见 `.agents/verify/release-ext.md`。
 
 ### 6.1 用法
 
 ```bash
-bash scripts/release.sh --dry-run                # 全量预演（kore + 15 插件 + index，17 target）
+bash scripts/release.sh --dry-run                # 全量预演（kore + 16 插件 + index，18 target）
 make release-dry-run                            # 等价于上一行
 bash scripts/release.sh --dry-run --only=waf,redis    # 分段：逐插件 id，逗号分隔可多选
 bash scripts/release.sh --dry-run --skip-push   # 规划本地 tag 段，跳过三端推送 / Release / 索引
-bash scripts/release.sh --yes --version=0.1.15,0.10.2,0.9.0,0.5.4,0.6.0,0.6.3,0.6.1,0.4.2,0.5.1,0.6.2,0.6.2,0.4.3
-#                              16 个值按 §6.0 覆盖表顺序对应 kore + 15 插件（--only 选中的代码仓按 canonical 序取值）
+bash scripts/release.sh --yes --version=0.1.15,0.11.1,0.9.0,0.6.1,0.7.0,0.7.0,0.9.0,0.7.0,0.2.0,0.6.6,0.11.0,0.4.2,0.5.1,0.10.0,0.8.0,0.4.3,0.5.0
+#                              17 个值按 §6.0 覆盖表顺序对应 kore + 16 插件（--only 选中的代码仓按 canonical 序取值）
 ```
 
 - `--version` 是**显式版本断言**：`--yes` 且选中代码仓时必填，逐项与各仓声明版本（kore=`Makefile` 的 `VERSION`，插件=`info.json.version`）比对；不一致直接 exit 1，防止在未 bump 的树上误发。
