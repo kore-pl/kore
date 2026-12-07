@@ -432,3 +432,30 @@ go: github.com/pengtang1024/kore/pkg/pluginapi@v0.5.0:
 
 **诚实边界**：英文译文未经母语者复核，术语一致性靠人工统一；G-28 双端截图仍缺
 （本机无 playwright）。
+
+### CS-20261207-03 · 主壳 shell.js 13 个全局 key 缺英文 + i18n 预算踩线复盘
+
+> CS-20261207-02 的补漏：上一轮全量扫描只扫了视图模块 `web/<id>.js`，**漏了主壳 `shell.js`**。
+
+**缺口**：帮助面板（`common.helpTitle` / `helpDocs` / `helpFoot` / `helpNav` / `helpNavHint` /
+`helpOverview` / `helpOverviewHint` / `helpSearch` / `helpSearchHint`）与 404 页
+（`common.notFoundTitle` / `notFoundDesc` / `notFoundHome` / `notFoundSearch`）共 **13 个 key**
+在英文包全缺——切到英文后，主壳最基础的两处仍是中文。已补，英文包 1469 → 1482。
+
+**全量复查口径（修正）**：扫描范围必须是 `web/*.js` 全量（含 `shell.js` / `app.js`），
+不能只扫视图模块。当前扫描 14 文件 / 1380 个 `tr` key，缺失仅 `dbTables.tab.` ——
+这是 `tr('dbTables.tab.' + k, …)` 的拼接前缀，其展开名 `rows`/`structure`/`plan` 已登记，
+检查器按字面量误报，非真缺失。
+
+**两个过程教训（都值得记）**：
+
+1. **改完源码必须重跑 `make frontend` 再判体积**。`frontend-check.sh` 只读 `web/dist`，
+   不重新构建；我先改了 `zh-CN.js` 却在**旧 dist** 上跑检查，得出「i18n 增量未变」的
+   错误结论，`make frontend` 一跑才发现真实增量 3410 B > 3072 B 预算，门禁 FAIL。
+   **只跑 check 不构建 = 拿旧产物下结论。**
+2. **中文包不该塞有 fallback 的条目**。我把 13 条中文同时写进 `zh-CN.js`，其中全部与
+   视图里的 fallback 逐字相同——按 ADR-0021「中文为主、业务文案硬编码」的设计这属纯冗余，
+   还顶破了 3 KiB 增量预算。已回退中文包，只补英文包。
+
+**验证**：`node --check` 通过；`make frontend` exit 0（首屏 88,385 B、i18n 增量 3,028 B，
+余量 44 B）；`shell.js` 的 19 个 key 在英文包 `missing=0`；全景扫描缺失总数 1（拼接前缀误报）。
