@@ -25,6 +25,28 @@ if [ -n "$JUNK" ]; then
 fi
 printf '[OK] dist 无 source map / .vite / 全量字体\n'
 
+# 语法门禁：66 个 web/*.js + i18n 包必须能过 node --check。
+# 为什么放在这里：`make frontend` 是 G-03 第 10 段的入口，改前端必跑；没有这道检查时
+# 语法错误只会在用户打开页面时才暴露（2026-12-07 核查确认此前零语法门禁）。
+if command -v node >/dev/null 2>&1; then
+  SYNTAX_FAIL=""
+  for f in web/*.js web/i18n/*.js; do
+    [ -f "$f" ] || continue
+    if ! node --check "$f" >/dev/null 2>&1; then
+      SYNTAX_FAIL="${SYNTAX_FAIL}${f}"$'\n'
+    fi
+  done
+  if [ -n "$SYNTAX_FAIL" ]; then
+    printf '[FAIL] JavaScript 语法检查未通过（node --check）：\n'
+    printf '%s' "$SYNTAX_FAIL" | sed 's/^/       /'
+    exit 1
+  fi
+  N_JS=$(ls web/*.js web/i18n/*.js 2>/dev/null | wc -l)
+  printf '[OK] JavaScript 语法检查通过（%s 个文件）\n' "$N_JS"
+else
+  printf '[WARN] 未找到 node，跳过 JavaScript 语法检查\n'
+fi
+
 # 首屏六件套：index.html + style.css + app.js + shell.js + i18n.js + i18n-zh-CN.js，
 # 按 gzip -9 合计。shell.js 是布局壳（侧栏导航 + 视图路由），i18n.js 与中文文案表
 # 是导航首屏渲染的输入，三者与 app.js 同批同步加载，故一并计入首屏；
