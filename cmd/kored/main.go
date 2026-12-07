@@ -54,6 +54,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return exitOK
 	case "install":
 		return runInstall(args[1:], stdout, stderr)
+	case "verify-package":
+		return runVerifyPackage(args[1:], stdout, stderr)
 	case "audit":
 		return runAudit(args[1:], stdout, stderr)
 	case "uninstall":
@@ -91,6 +93,7 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  serve     启动主壳（无子命令时默认）")
 	fmt.Fprintln(w, "  version   打印版本与协议版本")
 	fmt.Fprintln(w, "  install   安装插件（--package 单包安装；--scenario 场景预设离线批量，需先停服）")
+	fmt.Fprintln(w, "  verify-package 离线校验插件包（与安装期同一套 registry.Parse，不需要启动 serve）")
 	fmt.Fprintln(w, "  audit     查询审计记录（--since 必填，--action 过滤，--csv 导出）")
 	fmt.Fprintln(w, "  uninstall 卸载链：清 systemd unit / kore-* 用户 / 变更账本（ADR-0023；--dry-run 看计划）")
 	fmt.Fprintln(w, "  status    打印生效配置 / 状态目录 / 实例 healthz 与 state.db 持有者 pid")
