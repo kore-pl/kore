@@ -511,3 +511,33 @@ go: github.com/pengtang1024/kore/pkg/pluginapi@v0.5.0:
 5 条 `download_url` 实测 `curl -sL` 全部 HTTP 200 且 `size_download` 与索引逐项相等
 （dns 3028634 / db-mysql 2972436 / db-postgres 3060128 / redis 2956603 / container 2980668）。
 29 仓 tracked 干净、origin 全部同步。
+
+### CS-20261207-06 · 发布页信息质量整修（27 个 Release 正文 + 4 份 CHANGELOG）
+
+> 承接 CS-20261207-05（补齐 5 个滞后插件）。那个任务解决了「能不能装」，
+> 这一轮解决「用户看不看得出装了什么」。
+
+**缺口一：27 个 Release 正文只有一行版本号**。批量核查后发现 **19 个** 的正文 <120 字符
+（site/ssl/monitor/waf 甚至只有 10–14 字符，就是 `kore-plugin-site v0.11.1` 这样一行）。
+发布页是用户了解版本变化的第一入口，等于「发了但不告诉人改了什么」。
+
+处置：从各仓 CHANGELOG 按版本抽取真实条目，写成 `## kore-plugin-<id> v<ver>` + 变更列表 +
+安装包名，批量 `gh release edit --notes-file`。复查：27 个 Release 全部 ≥120 字符。
+
+**缺口二：4 份 CHANGELOG 缺当前版本条目**（G-17 要求「每仓必须有 CHANGELOG 且记条目」）：
+
+| 仓库 | 版本 | 缺的条目 |
+| --- | --- | --- |
+| `db-mysql` | 0.10.0 | **缺 0.9.0 与 0.10.0 两整版**（头部停在 0.8.0） |
+| `network` | 0.2.1 | 缺本轮（presets + invalid 文案） |
+| `service` | 0.2.1 | 缺本轮（presets） |
+| `sysconfig` | 0.3.1 | 缺本轮（三条文案指引） |
+
+处置：按真实提交（`f97bd2a` / `b7fbd69` / 本轮各 commit）重写条目，**不补 placeholder**。
+
+**抽取 CHANGELOG 的正则坑**：初版只匹配 `## 0.9.0`，漏掉 `## [0.9.0] - 日期`（site/ssl/
+ssh-guard/monitor 等 10 个仓用方括号格式）。改成 `^##\s+v?\[?<ver>\]?\b` 后从 9/19 提到 16/19，
+剩下 3 个是真的缺条目而非格式差异——**先怀疑自己的匹配规则，再怀疑数据**。
+
+**验证**：27 个 Release 正文全部 ≥120 字符；27 个 Release 的附件名与 `id-version` 逐一对上；
+27 条 `download_url` 实测 HTTP 200 且 size 与索引逐项相等；29 仓 tracked 干净、origin 同步。
