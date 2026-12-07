@@ -30,6 +30,10 @@ func (in *Installer) checkManifest(ref pkgRef, manifest *registry.Manifest) erro
 	if err := CheckRequiresKore(manifest.RequiresKore, in.koreVersion); err != nil {
 		return err
 	}
+	// conflicts 与已装集合求交（PLUGIN-PROTOCOL §11）：协议早已规定，实现此前缺失。
+	if err := in.checkConflicts(manifest); err != nil {
+		return err
+	}
 	entry := filepath.Join(manifest.Dir, "bin", manifest.ID)
 	info, err := os.Lstat(entry)
 	if err != nil {
