@@ -1484,6 +1484,20 @@
     'dbTables.tab.rows': 'Rows',
     'dbTables.tab.structure': 'Structure',
     'dbTables.tab.plan': 'Query plan',
+    /* shell.js 全局文案（帮助面板 / 404 页）：2026-12-07 补齐 */
+    'common.helpDocs': 'View the project documentation',
+    'common.helpFoot': 'Cannot find the feature you need? Try search, or check the machine status on the overview page.',
+    'common.helpNav': 'Browse all features',
+    'common.helpNavHint': 'Left navigation / "More" on mobile',
+    'common.helpOverview': 'Back to overview',
+    'common.helpOverviewHint': 'See the overall machine status',
+    'common.helpSearch': 'Search features or settings',
+    'common.helpSearchHint': 'Shortcut Ctrl+K',
+    'common.helpTitle': 'Help and common actions',
+    'common.notFoundDesc': 'The address may be mistyped, or the page has moved. Use the buttons below to get back on track.',
+    'common.notFoundHome': 'Back to overview',
+    'common.notFoundSearch': 'Go to search',
+    'common.notFoundTitle': 'This page does not exist',
   
   };
 })(typeof window !== 'undefined' ? window : globalThis);
