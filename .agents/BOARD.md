@@ -393,3 +393,42 @@ go: github.com/pengtang1024/kore/pkg/pluginapi@v0.5.0:
 `docs-check` / `canonical-check` exit 0；`usability-check` 中 `web/sysconfig.js` 相关 FAIL 为 0。
 诚实边界：本机无 playwright（`ui-shot.sh` 报「未找到 playwright 模块」），**G-28 双端截图未出**，
 视觉结论来自产物中类名与 CSS 定义的逐项配对核对，不是看图。
+
+### CS-20261207-02 · 英文包 11 个视图缺 key（中文模式下不可见的产品缺陷）
+
+> 由「新增插件时最容易漏 namespace」这条线索追出来的系统性缺口。
+
+**发现路径**：补 `sysconfig` 的 i18n 时发现它的 73 个 key 在 `en-US.js` 全缺，顺手做全量扫描，
+结果 11 个视图共 **519 个 key** 缺失——切到英文时这些文字整片回退中文。
+
+| 视图 | 缺失 key |
+| --- | --- |
+| `runtimes` | 148 |
+| `sshguard` | 117 |
+| `db-tables` | 91（+3 个拼接页签） |
+| `redis` | 77 |
+| `batch` + `search` | 63 |
+| `files` + `db` | 19 |
+| `macros` / `settings` / `disk-analysis` | 5 |
+
+**为什么难发现**：`tr(key, fallback)` 在字典未命中时回退中文，所以**中文模式下完全正常**；
+只有真正切到英文才暴露。中文包（76 key）只覆盖导航与公共文案，业务文案硬编码在视图里——
+这是 ADR-0021 的既定设计，因此「中文包 key 少」不是缺陷，**英文包缺 key 才是**。
+
+**处置**：补齐 519 个 key（`en-US.js` 873 → 1469），按视图分组、术语统一（站点=Site、
+证书=Certificate、计划任务=Scheduled task、容器=Container、封禁=ban、暴力破解=brute-force、
+虚拟环境=virtualenv）；保留全部占位符（`{n}`/`{path}`/`{p}`/`{scope}`…）与半角标点。
+
+**顺带修正**：`sysconfig` 的 banner 仍写「写入能力未就绪 / 当前返回 E_UNSUPPORTED」，
+与 0.2.0 起 7 类写入已可用的事实冲突；改为「部分写入不可用 + 按宿主实际条件判定」。
+
+**工具链补强**：`scripts/frontend-check.sh` 新增 JavaScript 语法门禁（68 文件 `node --check`），
+此前前端无任何语法校验（`make check` 第 10 段只卡体积与产物形态）。反例已实测：
+插坏 `web/health.js` → `real_exit=1` 并指名文件；还原 → `real_exit=0`。
+
+**验证**：`node --check` 全部通过；`frontend-check.sh` `real_exit=0`（首屏 88,385 B 与 i18n
+增量 3,028 B 均未变——`en-US.js` 懒加载不计入首屏预算）；覆盖复查全部视图 `missing=0`
+（仅 `dbTables.tab.` 这个拼接前缀被检查器按字面量误报，其展开名已登记）。
+
+**诚实边界**：英文译文未经母语者复核，术语一致性靠人工统一；G-28 双端截图仍缺
+（本机无 playwright）。
