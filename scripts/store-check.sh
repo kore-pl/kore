@@ -572,3 +572,47 @@ print("检查范围: 三件套 + info.json 必填 14 字段(协议 §3.1 ∪ G-1
 print(f"store-check: {n_pass} pass, {n_fail} fail, {n_warn} warn")
 sys.exit(1 if n_fail else 0)
 PY
+
+# ---- 安装期校验（2026-12-07 增补）----
+# 为什么加这一段：2026-12-07 的端到端验证发现 service 0.2.0/0.2.1 因
+# requires_root 与 root_actions 错配**从商店安装必然失败**，而当时 store-check 全绿——
+# 它只检查字段存在性与版本一致性，没跑内核真实的安装期校验。
+# 这里用 `kored verify-package`（内部即 registry.Parse，与安装器同一套代码路径）
+# 对每个已存在的 dist 包再验一次，把「装不上」挡在发版前。
+#
+# 二进制来源：优先 bin/kored；没有就跳过（不为校验一个包去构建整个内核）。
+# 跳过时打 [SKIP] 而非静默通过——「没检查」与「检查通过」必须可区分。
+KORED_BIN="$ROOT/bin/kored"
+if [ -x "$KORED_BIN" ]; then
+  PKGS=()
+  # 只校验**索引在用的版本**：dist/ 里还有大量历史产物（旧版本、已废弃形状），
+  # 拿它们做安装期校验会把「历史考古问题」误报成「当前发版阻塞」。
+  SIBLINGS="$(dirname "$ROOT")"
+  INDEX_JSON="$SIBLINGS/kore-plugins/index/plugins.json"
+  if [ -f "$INDEX_JSON" ]; then
+    while IFS= read -r pkg; do
+      [ -n "$pkg" ] && [ -f "$pkg" ] && PKGS+=("$pkg")
+    done < <(python3 - "$INDEX_JSON" "$SIBLINGS" <<'PYIDX'
+import json, os, sys
+index, siblings = sys.argv[1], sys.argv[2]
+for p in json.load(open(index, encoding="utf-8"))["plugins"]:
+    print(os.path.join(siblings, f"kore-plugin-{p['id']}", "dist", f"{p['id']}-{p['version']}.tar.gz"))
+PYIDX
+    )
+  fi
+  if [ ${#PKGS[@]} -gt 0 ]; then
+    echo ""
+    echo "[RUN ] 安装期校验：kored verify-package（与安装器同源 registry.Parse）"
+    if VERIFY_OUT=$("$KORED_BIN" verify-package "${PKGS[@]}" 2>&1); then
+      N_OK=$(printf '%s\n' "$VERIFY_OUT" | grep -c '^\[ OK \]')
+      echo "[ OK ] $N_OK 个本地 dist 包通过安装期校验"
+    else
+      printf '%s\n' "$VERIFY_OUT" | grep '^\[FAIL\]' | head -20
+      echo "[FAIL] 有包未通过安装期校验（这些包装上会失败；修 info.json 后重新出包）"
+      exit 1
+    fi
+  fi
+else
+  echo ""
+  echo "[SKIP] 未找到 $KORED_BIN，跳过安装期校验（make build 后重跑可覆盖）"
+fi
