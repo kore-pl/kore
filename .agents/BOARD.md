@@ -459,3 +459,24 @@ go: github.com/pengtang1024/kore/pkg/pluginapi@v0.5.0:
 
 **验证**：`node --check` 通过；`make frontend` exit 0（首屏 88,385 B、i18n 增量 3,028 B，
 余量 44 B）；`shell.js` 的 19 个 key 在英文包 `missing=0`；全景扫描缺失总数 1（拼接前缀误报）。
+
+### CS-20261207-04 · i18n 首屏预算触顶，提交 ADR-0021 §6 修订提案（待裁决）
+
+> 上一轮补英文 key 时把中文包也加了 13 条，`make frontend` 直接 FAIL（3410 B > 3072 B）。
+> 当时按「与 fallback 逐字相同即冗余」回退了，门禁回到 3028 B——**但那是绕开，不是解决**。
+
+**现状（实测）**：`i18n.js` 1594 B + `i18n/zh-CN.js` 1429 B = **3023 B** / 预算 3072 B，
+余量 **49 B**（dist 口径 3028 B / 余量 44 B）。一条中文文案约 25 B gzip，**再加两条就超**。
+
+**「省」不出来（逐项查过）**：
+1. 中文包 76 条无冗余——44 条 `nav.*` 是 `bindLabel(node, 'nav.'+route.id, route.label)`
+   的字典项，视图里没有别处提供中文；删掉会在导航显示 key 名，正是 ADR-0021 禁止的。
+2. `i18n.js` 骨架 3553 B 源 / 1594 B gzip 是最小实现，压注释省不到 100 B。
+3. 中文包拆懒加载会让首屏闪 key 名/空白，体验倒退。
+
+**处置**：写 `docs/DECISIONS/adr-0021-amendment-i18n-budget.md`（状态 **proposed**），
+给三方案 A/B/C 与被否决项，**未改 ADR 本体、未改 `frontend-check.sh` 常量**，等用户裁决。
+推荐 A（提到 4 KiB）：当前首屏总量 88,385 B 只占 307,200 B 预算的 28.8%，多占 1,024 B
+不成瓶颈；B 等于冻结中文文案；C 与「不显示键名」硬约束冲突。
+
+**状态**：`blocked`（需用户拍板 A/B/C；在此之前不再新增中文文案）。
