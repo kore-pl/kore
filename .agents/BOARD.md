@@ -480,3 +480,34 @@ go: github.com/pengtang1024/kore/pkg/pluginapi@v0.5.0:
 不成瓶颈；B 等于冻结中文文案；C 与「不显示键名」硬约束冲突。
 
 **状态**：`blocked`（需用户拍板 A/B/C；在此之前不再新增中文文案）。
+
+### CS-20261207-05 · 5 个插件索引严重滞后（代码已好但从未发版）
+
+> 起因：给 network/service 补 presets 后做一次「索引 vs 仓库」全量版本核对，发现 5 个插件对不上。
+
+**缺口事实**：这 5 个插件的代码与 CHANGELOG 早已完成，但**从未打 tag、也没建过 Release**，
+索引因此停在旧版本——用户在商店里看到的、能装上的都是旧版：
+
+| 插件 | 索引旧值 → 实际 | 跨版本数 | 备注 |
+| --- | --- | --- | --- |
+| `dns` | 0.5.4 → **0.6.1** | +3 | dist 产物也没有 |
+| `db-mysql` | 0.7.1 → **0.10.0** | +4 | dist 与 info.json 的 size 严重不符（1621583 vs 2972436） |
+| `db-postgres` | 0.7.1 → **0.11.0** | +58 | 跨 9 个 minor |
+| `redis` | 0.7.0 → **0.8.0** | +2 | dist 产物也没有 |
+| `container` | 0.6.3 → **0.6.6** | +3 | `make dist` 因 size_bytes 无收敛点直接 exit 1 |
+
+**处置**：逐个重建 dist（3 个原本没有产物）、打 annotated tag、三端推送、建 GitHub Release
+（挂 tar.gz + .sha256）；索引升到实际版本，`versions.lock` 追加历史（**中间版本记录保留不删**）。
+
+**过程中的坑（都留了证据）**：
+1. `container` 的 `make dist` 报「size_bytes 在 ±24 字节窗口内无 ≤2 固定点」——因为它原有 dist 是
+   旧版遗留（包内声明 1548570、实际 2980666，差一倍）。先把声明改成实测值再跑，一次收敛到精确点。
+2. `db-mysql` 的 dist 与 info.json 完全脱节，必须**重建**而非直接用——否则会把 1.6 MB 的旧包
+   当 2.9 MB 的新包发出去。
+3. GitHub 的 `git push` 该时段再次不可达（ssh 通道 hang），改走
+   `https://github.com/...` 官方协议后一次通过——**这条通道此前就验证过可用，应作首选而非兜底**。
+
+**验证**：索引 vs 仓库版本核对 **27/27 全对齐**（此前 5 个不一致）；`validate-index.sh` exit 0；
+5 条 `download_url` 实测 `curl -sL` 全部 HTTP 200 且 `size_download` 与索引逐项相等
+（dns 3028634 / db-mysql 2972436 / db-postgres 3060128 / redis 2956603 / container 2980668）。
+29 仓 tracked 干净、origin 全部同步。
