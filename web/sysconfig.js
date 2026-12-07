@@ -245,8 +245,8 @@
   function banner() {
     var b = el('div', 'kore-sysconfig-banner');
     if (!S.blockers || S.blockers.length === 0) return b;
-    add(b, el('strong', null, tr('sysconfig.banner.title', '写入能力未就绪')));
-    add(b, el('p', null, tr('sysconfig.banner.body', '只读能力全部可用；写操作受宿主权限模型限制（插件进程非 root，需内核受控通道），当前返回 E_UNSUPPORTED。') + ' ' + tr('sysconfig.banner.readonly', '下方写控件已禁用并标注原因，不伪装成可用。')));
+    add(b, el('strong', null, tr('sysconfig.banner.title', '部分写入不可用')));
+    add(b, el('p', null, tr('sysconfig.banner.body', '读写能力按宿主实际条件判定：7 类写入（主机名 / 时区 / sysctl / swap / 挂载 / 卸载 / 受控块写）在受控提权通道就绪时可直接执行并回读校验；通道缺失的项如实拒绝，不伪装成功。') + ' ' + tr('sysconfig.banner.readonly', '下方不可用的写控件已禁用并标注原因。')));
     return b;
   }
 
