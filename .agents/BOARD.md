@@ -541,3 +541,48 @@ ssh-guard/monitor 等 10 个仓用方括号格式）。改成 `^##\s+v?\[?<ver>\
 
 **验证**：27 个 Release 正文全部 ≥120 字符；27 个 Release 的附件名与 `id-version` 逐一对上；
 27 条 `download_url` 实测 HTTP 200 且 size 与索引逐项相等；29 仓 tracked 干净、origin 同步。
+
+### CS-20261207-07 · 端到端安装验证抓出两个「装不上」的真缺陷
+
+> 由子 agent 在隔离实例里**逐个真装**索引里的 27 个包发现。此前所有门禁都是绿的——
+> 因为它们检查的是「包格式对不对」，没有人真去装。
+
+**缺陷一（已修，P0）：`service` 的 `requires_root` 与 `root_actions` 错配**
+
+`kore-plugin-service/info.json` 自 `6b3c9a7`（服务启停经内核受控通道落地）起声明了
+6 条 `root_actions`，但 `requires_root` 一直是 `false`。内核
+`internal/core/registry/validate.go:313` 明文规定 `len(root_actions)>0 && !requires_root`
+即 `E_INVALID`，于是安装必然失败：
+
+```
+安装失败: installer: 包校验失败: info.json 校验失败：E_INVALID:
+声明了 root_actions 必须同时设置 requires_root:true
+```
+
+**影响**：`service` 的 0.2.0 / 0.2.1 两个已发布版本**都装不上**，用户在商店点安装直接报错。
+已修并发布 **0.2.2**（首个可安装版本），索引同步升级。
+
+全量核对：27 仓里**只有 service 一处**存在该错配，其余 26 个一致。
+
+**缺陷二（已修，环境面）：`bin/kored` 是过期二进制**
+
+`bin/kored` 构建于 12-01 22:37，而形状修复 `155f7db`（ADR-0073 给 `systemctl`
+加「固定头 + unit 走 Tail」）落在 12-02 00:22——旧二进制不含该修复，于是 6 个声明
+`systemctl` 写动词的插件（container / db-mysql / db-postgres / dns / redis / service，
+共 30 条动作）**在安装期就被拒**：
+
+```
+info.json 校验失败：E_INVALID: root_actions[0]（id="systemctl-start"）非法：
+systemctl 的语句 "start" 不在受控形状内
+```
+
+`bin/` 在 `.gitignore` 里、不被 git 跟踪，所以 `git pull` 不会更新它。已 `make build`
+重建（12-07，`kored 0.1.16`，含 "unit 走追加参数" 标记 ×2）。凡从源码构建的用户
+（`make build` 是 QUICKSTART 第一步）不受影响；受影响的是**复用旧构建产物**的情形。
+
+**暴露的机制缺口（未改，需 ADR）**：`requires_kore` 无法区分「同版本号但缺某形状」的
+内核——那 6 个插件声明 `>=0.1.15 <0.2.0`，而旧二进制也自称 0.1.15。要根治需在协议层
+引入更细的能力/形状版本声明，属 ADR 级改动，本轮不动。
+
+**方法沉淀**：门禁全绿 ≠ 能装上。**「真装一次」是唯一能证明可安装的证据**——这次两个
+缺陷都是格式校验之外的东西。建议把「索引里的包逐个真装」纳入发版前检查。
