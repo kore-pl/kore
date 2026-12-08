@@ -12,6 +12,7 @@
 
 ### Fixed
 
+- **G-33 A3/A4 存量清零**：`backup` / `container` / `db-mysql` / `db-postgres` / `redis` 五仓补齐 `invalid("…")` 文案的可操作引导（≥8 字且含请/应/需/例/如），主壳 `web/backups.js`、`web/container.js` 三处「实例 / 生命周期」改为用户能懂的说法；五仓 `go test` 与 `go vet` 全绿，存量清单对应条目已移除。
 - **G-33 A1 存量继续收口**：`runtime-node` / `runtime-php` / `runtime-python` 三仓补 in-process 零参数写用例（走真实 dispatch，执行面命中且排除 E_INVALID），独立复跑 `go test -run ZeroParam` 全绿；`ssh-guard` 的用例已于 `8e64d43` 提交，清单漂移一并清除。dns 的用例已提交；标准 `go test` 曾受旧模块缓存中 `pluginapi v0.6.1` 坏 zip 阻断，经权威哈希核验确认 `go.sum` 无误、只精确清理该坏缓存条目后重跑全绿，dns 一并移出清单。
 - **Makefile 门禁说明去陈旧数字**：`version-check` 与 root_action 基线注释的「24 插件」改为「全部插件仓」（脚本通配实际覆盖 27 仓）；`make version-check` exit 0。
 - **发版文档口径与 20 target 脚本真源对齐**：`docs/RELEASE.md` §6.0–6.2 的覆盖表序号、`--version` 示例与 URL 预检数量此前停留在「16 插件 / 18 target / 17 个值 / 48 URL」，与 `scripts/release.sh` 的 `TARGETS_ALL`（kore + 18 插件 + index 共 20 target；19 代码仓 × 三端 = 57 URL）不符；已按脚本真源纠正，示例版本同步为各仓当前版本。示例仅作说明、不执行发版。

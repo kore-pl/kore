@@ -48,16 +48,12 @@ A2 ssl
 A2 terminal
 A2 waf
 A3 app-deploy 19
-A3 backup 82
-A3 container 7
-A3 db-mysql 56
-A3 db-postgres 37
+# 2026-12-08：backup / container / db-mysql / db-postgres / redis 五仓 A3 invalid 文案已按判据补齐可操作引导并真跑验证，移出清单转硬判据。
 A3 discover 2
 A3 file 97
 A3 firewall 11
 A3 integrity 28
 A3 process 12
-A3 redis 40
 A3 runtime-node 14
 A3 runtime-php 15
 A3 runtime-python 31
