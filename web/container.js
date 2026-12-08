@@ -405,6 +405,9 @@
   function paintInstall(host) {
     var st = S.engInstall;
     if (!st || !st.open) return;
+    var pv = st.preview;
+    // 包管理器唯一权威值：先读后端 dry_run 的 package_manager 键，再回退既有推断/状态。
+    var mgr = String((pv && pv.package_manager) || st.manager || '').toLowerCase();
     var sec = add(host, el('div', 'ctr-exec-result ctr-eng-install'));
     add(sec, el('h4', null, '安装引擎'));
     add(sec, el('p', 'ctr-exec-hint', '只从固定包清单选择，不能手输包名；预览是只读的，不会修改系统。'));
@@ -416,8 +419,8 @@
     sel.value = st.pkg;
     sel.disabled = !!st.busy || !!S.engBusy || !!S.engConfirm;
     sel.addEventListener('change', function () { st.pkg = sel.value; st.touched = true; previewEngineInstall(); });
-    add(sec, el('p', 'muted', '包管理器：' + (st.manager ? st.manager : '未识别（预览时由后端确认）')));
-    if (st.manager === 'dnf') add(sec, el('p', 'ctr-exec-hint', 'dnf 安装 docker-ce 需先配置 Docker 官方外部仓库；否则请改选 docker.io 或 containerd.io。'));
+    add(sec, el('p', 'muted', '包管理器：' + (mgr ? mgr : '未识别（预览时由后端确认）')));
+    if (mgr === 'dnf') add(sec, el('p', 'ctr-exec-hint', 'dnf 安装 docker-ce 需先配置 Docker 官方外部仓库；否则请改选 docker.io 或 containerd.io。'));
     if (st.busy === 'dry') add(sec, el('p', 'muted', '正在生成只读预览…'));
     if (st.error) {
       var av = errorView(st.fail || { message: st.error });
@@ -427,10 +430,9 @@
       add(errOps, smallBtn('重新预览', previewEngineInstall)).disabled = !!st.busy || !!S.engBusy;
       add(errOps, smallBtn('关闭', closeEngineInstall));
     }
-    var pv = st.preview;
     if (pv) {
       var cmd = pv.command || (typeof pv.commands === 'string' ? pv.commands : (pv.commands && pv.commands.join('\n'))) || '';
-      [['包管理器', pv.manager || st.manager], ['包名', pv.package || st.pkg], ['将执行的命令', cmd], ['风险', pv.risk]].forEach(function (row) {
+      [['包管理器', mgr], ['包名', pv.package || st.pkg], ['将执行的命令', cmd], ['风险', pv.risk]].forEach(function (row) {
         add(sec, el('p', 'muted', row[0] + '：' + engValue(row[1])));
       });
       add(sec, el('p', 'ctr-exec-hint', '这是预演：不会修改系统。只有点「确认安装」并在面板内二次确认后才真正执行安装。'));
