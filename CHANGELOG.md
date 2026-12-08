@@ -8,7 +8,8 @@
 ### Added
 
 - **web/dns.js 接通 DNS 服务管理面板**：状态探测，启动走 root-action 直接执行，停止与重启在面板二次确认后带 `confirm:true` 调用；升级计划只读、不代执行；不改协议、不 bump 内核版本；口径见 PARITY-MATRIX §4 / §7。
-- **web/container.js 接通容器引擎页签**：版本/运行态探测（单元、CLI/daemon 版本、cgroup/rootless 等），启动走 root-action 直接执行，停止与重启在面板二次确认后带 `confirm:true` 调用；升级计划只读、可复制命令、`executed:false`、不代执行；D2 引擎安装仍未做（仅 `install_hint` 提示，形状表无包管理器执行面）；不改协议、不 bump 内核版本；口径见 PARITY-MATRIX §4 / §7。
+- **web/container.js 接通容器引擎页签**：版本/运行态探测（单元、CLI/daemon 版本、cgroup/rootless 等），启动走 root-action 直接执行，停止与重启在面板二次确认后带 `confirm:true` 调用；升级计划只读、可复制命令、`executed:false`、不代执行；D2 引擎安装入口已接通，详见下条；不改协议、不 bump 内核版本；口径见 PARITY-MATRIX §4 / §7。
+- **web/container.js 接通容器引擎安装入口**：闭集 `docker.io|docker-ce|containerd.io` 下拉，先 `dry_run` 只读预览（不修改系统），再经面板二次确认才带 `confirm:true` 执行 `container.engine.install`，结果展示 `version_before`/`version_after`/`verified`/hint，成功后回读引擎状态；手机端复用既有触摸目标与媒体查询。插件侧实现见 `kore-plugin-container` 0.6.7（ADR-0075）。
 
 ### Fixed
 

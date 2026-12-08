@@ -6,8 +6,12 @@
    镜像管理页签：container.images（列表三态）/ pull（手输镜像名 confirm）/ rmi（手输镜像名 +
    可选 force）/ update（容器行资源限额：memory_bytes 或 cpus + 手输容器名 confirm）——
    四方法入参出参以 ../kore-plugin-container/internal/containerop/types.go 为唯一真源。
-   引擎页（第三个页签）：container.engine 只读状态；新增 4 个方法 container.engine.start / .stop / .restart / .upgrade——
-   start 直接调用，stop/restart 必须面板内二次确认后才带 confirm:true（否则后端拒绝），upgrade 只给升级命令清单、面板不执行。 */
+   引擎页（第三个页签）：container.engine 只读状态；4 个方法 container.engine.start / .stop / .restart / .upgrade——
+   start 直接调用，stop/restart 必须面板内二次确认后才带 confirm:true（否则后端拒绝），upgrade 只给升级命令清单、面板不执行。
+   新增 container.engine.install：包名闭集 docker.io|docker-ce|containerd.io（下拉选、不手输），先 dry_run 只读预览，
+   真实安装走面板内二次确认后才带 confirm:true；结果展示 executed/exit_code/version_before/version_after/verified/hint，
+   未回读验证不报成功；新方法 openEngineInstall / previewEngineInstall / doEngineInstall / engInstallOk /
+   engInstallManager / engDefaultPkg / engPkgAllowed / closeEngineInstall / paintInstall / paintInstallResult / paintEngineConfirm。 */
 (function () {
   'use strict';
   var API = '/api/v1/invoke/container/', PAGE = 20, TIMEOUT_MS = 20000;
@@ -82,7 +86,14 @@
     '.ctr-eng-cmd-row pre{flex:1;min-width:0;margin:0;padding:8px 10px;border-radius:4px;background:var(--kore-bg-1);border:1px solid var(--kore-border-1);white-space:pre-wrap;word-break:break-all;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:var(--kore-font-12)}' +
     '.ctr-eng-cmd-row .btn{min-height:44px}' +
     '@media (max-width:639px){.ctr-eng-actions .btn,.ctr-eng-confirm-ops .btn{flex:1 1 auto}' +
-    '.ctr-eng-cmd-row{flex-direction:column}.ctr-eng-cmd-row .btn{width:100%}}';
+    '.ctr-eng-cmd-row{flex-direction:column}.ctr-eng-cmd-row .btn{width:100%}}' +
+    // 安装引擎面板：复用 ctr-exec-result / btn，只在手机端补下拉与按钮的触摸高度（不横向溢出）
+    '.ctr-eng-install{margin-top:12px;border-top:1px solid var(--kore-border-1);padding-top:10px}' +
+    '.ctr-eng-install .ctr-field{margin:8px 0}' +
+    '.ctr-eng-install .ctr-field select{width:100%;box-sizing:border-box;min-height:36px;padding:0 8px;background:var(--kore-bg-2);border:1px solid var(--kore-border-1);border-radius:4px;color:var(--kore-text-1);font-size:var(--kore-font-13)}' +
+    '.ctr-eng-install .ctr-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.ctr-eng-install .ctr-row .btn{min-height:44px}' +
+    '.ctr-eng-install pre{margin:0;white-space:pre-wrap;word-break:break-all}' +
+    '@media (max-width:639px){.ctr-eng-install .ctr-field select{min-height:var(--kore-touch)}.ctr-eng-install .ctr-row .btn{flex:1 1 auto}}';
   function fresh() {
     return { items: [], all: false, loadError: '', loadFail: null, shown: PAGE, destroyed: false, stats: {}, statsBusy: false,
       drawer: null, drawerEl: null, drawerId: '', drawerData: null, drawerError: '', drawerFail: null, since: '', sinceInput: null, confirm: null, notice: '',
@@ -92,6 +103,7 @@
       imgConfirmRule: '', imgConfirmRef: '', imgForce: false, updateFor: '',
       eng: null, engLoaded: false, engError: '', engFail: null, engBusy: '', engConfirm: '',
       engNotice: '', engNoticeOk: true,
+      engInstall: { open: false, pkg: '', manager: '', touched: false, busy: '', preview: null, error: '', fail: null, errorStage: '', result: null },
       upgrade: null, upgradeLoaded: false, upgradeError: '', upgradeFail: null };
   }
   var S = fresh();
@@ -312,6 +324,160 @@
   function engBool(v) { return v === undefined || v === null ? '—' : (v ? '是' : '否'); }
   function engUnit() { return (S.eng && S.eng.unit) ? S.eng.unit : 'docker'; }
   function engActionLabel(action) { return action === 'start' ? '启动' : action === 'stop' ? '停止' : '重启'; }
+  // ---------- 安装引擎（container.engine.install：dry_run 预览 + 面板二次确认 + 回读验证） ----------
+  // 包名闭集：只提供三个固定下拉选项，绝不手输任意包名；默认 apt→docker.io，dnf→docker-ce。
+  var ENG_PKGS = [
+    ['docker.io', 'docker.io（Debian/Ubuntu 发行版源）'],
+    ['docker-ce', 'docker-ce（Docker 官方源，需先配置外部仓库）'],
+    ['containerd.io', 'containerd.io（仅 containerd 运行时）']
+  ];
+  function engPkgAllowed(pkg) {
+    for (var i = 0; i < ENG_PKGS.length; i++) if (ENG_PKGS[i][0] === pkg) return true;
+    return false;
+  }
+  function engInstallManager() {
+    var st = S.engInstall || {}, eng = S.eng || {}, up = S.upgrade || {};
+    // 引擎状态/升级检查里若带 manager 用显式值；否则留给 dry_run 结果由后端确认。
+    var m = String(st.manager || eng.manager || eng.package_manager || up.manager || '').toLowerCase();
+    return m === 'apt' || m === 'dnf' ? m : '';
+  }
+  function engDefaultPkg() { return engInstallManager() === 'dnf' ? 'docker-ce' : 'docker.io'; }
+  function openEngineInstall() {
+    if (S.engBusy || S.engConfirm) return;
+    S.engNotice = ''; S.engNoticeOk = true;
+    S.engInstall = { open: true, pkg: engDefaultPkg(), manager: engInstallManager(), touched: false, busy: '', preview: null, error: '', fail: null, errorStage: '', result: null };
+    previewEngineInstall(); // 点「安装引擎」即先以 dry_run 只读预览
+  }
+  function previewEngineInstall() {
+    var st = S.engInstall;
+    if (!st || !st.open || st.busy || S.engBusy) return;
+    if (!engPkgAllowed(st.pkg)) return; // 闭集之外的值绝不发给后端
+    st.busy = 'dry'; st.preview = null; st.error = ''; st.fail = null; st.errorStage = ''; st.result = null;
+    S.engConfirm = ''; paintEngine();
+    invoke('container.engine.install', { package: st.pkg, dry_run: true }).then(function (d) {
+      if (S.destroyed) return;
+      var cur = S.engInstall; if (!cur || !cur.open) return;
+      cur.busy = ''; d = d || {};
+      var mgr = String(d.manager || '').toLowerCase();
+      if (mgr === 'apt' || mgr === 'dnf') {
+        cur.manager = mgr;
+        // 后端确认是 dnf 而用户还没改过下拉：默认改 docker-ce 并重做一次预览（只纠一次，不循环）
+        if (!cur.touched && mgr === 'dnf' && cur.pkg === 'docker.io') {
+          cur.pkg = 'docker-ce'; paintEngine(); previewEngineInstall(); return;
+        }
+      }
+      cur.preview = d; paintEngine();
+    }, function (err) {
+      if (S.destroyed) return;
+      var cur = S.engInstall; if (!cur || !cur.open) return;
+      cur.busy = ''; cur.error = err.message || '预览失败'; cur.fail = err; cur.errorStage = 'dry';
+      paintEngine();
+    });
+  }
+  function engInstallOk(d) {
+    if (!d || d.executed === false || d.verified !== true) return false;
+    var code = d.exit_code;
+    if (code !== undefined && code !== null && Number(code) !== 0) return false;
+    var before = d.version_before, after = d.version_after;
+    if (before && after && String(before) === String(after)) return false; // 回读版本未变不报成功
+    return true;
+  }
+  function doEngineInstall() {
+    var st = S.engInstall;
+    if (!st || !st.open || S.engBusy || !st.preview || !engPkgAllowed(st.pkg)) return;
+    S.engConfirm = ''; S.engBusy = 'install'; S.engNotice = '';
+    st.error = ''; st.fail = null; st.errorStage = ''; st.result = null;
+    paintEngine();
+    invoke('container.engine.install', { package: st.pkg, confirm: true }).then(function (d) {
+      if (S.destroyed) return;
+      S.engBusy = '';
+      var cur = S.engInstall; if (!cur || !cur.open) return;
+      d = d || {}; cur.result = d; cur.preview = null; paintEngine();
+      if (engInstallOk(d)) loadEngine(true); // 成功后回读完整引擎状态，不清掉安装回执
+    }, function (err) {
+      if (S.destroyed) return;
+      S.engBusy = '';
+      var cur = S.engInstall; if (!cur || !cur.open) return;
+      cur.result = null; cur.preview = null; cur.error = err.message || '安装失败'; cur.fail = err; cur.errorStage = 'install';
+      paintEngine();
+    });
+  }
+  function paintInstall(host) {
+    var st = S.engInstall;
+    if (!st || !st.open) return;
+    var sec = add(host, el('div', 'ctr-exec-result ctr-eng-install'));
+    add(sec, el('h4', null, '安装引擎'));
+    add(sec, el('p', 'ctr-exec-hint', '只从固定包清单选择，不能手输包名；预览是只读的，不会修改系统。'));
+    var opt = add(sec, el('div', 'ctr-exec-opts'));
+    var fld = add(opt, el('label', 'ctr-field'));
+    add(fld, el('span', null, '包名（docker.io / docker-ce / containerd.io）'));
+    var sel = add(fld, el('select')); sel.setAttribute('aria-label', '要安装的引擎包名');
+    ENG_PKGS.forEach(function (p) { var o = el('option', null, p[1]); o.value = p[0]; sel.appendChild(o); });
+    sel.value = st.pkg;
+    sel.disabled = !!st.busy || !!S.engBusy || !!S.engConfirm;
+    sel.addEventListener('change', function () { st.pkg = sel.value; st.touched = true; previewEngineInstall(); });
+    add(sec, el('p', 'muted', '包管理器：' + (st.manager ? st.manager : '未识别（预览时由后端确认）')));
+    if (st.manager === 'dnf') add(sec, el('p', 'ctr-exec-hint', 'dnf 安装 docker-ce 需先配置 Docker 官方外部仓库；否则请改选 docker.io 或 containerd.io。'));
+    if (st.busy === 'dry') add(sec, el('p', 'muted', '正在生成只读预览…'));
+    if (st.error) {
+      var av = errorView(st.fail || { message: st.error });
+      add(sec, noticeBox((av.title ? av.title + '：' : (st.errorStage === 'install' ? '安装失败：' : '预览失败：')) + (av.detail || st.error)));
+      add(sec, el('p', 'empty-state-text', '怎么办：' + ((st.fail && st.fail.hint) || av.action || hintFor(st.error))));
+      var errOps = add(sec, el('div', 'ctr-row'));
+      add(errOps, smallBtn('重新预览', previewEngineInstall)).disabled = !!st.busy || !!S.engBusy;
+      add(errOps, smallBtn('关闭', closeEngineInstall));
+    }
+    var pv = st.preview;
+    if (pv) {
+      var cmd = pv.command || (typeof pv.commands === 'string' ? pv.commands : (pv.commands && pv.commands.join('\n'))) || '';
+      [['包管理器', pv.manager || st.manager], ['包名', pv.package || st.pkg], ['将执行的命令', cmd], ['风险', pv.risk]].forEach(function (row) {
+        add(sec, el('p', 'muted', row[0] + '：' + engValue(row[1])));
+      });
+      add(sec, el('p', 'ctr-exec-hint', '这是预演：不会修改系统。只有点「确认安装」并在面板内二次确认后才真正执行安装。'));
+      if (pv.hint) add(sec, el('p', 'ctr-exec-hint', String(pv.hint)));
+      var pvOps = add(sec, el('div', 'ctr-row'));
+      var go = add(pvOps, el('button', 'btn btn-primary', '确认安装')); go.type = 'button';
+      go.disabled = !!st.busy || !!S.engBusy || !!S.engConfirm;
+      on(go, function () { S.engConfirm = 'install'; paintEngine(); });
+      add(pvOps, smallBtn('重新预览', previewEngineInstall)).disabled = !!st.busy || !!S.engBusy;
+      add(pvOps, smallBtn('取消', closeEngineInstall));
+    }
+    if (st.result) paintInstallResult(sec, st.result, st.fail);
+  }
+  function paintInstallResult(sec, r, fail) {
+    var ok = engInstallOk(r);
+    add(sec, el('h4', null, ok ? '安装完成（已回读验证）' : '安装未完成'));
+    var meta = add(sec, el('div', 'ctr-exec-meta'));
+    meta.appendChild(el('span', 'chip chip-' + (ok ? 'ok' : 'fail'), ok ? '已验证' : '未通过验证'));
+    meta.appendChild(el('span', 'chip chip-' + (Number(r.exit_code) === 0 ? 'ok' : 'fail'), '退出码 ' + engValue(r.exit_code)));
+    [['安装前版本', r.version_before], ['安装后版本', r.version_after], ['是否已执行', engBool(r.executed)], ['回读验证', engBool(r.verified)]].forEach(function (row) {
+      add(sec, el('p', 'muted', row[0] + '：' + engValue(row[1])));
+    });
+    var hint = String((r && r.hint) || '');
+    if (!ok) {
+      add(sec, el('p', 'empty-state-text', '怎么办：' + (hint || (fail && fail.hint) || '请核对预览里的命令与后端提示，确认包管理器和仓库配置后重试；若已装但版本未变，请检查是否有其他安装路径。')));
+    } else if (hint) {
+      add(sec, el('p', 'ctr-exec-hint', hint));
+    }
+    var ops = add(sec, el('div', 'ctr-row'));
+    add(ops, smallBtn('刷新引擎状态', refreshEngine));
+    add(ops, smallBtn('关闭安装面板', closeEngineInstall));
+  }
+  function closeEngineInstall() { S.engInstall.open = false; S.engConfirm = ''; paintEngine(); }
+  function paintEngineConfirm(host) {
+    if (!S.engConfirm) return;
+    var install = S.engConfirm === 'install';
+    var cf = add(host, el('div', 'ctr-eng-confirm'));
+    add(cf, el('p', null, install
+      ? '确认安装引擎包「' + S.engInstall.pkg + '」？这会修改系统（安装系统软件包），需要 root 授权；请先核对上面的命令与风险。'
+      : '确认' + engActionLabel(S.engConfirm) + '引擎？本机全部容器都会中断，请先确认没有正在运行的重要服务。'));
+    var ops = add(cf, el('div', 'ctr-eng-confirm-ops'));
+    var yes = add(ops, el('button', 'btn btn-primary', install ? '确认执行安装' : '确认' + engActionLabel(S.engConfirm)));
+    yes.type = 'button'; yes.disabled = !!S.engBusy;
+    on(yes, function () { if (install) doEngineInstall(); else doEngineAction(S.engConfirm); });
+    var no = add(ops, el('button', 'btn btn-ghost', '取消')); no.type = 'button';
+    on(no, function () { S.engConfirm = ''; paintEngine(); });
+  }
   function loadEngine(silent) {
     S.engError = ''; S.engFail = null;
     if (!silent) { S.engLoaded = false; S.eng = null; }
@@ -345,7 +511,9 @@
       var miss = add(host, el('div', 'empty-state'));
       add(miss, el('p', 'empty-state-title', '未检测到可用的容器引擎'));
       add(miss, el('p', 'empty-state-text', String(eng.install_hint || eng.hint || hintFor(eng.error_code || ''))));
-      add(miss, smallBtn('刷新', refreshEngine)); return;
+      add(miss, smallBtn('安装引擎', openEngineInstall));
+      add(miss, smallBtn('刷新', refreshEngine));
+      paintInstall(host); paintEngineConfirm(host); return;
     }
     var dl = add(host, el('dl', 'ctr-detail'));
     [['可用状态', '可用'], ['CLI 版本', engValue(eng.cli_version)], ['引擎版本', engValue(eng.engine_version)],
@@ -358,27 +526,19 @@
         add(dl, el('dt', null, row[0]));
         var dd = add(dl, el('dd', null, row[1])); if (/单元|路径|版本|平台/.test(row[0])) dd.classList.add('mono');
       });
-    // 四个动作按钮：请求中全部 disabled 防重复；停止/重启先出面板内二次确认。
+    // 五个动作按钮：请求中全部 disabled 防重复；停止/重启/安装先出面板内二次确认。
     var acts = add(host, el('div', 'ctr-eng-actions'));
     [['启动', function () { doEngineAction('start'); }, 'start'],
       ['停止', function () { S.engConfirm = 'stop'; paintEngine(); }, 'stop'],
       ['重启', function () { S.engConfirm = 'restart'; paintEngine(); }, 'restart'],
-      ['检查升级', loadUpgrade, 'upgrade']].forEach(function (op) {
+      ['检查升级', loadUpgrade, 'upgrade'],
+      ['安装引擎', openEngineInstall, 'install']].forEach(function (op) {
         var b = add(acts, el('button', 'btn ' + (op[2] === 'start' ? 'btn-primary' : 'btn-ghost'), op[0]));
         b.type = 'button'; b.disabled = !!S.engBusy;
         b.textContent = S.engBusy === op[2] ? (op[2] === 'upgrade' ? '检查中…' : '处理中…') : op[0];
         on(b, op[1]);
       });
-    if (S.engConfirm) {
-      var cf = add(host, el('div', 'ctr-eng-confirm'));
-      add(cf, el('p', null, '确认' + engActionLabel(S.engConfirm) + '引擎？本机全部容器都会中断，请先确认没有正在运行的重要服务。'));
-      var ops = add(cf, el('div', 'ctr-eng-confirm-ops'));
-      var yes = add(ops, el('button', 'btn btn-primary', '确认' + engActionLabel(S.engConfirm))); yes.type = 'button';
-      on(yes, function () { doEngineAction(S.engConfirm); });
-      var no = add(ops, el('button', 'btn btn-ghost', '取消')); no.type = 'button';
-      on(no, function () { S.engConfirm = ''; paintEngine(); });
-    }
-    paintUpgrade(host);
+    paintInstall(host); paintEngineConfirm(host); paintUpgrade(host);
   }
   function doEngineAction(action) {
     if (S.engBusy) return;
