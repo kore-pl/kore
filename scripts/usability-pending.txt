@@ -21,11 +21,8 @@
 # 2026-11-24：第二批 A1 db-mysql/db-postgres/redis/logs/monitor 五仓已补 in-process ZeroParam 用例并真跑 PASS，移出清单转硬判据。
 # 2026-11-24：第三/四批 A1 app-deploy/container/firewall/waf/discover/echo/integrity/process/terminal 九仓已补 in-process ZeroParam 用例并真跑 PASS，移出清单转硬判据。
 
-A1 dns
-A1 runtime-node
-A1 runtime-php
-A1 runtime-python
-A1 ssh-guard
+# 2026-12-08：A1 runtime-node / runtime-php / runtime-python 三仓补 in-process ZeroParam 用例并真跑 PASS；
+#   ssh-guard 的用例已于 8e64d43 提交（此前清单漂移，本轮一并移除）；dns 待模块校验和问题收口后移除。
 A2 app-deploy
 A2 backup
 A2 container

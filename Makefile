@@ -437,12 +437,12 @@ presets-check: ## 预设一致性门禁（G-18：id / 版本区间可解析 + �
 #
 # 为什么其它原语**不加**断言（已逐个核实，别凭感觉补）：`writes_host` / `purge_op`（ADR-0023 §3.4
 # 账本字段）与 `irreversible`（ADR-0018 一次性 confirm 指纹）都是 0.1.1 边界**之前**就存在的
-# root_action 基线协议，24 个插件一律声明 >=0.1.0；给它们造 ≥0.1.1 下界会与版本时间线矛盾，并把
+# root_action 基线协议，全部插件仓一律声明 >=0.1.0；给它们造 ≥0.1.1 下界会与版本时间线矛盾，并把
 # 4 个声明 `irreversible` 的插件（dns / firewall / ssh-guard / waf）误判 FAIL。将来新增**带版本边界**
 # 的原语时，按 ③/④ 的形状各加一条 `X[FILENAME]=1` 检测 + 一条 `cmp(lower, V) < 0` 断言。
 .PHONY: version-check
 
-version-check: ## G-14 自洽：内核 VERSION ↔ 24 插件 requires_kore（file_write / file_delete 插件下界 ≥0.1.1）
+version-check: ## G-14 自洽：内核 VERSION ↔ 全部插件仓 requires_kore（file_write / file_delete 插件下界 ≥0.1.1）
 	@cur=$$(sed -n 's/^VERSION[[:space:]]*?=[[:space:]]*//p' Makefile); \
 	mver=$$(sed -n 's/^var version = "\(.*\)"/\1/p' cmd/kored/main.go); \
 	echo "[RUN ] version-check（G-14：内核 VERSION=$$cur ↔ 插件 requires_kore）"; \
