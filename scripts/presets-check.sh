@@ -80,6 +80,45 @@ BOUNDARY_TEST_TIMEOUT="${BOUNDARY_TEST_TIMEOUT:-120}"
 FAULT_TEST_TIMEOUT="${FAULT_TEST_TIMEOUT:-180}"
 export BOUNDARY_TEST_TIMEOUT FAULT_TEST_TIMEOUT
 
+# ── 判据①② go test 实跑的缓存隔离（2026-12-08）──
+# 沙箱里默认 GOCACHE / GOPATH（如 ~/.cache/go-build、~/go）可能是只读挂载：go test 在编译期
+# 写缓存失败会被误记成判据①②不满足（并非测试断言红）。仅当变量未被显式指定（未 export，
+# 显式空值也算外部意图）且探测到对应目录不可写时，回退到本仓工作区内可写目录（.tmp 已
+# gitignore）；外部显式设置的 GOCACHE / GOPATH / GOMODCACHE 一律原样尊重。
+# 判据本体零改动：go test 仍按原命令逐仓真跑，四类硬检查 / 合成登记 / depth 一致性不变。
+writable_dir() {
+  local dir="$1" probe
+  [ -n "$dir" ] || return 1
+  mkdir -p "$dir" 2>/dev/null || return 1
+  probe="$dir/.presets-check-probe.$$"
+  if ( : > "$probe" ) 2>/dev/null; then
+    rm -f "$probe" 2>/dev/null || true
+    return 0
+  fi
+  return 1
+}
+
+if command -v go >/dev/null 2>&1; then
+  if [ -z "${GOCACHE+x}" ] && ! writable_dir "$(go env GOCACHE 2>/dev/null || true)"; then
+    GOCACHE="$ROOT/.tmp/gocache-presets"
+    mkdir -p "$GOCACHE"
+    export GOCACHE
+    echo "[INFO] 默认 GOCACHE 不可写，判据①② go test 回退工作区缓存: $GOCACHE"
+  fi
+  if [ -z "${GOPATH+x}" ] && ! writable_dir "$(go env GOPATH 2>/dev/null || true)"; then
+    GOPATH="$ROOT/.tmp/gopath-presets"
+    mkdir -p "$GOPATH"
+    export GOPATH
+    echo "[INFO] 默认 GOPATH 不可写，判据①② go test 回退工作区 GOPATH: $GOPATH"
+  fi
+  if [ -z "${GOMODCACHE+x}" ] && ! writable_dir "$(go env GOMODCACHE 2>/dev/null || true)"; then
+    GOMODCACHE="$ROOT/.tmp/gomodcache-presets"
+    mkdir -p "$GOMODCACHE"
+    export GOMODCACHE
+    echo "[INFO] 默认 GOMODCACHE 不可写，判据①② go test 回退工作区模块缓存: $GOMODCACHE"
+  fi
+fi
+
 usage() {
   cat <<'USAGE'
 用法: bash scripts/presets-check.sh [preset.json ...] [--self-test]
