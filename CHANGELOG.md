@@ -10,6 +10,7 @@
 - **web/dns.js 接通 DNS 服务管理面板**：状态探测，启动走 root-action 直接执行，停止与重启在面板二次确认后带 `confirm:true` 调用；升级计划只读、不代执行；不改协议、不 bump 内核版本；口径见 PARITY-MATRIX §4 / §7。
 - **web/container.js 接通容器引擎页签**：版本/运行态探测（单元、CLI/daemon 版本、cgroup/rootless 等），启动走 root-action 直接执行，停止与重启在面板二次确认后带 `confirm:true` 调用；升级计划只读、可复制命令、`executed:false`、不代执行；D2 引擎安装入口已接通，详见下条；不改协议、不 bump 内核版本；口径见 PARITY-MATRIX §4 / §7。
 - **web/container.js 接通容器引擎安装入口**：闭集 `docker.io|docker-ce|containerd.io` 下拉，先 `dry_run` 只读预览（不修改系统），再经面板二次确认才带 `confirm:true` 执行 `container.engine.install`，结果展示 `version_before`/`version_after`/`verified`/hint，成功后回读引擎状态；手机端复用既有触摸目标与媒体查询。插件侧实现见 `kore-plugin-container` 0.6.7（ADR-0075）。
+- **成熟度文档按 G-28 双端证据升 L2**：`app-deploy` 与 `discover` 在隔离实例 18889（state/run/log 全落 `.tmp/kore-g28-mat`，主实例 8787 零写入）以当前索引版本 app-deploy 0.4.3 / discover 0.3.2（包 sha256 与 `index/plugins.json` 一致、离线 install/enable HTTP 200）完成桌面 1440×900/DPR1 与手机 390×844/DPR2 独立抓帧，四图 `scrollWidth == innerWidth`；discover 3/3 业务方法（summary/services/ports）API 真跑并渲染（22 项探测 9 found / 96 去重端口 / 7 建议 / MariaDB 11.8.6 / Docker 29.7.2 / systemd 259.9），L2 证据齐备；app-deploy 11/11 业务方法前端接线、9 模板 / 端口自动检测 18090 / 自动填应用名双端可见、人话错误 12 处 + 空态下一步按钮，满足 L2 的双端页面 + 人话错误 + UI 覆盖——但 deploy / deployFromArtifact / upload / upgrade / start / stop / remove 的端到端实际点击与回滚未验证，不宣称全绿。证据 `.agents/verify/g28-appdeploy-discover-maturity.md` 与四张截图；L 分布改为 L1.5 0 / L2 23，docs/PLUGIN-MATURITY.md 与 docs/FEATURE-GAP-BACKLOG.md 已就地更新。
 
 ### Fixed
 

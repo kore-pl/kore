@@ -200,12 +200,13 @@ round 21 竞品官方一手原文级证据索引（task-203 取证，报告贴�
 - **诚实边界（round 42 保留，不夸大）**：①真机用**离线本地 wheel**（`PIP_NO_INDEX=1` + `PIP_FIND_LINKS` 经 env 继承），**非真实 PyPI 联网**，不声称真机联网 pip install 已验证；②remove 的**受控删除完整组合由单测覆盖**（`ext_test.go:278-322`），真机只验「外部软链拒绝 + 包目录/dist-info 消失 + 宿主零改动」；③**无竞品同口径**——BT / 1Panel 官方一手文档未给「隔离扩展管理」同类能力作对标，本项为 kore 自身机制交付、不据此判领先；④宿主 site-packages 零改动**已真机三次快照 + cmp 断言**（基线 / after / final sha 全等、cmp exit 0），快照按临时资产纪律删除属内嵌原文型证据（`py-ext-live-verification.md` §3 边界 A 如实记录）。
 - 状态：**Node / PHP / Python 三件套全部已收口（已落地 + 索引同步 + 前端已接 + 各自验收 PASS）；C13 该子项彻底收口、不再派实现卡**（G-06 文档同步 + G-23 判断留痕，round 42）。
 
-### C14 — 一键部署 L1.5（索引已同步；建库/写 vhost 刻意不做）【硬证据】
+### C14 — 一键部署 L2（索引已同步；建库/写 vhost 刻意不做；写动作端到端未验证）【硬证据】
 
 - 原证据（部分已过时）：`docs/PLUGIN-MATURITY.md:89`（`app-deploy` 0.4.0 L1.5、8 方法、「索引仍 0.3.3，待重签」）。
-- **代码实证（task-131 triage）**：`app-deploy` HEAD 0.4.2，**11 业务方法**（templates/deploy/deployFromArtifact/list/remove/upload/upgrade/jobs + 0.4.0 的 start/stop/logs；method_capabilities 11 条），索引已同步 0.4.2——「索引待重签」是文档漂移，已收口。L1.5 是因无 G-28 双端截图压住不升的成熟度分级，不是「生产级」结论，也不是代码缺失。
+- **代码实证（task-131 triage）**：`app-deploy` HEAD 0.4.2，**11 业务方法**（templates/deploy/deployFromArtifact/list/remove/upload/upgrade/jobs + 0.4.0 的 start/stop/logs；method_capabilities 11 条），索引已同步 0.4.2——「索引待重签」是文档漂移，已收口。原 L1.5 是因无 G-28 双端截图压住不升的成熟度分级，不是「生产级」结论，也不是代码缺失；**已补当前版本双端截图，升 L2；写动作端到端仍按未验证记账**。
+- **G-28 升 L2 证据（2026-12-08）**：[报告](../.agents/verify/g28-appdeploy-discover-maturity.md)；隔离实例 18889（state/run/log 全落 `.tmp/kore-g28-mat`，主实例 8787 零写入），当前索引 **app-deploy 0.4.3 / discover 0.3.2**（包 sha256 与 `index/plugins.json` 一致、离线 install/enable HTTP 200）。四图（`.agents/verify/screenshots/`，full-page；桌面 1440×900/DPR1 与手机 390×844/DPR2 独立抓帧；四图 `scrollWidth == innerWidth`）：`appdeploy-maturity-desktop-01.png` 1440×1689 sha16 `f011b08e52e8d63e`、`appdeploy-maturity-mobile-01.png` 780×8320 sha16 `51fdcfb5baa6a76f`、`discover-maturity-desktop-01.png` 1440×4024 sha16 `8cd72455cb0c3c1b`、`discover-maturity-mobile-01.png` 780×19706 sha16 `10152d2897f78a90`。app-deploy：11/11 业务方法前端接线（templates/deploy/deployFromArtifact/list/remove/upload/upgrade/jobs/logs/start/stop），后端 templates count=9、list/jobs count=0 与页面一致，9 模板 / 端口自动检测 18090 / 自动填应用名双端可见，人话错误 12 处 + 空态下一步按钮 → 满足 L2 的双端页面 + 人话错误 + UI 覆盖；**边界：deploy / deployFromArtifact / upload / upgrade / start / stop / remove 的实际点击执行与回滚未验证，不宣称全绿**。discover：3/3 业务方法（summary/services/ports）API 真跑并渲染，22 项探测 9 found、96 去重端口、7 条建议、真实版本 MariaDB 11.8.6 / Docker 29.7.2 / systemd 259.9，双端页面 + 分型人话错误（未装 / 权限 / 未知方法 / 版本过旧 + 下一步按钮）齐备 → L2 证据齐备。
 - **刻意不做（非缺口）**：建库、写 vhost/reload 按 **G-13 仓库边界**（插件不得写宿主 nginx 配置、跨插件边界）刻意不做，`deployFromArtifact` 只回 `site_hint`/`databases` 提示。
-- 补齐前提：索引重签已非前置；若要升 L2 需补 G-28 双端截图；建库/vhost 若要纳入需用户裁决推翻 G-13 边界并先立 ADR，否则不排期。
+- 补齐前提：索引重签已非前置；G-28 双端截图已补（当前索引 app-deploy 0.4.3 / discover 0.3.2，见上条报告与四图），成熟度已按证据升 L2；app-deploy 写动作端到端执行与回滚仍未验证，按 G-28 边界记账、不宣称全绿；建库/vhost 若要纳入需用户裁决推翻 G-13 边界并先立 ADR，否则不排期。
 
 ### C15 — 自升级验收 核心 PASS + 4 FAIL 已修复并本机复验 【硬证据 · 已收口】
 
