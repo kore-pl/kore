@@ -802,7 +802,7 @@
     if (S.toggleAllBtn) S.toggleAllBtn.hidden = tab !== 'containers';
     if (S.refreshBtn) S.refreshBtn.textContent = '刷新';
     if (S.panelTitle) S.panelTitle.textContent = tab === 'images' ? '镜像列表' : tab === 'engine' ? '容器引擎' : '容器列表';
-    if (S.panelMeta) S.panelMeta.textContent = tab === 'images' ? '拉取 / 删除本机镜像' : tab === 'engine' ? '引擎状态与生命周期；升级只给命令' : '点行看日志与详情';
+    if (S.panelMeta) S.panelMeta.textContent = tab === 'images' ? '拉取 / 删除本机镜像' : tab === 'engine' ? '引擎状态与启停；升级只给命令' : '点行看日志与详情';
     if (tab === 'images') { paintPull(); if (!S.imagesLoaded && !S.imagesError) loadImages(); else paintImages(); }
     else if (tab === 'engine') { paintPull(); paintEngine(); if (!S.engLoaded && !S.engError) loadEngine(); }
     else { paintPull(); load(); }
@@ -835,7 +835,7 @@
     }, function (err) { if (S.destroyed) return; S.loadError = err.message; S.loadFail = err; S.items = []; paintList(); });
   }
   function build(root) {
-    var head = add(root, el('header', 'view-head')); add(head, el('h2', 'view-title', '容器')); add(head, el('p', 'view-sub', '本机 Docker 容器：列表、日志、统计、启停与资源限额；切到「镜像」页可拉取/删除镜像，切到「引擎」页可查看引擎状态与生命周期。核心服务容器带锁标不可操作。'));
+    var head = add(root, el('header', 'view-head')); add(head, el('h2', 'view-title', '容器')); add(head, el('p', 'view-sub', '本机 Docker 容器：列表、日志、统计、启停与资源限额；切到「镜像」页可拉取/删除镜像，切到「引擎」页可查看引擎状态与启停。核心服务容器带锁标不可操作。'));
     S.noticeHost = add(root, el('div', 'ctr-notice-host'));
     // 三个页签：容器 / 镜像 / 引擎。切换只重绘当前页，不销毁抽屉/确认层（它们挂在 root 上）。
     S.tabs = add(root, el('div', 'ctr-tabs')); S.tabs.setAttribute('role', 'tablist');

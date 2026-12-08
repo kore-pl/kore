@@ -750,7 +750,7 @@
     });
     if (!list.length) {
       if (S.ent.list && S.ent.list.length === 0) {
-        add(S.entBox, el('p', 'bak-detect-hint', '还没有可勾选的站点或数据库。怎么办：先到「网站」页建站点、或在「数据库」页连上实例，再点「重新检测」；也可以直接手填下面的路径与库名。'));
+        add(S.entBox, el('p', 'bak-detect-hint', '还没有可勾选的站点或数据库。怎么办：先到「网站」页建站点、或在「数据库」页连上数据库，再点「重新检测」；也可以直接手填下面的路径与库名。'));
       }
       return;
     }
