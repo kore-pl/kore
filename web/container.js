@@ -5,7 +5,9 @@
    行操作开日志/详情抽屉（日志等宽字体）；停止/重启手输容器名确认；保护名单行锁标 + 禁用操作。
    镜像管理页签：container.images（列表三态）/ pull（手输镜像名 confirm）/ rmi（手输镜像名 +
    可选 force）/ update（容器行资源限额：memory_bytes 或 cpus + 手输容器名 confirm）——
-   四方法入参出参以 ../kore-plugin-container/internal/containerop/types.go 为唯一真源。 */
+   四方法入参出参以 ../kore-plugin-container/internal/containerop/types.go 为唯一真源。
+   引擎页（第三个页签）：container.engine 只读状态；新增 4 个方法 container.engine.start / .stop / .restart / .upgrade——
+   start 直接调用，stop/restart 必须面板内二次确认后才带 confirm:true（否则后端拒绝），upgrade 只给升级命令清单、面板不执行。 */
 (function () {
   'use strict';
   var API = '/api/v1/invoke/container/', PAGE = 20, TIMEOUT_MS = 20000;
@@ -68,14 +70,29 @@
     '.ctr-dlg-extra{margin:10px 0}.ctr-dlg-extra[hidden]{display:none}.ctr-dlg-extra .ctr-field{margin:8px 0}' +
     '.ctr-dlg-check{display:flex;align-items:center;gap:8px;min-height:44px;font-size:var(--kore-font-13);margin:8px 0}' +
     '@media (max-width:639px){.ctr-tabs{overflow-x:auto}.ctr-tab{flex:1 1 0;min-width:96px}' +
-    '.ctr-pull{flex-direction:column;align-items:stretch}.ctr-pull .ctr-field{min-width:0;width:100%}.ctr-pull .btn{width:100%}}';
+    '.ctr-pull{flex-direction:column;align-items:stretch}.ctr-pull .ctr-field{min-width:0;width:100%}.ctr-pull .btn{width:100%}}' +
+    // 引擎页：动作按钮 / 面板内二次确认 / 升级命令（复用 btn 与 ctr-detail，触摸目标 ≥44px，无横向溢出）
+    '.ctr-eng-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.ctr-eng-actions .btn{min-height:44px}' +
+    '.ctr-eng-actions .btn[disabled]{cursor:not-allowed;opacity:.55}' +
+    '.ctr-eng-confirm{margin-top:12px;padding:10px 12px;border:1px solid var(--kore-warning);border-radius:6px;background:var(--kore-bg-2)}' +
+    '.ctr-eng-confirm[hidden]{display:none}.ctr-eng-confirm p{margin:0 0 8px;font-size:var(--kore-font-13);line-height:1.6;color:var(--kore-warning)}' +
+    '.ctr-eng-confirm-ops{display:flex;gap:8px;flex-wrap:wrap}.ctr-eng-confirm-ops .btn{min-height:44px}' +
+    '.ctr-eng-cmds{display:flex;flex-direction:column;gap:6px;margin-top:8px}' +
+    '.ctr-eng-cmd-row{display:flex;gap:8px;align-items:stretch}' +
+    '.ctr-eng-cmd-row pre{flex:1;min-width:0;margin:0;padding:8px 10px;border-radius:4px;background:var(--kore-bg-1);border:1px solid var(--kore-border-1);white-space:pre-wrap;word-break:break-all;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:var(--kore-font-12)}' +
+    '.ctr-eng-cmd-row .btn{min-height:44px}' +
+    '@media (max-width:639px){.ctr-eng-actions .btn,.ctr-eng-confirm-ops .btn{flex:1 1 auto}' +
+    '.ctr-eng-cmd-row{flex-direction:column}.ctr-eng-cmd-row .btn{width:100%}}';
   function fresh() {
     return { items: [], all: false, loadError: '', loadFail: null, shown: PAGE, destroyed: false, stats: {}, statsBusy: false,
       drawer: null, drawerEl: null, drawerId: '', drawerData: null, drawerError: '', drawerFail: null, since: '', sinceInput: null, confirm: null, notice: '',
       execFor: '', exec: { cmd: '', workdir: '', user: '', confirm: false, busy: false, result: null, error: '' },
       tab: 'containers', busyPull: false, pullResult: '', pullRef: '',
       images: [], imagesLoaded: false, imagesError: '', imagesFail: null,
-      imgConfirmRule: '', imgConfirmRef: '', imgForce: false, updateFor: '' };
+      imgConfirmRule: '', imgConfirmRef: '', imgForce: false, updateFor: '',
+      eng: null, engLoaded: false, engError: '', engFail: null, engBusy: '', engConfirm: '',
+      engNotice: '', engNoticeOk: true,
+      upgrade: null, upgradeLoaded: false, upgradeError: '', upgradeFail: null };
   }
   var S = fresh();
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = String(text); return n; }
@@ -180,6 +197,7 @@
   function smallBtn(label, fn) { var b = el('button', 'btn btn-ghost', label); b.type = 'button'; if (fn) on(b, fn); return b; }
   function paintList() {
     if (S.tab === 'images') return paintImages();
+    if (S.tab === 'engine') return paintEngine();
     var host = S.listHost; host.textContent = '';
     if (S.countMeta) S.countMeta.textContent = ''; // 失败/空态先清掉上一次的计数，避免残留误导
     if (S.loadError) {
@@ -286,6 +304,149 @@
       if (S.destroyed) return;
       S.images = d.images || []; S.imagesLoaded = true; paintImages();
     }, function (err) { if (S.destroyed) return; S.imagesError = err.message; S.imagesFail = err; S.imagesLoaded = true; paintImages(); });
+  }
+
+  // ---------- 引擎页（container.engine / .start / .stop / .restart / .upgrade） ----------
+  // 与镜像页同一套 loaded/error 三态：首次进入才拉取，重复切页只重绘；配置路径只展示不读写。
+  function engValue(v) { return v === undefined || v === null || v === '' ? '—' : String(v); }
+  function engBool(v) { return v === undefined || v === null ? '—' : (v ? '是' : '否'); }
+  function engUnit() { return (S.eng && S.eng.unit) ? S.eng.unit : 'docker'; }
+  function engActionLabel(action) { return action === 'start' ? '启动' : action === 'stop' ? '停止' : '重启'; }
+  function loadEngine(silent) {
+    S.engError = ''; S.engFail = null;
+    if (!silent) { S.engLoaded = false; S.eng = null; }
+    paintEngine();
+    invoke('container.engine', {}).then(function (d) {
+      if (S.destroyed) return;
+      S.eng = d || {}; S.engLoaded = true; paintEngine();
+    }, function (err) {
+      if (S.destroyed) return;
+      S.engError = err.message; S.engFail = err; S.engLoaded = true; paintEngine();
+    });
+  }
+  function refreshEngine() { S.engNotice = ''; S.engNoticeOk = true; loadEngine(); }
+  function paintEngine() {
+    var host = S.listHost; host.textContent = '';
+    if (S.countMeta) S.countMeta.textContent = '';
+    var banner = add(host, el('div', 'ctr-pull-result' + (S.engNotice ? (S.engNoticeOk ? ' is-ok' : ' is-fail') : '')));
+    banner.hidden = !S.engNotice; banner.setAttribute('role', 'status');
+    if (S.engNotice) banner.appendChild(noticeBox(S.engNotice));
+    if (S.engError) {
+      var view = errorView(S.engFail || { message: S.engError });
+      var fail = add(host, el('div', 'empty-state'));
+      add(fail, el('p', 'empty-state-title', view.title || '引擎状态读取失败'));
+      add(fail, el('p', 'empty-state-text', view.detail || S.engError));
+      add(fail, el('p', 'empty-state-text', '怎么办：' + ((S.engFail && S.engFail.hint) || view.action || hintFor(S.engError))));
+      add(fail, smallBtn('重新读取', refreshEngine)); return;
+    }
+    if (!S.engLoaded) { add(host, el('p', 'muted', '正在读取引擎信息…')); return; }
+    var eng = S.eng || {};
+    if (!eng.available) {
+      var miss = add(host, el('div', 'empty-state'));
+      add(miss, el('p', 'empty-state-title', '未检测到可用的容器引擎'));
+      add(miss, el('p', 'empty-state-text', String(eng.install_hint || eng.hint || hintFor(eng.error_code || ''))));
+      add(miss, smallBtn('刷新', refreshEngine)); return;
+    }
+    var dl = add(host, el('dl', 'ctr-detail'));
+    [['可用状态', '可用'], ['CLI 版本', engValue(eng.cli_version)], ['引擎版本', engValue(eng.engine_version)],
+      ['API 版本', engValue(eng.api_version)], ['平台', engValue(eng.os) + ' / ' + engValue(eng.arch)],
+      ['存储驱动', engValue(eng.storage_driver)], ['cgroup 版本', engValue(eng.cgroup_version)],
+      ['Rootless', engBool(eng.rootless)], ['服务单元', engValue(eng.unit)],
+      ['运行状态', engBool(eng.active)], ['开机自启', engBool(eng.enabled)],
+      ['容器 / 镜像', engValue(eng.containers) + ' / ' + engValue(eng.images)],
+      ['配置路径', engValue(eng.config_path)]].forEach(function (row) {
+        add(dl, el('dt', null, row[0]));
+        var dd = add(dl, el('dd', null, row[1])); if (/单元|路径|版本|平台/.test(row[0])) dd.classList.add('mono');
+      });
+    // 四个动作按钮：请求中全部 disabled 防重复；停止/重启先出面板内二次确认。
+    var acts = add(host, el('div', 'ctr-eng-actions'));
+    [['启动', function () { doEngineAction('start'); }, 'start'],
+      ['停止', function () { S.engConfirm = 'stop'; paintEngine(); }, 'stop'],
+      ['重启', function () { S.engConfirm = 'restart'; paintEngine(); }, 'restart'],
+      ['检查升级', loadUpgrade, 'upgrade']].forEach(function (op) {
+        var b = add(acts, el('button', 'btn ' + (op[2] === 'start' ? 'btn-primary' : 'btn-ghost'), op[0]));
+        b.type = 'button'; b.disabled = !!S.engBusy;
+        b.textContent = S.engBusy === op[2] ? (op[2] === 'upgrade' ? '检查中…' : '处理中…') : op[0];
+        on(b, op[1]);
+      });
+    if (S.engConfirm) {
+      var cf = add(host, el('div', 'ctr-eng-confirm'));
+      add(cf, el('p', null, '确认' + engActionLabel(S.engConfirm) + '引擎？本机全部容器都会中断，请先确认没有正在运行的重要服务。'));
+      var ops = add(cf, el('div', 'ctr-eng-confirm-ops'));
+      var yes = add(ops, el('button', 'btn btn-primary', '确认' + engActionLabel(S.engConfirm))); yes.type = 'button';
+      on(yes, function () { doEngineAction(S.engConfirm); });
+      var no = add(ops, el('button', 'btn btn-ghost', '取消')); no.type = 'button';
+      on(no, function () { S.engConfirm = ''; paintEngine(); });
+    }
+    paintUpgrade(host);
+  }
+  function doEngineAction(action) {
+    if (S.engBusy) return;
+    var params = { unit: engUnit() }, call;
+    S.engConfirm = ''; S.engBusy = action; S.engNotice = ''; paintEngine();
+    if (action === 'start') call = invoke('container.engine.start', params);
+    else if (action === 'stop') { params.confirm = true; call = invoke('container.engine.stop', params); }
+    else { params.confirm = true; call = invoke('container.engine.restart', params); }
+    call.then(function (d) {
+      if (S.destroyed) return;
+      S.engBusy = ''; d = d || {};
+      var ok = d.ok !== false;
+      if (ok && S.eng) {
+        S.eng.active = !!d.active; S.eng.enabled = !!d.enabled;
+        if (d.engine_version !== undefined) S.eng.engine_version = d.engine_version;
+      }
+      S.engNoticeOk = ok;
+      S.engNotice = (ok ? '已' : '未能') + engActionLabel(action) + '引擎：运行中=' + engBool(d.active) +
+        '，开机自启=' + engBool(d.enabled) + '，引擎版本=' + engValue(d.engine_version) +
+        (d.hint ? '。' + d.hint : '');
+      paintEngine();
+      if (ok) loadEngine(true); // 回读完整状态（容器/镜像数等）而不清空上面的成功回执
+    }, function (err) {
+      if (S.destroyed) return;
+      S.engBusy = ''; S.engNoticeOk = false;
+      var av = errorView(err);
+      S.engNotice = engActionLabel(action) + '失败：' + (av.detail || err.message) +
+        '。怎么办：' + ((err && err.hint) || av.action || hintFor(err.message));
+      paintEngine();
+    });
+  }
+  function loadUpgrade() {
+    if (S.engBusy) return;
+    S.engBusy = 'upgrade'; S.upgradeError = ''; S.upgradeFail = null; S.upgradeLoaded = false; S.upgrade = null;
+    paintEngine();
+    invoke('container.engine.upgrade', {}).then(function (d) {
+      if (S.destroyed) return;
+      S.engBusy = ''; S.upgrade = d || {}; S.upgradeLoaded = true; paintEngine();
+    }, function (err) {
+      if (S.destroyed) return;
+      S.engBusy = ''; S.upgradeError = err.message; S.upgradeFail = err; S.upgradeLoaded = true; paintEngine();
+    });
+  }
+  function paintUpgrade(host) {
+    if (!S.upgradeLoaded) return;
+    var sec = add(host, el('div', 'ctr-exec-result'));
+    if (S.upgradeError) {
+      var av = errorView(S.upgradeFail || { message: S.upgradeError });
+      add(sec, noticeBox((av.title ? av.title + '：' : '检查失败：') + (av.detail || S.upgradeError)));
+      add(sec, el('p', 'empty-state-text', '怎么办：' + ((S.upgradeFail && S.upgradeFail.hint) || av.action || hintFor(S.upgradeError))));
+      add(sec, smallBtn('重新检查', loadUpgrade)); return;
+    }
+    var u = S.upgrade || {};
+    add(sec, el('h4', null, '升级检查'));
+    [['包管理器', u.manager], ['包名', u.package], ['已安装版本', u.installed],
+      ['可升级到', u.candidate], ['是否需要升级', engBool(u.upgradable)]].forEach(function (row) {
+        add(sec, el('p', 'muted', row[0] + '：' + engValue(row[1])));
+      });
+    add(sec, el('p', 'ctr-exec-hint', '面板不执行升级：以下命令只是升级计划，请在终端自行确认后再操作。'));
+    if (u.hint) add(sec, el('p', 'ctr-exec-hint', String(u.hint)));
+    var cmds = u.commands || [];
+    if (!cmds.length) { add(sec, el('p', 'muted', '后端没有给出可执行的升级命令。')); return; }
+    var wrap = add(sec, el('div', 'ctr-eng-cmds'));
+    cmds.forEach(function (cmd) {
+      var row = add(wrap, el('div', 'ctr-eng-cmd-row'));
+      add(row, el('pre', null, String(cmd)));
+      add(row, smallBtn('复制', function () { copyExecText(String(cmd)); }));
+    });
   }
   function paintPull() {
     if (!S.pullHost) return;
@@ -628,7 +789,7 @@
   function askRestart(c) { askConfirm('restart', c); }
   function doStart(c) { act('start', c, false); }
   function closeConfirm() { S.confirmMask.hidden = true; S.confirm = null; S.imgConfirmRule = ''; }
-  // 页签切换：只切当前页，抽屉/确认层留在 root 上不动；首次切到镜像页才真正拉取列表。
+  // 页签切换：只切当前页，抽屉/确认层留在 root 上不动；首次切到镜像/引擎页才真正拉列表，重复切页只重绘。
   function switchTab(tab) {
     if (S.tab === tab) return;
     S.tab = tab;
@@ -637,12 +798,13 @@
       for (var i = 0; i < all.length; i++) all[i].setAttribute('aria-selected', all[i].dataset.tab === tab ? 'true' : 'false');
     }
     if (S.pullHost) S.pullHost.hidden = tab !== 'images';
-    if (S.moreHost) S.moreHost.hidden = tab === 'images';
-    if (S.toggleAllBtn) S.toggleAllBtn.hidden = tab === 'images';
+    if (S.moreHost) S.moreHost.hidden = tab !== 'containers';
+    if (S.toggleAllBtn) S.toggleAllBtn.hidden = tab !== 'containers';
     if (S.refreshBtn) S.refreshBtn.textContent = '刷新';
-    if (S.panelTitle) S.panelTitle.textContent = tab === 'images' ? '镜像列表' : '容器列表';
-    if (S.panelMeta) S.panelMeta.textContent = tab === 'images' ? '拉取 / 删除本机镜像' : '点行看日志与详情';
+    if (S.panelTitle) S.panelTitle.textContent = tab === 'images' ? '镜像列表' : tab === 'engine' ? '容器引擎' : '容器列表';
+    if (S.panelMeta) S.panelMeta.textContent = tab === 'images' ? '拉取 / 删除本机镜像' : tab === 'engine' ? '引擎状态与生命周期；升级只给命令' : '点行看日志与详情';
     if (tab === 'images') { paintPull(); if (!S.imagesLoaded && !S.imagesError) loadImages(); else paintImages(); }
+    else if (tab === 'engine') { paintPull(); paintEngine(); if (!S.engLoaded && !S.engError) loadEngine(); }
     else { paintPull(); load(); }
   }
   function act(action, c, confirm) {
@@ -673,11 +835,11 @@
     }, function (err) { if (S.destroyed) return; S.loadError = err.message; S.loadFail = err; S.items = []; paintList(); });
   }
   function build(root) {
-    var head = add(root, el('header', 'view-head')); add(head, el('h2', 'view-title', '容器')); add(head, el('p', 'view-sub', '本机 Docker 容器：列表、日志、统计、启停与资源限额；切到「镜像」页可拉取/删除镜像。核心服务容器带锁标不可操作。'));
+    var head = add(root, el('header', 'view-head')); add(head, el('h2', 'view-title', '容器')); add(head, el('p', 'view-sub', '本机 Docker 容器：列表、日志、统计、启停与资源限额；切到「镜像」页可拉取/删除镜像，切到「引擎」页可查看引擎状态与生命周期。核心服务容器带锁标不可操作。'));
     S.noticeHost = add(root, el('div', 'ctr-notice-host'));
-    // 两个页签：容器 / 镜像。切换只重绘当前页，不销毁抽屉/确认层（它们挂在 root 上）。
+    // 三个页签：容器 / 镜像 / 引擎。切换只重绘当前页，不销毁抽屉/确认层（它们挂在 root 上）。
     S.tabs = add(root, el('div', 'ctr-tabs')); S.tabs.setAttribute('role', 'tablist');
-    [['containers', '容器'], ['images', '镜像']].forEach(function (t) {
+    [['containers', '容器'], ['images', '镜像'], ['engine', '引擎']].forEach(function (t) {
       var b = add(S.tabs, el('button', 'ctr-tab', t[1])); b.type = 'button'; b.dataset.tab = t[0];
       b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', S.tab === t[0] ? 'true' : 'false');
       on(b, function () { switchTab(t[0]); });
@@ -690,11 +852,13 @@
     S.panelMeta = add(ph, el('span', 'panel-meta', S.tab === 'images' ? '拉取 / 删除本机镜像' : '点行看日志与详情'));
     var metaBtns = add(ph, el('span', 'panel-meta actions'));
     S.toggleAllBtn = add(metaBtns, smallBtn(S.all ? '只看运行中' : '包含已停止的容器', toggleAll));
-    S.refreshBtn = add(metaBtns, smallBtn('刷新', function () { S.tab === 'images' ? loadImages() : load(); }));
+    S.refreshBtn = add(metaBtns, smallBtn('刷新', function () {
+      if (S.tab === 'images') loadImages(); else if (S.tab === 'engine') refreshEngine(); else load();
+    }));
     S.toggleAllBtn.hidden = S.tab === 'images';
     S.countMeta = add(ph, el('span', 'panel-meta', ''));
     S.listHost = add(panel, el('div', 'ctr-list-host')); S.moreHost = add(panel, el('div', 'ctr-more'));
-    S.moreHost.hidden = S.tab === 'images';
+    S.moreHost.hidden = S.tab !== 'containers';
     S.mask = add(root, el('div', 'ctr-mask')); S.mask.hidden = true; on(S.mask, closeDrawer);
     S.drawerEl = add(root, el('aside', 'ctr-drawer')); S.drawerEl.hidden = true;
     S.drawerEl.setAttribute('role', 'dialog'); S.drawerEl.setAttribute('aria-modal', 'true'); S.drawerEl.setAttribute('aria-label', '容器详情');
@@ -721,7 +885,7 @@
       else act(S.confirm.action, { id: S.confirm.id, name: S.confirm.name }, true);
     });
     paintPull(); // 容器页隐藏也先生成结构，切到镜像页直接可用
-    S.onKey = function (ev) { if (ev.key !== 'Escape') return; if (S.confirm && !S.confirmMask.hidden) closeConfirm(); else if (S.drawerId) closeDrawer(); };
+    S.onKey = function (ev) { if (ev.key !== 'Escape') return; if (S.confirm && !S.confirmMask.hidden) closeConfirm(); else if (S.drawerId) closeDrawer(); else if (S.engConfirm) { S.engConfirm = ''; paintEngine(); } };
     document.addEventListener('keydown', S.onKey);
   }
   function render(container) {

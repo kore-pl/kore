@@ -8,6 +8,7 @@
 ### Added
 
 - **web/dns.js 接通 DNS 服务管理面板**：状态探测，启动走 root-action 直接执行，停止与重启在面板二次确认后带 `confirm:true` 调用；升级计划只读、不代执行；不改协议、不 bump 内核版本；口径见 PARITY-MATRIX §4 / §7。
+- **web/container.js 接通容器引擎页签**：版本/运行态探测（单元、CLI/daemon 版本、cgroup/rootless 等），启动走 root-action 直接执行，停止与重启在面板二次确认后带 `confirm:true` 调用；升级计划只读、可复制命令、`executed:false`、不代执行；D2 引擎安装仍未做（仅 `install_hint` 提示，形状表无包管理器执行面）；不改协议、不 bump 内核版本；口径见 PARITY-MATRIX §4 / §7。
 
 ### Fixed
 

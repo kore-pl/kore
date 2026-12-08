@@ -69,7 +69,7 @@
 | file | 文件 | 运维工具 | 浏览、上传下载、权限、压缩、回收站 | 代码编辑 IDE、构建 | 定位正确 |
 | terminal | 交互终端 | 运维工具 | Web 终端会话 | 远程 IDE | 定位正确 |
 | discover | 本机服务发现 | 运维工具 | 服务/端口/摘要 | 业务拓扑推测 | 定位正确 |
-| container | 容器与镜像 | 软件运行面 | 镜像/容器/网络/日志/启停/更新/健康 | 镜像构建流水线（CI）、代码调试 | 定位正确；引擎安装/版本/升级缺失 |
+| container | 容器与镜像 | 软件运行面 | 镜像/容器/网络/日志/启停/更新/健康 | 镜像构建流水线（CI）、代码调试 | 定位正确；D1 版本探测 / D5 启停 / D10 升级计划已交付，D2 引擎安装未做 |
 | runtime-php/node/python | 语言运行时软件 | 软件 | 版本、启用、扩展安装/卸载、守护进程、日志、诊断 | 项目代码构建、代码调试 | 定位正确 |
 | site | 站点 / vhost | 应用实例 | 站点 CRUD、启停、SSL、代理、重写、PHP 绑定、流量 | 管理 nginx 软件本身（归 service） | 定位正确；需明确 nginx 软件边界 |
 | app-deploy | 应用实例 | 应用实例 | 模板部署、升级、启停、日志、任务 | 代码编译/构建、调试 | 定位正确 |
@@ -142,7 +142,7 @@
 
 | 插件 | 缺口 | 处理 |
 | --- | --- | --- |
-| container | 引擎安装/版本/升级（D1/D2/D10） | 增加 engine 探测与版本；安装/升级需包管理受控面 |
+| container | 引擎版本/启停/安装/升级（D1/D2/D5/D10） | D1 引擎版本/单元/运行态探测、D5 启停/重启（经 root-action 执行 systemctl，停止/重启需 `confirm:true`）、D10 升级计划（只读给计划与可复制命令、`executed:false`，不代执行）已由插件后端交付（`272e995`；`internal/containerop/engine.go` / `call.go`；`container.engine` / `engine.start|stop|restart|upgrade` 与 3 条 systemctl root_actions）；D2 引擎安装仍未实现——只有 `install_hint` 提示与升级命令文案，形状表无包管理器执行面；主壳 `web/container.js` 已接入引擎页签 |
 | dns | 引擎版本/启停/配置/备份（D1/D5/D6/D10） | D1 版本/单元探测、D5 启停/重启（systemctl root-action；停止/重启由面板二次确认后带 `confirm:true` 调用）、D10 升级计划（只给计划不代执行）已由插件后端交付（`9b6b99d`；`internal/dnsop/engine_control.go` / `call.go`；`dns.engine.start/stop/restart/upgrade`、`dns.logs` 与 3 条 root_actions）；D6 配置/备份按 ADR-0051 仍不做，zone/记录面保留；主壳 `web/dns.js` 已接入「DNS 服务管理」面板（启动/停止/重启、升级计划只读） |
 | service | drop-in 配置写入（D4） | 复用 ADR-0028 受控写，补 `conf.d` 类别 |
 | network | 写路径已接内核通道（`95ee579`） | DNS 的 iface 仍在声明段，待内核新增 `dns` Tail 形状 |
@@ -173,7 +173,7 @@
 | P0-c redis | 已完成 | `d397abd`；`make check` + `-race` 全绿 |
 | network 写路径 root-action | 已完成 | `95ee579`；`go test ./... -race` 全绿（含 WIP 的 boundary/fault/realnet） |
 | dns 引擎生命周期 | 已完成 | `9b6b99d`（`internal/dnsop/engine_control.go` / `call.go`）：D1 版本/单元探测、D5 启停/重启、D10 升级计划（只给计划不代执行）与 `dns.logs` 已交付；D6 配置/备份按 ADR-0051 不做；主壳 `web/dns.js` 已接入「DNS 服务管理」面板（启动/停止/重启，停止与重启二次确认、升级计划只读），`node --check` 与 `make frontend` 通过 |
-| container 引擎生命周期 | 待开始 | D1/D2/D10 未做 |
+| container 引擎生命周期 | 部分完成（D1/D5/D10 已完成，D2 未做） | `272e995`（`internal/containerop/engine.go` / `call.go`；`info.json` 声明 `container.engine` / `engine.start|stop|restart|upgrade` 与 3 条 systemctl root_actions）：D1 版本/单元/运行态探测、D5 启停/重启（停止/重启需面板二次确认带 `confirm:true`）、D10 升级计划（只读、可复制命令、`executed:false`）已交付；D2 引擎安装未做（仅 `install_hint` 提示，形状表无包管理器执行面）；主壳 `web/container.js` 引擎页签已接入（`container.engine` / `engine.start|stop|restart|upgrade` 均有实调用，停止/重启二次确认，升级计划只读），`node --check` 与 `make frontend` 通过 |
 | ADR-0028 单文件受控块写（hosts/fstab） | 已完成 | kore `block_write`（协议 + `filewrite.Block` + `privilege.fileblock`）；`-race` 全绿 |
 | sysconfig hosts / sysctl / swap·挂载持久化接线 | 已完成 | sysconfig `3cd5e61`；SDK v0.6.0；`go test ./... -race` 全绿（含 fake 通道块写/drop-in 单测） |
 | 数据库软件安装 / 版本升级（包管理受控面） | 已完成 | kore `5877c2e`（apt/dnf 窄形状 + ADR-0074，白名单 22→24）；db-mysql `f97bd2a`、db-postgres `2dbfeae`（`package.plan` / `install` / `upgrade`，执行走 root-action 并回读版本）；`go test ./...` 与 `internal -race` 全绿 |
