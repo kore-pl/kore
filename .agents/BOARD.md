@@ -586,3 +586,40 @@ systemctl 的语句 "start" 不在受控形状内
 
 **方法沉淀**：门禁全绿 ≠ 能装上。**「真装一次」是唯一能证明可安装的证据**——这次两个
 缺陷都是格式校验之外的东西。建议把「索引里的包逐个真装」纳入发版前检查。
+
+### CS-20261208-01 · conflicts 互斥检查（协议早有、实现一直缺失）+ 预设版本漂移
+
+> 起因：核对 `depends_on` / `conflicts` 时发现 `conflicts` 在代码里**只被用来校验 id 字面量**。
+> 顺着查到两处真实缺陷。
+
+**缺陷一（已修）：`conflicts` 从未在安装期生效**
+
+`docs/PLUGIN-PROTOCOL.md` §3.1 与 §11 明文规定「conflicts 与已装集合求交，有交集即拒绝
+安装并回 `E_CONFLICT`」，但 `internal/core/registry/validate.go` 只用它检查 id 合法性，
+**安装路径没有任何地方读它**。后果：`db-mysql` 与 `db-postgres` 互相声明冲突，却可以同时装上。
+
+修复：新增 `internal/core/installer/conflicts.go`，接入 `checkManifest`（commit 落位之前）。
+判定**双向**——待装包的 conflicts 命中已装 id，或已装插件单方面声明了待装 id
+（老版本插件不回溯 conflicts，只靠单向会漏）。读磁盘 `<pluginRoot>/<id>/current/info.json`
+而非状态库：安装记录只存 `depends_on` 不存 `conflicts`，且这样顺带覆盖「目录在但记录缺失」。
+
+**真机验证（隔离实例，两个方向都跑）**：
+
+| 顺序 | 结果 |
+| --- | --- |
+| 先装 db-mysql 0.10.0 → 再装 db-postgres 0.11.0 | 前者 exit 0；后者 **exit 2**，报「插件 db-postgres 与已装的 db-mysql 冲突（db-postgres 的 conflicts 声明了 db-mysql），请先卸载 db-mysql 再安装」；落位目录只有 `db-mysql`，无残留 |
+| 先装 db-postgres → 再装 db-mysql | 对称：前者 exit 0，后者 exit 2，报错同样准确，落位只有 `db-postgres` |
+
+**缺陷二（已修）：13 处预设固定版本落后于索引**
+
+`presets-check` 长期报 5 个 FAIL（`full` 8 处、`db-only` 3 处、`web-pro` 1 处、`gateway` 1 处）。
+后果不只是门禁红：`kored install --scenario` **按预设里的 version 解析目标版本**，
+钉着旧版本会让用户「按预设批量安装」装到旧版，或在该旧版 Release 已不存在时直接失败。
+
+修复后：`presets-check` 由 **8 fail / 4 pass → 0 fail / 8 pass**（21 warn 为已知项）。
+
+**方法沉淀**：
+1. 协议写了而代码没做，是最难被发现的一类缺陷——**门禁检查字段存在性，不检查字段语义是否被消费**。
+   建议：字段新增 `E_*` 承诺时，同步加一条「该字段被消费」的行为测试（本次已为 conflicts 补齐 4 条）。
+2. 预设/索引/仓库三处的版本是同一事实的三种投影，任何一处漂移都会让用户装错东西；
+   `presets-check` 已在守，但需要有人在它红的时候去修，不能长期带红。
