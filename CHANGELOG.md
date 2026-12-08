@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **发版文档口径与 20 target 脚本真源对齐**：`docs/RELEASE.md` §6.0–6.2 的覆盖表序号、`--version` 示例与 URL 预检数量此前停留在「16 插件 / 18 target / 17 个值 / 48 URL」，与 `scripts/release.sh` 的 `TARGETS_ALL`（kore + 18 插件 + index 共 20 target；19 代码仓 × 三端 = 57 URL）不符；已按脚本真源纠正，示例版本同步为各仓当前版本。示例仅作说明、不执行发版。
+
 ## [0.1.16] - 2026-12-06
 
 > 本次是 **插件总线与 SDK 受控写面收口的一版**：总线多路复用 / 请求级超时 / 背压 / 事件 SSE
