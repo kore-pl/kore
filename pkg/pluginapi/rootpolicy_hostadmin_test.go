@@ -435,6 +435,98 @@ func TestPackageManagerAndResolvectlAppendedShapes(t *testing.T) {
 	}
 }
 
+// TestContainerEnginePackageShapesADR0075 锁定 ADR-0075 的容器引擎包闭集扩展。
+//
+// ① 三个引擎包在 apt-get/dnf 的安装与仅升级语句上放行；
+// ② remove 语句只认数据库闭集，引擎包必须拒绝（不开放引擎卸载）；
+// ③ podman / 通用包名 / 版本钉 / 通配符 / 多包仍拒绝；
+// ④ ADR-0074 的数据库闭集 6 个包在所有原有语句上继续放行；
+// ⑤ IsManagedPackage 覆盖两个闭集：账本回滚 purge_kind=package.remove 可回滚引擎安装。
+func TestContainerEnginePackageShapesADR0075(t *testing.T) {
+	engines := []string{"docker.io", "docker-ce", "containerd.io"}
+	dbPackages := []string{"mysql-server", "default-mysql-server", "mariadb-server",
+		"postgresql", "postgresql-16", "postgresql-server"}
+	installStatements := [][]string{
+		{"apt-get", "install", "-y", "--no-install-recommends"},
+		{"apt-get", "install", "-y", "--only-upgrade", "--no-install-recommends"},
+		{"dnf", "install", "-y"},
+		{"dnf", "upgrade", "-y"},
+	}
+	removeStatements := [][]string{{"apt-get", "remove", "-y"}, {"dnf", "remove", "-y"}}
+
+	// ① 引擎包 × 四条安装/仅升级语句：全部放行。
+	for _, declared := range installStatements {
+		for _, pkg := range engines {
+			pkg := pkg
+			t.Run("引擎包放行_"+strings.Join(declared, "_")+"_"+pkg, func(t *testing.T) {
+				if err := ValidateRootAppendedArgv(declared, []string{pkg}); err != nil {
+					t.Fatalf("引擎包应放行：declared=%v pkg=%s err=%v", declared, pkg, err)
+				}
+			})
+		}
+	}
+
+	// ④ 数据库闭集 × 四条安装/仅升级 + 两条 remove：全部放行（旧闭集不得回退）。
+	for _, declared := range append(append([][]string{}, installStatements...), removeStatements...) {
+		for _, pkg := range dbPackages {
+			pkg := pkg
+			t.Run("数据库包仍放行_"+strings.Join(declared, "_")+"_"+pkg, func(t *testing.T) {
+				if err := ValidateRootAppendedArgv(declared, []string{pkg}); err != nil {
+					t.Fatalf("数据库包应放行：declared=%v pkg=%s err=%v", declared, pkg, err)
+				}
+			})
+		}
+	}
+
+	// ② 引擎包到 remove：必须拒绝（不开放引擎卸载）。
+	for _, declared := range removeStatements {
+		for _, pkg := range engines {
+			pkg := pkg
+			t.Run("引擎包装卸拒绝_"+strings.Join(declared, "_")+"_"+pkg, func(t *testing.T) {
+				if err := ValidateRootAppendedArgv(declared, []string{pkg}); err == nil {
+					t.Fatalf("引擎包装卸应拒绝：declared=%v pkg=%s", declared, pkg)
+				}
+			})
+		}
+	}
+
+	// ③ 闭集外：podman / 通用包名 / 版本钉 / 通配符 / 多包，安装与仅升级语句全拒。
+	illegal := []struct {
+		name     string
+		appended []string
+	}{
+		{"podman", []string{"podman"}},
+		{"通用包名", []string{"openssh-server"}},
+		{"版本钉", []string{"docker-ce=5:24.0"}},
+		{"通配符", []string{"docker-*"}},
+		{"多包", []string{"docker.io", "containerd.io"}},
+	}
+	for _, declared := range installStatements {
+		for _, tc := range illegal {
+			tc := tc
+			t.Run("闭集外拒绝_"+strings.Join(declared, "_")+"_"+tc.name, func(t *testing.T) {
+				if err := ValidateRootAppendedArgv(declared, tc.appended); err == nil {
+					t.Fatalf("闭集外追加应拒绝：declared=%v appended=%v", declared, tc.appended)
+				}
+			})
+		}
+	}
+
+	// ⑤ IsManagedPackage 是账本回滚与 purge_op 的包名门禁（rootaction.go:141 /
+	// changes.go:195）：引擎安装要按 ADR-0075 §2.2 第 4 条 writes_host +
+	// purge_kind=package.remove 落可回滚记录，故引擎包必须在该函数内。
+	for _, pkg := range append(append([]string{}, dbPackages...), engines...) {
+		if !IsManagedPackage(pkg) {
+			t.Errorf("IsManagedPackage(%q) 应为 true（受控闭集 / 可回滚）", pkg)
+		}
+	}
+	for _, pkg := range []string{"podman", "openssh-server", "docker-ce=5:24.0", "docker-*", "docker.io:amd64"} {
+		if IsManagedPackage(pkg) {
+			t.Errorf("IsManagedPackage(%q) 应为 false（闭集外）", pkg)
+		}
+	}
+}
+
 // TestHostAdminAppendedArgsCountLimit 锁定「追加超出条数必须拒」。
 func TestHostAdminAppendedArgsCountLimit(t *testing.T) {
 	// 单参数 Tail：多给一个就超条数。

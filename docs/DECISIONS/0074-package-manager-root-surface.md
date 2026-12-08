@@ -113,3 +113,7 @@ purge kind 的协议与执行细节见 [ADR-0023 §12](./0023-zero-intrusion.md)
 - 失败回退：尽力执行 `pg_dropcluster <new> <cluster> --stop` 与 `pg_ctlcluster <old> <cluster> start`，并把回退结果如实返回；回退失败不得报告成功。
 
 风险：这三个命令可迁移/删除数据库集群，属高影响面；仅由 db-postgres 的 admin 方法在用户显式确认后调用，并留 begin/end 审计。跨版本升级不写入 `changes.jsonl`（无可信回滚）。
+
+## 6. 增补注记（2026-12-08，append-only）
+
+[ADR-0075](./0075-container-engine-package-surface.md) 在本 ADR 的包名闭集上扩展容器引擎包（`docker.io` / `docker-ce` / `containerd.io`，`podman` 不纳入），供 container 插件 D2 引擎安装真执行；**本 ADR 扩展闭集，其余继续有效**，原文不改。引擎包只挂在现有 apt-get / dnf 的安装与仅升级语句 Tail 上逐位校验，不开放引擎卸载与跨版本升级迁移；闭集外软件仍按 §4.1 走新 ADR，不放宽为通用包名。

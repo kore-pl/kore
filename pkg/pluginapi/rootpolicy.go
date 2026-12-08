@@ -304,14 +304,21 @@ var RootCommandPolicies = map[string]CommandPolicy{
 
 	// apt-get：只开放元数据刷新、安装与「仅升级」三类语句（ADR-0074）。
 	//
-	// 包名必须走 Tail 且限定 shapeManagedDBPackage 闭集：安装任意包等价于任意
-	// root 代码执行（postinst / 仓库内新版本），不是「装个软件」这种低危动作。
+	// 包名必须走 Tail 且限定受控闭集（shapeManagedDBPackage / shapeContainerEnginePackage，
+	// ADR-0074 / ADR-0075）：安装任意包等价于任意 root 代码执行（postinst / 仓库内新版本），
+	// 不是「装个软件」这种低危动作。安装与仅升级认两个闭集；remove 只认数据库闭集，
+	// 不开放引擎卸载。同一声明段用两条 Tail 不同的形状并列，由 matchStatements +
+	// checkTail 逐位择一命中：不改原闭集、不放宽通用包名、命令名数量不变。
 	"apt-get": {Patterns: []CommandPattern{
 		{Tokens: []TokenSpec{lit("update")}, Note: "刷新包索引"},
 		{Tokens: []TokenSpec{lit("install"), lit("-y"), lit("--no-install-recommends")},
 			Tail: []ArgShape{shapeManagedDBPackage}, Note: "安装数据库软件包（包名走追加）"},
+		{Tokens: []TokenSpec{lit("install"), lit("-y"), lit("--no-install-recommends")},
+			Tail: []ArgShape{shapeContainerEnginePackage}, Note: "安装容器引擎包（包名走追加；ADR-0075）"},
 		{Tokens: []TokenSpec{lit("install"), lit("-y"), lit("--only-upgrade"), lit("--no-install-recommends")},
 			Tail: []ArgShape{shapeManagedDBPackage}, Note: "仅升级已安装的数据库软件包（包名走追加）"},
+		{Tokens: []TokenSpec{lit("install"), lit("-y"), lit("--only-upgrade"), lit("--no-install-recommends")},
+			Tail: []ArgShape{shapeContainerEnginePackage}, Note: "仅升级容器引擎包（包名走追加；ADR-0075）"},
 		{Tokens: []TokenSpec{lit("remove"), lit("-y")},
 			Tail: []ArgShape{shapeManagedDBPackage}, Note: "卸载数据库软件包（保留数据目录；包名走追加）"},
 	}},
@@ -321,8 +328,12 @@ var RootCommandPolicies = map[string]CommandPolicy{
 		{Tokens: []TokenSpec{lit("makecache")}, Note: "刷新包索引"},
 		{Tokens: []TokenSpec{lit("install"), lit("-y")},
 			Tail: []ArgShape{shapeManagedDBPackage}, Note: "安装数据库软件包（包名走追加）"},
+		{Tokens: []TokenSpec{lit("install"), lit("-y")},
+			Tail: []ArgShape{shapeContainerEnginePackage}, Note: "安装容器引擎包（包名走追加；ADR-0075）"},
 		{Tokens: []TokenSpec{lit("upgrade"), lit("-y")},
 			Tail: []ArgShape{shapeManagedDBPackage}, Note: "升级数据库软件包（包名走追加）"},
+		{Tokens: []TokenSpec{lit("upgrade"), lit("-y")},
+			Tail: []ArgShape{shapeContainerEnginePackage}, Note: "升级容器引擎包（包名走追加；ADR-0075）"},
 		{Tokens: []TokenSpec{lit("remove"), lit("-y")},
 			Tail: []ArgShape{shapeManagedDBPackage}, Note: "卸载数据库软件包（保留数据目录；包名走追加）"},
 	}},
@@ -1041,8 +1052,25 @@ var shapeDNSServerList = ArgShape{Name: "dns-server-list",
 var shapeManagedDBPackage = ArgShape{Name: "managed-db-package",
 	Pattern: regexp.MustCompile(`^(?:mysql-server|default-mysql-server|mariadb-server|postgresql|postgresql-1[0-9]|postgresql-server)$`)}
 
+// shapeContainerEnginePackage 是 ADR-0075 新增的容器引擎包闭集（docker.io / docker-ce /
+// containerd.io）；podman 与任何闭集外包名都不进表。与数据库闭集并列、互不放宽：
+// 只挂在 apt-get / dnf 的安装与仅升级语句 Tail 上，remove 语句不挂（不开放引擎卸载）。
+var shapeContainerEnginePackage = ArgShape{Name: "container-engine-package",
+	Pattern: regexp.MustCompile(`^(?:docker\.io|docker-ce|containerd\.io)$`)}
+
 // IsManagedPackage 报告包名是否在受控闭集内（账本回滚与运行时 purge op 复用）。
-func IsManagedPackage(pkg string) bool { return shapeManagedDBPackage.Match(pkg) }
+//
+// 必须同时覆盖数据库与容器引擎两个闭集：ADR-0075 §2.2 第 4 条要求引擎安装动作
+// writes_host=true + purge_kind=package.remove 在 changes.jsonl 落可回滚记录，而
+// purge_op 的包名门禁正是本函数（rootaction.go:141 的 validatePurgeOp、
+// cmd/kored/changes.go:195 的回滚执行路径）。若这里仍只认数据库包，引擎安装就
+// 无法回滚，与该裁决不一致。
+// 「remove 语句不认引擎包」只约束插件声明的 apt-get/dnf remove 形状（Tail 仍为
+// shapeManagedDBPackage）；package.remove 只能由已声明 purge_kind 的动作在运行时
+// 用其追加参数生成（rootaction.go:81/104），不构成独立开放引擎卸载的入口。
+func IsManagedPackage(pkg string) bool {
+	return shapeManagedDBPackage.Match(pkg) || shapeContainerEnginePackage.Match(pkg)
+}
 
 // shapePGMajor 是 PostgreSQL 主版本号（10–19）。
 var shapePGMajor = ArgShape{Name: "pg-major", Pattern: regexp.MustCompile(`^1[0-9]$`)}
