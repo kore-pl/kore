@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # scripts/release.sh — kore 多仓发布一键化（默认 dry-run，零写入）
 #
-# target: kore + 16 插件仓 + index（索引仓序列恒最后，共 18 个 target）
+# target: kore + 18 插件仓 + index（索引仓序列恒最后，共 20 个 target）
 #   插件: site / waf / dns / ssh-guard / monitor / ssl / backup / network /
 #         container / db-postgres / runtime-node / runtime-python / db-mysql /
-#         redis / app-deploy / firewall（仓目录 ../kore-plugin-<id>）
+#         redis / app-deploy / firewall / service / sysconfig（仓目录 ../kore-plugin-<id>）
 #   顺序: kore → site → waf → dns → ssh-guard → monitor → ssl → backup → network →
 #         container → db-postgres → runtime-node → runtime-python → db-mysql →
-#         redis → app-deploy → firewall → index
+#         redis → app-deploy → firewall → service → sysconfig → index
 #   （未纳入 target 集的插件需要发版时，先扩 TARGETS_ALL 与 docs/RELEASE.md §6.0 覆盖表）
 # 默认只预演：打印每一步将执行的完整命令与前置校验结果；不 tag / 不 push / 不建 release。
 # 真实执行：--yes（必须同时给 --version=... 显式版本断言；tracked 工作树必须干净）。
-# 每仓步骤：前置（干净树/HEAD/tag 不存在/dist sha+size 与索引一致/URL 预检）
+# 每仓步骤：前置（干净树/HEAD/tag 不存在/dist sha+size 与索引一致/verify-package 安装期校验/URL 预检）
 #   → annotated tag（显式钉 sha）→ 三端 push（权威源先、镜像后）
 #   → gh release create 挂 dist tar.gz + .sha256 → 打印 Gitee 补建引用
 #   （scripts/gitee-release-fill.sh --dir <仓> --require-dist，本脚本不代跑）。
@@ -31,7 +31,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WS="$(cd "$ROOT/.." && pwd)"
 IDX="$WS/kore-plugins"
 
-TARGETS_ALL=(kore site waf dns ssh-guard monitor ssl backup network container db-postgres runtime-node runtime-python db-mysql redis app-deploy firewall index)
+TARGETS_ALL=(kore site waf dns ssh-guard monitor ssl backup network container db-postgres runtime-node runtime-python db-mysql redis app-deploy firewall service sysconfig index)
 REAL=0
 ONLY_SPEC=""
 SKIP_PUSH=0
@@ -145,14 +145,14 @@ PY
 
 # 选择与顺序：canonical 顺序 kore → site → waf → dns → ssh-guard → monitor → ssl →
 # backup → network → container → db-postgres → runtime-node → runtime-python →
-# db-mysql → redis → app-deploy → firewall → index，与 --only 书写顺序无关
+# db-mysql → redis → app-deploy → firewall → service → sysconfig → index，与 --only 书写顺序无关
 SELECTED=()
 if [ -n "$ONLY_SPEC" ]; then
   IFS=',' read -r -a _only <<< "$ONLY_SPEC"
   for want in "${_only[@]}"; do
     case "$want" in
-      kore|site|waf|dns|ssh-guard|monitor|ssl|backup|network|container|db-postgres|runtime-node|runtime-python|db-mysql|redis|app-deploy|firewall|index) ;;
-      *) die "非法 --only 值: $want（合法值 kore|site|waf|dns|ssh-guard|monitor|ssl|backup|network|container|db-postgres|runtime-node|runtime-python|db-mysql|redis|app-deploy|firewall|index）" ;;
+      kore|site|waf|dns|ssh-guard|monitor|ssl|backup|network|container|db-postgres|runtime-node|runtime-python|db-mysql|redis|app-deploy|firewall|service|sysconfig|index) ;;
+      *) die "非法 --only 值: $want（合法值 kore|site|waf|dns|ssh-guard|monitor|ssl|backup|network|container|db-postgres|runtime-node|runtime-python|db-mysql|redis|app-deploy|firewall|service|sysconfig|index）" ;;
     esac
   done
   for t in "${TARGETS_ALL[@]}"; do
@@ -283,7 +283,18 @@ for t in "${CODE_TARGETS[@]}"; do
     "https://github.com/kore-pl/kore-plugin-$t/releases/download/$tag/$t-$ver.tar.gz") ;;
     *) die "$t 索引 download_url 形状不符（期望 .../download/$tag/$t-$ver.tar.gz）: $idx_url" ;;
   esac
-  ok "$t v$ver dist sha/size 与索引逐字一致（sha=${got_sha:0:8} size=$got_size）"
+  # 安装期校验（2026-12-08 增补）：门禁全绿 ≠ 装得上。
+  # 2026-12-07 曾出现 service 因 requires_root 与 root_actions 错配从商店装失败，
+  # 而当时 dist sha/size、索引、21 段门禁全部通过。这里用内核安装器的同一套
+  # registry.Parse 再验一次，把「装不上」挡在打 tag 之前。
+  if [ -x "$ROOT/bin/kored" ]; then
+    if ! "$ROOT/bin/kored" verify-package "$tar" >/dev/null 2>&1; then
+      printf '  [FAIL] %s 安装期校验未通过（%s verify-package），拒绝发版\n' "$t" "$tar" >&2
+      "$ROOT/bin/kored" verify-package "$tar" 2>&1 | head -n3 >&2 || true
+      die "$t 的包内核安装期校验失败（改 info.json 后重新 make dist）"
+    fi
+    ok "$t v$ver 安装期校验通过（kored verify-package）"
+  fi
 done
 
 section "预检 5/7 · 目标 tag 不存在 + push target URL 预检"

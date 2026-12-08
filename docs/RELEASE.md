@@ -195,7 +195,7 @@ SDK `v0.1.3` 起提供统一自检入口 `pluginapitest.CheckInfoJSON(t, "info.j
 
 ### 6.0 覆盖面（task-177 扩展，2026-12-01）
 
-`--only` 支持逐插件 id；target 集固定为 **18 个 target = kore + 16 个插件仓 + index**，canonical 顺序与版本声明来源：
+`--only` 支持逐插件 id；target 集固定为 **20 个 target = kore + 18 个插件仓 + index**，canonical 顺序与版本声明来源：
 
 | # | target | 仓（GitHub `kore-pl/...`） | 权威 remote | 版本声明 | 序列形态 |
 | --- | --- | --- | --- | --- | --- |
@@ -204,9 +204,10 @@ SDK `v0.1.3` 起提供统一自检入口 `pluginapitest.CheckInfoJSON(t, "info.j
 | 6–9 | `monitor` / `ssl` / `backup` / `network` | `kore-plugin-<id>` | `origin` | 仓内 `info.json.version` | 前置 → tag → push → release（2026-12-01 release-ext 扩展） |
 | 10–16 | `container` / `db-postgres` / `runtime-node` / `runtime-python` / `db-mysql` / `redis` / `app-deploy` | `kore-plugin-<id>` | `origin` | 仓内 `info.json.version` | 前置 → tag → push → release |
 | 17 | `firewall` | `kore-plugin-firewall` | `origin` | 仓内 `info.json.version` | 前置 → tag → push → release（2026-12-02 fw-release-fix 补发纳入） |
-| 18 | `index` | `kore-plugins` | `origin` | static（推 `main`） | 仅推索引（恒最后） |
+| 18 | `service` / `sysconfig` | `kore-plugin-<id>` | `origin` | 仓内 `info.json.version` | 前置 → tag → push → release（2026-12-08 新增插件纳入） |
+| 19 | `index` | `kore-plugins` | `origin` | static（推 `main`） | 仅推索引（恒最后） |
 
-- **每仓步骤**（代码仓）：前置（tracked 干净树 / HEAD+分支记录 / 本地与三端 tag 不存在 / dist sha+size 与索引逐字一致 / URL 预检）→ annotated tag（显式钉 sha，§2.1）→ 三端 push（权威源先、`github`/`gitee` 镜像后）→ `gh release create` 挂 `dist/<id>-<ver>.tar.gz` + `.sha256` → **打印** Gitee 补建引用（`scripts/gitee-release-fill.sh --dir <仓> --require-dist`，不代跑，见 GITEE-MIRROR §8.4）。
+- **每仓步骤**（代码仓）：前置（tracked 干净树 / HEAD+分支记录 / 本地与三端 tag 不存在 / dist sha+size 与索引逐字一致 / **kored verify-package 安装期校验** / URL 预检）→ annotated tag（显式钉 sha，§2.1）→ 三端 push（权威源先、`github`/`gitee` 镜像后）→ `gh release create` 挂 `dist/<id>-<ver>.tar.gz` + `.sha256` → **打印** Gitee 补建引用（`scripts/gitee-release-fill.sh --dir <仓> --require-dist`，不代跑，见 GITEE-MIRROR §8.4）。
 - `--only` 只影响预检与序列**范围**，不影响顺序（固定 canonical 序，`index` 恒最后）；逗号分隔可多选。
 - **未纳入 target 集**的插件（echo / file / integrity / cron / logs / runtime-php / terminal / process / discover）不在本脚本范围；需要发版时先扩 `scripts/release.sh` 的 `TARGETS_ALL` 与本表，再跑 dry-run。（`firewall` 已于 2026-12-02 纳入，见上表第 17 行。）
 - 全量 dry-run 实跑记录（原 13 target，exit 0，零写操作复核）见 `.agents/verify/release-full.md`；4 插件扩展与真实发布回读见 `.agents/verify/release-ext.md`。
