@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **web/dns.js 接通 DNS 服务管理面板**：状态探测，启动走 root-action 直接执行，停止与重启在面板二次确认后带 `confirm:true` 调用；升级计划只读、不代执行；不改协议、不 bump 内核版本；口径见 PARITY-MATRIX §4 / §7。
+
 ### Fixed
 
 - **发版文档口径与 20 target 脚本真源对齐**：`docs/RELEASE.md` §6.0–6.2 的覆盖表序号、`--version` 示例与 URL 预检数量此前停留在「16 插件 / 18 target / 17 个值 / 48 URL」，与 `scripts/release.sh` 的 `TARGETS_ALL`（kore + 18 插件 + index 共 20 target；19 代码仓 × 三端 = 57 URL）不符；已按脚本真源纠正，示例版本同步为各仓当前版本。示例仅作说明、不执行发版。

@@ -3,6 +3,10 @@
    方法名必须带域前缀。读：dns.status / dns.zones / dns.records / dns.query；
    写：dns.record.add / record.update / record.delete（bind9 RFC 2136 动态更新，零 root；
    需一次性配好 TSIG 密钥），dns.reload（手工改过 zone 文件后重载，非记录写入所需）。
+   DNS 服务生命周期（后端已实现，本页只接入口）：dns.engine.start 入参 {engine}；
+   dns.engine.stop / dns.engine.restart 入参 {engine, confirm:true}（后端强制二次确认：
+   未带 confirm 返回中文 invalid 错误；面板先出确认条，点确认才带 confirm:true 调用）；
+   dns.engine.upgrade 入参 {engine} 只返回升级计划（executed:false），面板不代执行、只展示可复制命令。
    三种降级：没有 DNS 服务（E_NO_ENGINE）/ 区域文件读不到（E_NEED_ROOT）/ 插件未安装（E_NOTFOUND）。
    本页不轮询：状态与列表都是用户触发或进页时各查一次。 */
 (function () {
@@ -33,6 +37,8 @@
       qName: '', qType: 'A', qBusy: false, qResult: null, qError: '', qMsg: '',
       wMode: 'add', wOldValue: '', wBusy: false, wMsg: '', wTone: '', wConfirm: null,
       reloadBusy: false, reloadMsg: '', reloadTone: '',
+      svcEngine: '', svcBusy: false, svcConfirm: null,
+      svcMsg: '', svcTone: '', svcUpgrade: null,
       notInstalled: false, busy: false, destroyed: false };
   }
   var S = fresh();
@@ -237,10 +243,200 @@
   }
   function hidePanels(hidden) {
     var flag = hidden === undefined ? true : !!hidden;
-    [S.queryPanel, S.zonesPanel, S.recordsPanel, S.writePanel].forEach(function (p) { if (p) p.hidden = flag; });
+    [S.svcPanel, S.queryPanel, S.zonesPanel, S.recordsPanel, S.writePanel].forEach(function (p) { if (p) p.hidden = flag; });
   }
 
-  // ---- ② 即时查询 ----
+  // ---- ② DNS 服务管理（后端已实现能力的主壳入口，计划只读、动作不伪造）----
+  function serviceCandidates() {
+    var st = S.status || {};
+    return (st.engines || []).filter(function (e) { return e && (e.detected || e.running); });
+  }
+  function currentService(cands) {
+    var found = null;
+    (cands || serviceCandidates()).forEach(function (e) { if (e.engine === S.svcEngine) found = e; });
+    return found;
+  }
+  function serviceDefault(cands) {
+    var st = S.status || {}, pick = '';
+    cands.forEach(function (e) { if (e.engine === st.engine) pick = e.engine; });
+    if (!pick) cands.forEach(function (e) { if (e.primary) pick = e.engine; });
+    if (!pick && cands.length) pick = cands[0].engine;
+    return pick;
+  }
+  // 后端 enabled 是 systemd 原样字符串（enabled / disabled / static / masked / unknown）。
+  // 兼容布尔只是因为不同插件版本可能回读简化值，展示口径保持一致。
+  function enabledText(v) {
+    if (v === true || v === 'enabled' || v === 'true') return '已开启';
+    if (v === false || v === 'disabled' || v === 'false') return '未开启';
+    if (v === 'static') return '静态（由系统管理）';
+    if (v === 'masked') return '已屏蔽';
+    return '—';
+  }
+  function serviceName(e) { return (e && (e.name || engineText(e.engine))) || 'DNS 服务'; }
+  function applyServiceReadback(engine, d) {
+    if (!S.status || !d) return;
+    (S.status.engines || []).forEach(function (e) {
+      if (e.engine !== engine) return;
+      if (typeof d.running === 'boolean') e.running = d.running;
+      if (d.enabled !== undefined) e.enabled = d.enabled;
+      if (d.version) e.version = d.version;
+    });
+  }
+  function paintServiceUpgrade(u) {
+    var box = add(S.svcHost, el('div', 'dns-callout dns-callout-warn'));
+    box.setAttribute('role', 'status');
+    add(box, el('div', 'dns-callout-title', '升级计划（只查看，没有执行）'));
+    add(box, el('p', 'dns-callout-text',
+      'DNS 服务：' + (u.engine ? engineText(u.engine) : '—') + ' · 包管理器：' + (u.manager || '—') +
+      ' · 包名：' + (u.package || '—')));
+    add(box, el('p', 'dns-callout-text',
+      '已装版本：' + (u.installed || '—') + ' · 候选版本：' + (u.candidate || '—') +
+      ' · 可升级：' + (u.upgradable ? '是' : '否')));
+    var cmds = u.commands || [];
+    if (cmds.length) cmdBlock(box, cmds);
+    else add(box, el('p', 'dns-callout-text', '没有可直接复制的命令，请按上面的包名自行核对。'));
+    add(box, el('p', 'dns-callout-text',
+      '面板不代执行，请核对后自行在服务器执行。升级会重启 DNS 服务，本机解析会短暂中断。'));
+    if (u.hint) add(box, el('p', 'dns-callout-text', u.hint));
+  }
+  function paintService() {
+    if (!S.svcHost) return;
+    S.svcHost.textContent = '';
+    var cands = serviceCandidates();
+    if (S.statusError) {
+      S.svcHost.appendChild(emptyBlock(
+        '还读不到本机 DNS 服务状态。装好服务或修好配置后点「刷新」，这里就会出现可管理的服务。', '刷新', refreshAll));
+      return;
+    }
+    if (!S.status) { add(S.svcHost, el('div', 'dns-loading', '正在读取本机 DNS 服务…')); return; }
+    if (!cands.length) {
+      S.svcHost.appendChild(emptyBlock(
+        '没有可管理的 DNS 服务。装好 BIND9 / dnsmasq / systemd-resolved 后点「刷新」，这里就会出现服务列表。',
+        '刷新', refreshAll));
+      return;
+    }
+    if (!currentService(cands)) S.svcEngine = serviceDefault(cands);
+    var cur = currentService(cands);
+
+    // 下拉只列已检测到或正在运行的服务；换服务时清掉上一次的确认和升级计划，避免误作用。
+    var form = add(S.svcHost, el('div', 'dns-form dns-svc-form'));
+    S.svcSel = el('select', 'field-input');
+    cands.forEach(function (e) {
+      var o = el('option', null, serviceName(e) + (e.primary ? '（当前主用）' : ''));
+      o.value = e.engine; S.svcSel.appendChild(o);
+    });
+    S.svcSel.value = S.svcEngine;
+    on(S.svcSel, function () {
+      S.svcEngine = S.svcSel.value; S.svcConfirm = null; S.svcUpgrade = null;
+      S.svcMsg = ''; S.svcTone = ''; paintService();
+    }, 'change');
+    var engField = add(form, el('label', 'field'));
+    add(engField, el('span', 'field-label', 'DNS 服务')); add(engField, S.svcSel);
+    add(engField, el('span', 'field-hint', '从已检测到的服务里选一个，默认是你当前主用的。'));
+
+    var grid = add(S.svcHost, el('div', 'dns-grid'));
+    [
+      ['DNS 服务', serviceName(cur)],
+      ['版本', cur.version || '—'],
+      ['运行状态', cur.running ? '运行中' : '未运行'],
+      ['开机自启', enabledText(cur.enabled)],
+      ['服务单元', cur.unit || '—'],
+      ['主用', cur.primary ? '当前主用' : '—']
+    ].forEach(function (item) {
+      var cell = add(grid, el('div', 'dns-cell'));
+      add(cell, el('span', 'dns-cell-label', item[0]));
+      add(cell, el('span', 'dns-cell-value', item[1]));
+    });
+    var svcHint = cur.hint || cur.note || cur.error || (S.status.hint || '');
+    if (svcHint) add(S.svcHost, el('p', 'dns-callout-text', svcHint));
+
+    // 动作条：请求中全部禁用防重复点；停止 / 重启只出确认条，不直接发请求。
+    var ops = add(S.svcHost, el('div', 'dns-form-ops dns-svc-ops'));
+    var startBtn = add(ops, el('button', 'btn btn-primary', '启动')); startBtn.type = 'button';
+    var stopBtn = add(ops, el('button', 'btn btn-ghost', '停止')); stopBtn.type = 'button';
+    var restartBtn = add(ops, el('button', 'btn btn-ghost', '重启')); restartBtn.type = 'button';
+    var upgradeBtn = add(ops, el('button', 'btn btn-ghost', '检查升级')); upgradeBtn.type = 'button';
+    on(startBtn, function () { doServiceAction('start'); });
+    on(stopBtn, function () { askServiceConfirm('stop'); });
+    on(restartBtn, function () { askServiceConfirm('restart'); });
+    on(upgradeBtn, doServiceUpgrade);
+    [startBtn, stopBtn, restartBtn, upgradeBtn].forEach(function (b) { b.disabled = S.svcBusy; });
+    S.svcMsgHost = add(ops, el('span', 'dns-msg', ''));
+    S.svcMsgHost.textContent = S.svcMsg || '';
+    S.svcMsgHost.className = 'dns-msg' + (S.svcTone === 'ok' ? ' dns-msg-ok' : (S.svcTone === 'fail' ? ' dns-msg-fail' : ''));
+
+    if (S.svcConfirm) {
+      var box = add(S.svcHost, el('div', 'dns-confirm'));
+      var verb = S.svcConfirm.action === 'stop' ? '停止' : '重启';
+      var why = S.svcConfirm.action === 'stop'
+        ? '停止会中断本机解析：依赖这台机器查域名的程序会暂时无法解析，先确认它没有对外提供解析服务。'
+        : '重启期间本机解析会短暂中断，正在查询的程序可能报错。';
+      var p = add(box, el('p', 'dns-callout-text',
+        '确认' + verb + ' DNS 服务「' + S.svcConfirm.name + '」？' + why + '确认无误后再点下面的按钮。'));
+      var yes = add(p, el('button', 'btn btn-primary', '确认' + verb));
+      yes.type = 'button'; yes.disabled = S.svcBusy;
+      on(yes, function () { doServiceAction(S.svcConfirm.action); });
+      var no = add(p, el('button', 'btn btn-ghost', '取消'));
+      no.type = 'button'; no.disabled = S.svcBusy;
+      on(no, function () { S.svcConfirm = null; paintService(); });
+    }
+
+    if (S.svcUpgrade) paintServiceUpgrade(S.svcUpgrade);
+  }
+  function askServiceConfirm(action) {
+    if (S.svcBusy) return;
+    var cur = currentService(serviceCandidates());
+    if (!cur) return;
+    S.svcConfirm = { action: action, engine: S.svcEngine, name: serviceName(cur) };
+    S.svcMsg = ''; S.svcTone = ''; paintService();
+  }
+  function doServiceAction(action) {
+    if (S.svcBusy) return;
+    var engine = S.svcEngine;
+    var verb = action === 'start' ? '启动' : (action === 'stop' ? '停止' : '重启');
+    var name = S.svcConfirm && S.svcConfirm.engine === engine ? S.svcConfirm.name : serviceName(currentService());
+    var params = { engine: engine };
+    if (action === 'stop' || action === 'restart') params.confirm = true;
+    var req;
+    if (action === 'start') req = invoke('dns.engine.start', params);
+    else if (action === 'stop') req = invoke('dns.engine.stop', params);
+    else req = invoke('dns.engine.restart', params);
+    S.svcBusy = true; S.svcConfirm = null;
+    S.svcMsg = '正在' + verb + ' DNS 服务「' + name + '」…'; S.svcTone = ''; paintService();
+    req.then(function (d) {
+      if (S.destroyed) return;
+      S.svcBusy = false;
+      applyServiceReadback(engine, d);
+      S.svcMsg = '已' + verb + '「' + name + '」（运行：' + (d && d.running ? '运行中' : '未运行') +
+        '；开机自启：' + enabledText(d && d.enabled) + '）。' + ((d && d.hint) ? ' ' + d.hint : '');
+      S.svcTone = 'ok';
+      paintStatus(); paintService();
+    }, function (err) {
+      if (S.destroyed) return;
+      S.svcBusy = false;
+      S.svcMsg = writeFailure(err, verb); S.svcTone = 'fail'; paintService();
+    });
+  }
+  function doServiceUpgrade() {
+    if (S.svcBusy) return;
+    var engine = S.svcEngine;
+    if (!engine) return;
+    S.svcBusy = true; S.svcConfirm = null; S.svcUpgrade = null;
+    S.svcMsg = '正在检查「' + serviceName(currentService()) + '」的升级计划…'; S.svcTone = ''; paintService();
+    invoke('dns.engine.upgrade', { engine: engine }).then(function (d) {
+      if (S.destroyed) return;
+      S.svcBusy = false;
+      S.svcUpgrade = d || null;
+      S.svcMsg = '已获取升级计划（面板没有执行任何升级）。'; S.svcTone = 'ok'; paintService();
+    }, function (err) {
+      if (S.destroyed) return;
+      S.svcBusy = false;
+      S.svcUpgrade = null;
+      S.svcMsg = writeFailure(err, '检查升级'); S.svcTone = 'fail'; paintService();
+    });
+  }
+
+  // ---- ③ 即时查询 ----
   function paintQuery() {
     if (!S.queryHost) return;
     S.queryHost.textContent = '';
@@ -295,7 +491,7 @@
   }
   function paintQueryMsg() { if (S.qMsgHost) S.qMsgHost.textContent = S.qMsg || ''; }
 
-  // ---- ③ 区域列表 ----
+  // ---- ④ 区域列表 ----
   function paintZones() {
     if (!S.zonesHost) return;
     S.zonesHost.textContent = '';
@@ -341,7 +537,7 @@
     paintZones(); loadRecords(name); paintWriteMsg();
   }
 
-  // ---- ④ 区域记录（只读）----
+  // ---- ⑤ 区域记录（只读）----
   function paintRecords() {
     if (!S.recordsHost) return;
     S.recordsHost.textContent = '';
@@ -386,7 +582,7 @@
     });
   }
 
-  // ---- ⑤ 记录写入（BIND9 动态更新，零 root）----
+  // ---- ⑥ 记录写入（BIND9 动态更新，零 root）----
   function paintWriteMsg() {
     if (!S.wMsgHost) return;
     S.wMsgHost.textContent = S.wMsg || '';
@@ -496,13 +692,13 @@
 
   // ---- 加载 ----
   function loadStatus() {
-    S.statusError = ''; S.statusCode = ''; S.statusHint = ''; paintStatus();
+    S.statusError = ''; S.statusCode = ''; S.statusHint = ''; paintStatus(); paintService();
     invoke('dns.status', {}).then(function (d) {
-      if (S.destroyed) return; S.status = d; paintStatus();
+      if (S.destroyed) return; S.status = d; paintStatus(); paintService();
     }, function (err) {
       if (S.destroyed) return;
       S.statusError = err.message; S.statusCode = err.code || ''; S.statusHint = err.hint || '';
-      paintStatus();
+      paintStatus(); paintService();
     });
   }
   function loadZones() {
@@ -590,7 +786,9 @@
       '.dns-table tr{padding:var(--kore-space-2) 0 var(--kore-space-3);border-top:1px solid var(--kore-border-2);}',
       '.dns-table td{display:flex;gap:var(--kore-space-3);padding:var(--kore-space-1) var(--kore-space-4);}',
       '.dns-table td::before{content:attr(data-label);flex:0 0 72px;color:var(--kore-text-3);font-size:var(--kore-font-12);}',
-      '}'
+      '}',
+      '.dns-svc-form select.field-input{min-width:0;width:100%;}',
+      '@media (max-width:639px){.dns-svc-ops .btn{flex:1 1 auto;}}'
     ].join('\n');
     var style = el('style', null, css); style.id = 'kore-dns-css';
     document.head.appendChild(style);
@@ -613,7 +811,12 @@
     var rf = add(sOps, el('button', 'btn btn-ghost', '刷新')); rf.type = 'button'; on(rf, refreshAll);
     S.statusHost = add(status.panel, el('div', 'dns-status'));
 
-    // ② 即时查询
+    // ② DNS 服务管理（启停 / 重启 / 升级计划；停止与重启面板内二次确认）
+    var svc = panel('DNS 服务管理', '启动 / 停止 / 重启 / 检查升级');
+    add(S.root, svc.panel); S.svcPanel = svc.panel;
+    S.svcHost = add(svc.panel, el('div', 'dns-svc'));
+
+    // ③ 即时查询
     var query = panel('即时查询', '不需要先配区域，直接问任意域名');
     add(S.root, query.panel); S.queryPanel = query.panel;
     var form = add(query.panel, el('div', 'dns-form'));
@@ -636,19 +839,19 @@
     on(S.qTypeSel, function () { S.qType = S.qTypeSel.value; }, 'change');
     S.queryHost = add(query.panel, el('div', 'dns-query'));
 
-    // ③ 区域
+    // ④ 区域
     var zones = panel('区域列表', '');
     add(S.root, zones.panel); S.zonesPanel = zones.panel;
     S.zonesMeta = add(zones.meta, el('span', null, ''));
     S.zonesHost = add(zones.panel, el('div', 'dns-zones'));
 
-    // ④ 记录
+    // ⑤ 记录
     var records = panel('区域记录', '点击记录可把下方表单自动填好');
     add(S.root, records.panel); S.recordsPanel = records.panel;
     S.recordsMeta = add(records.meta, el('span', null, ''));
     S.recordsHost = add(records.panel, el('div', 'dns-records'));
 
-    // ⑤ 写记录（bind9 动态更新）
+    // ⑥ 写记录（bind9 动态更新）
     var write = panel('增删记录', 'BIND9 动态更新 · 立即生效 · 无需 reload');
     add(S.root, write.panel); S.writePanel = write.panel;
     var wform = add(write.panel, el('div', 'dns-write-form'));
@@ -701,7 +904,7 @@
       '在「DNS 设置」填上密钥路径与权威服务器。写入不经 root、不改区域文件；失败会自动回滚。'));
     wPrereq.setAttribute('role', 'note');
 
-    // ⑥ 重载（手工改 zone 文件后才需要；记录写入不走这里）
+    // ⑦ 重载（手工改 zone 文件后才需要；记录写入不走这里）
     var reload = panel('重新加载 DNS 服务', '只用于手工改过区域文件 / 配置之后');
     add(S.root, reload.panel);
     var rform = add(reload.panel, el('div', 'dns-reload-form'));
@@ -714,7 +917,7 @@
     add(reload.panel, el('p', 'field-hint', '记录增删改立即生效，不需要重新加载。此按钮仅在你手工编辑过区域文件后使用。'));
 
     S.qType = 'A'; S.wMode = 'add';
-    paintStatus(); paintZones(); paintRecords(); paintQuery(); paintQueryMsg(); paintWriteMsg(); paintReload();
+    paintStatus(); paintService(); paintZones(); paintRecords(); paintQuery(); paintQueryMsg(); paintWriteMsg(); paintReload();
     refreshAll();
     return { destroy: function () { S.destroyed = true; } };
   }

@@ -143,7 +143,7 @@
 | 插件 | 缺口 | 处理 |
 | --- | --- | --- |
 | container | 引擎安装/版本/升级（D1/D2/D10） | 增加 engine 探测与版本；安装/升级需包管理受控面 |
-| dns | 引擎版本/启停/配置/备份（D1/D5/D6/D10） | 增加 engine 状态与启停；区域/记录保留 |
+| dns | 引擎版本/启停/配置/备份（D1/D5/D6/D10） | D1 版本/单元探测、D5 启停/重启（systemctl root-action；停止/重启由面板二次确认后带 `confirm:true` 调用）、D10 升级计划（只给计划不代执行）已由插件后端交付（`9b6b99d`；`internal/dnsop/engine_control.go` / `call.go`；`dns.engine.start/stop/restart/upgrade`、`dns.logs` 与 3 条 root_actions）；D6 配置/备份按 ADR-0051 仍不做，zone/记录面保留；主壳 `web/dns.js` 已接入「DNS 服务管理」面板（启动/停止/重启、升级计划只读） |
 | service | drop-in 配置写入（D4） | 复用 ADR-0028 受控写，补 `conf.d` 类别 |
 | network | 写路径已接内核通道（`95ee579`） | DNS 的 iface 仍在声明段，待内核新增 `dns` Tail 形状 |
 | sysconfig | hosts/sysctl/swap·挂载持久化已接线（`3cd5e61`） | hosts/fstab 走 block_write，sysctl 走独立 drop-in；命令执行仍依赖内核通道 |
@@ -172,7 +172,8 @@
 | P0-b db-postgres | 已完成 | `551d719`；`make check` + `-race` 全绿 |
 | P0-c redis | 已完成 | `d397abd`；`make check` + `-race` 全绿 |
 | network 写路径 root-action | 已完成 | `95ee579`；`go test ./... -race` 全绿（含 WIP 的 boundary/fault/realnet） |
-| P1 container / dns | 待开始 | — |
+| dns 引擎生命周期 | 已完成 | `9b6b99d`（`internal/dnsop/engine_control.go` / `call.go`）：D1 版本/单元探测、D5 启停/重启、D10 升级计划（只给计划不代执行）与 `dns.logs` 已交付；D6 配置/备份按 ADR-0051 不做；主壳 `web/dns.js` 已接入「DNS 服务管理」面板（启动/停止/重启，停止与重启二次确认、升级计划只读），`node --check` 与 `make frontend` 通过 |
+| container 引擎生命周期 | 待开始 | D1/D2/D10 未做 |
 | ADR-0028 单文件受控块写（hosts/fstab） | 已完成 | kore `block_write`（协议 + `filewrite.Block` + `privilege.fileblock`）；`-race` 全绿 |
 | sysconfig hosts / sysctl / swap·挂载持久化接线 | 已完成 | sysconfig `3cd5e61`；SDK v0.6.0；`go test ./... -race` 全绿（含 fake 通道块写/drop-in 单测） |
 | 数据库软件安装 / 版本升级（包管理受控面） | 已完成 | kore `5877c2e`（apt/dnf 窄形状 + ADR-0074，白名单 22→24）；db-mysql `f97bd2a`、db-postgres `2dbfeae`（`package.plan` / `install` / `upgrade`，执行走 root-action 并回读版本）；`go test ./...` 与 `internal -race` 全绿 |
