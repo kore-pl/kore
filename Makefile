@@ -527,7 +527,7 @@ release-dry-run: ## 发布链预演（scripts/release.sh --dry-run：零写入�
 	@bash scripts/release.sh --dry-run
 
 check: ## 聚合门禁（21 段）：docs-check + 明文凭据 + 依赖白名单 + 兼容基线（参数钉死）+ 薄壳边界 + 跨仓库边界 + 口径唯一性 + 台账 + worktree + oss-check + 大小写一致性 + frontend 首屏体积 + 零侵入（ADR-0023）+ 插件仓开源资产（G-26 延伸）+ 插件仓规范（G-17，WARN 级）+ 预设一致性（G-18，阻断级）+ 公钥单一真源（ADR-0025）+ 交叉编译（G-16，五目标真编译，阻断级）+ race 门禁（第 18 段：boundary 面跨仓 + 第 19 段：全仓 -race，均阻断级）+ 嵌套 module pkg/pluginapi 全量 -race（第 21 段，阻断级）
-	@fail=0; \
+	@fail=0; source scripts/cache-fallback.sh; \
 	echo "[RUN ] 1/21 docs-check"; \
 	if ! bash scripts/docs-check.sh; then fail=1; fi; \
 	echo ""; \
