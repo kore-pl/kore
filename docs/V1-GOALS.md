@@ -66,7 +66,7 @@
 
 | 目标 | 量化判据 | 验收命令或方式 | 责任里程碑 |
 | --- | --- | --- | --- |
-| 第三方可接入、可迁移 | 插件独立仓库；SDK 公开（`pkg/pluginapi` 独立 module + 子目录 tag）；索引**非信任源**（sha256 自算，M2 起 ed25519）；离线可装（`--offline-dir`） | 干净目录 `go get` 构建通过 + 断网安装成功 + 篡改包被 sha256 拒绝 | M1 SDK / M2 离线与签名 / M4 生态 |
+| 第三方可接入、可迁移 | 插件独立仓库；SDK 公开（`pkg/pluginapi` 独立 module + 子目录 tag）；索引**非信任源**（sha256 自算，M2 起 ed25519）；离线可装（`kored install --package <tar.gz> --sha256 <64位hex>` / `--scenario` 离线批量；原 `--offline-dir` 未实现，见 [ADR-0063](./DECISIONS/0063-package-signature-verification.md) §2.4 / [ADR-0067](./DECISIONS/0067-scenario-offline-package-digest.md)） | 干净目录 `go get` 构建通过 + 断网安装成功 + 篡改包被 sha256 拒绝 | M1 SDK / M2 离线与签名 / M4 生态 |
 
 ### 1.9 明确不做
 

@@ -184,7 +184,7 @@
 | 3 | 展示插件与占用 | 逐个插件：lifecycle、预估 RSS、capabilities、pids、磁盘；需 `system:admin` 的高亮 |
 | 4 | **运行时预检** | 按预设列出缺失的宿主运行时（PHP/MySQL/Node/Python）：缺什么、装多大、能否走本地镜像；此处可取消 |
 | 5 | 确认 | 显示常驻占用（如 2/3）、常驻合计（16/24 MiB）、插件 + 运行时总磁盘；二次确认 |
-| 6 | 取插件包 | 优先 `--offline-dir`，其次内置快照 + 索引缓存；都没有才提示联网刷新 |
+| 6 | 取插件包 | 优先 `--offline-dir`（原 M2 设计表述，Go 代码未实现；当前离线入口为 `--package` + `--sha256`，见 ADR-0063/0067 与 §4.2 注），其次内置快照 + 索引缓存；都没有才提示联网刷新 |
 | 7 | 校验 | 逐包 sha256 比对索引条目；`requires_kore` 区间校验；失败即中止 |
 | 8 | 安装插件 + 运行时 | 按依赖序装并 enable；**运行时缺失由插件调用宿主包管理器安装**（apt / dnf / brew），或引导用户执行给出的命令 |
 | 9 | 打印访问方式 | 访问地址（UDS/HTTP）、首启口令提示、运行时版本与后续命令 |
@@ -203,11 +203,13 @@
 
 ```bash
 kored install --scenario web-pro --yes
-kored install --scenario full --offline-dir /media/usb/kore-packages --yes
+kored install --scenario full --offline-dir /media/usb/kore-packages --yes  # 原 M2 设计表述（未实现）；当前离线入口见下方注（ADR-0063/0067）
 kored install --scenario web-lite --yes --profile compact
 ```
 
-`--yes` 时跳过 3–4 步的交互，其余照跑；`--offline-dir` 优先于索引；`--profile compact` 见 [COMPATIBILITY.md](./COMPATIBILITY.md) 降级矩阵。
+`--yes` 时跳过 3–4 步的交互，其余照跑；`--offline-dir` 优先于索引（原 M2 设计表述，Go 代码未实现）；`--profile compact` 见 [COMPATIBILITY.md](./COMPATIBILITY.md) 降级矩阵。
+
+**实现口径（[ADR-0063](./DECISIONS/0063-package-signature-verification.md) §2.4 / [ADR-0067](./DECISIONS/0067-scenario-offline-package-digest.md)）**：本节所有 `--offline-dir` 均为原 M2 设计表述，Go 代码中不存在；当前离线安装入口只有 `kored install --package <tar.gz> --sha256 <64位hex>`，以及 `--scenario` 离线批量（管理员显式指定的本地预设 / 包目录，需停服），二者共用同一套包名 / 摘要 / 路径穿越 / 符号链接 / 解压上限校验。
 
 ## 5. 失败与回滚
 
@@ -235,7 +237,7 @@ kored install --scenario web-lite --yes --profile compact
 | 启用/停用 | 插件行开关 | `POST /api/v1/plugins/{id}/enable|disable`（配额仲裁在此生效） |
 | 查看预设 | 首装向导「重新选择场景」 | `GET /api/v1/store/presets` |
 
-联网边界：**运行期零后台出站**；只有 `store/refresh`、安装/更新时的包下载会出站。支持 `--offline-dir` 与自建镜像源（把 `index/plugins.json` 与包放同一 HTTP 目录）。
+联网边界：**运行期零后台出站**；只有 `store/refresh`、安装/更新时的包下载会出站。支持 `--offline-dir` 与自建镜像源（把 `index/plugins.json` 与包放同一 HTTP 目录）——原 M2 设计表述，二者 Go 代码均未实现（ADR-0063/0067；当前离线入口见 §4.2 注）。
 
 ## 7. 与其他文档的关系
 
