@@ -5,19 +5,39 @@
 
 ## [Unreleased]
 
+## [0.1.17] - 2026-12-11
+
+> 本次是 **内核稳定性与门禁缓存兼容性收口的一版**：修复 fd 卫生误关 Go runtime netpoll fd 的
+> 崩溃隐患，`--offline-dir` 文档表述回写为已实现入口，race / make check / presets-check
+> 三个门禁在只读 Go 缓存环境下统一回退到可写缓存；同时收口本轮此前的 DNS / 容器引擎面板、
+> `kored verify-package` 安装期校验、G-33 A3/A4 存量清零与 SDK ADR-0075 前置。
+> 均为**非破坏性扩展**；按发版裁决为 **patch**（0.1.16 → 0.1.17），**不打 v1.0.0**——
+> v1.0 gate 仍有兼容 / 安全 / 运维闭环三类卡外部条件。
+
 ### Added
 
-- **web/dns.js 接通 DNS 服务管理面板**：状态探测，启动走 root-action 直接执行，停止与重启在面板二次确认后带 `confirm:true` 调用；升级计划只读、不代执行；不改协议、不 bump 内核版本；口径见 PARITY-MATRIX §4 / §7。
-- **web/container.js 接通容器引擎页签**：版本/运行态探测（单元、CLI/daemon 版本、cgroup/rootless 等），启动走 root-action 直接执行，停止与重启在面板二次确认后带 `confirm:true` 调用；升级计划只读、可复制命令、`executed:false`、不代执行；D2 引擎安装入口已接通，详见下条；不改协议、不 bump 内核版本；口径见 PARITY-MATRIX §4 / §7。
-- **web/container.js 接通容器引擎安装入口**：闭集 `docker.io|docker-ce|containerd.io` 下拉，先 `dry_run` 只读预览（不修改系统），再经面板二次确认才带 `confirm:true` 执行 `container.engine.install`，结果展示 `version_before`/`version_after`/`verified`/hint，成功后回读引擎状态；手机端复用既有触摸目标与媒体查询。插件侧实现见 `kore-plugin-container` 0.6.7（ADR-0075）。
-- **成熟度文档按 G-28 双端证据升 L2**：`app-deploy` 与 `discover` 在隔离实例 18889（state/run/log 全落 `.tmp/kore-g28-mat`，主实例 8787 零写入）以当前索引版本 app-deploy 0.4.3 / discover 0.3.2（包 sha256 与 `index/plugins.json` 一致、离线 install/enable HTTP 200）完成桌面 1440×900/DPR1 与手机 390×844/DPR2 独立抓帧，四图 `scrollWidth == innerWidth`；discover 3/3 业务方法（summary/services/ports）API 真跑并渲染（22 项探测 9 found / 96 去重端口 / 7 建议 / MariaDB 11.8.6 / Docker 29.7.2 / systemd 259.9），L2 证据齐备；app-deploy 11/11 业务方法前端接线、9 模板 / 端口自动检测 18090 / 自动填应用名双端可见、人话错误 12 处 + 空态下一步按钮，满足 L2 的双端页面 + 人话错误 + UI 覆盖——但 deploy / deployFromArtifact / upload / upgrade / start / stop / remove 的端到端实际点击与回滚未验证，不宣称全绿。证据 `.agents/verify/g28-appdeploy-discover-maturity.md` 与四张截图；L 分布改为 L1.5 0 / L2 23，docs/PLUGIN-MATURITY.md 与 docs/FEATURE-GAP-BACKLOG.md 已就地更新。
+- **web/dns.js 接通 DNS 服务管理面板**（`afe5ee4`）：状态探测，启动走 root-action 直接执行，停止与重启在面板二次确认后带 `confirm:true` 调用；升级计划只读、不代执行；不改协议、不 bump 内核版本；口径见 PARITY-MATRIX §4 / §7。
+- **web/container.js 接通容器引擎页签与安装入口**（`d1542b2` / `6bee7ce`）：版本/运行态探测（单元、CLI/daemon 版本、cgroup/rootless 等），启动/停止/重启经面板二次确认；闭集 `docker.io|docker-ce|containerd.io` 下拉，先 `dry_run` 只读预览，再带 `confirm:true` 执行 `container.engine.install`，结果展示 `version_before`/`version_after`/`verified`/hint；手机端复用既有触摸目标与媒体查询。插件侧实现见 `kore-plugin-container` 0.6.7（ADR-0075）。
+- **kored verify-package 安装期校验**（`f5fcc81`）：把「装不上」挡在打 tag 之前；门禁全绿但 requires_root 与 root_actions 错配的安装失败由此可拦截（G-17 增第 ⑧ 项，`ea269fb`）。
+- **前端 JavaScript 语法门禁**（`0b2b6ff`）：`frontend-check` 对 68 个文件跑 `node --check`，并补登反例实测结果（`09044aa`）。
+- **成熟度文档按 G-28 双端证据升 L2**（`c3e3746`）：`app-deploy` 与 `discover` 在隔离实例 18889（主实例 8787 零写入）完成桌面 1440×900/DPR1 与手机 390×844/DPR2 独立抓帧，四图 `scrollWidth == innerWidth`；discover 3/3 业务方法真跑渲染，app-deploy 11/11 方法接线，但端到端实际点击与回滚未验证，不宣称全绿。证据 `.agents/verify/g28-appdeploy-discover-maturity.md` 与四张截图；L 分布改为 L1.5 0 / L2 23。
+
+### Changed
+
+- **Makefile 门禁说明去陈旧数字**（`c1cc450`）：`version-check` 与 root_action 基线注释的「24 插件」改为「全部插件仓」（脚本通配实际覆盖 27 仓）；`make version-check` exit 0。
+- **发版文档口径与 20 target 脚本真源对齐**（`415190c`）：`docs/RELEASE.md` §6.0–6.2 的覆盖表序号、`--version` 示例与 URL 预检数量按 `TARGETS_ALL`（19 代码仓 × 三端 = 57 URL）纠正；示例仅作说明、不执行发版。
+- **G-17 增安装期校验口径**（`ea269fb`）：门禁表登记 verify-package 为第 ⑧ 项。
 
 ### Fixed
 
-- **G-33 A3/A4 存量清零**：`backup` / `container` / `db-mysql` / `db-postgres` / `redis` 五仓补齐 `invalid("…")` 文案的可操作引导（≥8 字且含请/应/需/例/如），主壳 `web/backups.js`、`web/container.js` 三处「实例 / 生命周期」改为用户能懂的说法；五仓 `go test` 与 `go vet` 全绿，存量清单对应条目已移除。
-- **G-33 A1 存量继续收口**：`runtime-node` / `runtime-php` / `runtime-python` 三仓补 in-process 零参数写用例（走真实 dispatch，执行面命中且排除 E_INVALID），独立复跑 `go test -run ZeroParam` 全绿；`ssh-guard` 的用例已于 `8e64d43` 提交，清单漂移一并清除。dns 的用例已提交；标准 `go test` 曾受旧模块缓存中 `pluginapi v0.6.1` 坏 zip 阻断，经权威哈希核验确认 `go.sum` 无误、只精确清理该坏缓存条目后重跑全绿，dns 一并移出清单。
-- **Makefile 门禁说明去陈旧数字**：`version-check` 与 root_action 基线注释的「24 插件」改为「全部插件仓」（脚本通配实际覆盖 27 仓）；`make version-check` exit 0。
-- **发版文档口径与 20 target 脚本真源对齐**：`docs/RELEASE.md` §6.0–6.2 的覆盖表序号、`--version` 示例与 URL 预检数量此前停留在「16 插件 / 18 target / 17 个值 / 48 URL」，与 `scripts/release.sh` 的 `TARGETS_ALL`（kore + 18 插件 + index 共 20 target；19 代码仓 × 三端 = 57 URL）不符；已按脚本真源纠正，示例版本同步为各仓当前版本。示例仅作说明、不执行发版。
+- **fd 卫生只关闭无 CLOEXEC 的继承 fd**（`8a7a303`）：此前无差别关闭继承 fd 会误关 Go runtime netpoll fd，造成崩溃；证据 `.agents/verify/fd-hygiene-gogc-round23.md`。
+- **`--offline-dir` 文档表述回写**（`c66ab3d`）：改为已实现入口与 ADR 引用，消除文档漂移；证据 `.agents/verify/offline-dir-doc-drift-round23.md`。
+- **race 门禁在只读缓存下回退可写 GOMODCACHE**（`c0f69f5`）：证据 `.agents/verify/race-cache-fallback-round23.md`。
+- **make check 统一回退可写 Go 缓存**（`2e91fa0`）：证据 `.agents/verify/make-check-cache-unified-round23.md` / `make-check-green-round23.md`。
+- **presets-check 在只读缓存环境回退可写 GOCACHE**（`5600c55`）。
+- **安装期 conflicts 互斥检查**（`fb9f318`）：协议早有规定、实现一直缺失，现已补齐。
+- **i18n 与 sysconfig 文案/样式收口**（`8bbcad5` / `d04d3cf` / `9d02e66` / `c1b7460` / `8567477`）：补齐主壳全局 key 与 11 视图 519 个英文 key，banner 按宿主实际条件判定，卡片与副标题样式补齐。
+
 
 ## [0.1.16] - 2026-12-06
 
