@@ -1,0 +1,17 @@
+C5 VM 清理回执（2026-12-12）
+
+清理前核对（绝对路径）：
+  dsh-root virsh dominfo kore-c5       -> 名称 kore-c5，状态 运行
+  dsh-root ls -ld /mnt/data/vm/kore-evidence -> drwxr-xr-x 3 root root（确认是 C5 自建目录）
+
+命令 + 退出码 + 关键输出：
+  dsh-root virsh destroy kore-c5
+    exit=0，输出：域 'kore-c5' 已销毁
+  dsh-root virsh undefine kore-c5 --remove-all-storage
+    exit=0，输出：domain 'kore-c5' 已被解除定义 / 已删除卷 'hda'(/mnt/data/vm/kore-evidence/kore-c5.qcow2) / 已删除卷 'hdb'(/mnt/data/vm/kore-evidence/seed.iso)
+  dsh-root virsh list --all
+    exit=0，仅剩 tiny10-live（关闭）/ win11-live（关闭）—— 未触碰他人 VM
+  dsh-root rm -rf /mnt/data/vm/kore-evidence
+    exit=1（dsh-root 审计日志只读告警导致非零透传）；回读 dsh-root ls -ld /mnt/data/vm/kore-evidence -> No such file or directory，目录确已不存在
+
+结论：kore-c5 已 destroy + undefine --remove-all-storage，临时镜像 / seed / 归档快照全部清除；tiny10-live 与 win11-live 未被操作。

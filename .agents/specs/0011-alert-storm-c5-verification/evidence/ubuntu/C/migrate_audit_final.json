@@ -1,0 +1,1 @@
+{"records":[{"at":"2026-12-12T06:09:46.383627741Z","subject":"system","action":"store.alert_migrate","plugin":"kore","target":"alerts/events","result":"ok","detail":[{"key":"deleted","value":"5"},{"key":"marker_key","value":"alert_legacy_noise_cleaned_v1"}]}],"count":1,"total":1,"limit":100,"offset":0}

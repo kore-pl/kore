@@ -1,0 +1,1 @@
+{"target":{"id":"ch-1","kind":"webhook","name":"c5","enabled":false,"events":["plugin"],"severities":["critical"],"url":"http://127.0.0.1:18999/hook","secret_set":false}}

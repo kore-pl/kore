@@ -1,0 +1,1 @@
+{"id":"01797055729656665561-000000","ts":"2026-12-12T06:08:49.656665561Z","severity":"critical","source":"plugin","title":"插件 c5fake 连续启动失败已达上限","detail":"id=c5fake;attempts=3","seen":false,"count":1}

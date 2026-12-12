@@ -1,0 +1,15 @@
+build_exit=0
+healthz_ok after 2s
+login_http=200
+csrf_len=43
+webhook_id=ch-1
+J1 panel_before count=0 unread=0
+J1 panel_after  count=0 unread=0
+J1 PASS True
+seed_exit=0
+J4 round1 alerts=3 titles=['能力校验被拒绝', '插件 echo 连续启动失败已达上限', '自定义告警']
+J4 round1 migrate_audit_total=NA
+J4 round2 alerts=3 titles=['能力校验被拒绝', '插件 echo 连续启动失败已达上限', '自定义告警']
+J4 round2 migrate_audit_total=NA
+J4 audit total=1 count=1
+J4 audit action=store.alert_migrate result=ok detail=[{'key': 'deleted', 'value': '5'}, {'key': 'marker_key', 'value': 'alert_legacy_noise_cleaned_v1'}]
