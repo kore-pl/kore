@@ -15,7 +15,6 @@
   var PAGES = [
     ['dashboard', '概览', '主页 首页 控制台 总览 dashboard home overview'],
     ['sites/sites', '网站', '站点 建站 域名 nginx web sites'],
-    ['sites/site-migrate', '站点迁移', '迁移 搬家 站点 site migrate'],
     ['sites/runtimes', '运行环境', 'node php python 运行环境 runtime 版本'],
     ['sites/appdeploy', '应用部署', '部署 应用 app 部署 deploy'],
     ['sites/container', '容器', 'docker 容器 镜像 container'],

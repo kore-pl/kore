@@ -1842,68 +1842,6 @@
      形状约束（G-33 A6 / A5 会静态解析本注册表，改形状前先读 scripts/usability-check.sh）：
        · 块内 `id:` 只允许是一级项 → 子视图用 `sub:`，否则 A6 把子视图也算进一级菜单；
        · 块内保留 app.js 自有视图的 /assets/*.js 路径 → A5 据此定位视图文件检查空状态。 */
-  // 「计划任务迁移」模块（web/migrate-cron.js）只导出 window.KoreMigrateCron.mount，没有 render；
-  // 壳的 lazyView / ensureModule 契约是 render。模块本体不在本卡写域，因此在这里注册一个
-  // **稳定的**适配器全局：首次进入视图时注入脚本，加载完成后转调 mount(el)。
-  // 适配器故意与模块不同名（KoreMigrateCronView），避免脚本执行时被模块对象覆盖而丢失 render。
-  var MIGRATE_CRON_URL = '/assets/migrate-cron.js';
-  var migrateCronLoading = null;
-  function loadMigrateCronModule() {
-    if (window.KoreMigrateCron && typeof window.KoreMigrateCron.mount === 'function') {
-      return Promise.resolve(window.KoreMigrateCron);
-    }
-    if (migrateCronLoading) return migrateCronLoading;
-    migrateCronLoading = new Promise(function (resolve, reject) {
-      var script = document.createElement('script');
-      script.src = MIGRATE_CRON_URL;
-      script.async = true;
-      script.onload = function () {
-        if (window.KoreMigrateCron && typeof window.KoreMigrateCron.mount === 'function') {
-          resolve(window.KoreMigrateCron);
-          return;
-        }
-        migrateCronLoading = null;
-        reject(new Error(MIGRATE_CRON_URL + ' 未导出 KoreMigrateCron.mount'));
-      };
-      script.onerror = function () {
-        migrateCronLoading = null;
-        reject(new Error(MIGRATE_CRON_URL + ' 加载失败（HTTP 错误或网络中断）'));
-      };
-      document.head.appendChild(script);
-    });
-    return migrateCronLoading;
-  }
-  window.KoreMigrateCronView = {
-    render: function (box) {
-      var live = { destroyed: false, handle: null };
-      box.appendChild(el('div', 'stub', '正在加载计划任务迁移…'));
-      loadMigrateCronModule().then(function (mod) {
-        if (live.destroyed) return;
-        box.textContent = '';
-        try {
-          var handle = mod.mount(box);
-          if (handle && typeof handle.destroy === 'function') live.handle = handle;
-        } catch (err) {
-          box.textContent = '';
-          box.appendChild(el('div', 'stub', '计划任务迁移渲染失败：' + (err && err.message ? err.message : err)));
-        }
-      }, function (err) {
-        if (live.destroyed) return;
-        box.textContent = '';
-        box.appendChild(el('div', 'stub', '计划任务迁移不可用：' + (err && err.message ? err.message : '模块加载失败')));
-      });
-      return {
-        destroy: function () {
-          live.destroyed = true;
-          if (live.handle && typeof live.handle.destroy === 'function') {
-            try { live.handle.destroy(); } catch (err) { /* 模块清理失败不阻断切视图 */ }
-          }
-          live.handle = null;
-        }
-      };
-    }
-  };
-
   // 壳内置模块的子视图定义（[全局名, 脚本, i18n 键, 中文兜底]）。放块外：它们不是一级项。
   var SHELL_VIEWS = {
     // P1 合并分区需要按 sub 解析（原 HUB_DEFS 用 moduleView 直挂，未登记在此）：
@@ -1945,13 +1883,6 @@
     batch: ['KoreBatch', '/assets/batch.js', 'nav.batch', '批量操作'],
     snapshot: ['KoreSnapshot', '/assets/snapshot.js', 'nav.snapshot', '配置快照'],
     migrate: ['KoreMigrate', '/assets/migrate.js', 'nav.migrate', '配置迁移'],
-    'site-migrate': ['KoreSiteMigrate', '/assets/site-migrate.js', 'nav.siteMigrate', '站点迁移'],
-    // 迁移导入扩展页（task-192 接线）：数据库迁移 / 计划任务迁移，均为独立懒加载模块。
-    'migrate-db': ['KoreMigrateDB', '/assets/migrate-db.js', 'nav.migrateDb', '数据库迁移'],
-    // KoreMigrateCron 只导出 mount，走上面声明的 KoreMigrateCronView 适配器（render 契约）。
-    'migrate-cron': ['KoreMigrateCronView', '/assets/migrate-cron.js', 'nav.migrateCron', '计划任务迁移'],
-    // 伪静态迁移（task-194）：模块直接导出 render，按壳契约登记，无需适配器。
-    'migrate-rewrite': ['KoreMigrateRewrite', '/assets/migrate-rewrite.js', 'nav.migrateRewrite', '伪静态迁移'],
     webhook: ['KoreWebhook', '/assets/webhook.js', 'nav.webhook', '通知通道'],
     // 账户与安全中心（用户中心）：账户状态总览 / 会话管理 / 登录记录 / 快捷动作，
     // 挂在「设置」hub 的第二个 tab（默认 tab 仍是常规设置，A7 主流程不变）。
@@ -1977,7 +1908,7 @@
      一级项不增不删、不新建 hub。旧 hash（#/<hub>/<旧 sub>）由 LEGACY_SUB
      重定向到 #/<hub>/<新 tab>?section=<旧 sub>，旧书签与全局搜索深链仍可达。 */
   var LEGACY_SUB = {
-    'site-migrate': ['sites', 'sites'], batch: ['sites', 'batch'], container: ['sites', 'appdeploy'],
+    batch: ['sites', 'batch'], container: ['sites', 'appdeploy'],
     slowquery: ['db', 'db'], 'disk-analysis': ['monitor', 'monitor'], health: ['monitor', 'monitor'],
     report: ['monitor', 'monitor'], topology: ['monitor', 'monitor'],
     'fault-drill': ['monitor', 'alert'], 'log-alerts': ['monitor', 'alert'],
@@ -1985,7 +1916,6 @@
     waf: ['security', 'network'], sshguard: ['security', 'network'], dns: ['security', 'network'],
     'cert-lifecycle': ['security', 'ssl'], discover: ['security', 'integrity'],
     snapshot: ['settings', 'governance'], migrate: ['settings', 'governance'],
-    'migrate-db': ['settings', 'governance'], 'migrate-cron': ['settings', 'governance'],
     'config-drift': ['settings', 'governance'], webhook: ['settings', 'settings']
   };
 
@@ -2099,10 +2029,10 @@
 
   var HUB_DEFS = [
     { id: 'dashboard', label: '概览', render: renderDashboardView },
-    // §2.1：6→3。站点迁移并入「网站」分区；容器并入「部署应用」分区；
+    // §2.1：5→2。容器并入「部署应用」分区；
     // 批量下沉为站点列表勾选后的上下文工具条（sites.js 既有能力，非删除）。
     { id: 'sites', label: '网站', views: [
-      { sub: 'sites', label: '网站', labelKey: 'nav.sites', render: sectionView('sites', sections('sites', 'site-migrate', 'batch')) },
+      { sub: 'sites', label: '网站', labelKey: 'nav.sites', render: sectionView('sites', sections('sites', 'batch')) },
       { sub: 'runtimes' },
       { sub: 'appdeploy', label: '部署应用', labelKey: 'nav.appdeploy', render: sectionView('appdeploy', sections('appdeploy', 'container')) }
     ] },
@@ -2148,7 +2078,7 @@
       { sub: 'settings', label: '设置', labelKey: 'nav.settings', render: sectionView('settings', sections('settings', 'webhook')) },
       { sub: 'sysconfig', label: '系统设置', labelKey: 'nav.sysconfig' },
       { sub: 'user-center' },
-      { sub: 'governance', label: '配置治理', labelKey: 'nav.governance', render: sectionView('snapshot', sections('snapshot', 'migrate', 'migrate-db', 'migrate-cron', 'migrate-rewrite', 'config-drift')) }
+      { sub: 'governance', label: '配置治理', labelKey: 'nav.governance', render: sectionView('snapshot', sections('snapshot', 'migrate', 'config-drift')) }
     ] }
   ];
 

@@ -269,9 +269,7 @@
       navItem({ label: '域名解析', page: 'DNS 解析', view: 'security/dns',
         help: '把域名指向本机，或给子域加 A / CNAME / TXT 记录；改完立即生效。' }),
       navItem({ label: 'HTTPS 证书', page: '证书', view: 'security/ssl',
-        help: '申请、续期证书并绑定到站点；快到期时会出现在告警里。' }),
-      navItem({ label: '站点迁移', page: '站点迁移', view: 'sites/site-migrate',
-        help: '换机器时把站点连同数据库整体搬过去；迁移前请先做一次完整备份。' })
+        help: '申请、续期证书并绑定到站点；快到期时会出现在告警里。' })
     ];
   }
   function itemsData() {

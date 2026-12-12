@@ -52,7 +52,7 @@
 - **24 / 24 仓在索引中**：`../kore-plugins/index/plugins.json` 共 24 条。**索引版本 ↔ 仓库 `info.json` 版本：24 一致 / 0 在途**（`dns` 0.5.4、`container` 0.6.3、`db-postgres` 0.6.1、`runtime-node` 0.4.2、`runtime-python` 0.5.1 均已收录）。复跑见 §4，本卡现场输出 24 行全 `OK`。
 - **`depth_level` 两个镜头现已同值**：**已发布索引 23 production / 1 basic**、**仓库 `info.json` 现场 23 production / 1 basic**，两侧 basic 均只剩 `integrity`。`waf` / `echo` 为 production；`dns` / `container` / `db-postgres` / `runtime-node` / `runtime-python` 五仓已升 production 且索引已收录（索引三批：`.agents/verify/index-batch-a.md` / `index-batch-b.md` / `index-batch-c.md`）。**24/24 一致，`scripts/depth-level-pending.txt` 为空，`make presets-check` 的 G-20 depth 一致性 0 条不一致、判据①② 23/23 满足，当前无 FAIL**。
 - **G-20 判据物**：`tests/fault/` 24 / 24 仓有；`tests/boundary/` 24 / 24 仓有且均已入库（G03 闭环；runtime-node / runtime-python 见 §4 现场目录探测与 `rn-prod.md` / `rp-prod.md`，dns 见 `repo-prep.md`，integrity 0.6.1 见 `ws-cleanup.md` 与提交 `4462883`）。口径注记：G-20 判据①只约束 production 仓（23 仓），`integrity` 仍为 basic，其边界用例属额外覆盖，不改变判据① 23/23 的口径。
-- **内核侧**：`internal/core/` 15 个包、HTTP API 94 端点（87 业务 + 7 store；主 mux 93 条 = 86 业务 + 7 store，另 ADR-0058 的 UDS-only `POST /api/v1/system/self-update` 1 条不进主 mux，按既有口径计入总数；task-197 按 `internal/core/httpapi/*.go` 实际注册重算，逐条见 [CORE.md](./CORE.md) §12.2）、8 个场景预设；单实例主壳**空载 14.50 MiB（14,852 KiB，60s 中位）**、**满载 14.70 MiB（15,052 KiB）**、单二进制 **12.90 MiB（13,525,154 B，构建自 `aea2404`，固定 sha256 `343373ba…`）**（`.agents/verify/resource-full-load.md` §3/§4）；**首屏 59,709 B gzip 是 2026-11-23 时点值（未复测），不是当前实测**。
+- **内核侧**：`internal/core/` 15 个包、HTTP API 88 端点（81 业务 + 7 store；主 mux 87 条 = 80 业务 + 7 store，另 ADR-0058 的 UDS-only `POST /api/v1/system/self-update` 1 条不进主 mux，按既有口径计入总数；2026-12-12 移除竞品迁入 7 条，逐条见 [CORE.md](./CORE.md) §12.2）、8 个场景预设；单实例主壳**空载 14.50 MiB（14,852 KiB，60s 中位）**、**满载 14.70 MiB（15,052 KiB）**、单二进制 **12.90 MiB（13,525,154 B，构建自 `aea2404`，固定 sha256 `343373ba…`）**（`.agents/verify/resource-full-load.md` §3/§4）；**首屏 59,709 B gzip 是 2026-11-23 时点值（未复测），不是当前实测**。
 - **发布态**：`kore` `v0.1.13` 三端（Gitea / GitHub / Gitee）main 与 tag 一致、ahead / behind 全 0；24 条下载 URL 全 200 且 sha 与索引一致（`.agents/verify/delivery-final-r80.md` §1、§3.1；该快照早于本轮索引收录，域名/资产状态未在本轮重测）。
 - **门禁**：`bash scripts/docs-check.sh` = 5 pass / 1 warn / 0 fail（既有 WARN 为 11 份文档行数越界，与本文件无关）。
 
@@ -69,7 +69,7 @@
 
 ## 2. 差距账
 
-判据：只列**当前仍然存在**的差距；G02 / G03 / G04 / G07 / G08 保留 5 条「已闭环」留痕，其余闭环记录留在 [FEATURE-GAP-BACKLOG.md](./FEATURE-GAP-BACKLOG.md) 各 C 项。共 **14 条**：待推进 1（G09）、部分闭环或部分取证 2（G06 / G10）、外部资源或授权受阻 2（G05 / G14）、不排期或不做 2（G12 / G13）、不可比项 1（G01）、文档回写 1（G15）、已闭环 5（G02 / G03 / G04 / G07 / G08）。
+判据：只列**当前仍然存在**的差距；G02 / G03 / G04 / G07 / G08 保留 5 条「已闭环」留痕，其余闭环记录留在 [FEATURE-GAP-BACKLOG.md](./FEATURE-GAP-BACKLOG.md) 各 C 项。共 **14 条**：待推进 1（G09）、部分闭环或部分取证 2（G06 / G10）、外部资源或授权受阻 2（G05 / G14）、明确不做 2（G12 / G13，G13 功能已移除）、不可比项 1（G01）、文档回写 1（G15）、已闭环 5（G02 / G03 / G04 / G07 / G08）。
 
 | ID | 差距 | 现状与证据 | 影响 | 是否计划推进 |
 | --- | --- | --- | --- | --- |
@@ -84,7 +84,7 @@
 | G09 | macOS / Windows 仅 preview | Tier B：交叉编译 + 基础链路，无安装器、无签名、无全链路（[ROADMAP.md](./ROADMAP.md):14、`:166`） | 非 Linux 用户「能用」但不在 v1.0 承诺内；分发与签名差距同时存在 | 是（v1.1 评估 GA，多平台放最后） |
 | G10 | 基础级插件升生产级的收录收尾未闭环 | **部分闭环（2026-11-30）**：索引与仓库 `info.json` 均 **23 production / 1 basic**，24/24 版本与 depth 一致；`dns` / `container` / `db-postgres` / `runtime-node` / `runtime-python` 五仓均已升 production 并被索引收录（dns 0.5.4 / container 0.6.2 / db-postgres 0.6.1 / runtime-node 0.4.2 / runtime-python 0.5.1）。**剩余 `integrity` 仍 basic**：其 depth 升级属另一裁决、不在本轮；`scripts/depth-level-pending.txt` 为空、G-20 一致性 0 条不一致 | `make presets-check` 的 G-20 depth 一致性不再因待收录 FAIL；v1.1「基础级全过故障注入」只剩 `integrity` 一仓未闭合；不做的子项不因升级而变 | 部分闭环——剩 `integrity` 单独裁决 |
 | G12 | 监控按天长期留存 30 天不做 | 前端四档视图已交付（`web/monitor.js`，commit `0b924b4`）；数据层为 720 点环形缓冲；round 39 裁决不做，四理由与可重开判据见 `.agents/LOG/DECISIONS.md` 同日行 | 与 BT 默认 30 天 ≈43,200 点存在量级差，用户无法回看 30 天；但「有没有天/周视图」已不是差距 | 否（明确不做，可重开） |
-| G13 | 迁移导入只覆盖站点 + SSL | 解析 / 逐条勾选 / 回读已支持（`a4a6cd2`，[FEATURE-PARITY.md](./FEATURE-PARITY.md):82）；DB、计划任务、伪静态规则不搬（C5 / C14 与零侵入边界） | 从 BT / 1Panel 迁入仍需手工重建 3 类资产，迁移体验不完整 | 不排期（v1.1 评估；先解「不搬库 / 不搬私钥 / 不写宿主」三条约束） |
+| G13 | 竞品迁入（宝塔/1Panel 存量站点与库） | **已移除，明确不做（2026-12-12 裁决）**：我们只是对标、不是为了替代；安装时保证服务器干净、由我们维护服务器。竞品迁入要读竞品在宿主留下的存量配置，与该定位冲突，7 个迁入端点与 4 个前端页已删除；保留 kore 自有配置迁移 `/migrate/export|preview|apply` | 安装后服务器干净、由我们维护；不读竞品宿主存量配置；用户从零配置新环境 | 否（明确不做，已移除；不再作 v1.1 评估） |
 | G14 | SSH 加固真写宿主待授权 | `apply-hardening` / `rollback-hardening` 已交付并有隔离验收（C12、`.agents/verify/c12-sshdropin-vm.md`）；真写宿主 `/etc/ssh` + reload 未执行 | 能力「能演示、未落在本机宿主」；不影响插件功能判定，但真机结论缺最后一跳 | 受阻：等用户授权后跑一次，不自动执行 |
 | G15 | 文档口径滞后于代码 | **部分闭环（2026-11-30）**：本轮已把 [FEATURE-PARITY.md](./FEATURE-PARITY.md)（runtime-node 0.4.2 / runtime-python 0.5.1 / db-postgres 0.6.1 / dns 0.5.4 / container 0.6.2 与当时的产品分级计数；域计数 2026-12-01 已随 ADR-0070 变为 20/2）、[PLUGIN-MATURITY.md](./PLUGIN-MATURITY.md)（23/1 两镜头、24/24 索引对齐）、[PLUGIN-CATALOG.md](./PLUGIN-CATALOG.md)（深度等级；现为 18/2）回写到当前事实；`backup.upload` 与 echo production 两处在改前现场已不成立（旧描述已被前轮回写）。其余历史快照按各文件既有口径保留、未逐条全量复核 | 对外引用不再因这 5 仓版本 / depth 与 23/1 计数得出错误结论；三份文档的长尾历史口径仍需各 owner 随发版复核 | 本卡已回写引用面；长尾口径随发版滚动（不再单列待推进） |
 

@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### Removed
+
+- **彻底移除竞品迁入功能（2026-12-12 裁决）**：删除 `GET /site-import/scan`、`POST /migrate/db/preview|apply`、`GET /migrate/cron/preview`、`POST /migrate/cron/apply`、`GET /migrate/rewrite/preview`、`POST /migrate/rewrite/apply` 共 7 个端点及对应内核 handler / 支撑源码与测试；前端删除 `site-migrate.js` / `migrate-db.js` / `migrate-cron.js` / `migrate-rewrite.js` 与 dist 产物、导航与 i18n 项。端点计数 95→88（81 业务 + 7 store）。依据「我们只是对标不是为了替代，安装时保证服务器干净、由我们维护服务器」——竞品迁入要读竞品在宿主留下的存量配置，与该定位冲突。保留 kore 自有配置迁移 `/migrate/export|preview|apply`、用户自定义伪静态 `/sites/{domain}/rewrite` 与 IPv6 校验 `/firewall/ip/validate`。不 bump VERSION（删业务端点不动插件协议 `requires_kore` 区间）；G-23 留痕见 `.agents/LOG/DECISIONS.md`。
+
 ## [0.1.17] - 2026-12-11
 
 > 本次是 **内核稳定性与门禁缓存兼容性收口的一版**：修复 fd 卫生误关 Go runtime netpoll fd 的

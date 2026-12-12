@@ -109,7 +109,7 @@
 | 一级 hub（`HUB_DEFS` id） | 子 tab（sub） | 数量 |
 | --- | --- | --- |
 | 概览 `dashboard` | 单视图（不显示 tab 条） | 1 |
-| 网站 `sites` | sites（含 site-migrate/batch 分区）/ runtimes / appdeploy（含 container） | 3 |
+| 网站 `sites` | sites（含 batch 分区）/ runtimes / appdeploy（含 container） | 3 |
 | 数据库 `db` | db（含 slowquery）/ redis | 2 |
 | 文件 `files` | files / backup | 2 |
 | 软件商店 `store` | store / plugins（内置为第二 tab，A6 达标） | 2 |
