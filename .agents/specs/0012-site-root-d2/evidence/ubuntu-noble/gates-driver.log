@@ -1,0 +1,10 @@
+Failed to add the host to the list of known hosts (/home/pt/.ssh/known_hosts).
+go: go version go1.26.8 linux/amd64
+gofmt-mine     exit=0
+gofmt-all      exit=0
+vet            exit=0
+test           exit=0
+race           exit=0
+k1only         exit=0
+k1race         exit=0
+pluginapi-race exit=0

@@ -1,0 +1,20 @@
+域 'kore-d2' 已销毁
+
+/home/pt/.local/bin/dsh-root: 行 62: /home/pt/.local/state/dsh/root-exec.log: 只读文件系统
+dsh-root: 警告: 无法写入审计日志 /home/pt/.local/state/dsh/root-exec.log
+domain 'kore-d2' 已被解除定义
+已删除卷 'hda'(/mnt/data/vm/kore-d2.qcow2)。
+已删除卷 'hdb'(/mnt/data/vm/kore-d2-seed.iso)。
+
+/home/pt/.local/bin/dsh-root: 行 62: /home/pt/.local/state/dsh/root-exec.log: 只读文件系统
+dsh-root: 警告: 无法写入审计日志 /home/pt/.local/state/dsh/root-exec.log
+/home/pt/.local/bin/dsh-root: 行 62: /home/pt/.local/state/dsh/root-exec.log: 只读文件系统
+dsh-root: 警告: 无法写入审计日志 /home/pt/.local/state/dsh/root-exec.log
+ Id   名称          状态
+--------------------------
+ 8    kore-c6       运行
+ -    tiny10-live   关闭
+ -    win11-live    关闭
+
+/home/pt/.local/bin/dsh-root: 行 62: /home/pt/.local/state/dsh/root-exec.log: 只读文件系统
+dsh-root: 警告: 无法写入审计日志 /home/pt/.local/state/dsh/root-exec.log

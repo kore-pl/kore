@@ -1,0 +1,4 @@
+a8157f2fcf4d6d53782d17fbcb5ff2ddc51c071a4426fc0ac22a57da0bc336ff  cmd/kored/filewrite.go
+ab9726abf2cad42fad7ffa1f6e4b997479a6fc94fa5f2c1b3fd67a9525583506  cmd/kored/filewrite_test.go
+f793d105c50a6c57b3a207a7a1912af83083e3643968c0b1ab45e9d8636c80dd  cmd/kored/serve_runtime.go
+a2235285afa91d29c7e05904b91471e9297015b29524ead8ca1e7d2ebea39f17  scripts/thin-shell-check.sh

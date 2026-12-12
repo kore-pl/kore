@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -59,7 +60,7 @@ func confDDir(t *testing.T) string {
 func TestNewFileWriteOptionsCertDirsAreEnvOnly(t *testing.T) {
 	class := confDDir(t)
 	t.Setenv(fileWriteAllowDirsEnv, "/opt/kore/data/ssl/")
-	opts := newFileWriteOptions(t.TempDir())
+	opts := newFileWriteOptions(t.TempDir(), "")
 
 	if hasPrefix(opts.Policy.Nginx.CertPrefixes, class) {
 		t.Fatalf("类别目录 %q 不得进入证书白名单（证书面最小）：cert=%v",
@@ -81,7 +82,7 @@ func TestNewFileWriteOptionsCertDirsAreEnvOnly(t *testing.T) {
 	certOrder := strings.Join(opts.Policy.Nginx.CertPrefixes, ",")
 	authOrder := strings.Join(opts.Policy.Nginx.AuthFilePrefixes, ",")
 	for i := 0; i < 20; i++ {
-		again := newFileWriteOptions(t.TempDir()).Policy
+		again := newFileWriteOptions(t.TempDir(), "").Policy
 		if got := strings.Join(again.Nginx.CertPrefixes, ","); got != certOrder {
 			t.Fatalf("证书白名单顺序不稳定（错误文案会抖）：%q vs %q", certOrder, got)
 		}
@@ -97,7 +98,7 @@ func TestNewFileWriteOptionsCertDirsAreEnvOnly(t *testing.T) {
 func TestNewFileWriteOptionsConfDCertRejected(t *testing.T) {
 	class := confDDir(t)
 	t.Setenv(fileWriteAllowDirsEnv, "/opt/kore/data/ssl/")
-	opts := newFileWriteOptions(t.TempDir())
+	opts := newFileWriteOptions(t.TempDir(), "")
 
 	// 证书指令指向 conf.d 下的文件：收窄前被放行（certDirs = dirs），现在必须拒绝。
 	for _, target := range []string{
@@ -118,7 +119,7 @@ func TestNewFileWriteOptionsConfDCertRejected(t *testing.T) {
 // 且前缀边界不被扩大（`/a/ssl/` 不放行 `/a/ssl-evil/`）。
 func TestNewFileWriteOptionsInjectedCertAllowed(t *testing.T) {
 	t.Setenv(fileWriteAllowDirsEnv, "/opt/kore/data/ssl/:/srv/certs:relative/dir:../evil")
-	opts := newFileWriteOptions(t.TempDir())
+	opts := newFileWriteOptions(t.TempDir(), "")
 	for _, want := range []string{"/opt/kore/data/ssl/", "/srv/certs/"} {
 		if !hasPrefix(opts.Policy.Nginx.CertPrefixes, want) {
 			t.Fatalf("注入目录 %q 未进入证书白名单：%v", want, opts.Policy.Nginx.CertPrefixes)
@@ -143,7 +144,7 @@ func TestNewFileWriteOptionsInjectedCertAllowed(t *testing.T) {
 // `<install>/data/ssl` 的证书仍被拒绝（缺省空即拒绝，不猜安装路径）。
 func TestNewFileWriteOptionsEmptyEnvKeepsDeny(t *testing.T) {
 	t.Setenv(fileWriteAllowDirsEnv, "")
-	opts := newFileWriteOptions(t.TempDir())
+	opts := newFileWriteOptions(t.TempDir(), "")
 	err := pluginapi.ValidateFileWriteContent(fileWriteDecl(),
 		[]byte(fileWriteSSLVHost("/opt/kore/data/ssl/")), opts.Policy)
 	if err == nil {
@@ -198,7 +199,7 @@ func TestNewFileWriteOptionsAuthFileAllocation(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(fileWriteAllowDirsEnv, tc.env)
-			opts := newFileWriteOptions(t.TempDir())
+			opts := newFileWriteOptions(t.TempDir(), "")
 			err := pluginapi.ValidateFileWriteContent(fileWriteDecl(),
 				[]byte(fileWriteAuthVHost(tc.authFile)), opts.Policy)
 			if tc.allow && err != nil {
@@ -239,7 +240,7 @@ func TestNewFileWriteOptionsMutantOldAllocationFails(t *testing.T) {
 // TestNewFileWriteOptionsOwnerCheckWired 断言属主复核已接线（非 root 环境下
 // root:root 校验必然失败，说明装配的不是 no-op）。
 func TestNewFileWriteOptionsOwnerCheckWired(t *testing.T) {
-	opts := newFileWriteOptions(t.TempDir())
+	opts := newFileWriteOptions(t.TempDir(), "")
 	if opts.OwnerCheck == nil {
 		t.Fatalf("属主复核未装配（必须注入 internal/platform.VerifyOwner）")
 	}
@@ -250,5 +251,68 @@ func TestNewFileWriteOptionsOwnerCheckWired(t *testing.T) {
 	// 当前用户不是 root（本机非 root 的常规情况）；若恰好在 root 下跑则跳过。
 	if err := opts.OwnerCheck(file, 0o644); err == nil {
 		t.Skip("当前进程属主即 root:root，无法用该文件证明非 no-op")
+	}
+}
+
+// fileWriteVHostWithRoot 是带任意站点根的 vhost 片段（D2/K1 接线验证用）。
+func fileWriteVHostWithRoot(root string) string {
+	return "server {\n    listen 80;\n    server_name example.com;\n" +
+		"    root " + root + ";\n}\n"
+}
+
+// TestNewFileWriteOptionsSiteRootInjection 锁定 D2/K1：注入安装根后，
+// <install>/sites/ 与默认 /var/www/ 合并；未注入时仍只 /var/www/（ADR-0069 §5 R2）。
+// 同时断言除 SiteRootPrefixes 外整个 Nginx 策略与 DefaultNginxPolicy() 逐字段相同。
+func TestNewFileWriteOptionsSiteRootInjection(t *testing.T) {
+	t.Setenv(fileWriteAllowDirsEnv, "")
+	install := t.TempDir()
+	wantInstallPrefix := install + "/sites/"
+
+	without := newFileWriteOptions(t.TempDir(), "")
+	if got := without.Policy.Nginx.SiteRootPrefixes; len(got) != 1 || got[0] != "/var/www/" {
+		t.Fatalf("未注入安装根时站点根应只 /var/www/：%v", got)
+	}
+
+	with := newFileWriteOptions(t.TempDir(), install)
+	prefixes := with.Policy.Nginx.SiteRootPrefixes
+	if !hasPrefix(prefixes, wantInstallPrefix) {
+		t.Fatalf("注入后应含 %q：%v", wantInstallPrefix, prefixes)
+	}
+	if !hasPrefix(prefixes, "/var/www/") {
+		t.Fatalf("注入应合并而非替换默认 /var/www/：%v", prefixes)
+	}
+	// 基线取"同样装配但未注入安装根"的策略：除 SiteRootPrefixes 外逐字段必须相同。
+	want := without.Policy.Nginx
+	want.SiteRootPrefixes = prefixes
+	if !reflect.DeepEqual(with.Policy.Nginx, want) {
+		t.Fatalf("K1 只应改变 SiteRootPrefixes：got=%+v want=%+v", with.Policy.Nginx, want)
+	}
+
+	// 装配合法性：注入后的策略接受安装内站点根，且仍拒绝安装内敏感目录。
+	content := fileWriteVHostWithRoot(install + "/sites/example.com")
+	if err := pluginapi.ValidateFileWriteContent(fileWriteDecl(), []byte(content), with.Policy); err != nil {
+		t.Fatalf("注入后安装内站点根应过受控写策略：%v", err)
+	}
+	escaped := fileWriteVHostWithRoot(install + "/config")
+	if err := pluginapi.ValidateFileWriteContent(fileWriteDecl(), []byte(escaped), with.Policy); err == nil {
+		t.Fatalf("注入不得放行 <install>/config 这类敏感目录")
+	}
+}
+
+// TestNewFileWriteOptionsSiteRootKeepsCertAuth 断言 K1 注入没有覆盖证书/口令白名单
+// （它们仍只经 FileWriteOptionsWithDirs 注入，G-01）。
+func TestNewFileWriteOptionsSiteRootKeepsCertAuth(t *testing.T) {
+	class := confDDir(t)
+	t.Setenv(fileWriteAllowDirsEnv, "/opt/kore/data/ssl/")
+	opts := newFileWriteOptions(t.TempDir(), t.TempDir())
+	if !hasPrefix(opts.Policy.Nginx.CertPrefixes, "/opt/kore/data/ssl/") {
+		t.Fatalf("K1 注入后证书白名单丢失：%v", opts.Policy.Nginx.CertPrefixes)
+	}
+	if hasPrefix(opts.Policy.Nginx.CertPrefixes, class) {
+		t.Fatalf("K1 不得把类别目录并入证书白名单：%v", opts.Policy.Nginx.CertPrefixes)
+	}
+	if !hasPrefix(opts.Policy.Nginx.AuthFilePrefixes, class) ||
+		!hasPrefix(opts.Policy.Nginx.AuthFilePrefixes, "/opt/kore/data/ssl/") {
+		t.Fatalf("K1 注入后口令白名单丢失：%v", opts.Policy.Nginx.AuthFilePrefixes)
 	}
 }

@@ -1,0 +1,1 @@
+Formatting '/mnt/data/vm/kore-d2.qcow2', fmt=qcow2 cluster_size=65536 extended_l2=off compression_type=zlib size=21474836480 backing_file=/mnt/data/vm/kore-d2-base.img backing_fmt=qcow2 lazy_refcounts=off refcount_bits=16

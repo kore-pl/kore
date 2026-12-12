@@ -1,0 +1,1 @@
+08517d90455de5c39da888a75bbcfa2a2a9acfe9211aeaf05eb943afcaa67d0d  /home/pt/Work/GolandProjects/kore-pl/kore/.agents/specs/0012-site-root-d2/evidence/ubuntu-noble/kore-d2-src.tgz

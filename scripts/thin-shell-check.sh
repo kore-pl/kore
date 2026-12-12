@@ -113,6 +113,18 @@ EXEMPT_AWK='
 function neutralize(line,   f) {
   f = line
   sub(/:.*/, "", f)
+  # ADR-0076 D2/K1（lead 2026-12-12 裁决）：cmd/kored/filewrite.go 只**装配** ADR-0023
+  # §3.4 C 的 portable 安装布局路径（<install>/sites）与 D1 SDK 的站点根策略符号；
+  # 它们是通用安装路径 / SDK 名，不是 site / nginx 插件的业务域名词表——内核既不
+  # 维护域名表也不做插件业务动作。只对下列 5 个精确 token 做中性化：其它业务词、
+  # 其它文件、红线 1/2 的扫描强度一字不动（本文件若出现 site.create 等仍 FAIL）。
+  if (f == "./cmd/kored/filewrite.go") {
+    gsub(/installRootSitesSubdir/, "installRootLayoutDirSubdir", line)
+    gsub(/\"\/sites\"/, "\"/layoutdirs\"", line)
+    gsub(/policy[.]Nginx[.]SiteRootPrefixes/, "policy.PolicyAPI.LayoutDirRootPrefixes", line)
+    gsub(/pluginapi[.]NginxPolicyWithSiteRoots/, "pluginapi.PolicyAPILayoutDirRoots", line)
+    gsub(/SiteRootPrefixes/, "LayoutDirRootPrefixes", line)
+  }
   if (f == "./cmd/kored/credential_format.go") {
     gsub(/backups/, "archives", line); gsub(/backup/, "archive", line)
   }

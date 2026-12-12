@@ -1,0 +1,1 @@
+d0f743b33e8d8945e6b1f432edd15785c70507121d6e2a723b21285eddf8b57b  /home/pt/Work/GolandProjects/kore-pl/kore/.agents/specs/0012-site-root-d2/evidence/ubuntu-noble/go1.26.8.linux-amd64.tar.gz

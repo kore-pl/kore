@@ -20,7 +20,12 @@ import (
 // `pluginapi.FileWriteOptionsWithDirs` 逐条丢弃。
 const fileWriteAllowDirsEnv = "KORE_FILE_WRITE_ALLOW_DIRS"
 
-// newFileWriteOptions 组装 file_write 执行面（K3）。
+// installRootSitesSubdir 是 ADR-0076 §3.4 C 规定的安装内站点根布局子目录。
+// 这是 portable 安装布局的通用路径常量，不是 site 插件业务域名词表：thin-shell-check
+// 对该词根在本文件做精确中性化（见 scripts/thin-shell-check.sh 的豁免注释）。
+const installRootSitesSubdir = "/sites"
+
+// newFileWriteOptions 组装 file_write 执行面（K3 + ADR-0076 D2/K1）。
 //
 // 三件事：
 //  1. `Policy` 按**文件种类**分配目录白名单（最小权限：证书只剩安装注入目录，
@@ -28,8 +33,14 @@ const fileWriteAllowDirsEnv = "KORE_FILE_WRITE_ALLOW_DIRS"
 //     `pluginapi.FileWriteOptionsWithDirs(certDirs, authDirs)`——`nginx`/`ssl` 是
 //     薄壳门禁业务域词（G-01），不得在 `cmd`/`internal` 里给策略字段赋值；
 //  2. `CopyRoot` = `<state>/backups`：写前备份 + `purge_op: file.restore` 的回滚源；
-//  3. 属主复核走 `internal/platform`（`os/user` 与 `stat` 是平台专有 API，G-16）。
-func newFileWriteOptions(stateDir string) *privilege.FileWriteOptions {
+//  3. 属主复核走 `internal/platform`（`os/user` 与 `stat` 是平台专有 API，G-16）；
+//  4. ADR-0076 D2/K1：installDir 非空时，把 D1 的站点根策略并入基础策略——安装内
+//     `<install>/sites/` 与默认 `/var/www/` 同时合法（ADR-0069 §5 R2 不触发）。
+//
+// installDir 由装配层显式传入（= coreconfig.InstallRoot()），不在本函数里再读全局：
+// 装配层已有同一个值，传参保证「注入策略的安装根」与「注入插件 KORE_INSTALL_DIR 的
+// 安装根」同源，也让 K1 可单测。
+func newFileWriteOptions(stateDir, installDir string) *privilege.FileWriteOptions {
 	classDirs := classPrefixDirs()
 	envDirs := splitDirList(os.Getenv(fileWriteAllowDirsEnv))
 
@@ -49,9 +60,20 @@ func newFileWriteOptions(stateDir string) *privilege.FileWriteOptions {
 	authDirs = append(authDirs, classDirs...)
 	authDirs = append(authDirs, envDirs...)
 
+	// 基础策略的证书/口令白名单只由 pluginapi helper 计算；cmd 不拼路径、不维护词表。
+	policy := pluginapi.FileWriteOptionsWithDirs(certDirs, authDirs)
+	if installDir != "" {
+		// D1 helper 基于 DefaultNginxPolicy() 派生，只追加站点根前缀（与默认
+		// /var/www/ 合并而非替换）。这里只把它的 SiteRootPrefixes 取值并入基础策略：
+		// 证书/口令/FPM/代理端口/MaxDirectives 全部原样保留，不在这层重新计算任何
+		// 策略字段（G-01）。
+		policy.Nginx.SiteRootPrefixes = pluginapi.NginxPolicyWithSiteRoots(
+			[]string{installDir + installRootSitesSubdir}).SiteRootPrefixes
+	}
+
 	return &privilege.FileWriteOptions{
 		CopyRoot: filepath.Join(stateDir, filewrite.CopyRootDirName),
-		Policy:   pluginapi.FileWriteOptionsWithDirs(certDirs, authDirs),
+		Policy:   policy,
 		OwnerCheck: func(path string, mode os.FileMode) error {
 			return platform.VerifyOwner(path, "root", "root", mode)
 		},

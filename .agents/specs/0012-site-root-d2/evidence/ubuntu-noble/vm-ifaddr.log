@@ -1,0 +1,6 @@
+ 名称     MAC 地址           协议       地址
+-------------------------------------------------------------------------------
+ vnet6      52:54:00:6e:9a:2c    ipv4         192.168.122.202/24
+
+/home/pt/.local/bin/dsh-root: 行 62: /home/pt/.local/state/dsh/root-exec.log: 只读文件系统
+dsh-root: 警告: 无法写入审计日志 /home/pt/.local/state/dsh/root-exec.log

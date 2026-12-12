@@ -1,0 +1,20 @@
+Failed to add the host to the list of known hosts (/home/pt/.ssh/known_hosts).
+parent=755 kore:kore /tmp/k2-install/sites
+TEST-1 kore-site mkdir under install-owned 0755 parent
+REJECT mkdir: cannot create directory ‘/tmp/k2-install/sites/example.com’: Permission denied
+TEST-2 install user provisions domain dir for kore-site
+docroot=755 kore-site:kore-site /tmp/k2-install/sites/example.com
+index=644 kore-site:kore-site /tmp/k2-install/sites/example.com/index.html
+TEST-3 kore-site writes inside own domain dir
+ACCEPT kore-site write in own docroot
+TEST-4 nginx-equivalent user reads 0644 file through 0755 dirs
+read=hello
+TEST-5 nginx-equivalent user cannot write docroot
+REJECT touch: cannot touch '/tmp/k2-install/sites/example.com/nope.txt': Permission denied
+TEST-6 kore-site cannot rename/delete parent sites dir
+REJECT mv: cannot move '/tmp/k2-install/sites' to '/tmp/k2-install/sites-stolen': Permission denied
+TEST-7 group-writable docroot rejected by contract check
+ACCEPT mode=/tmp/k2-install/sites/example.com 755
+REJECT group/other-writable /tmp/k2-install/sites/example.com mode=775
+TEST-8 group-writable parent hijack observation (why F6 forbids)
+OBSERVE group-writable parent hijackable: kore-site created child

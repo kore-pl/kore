@@ -45,18 +45,18 @@ const (
 
 // service 是 serve 进程持有的内核运行件；关闭顺序由 shutdownAll 控制。
 type service struct {
-	catalog    *registry.Catalog
-	manager    *supervisor.Manager
-	bus        *bus.Bus
-	states     *stateRepo
-	backend    *daemon
-	auth       *auth.Manager
-	db         *store.Store
+	catalog *registry.Catalog
+	manager *supervisor.Manager
+	bus     *bus.Bus
+	states  *stateRepo
+	backend *daemon
+	auth    *auth.Manager
+	db      *store.Store
 	// alertRecorder 是 supervisor 告警出口的适配器：构造即可落库，httpapi.New 后
 	// 回填 webhook 派发函数（ADR-0077 §1.1 / lead 分段绑定裁决）。
 	alertRecorder *alertRecorderFromStore
-	privilege     *privilege.Service      // ADR-0018 提权通道执行器
-	credential    *credential.Service     // ADR-0026 凭据库（owner/grantee env 注入 + 4 端点）
+	privilege     *privilege.Service  // ADR-0018 提权通道执行器
+	credential    *credential.Service // ADR-0026 凭据库（owner/grantee env 注入 + 4 端点）
 	// channelSocket 是插件 → 内核 root-action 的独立通道 UDS（空表示未启用）。
 	channelSocket string
 	sched         *scheduler.Service // ADR-0019 定时任务调度器（单 ticker）
@@ -118,12 +118,15 @@ func buildService(cfg config, app *platform.Platform, db *store.Store) (*service
 	// 告警适配器先于 supervisor 构造：db 已由 openStore 打开，落库路径即刻可用；
 	// webhook 派发函数在 startHTTP 里待 httpapi.New 成功后回填（分段绑定）。
 	alertRecorder := newAlertRecorder(db)
+	// 安装根只解析一次：supervisor 注入 KORE_INSTALL_DIR 与 K1 的站点根策略注入
+	// 必须同源（ADR-0076 D2/K1）。
+	installDir := coreconfig.InstallRoot()
 	manager, err := supervisor.New(supervisor.Options{
 		Transport: app.Transport, Manifests: catalog, RunDir: runPlugins,
 		LogDir: filepath.Join(cfg.LogDir, "plugins"), Version: version,
 		KernelSocket: channelSocket, ChannelGroup: channelGroup,
 		PluginDataRoot: filepath.Join(cfg.StateDir, "plugin-data"),
-		InstallDir:     coreconfig.InstallRoot(),
+		InstallDir:     installDir,
 		ResidentMax:    cfg.snapshot.Resources.ResidentMax,
 		Auditor:        &storeAuditor{db: db},
 		AlertRecorder:  alertRecorder,
@@ -145,7 +148,7 @@ func buildService(cfg config, app *platform.Platform, db *store.Store) (*service
 		privilege: privilege.New(privilege.Options{
 			Auditor:        &rootActionAuditor{db: db},
 			ChangeRecorder: newRootChangeRecorder(cfg.StateDir),
-			FileWrite:      newFileWriteOptions(cfg.StateDir),
+			FileWrite:      newFileWriteOptions(cfg.StateDir, installDir),
 			FileDelete:     newFileDeleteOptions(cfg.StateDir),
 			LedgerRunner:   newLedgerRollbackRunner(cfg.StateDir),
 		}),

@@ -1,0 +1,18 @@
+ok  	github.com/pengtang1024/kore/cmd/kored	87.297s
+ok  	github.com/pengtang1024/kore/internal/core/auth	4.841s
+ok  	github.com/pengtang1024/kore/internal/core/bus	2.672s
+ok  	github.com/pengtang1024/kore/internal/core/config	2.638s
+ok  	github.com/pengtang1024/kore/internal/core/credential	1.138s
+ok  	github.com/pengtang1024/kore/internal/core/envprobe	1.009s
+ok  	github.com/pengtang1024/kore/internal/core/filewrite	1.931s
+ok  	github.com/pengtang1024/kore/internal/core/httpapi	61.825s
+ok  	github.com/pengtang1024/kore/internal/core/installer	2.508s
+ok  	github.com/pengtang1024/kore/internal/core/market	1.089s
+ok  	github.com/pengtang1024/kore/internal/core/metrics	1.212s
+ok  	github.com/pengtang1024/kore/internal/core/privilege	3.864s
+ok  	github.com/pengtang1024/kore/internal/core/registry	1.037s
+ok  	github.com/pengtang1024/kore/internal/core/scheduler	3.087s
+ok  	github.com/pengtang1024/kore/internal/core/store	4.063s
+ok  	github.com/pengtang1024/kore/internal/core/supervisor	10.798s
+ok  	github.com/pengtang1024/kore/internal/platform	1.013s
+?   	github.com/pengtang1024/kore/web	[no test files]

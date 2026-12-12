@@ -1,0 +1,40 @@
+thin-shell-check.sh 精确豁免自证（round23 / D2-K1）
+====================================================
+基线（K1 生产代码写入 "/sites" 与 D1 SDK 符号后、豁免前）
+$ cd kore && bash scripts/thin-shell-check.sh
+[FAIL] 可执行代码出现业务域词（词首匹配）
+       ./cmd/kored/filewrite.go:26:const installRootSitesSubdir = "/sites"
+       ./cmd/kored/filewrite.go:70:		policy.Nginx.SiteRootPrefixes = pluginapi.NginxPolicyWithSiteRoots(
+       ./cmd/kored/filewrite.go:71:			[]string{installDir + installRootSitesSubdir}).SiteRootPrefixes
+thin-shell-check: 3 pass, 1 fail（扫描 219 个可执行 .go 文件）
+exit=1
+
+豁免后（只 cmd/kored/filewrite.go、只 5 个精确 token）
+$ bash scripts/thin-shell-check.sh
+[OK] 无同进程动态库 plugin 使用
+[OK] 无 kore/plugins 业务包 import
+[OK] 业务域词（词首匹配，注释已剥离）：0 命中（backup/site/monitor/cron/ssl/database/mysql/nginx/docker）
+[OK] 业务动作词（整词匹配，注释已剥离）：0 命中（create/restart/deploy）
+thin-shell-check: 4 pass, 0 fail（扫描 219 个可执行 .go 文件）
+exit=0
+（stderr 为空）
+
+反例①：其它文件写 "/sites" 仍 FAIL（临时文件 cmd/kored/zz-d2-gate-neg.go，测后删除）
+[FAIL] 可执行代码出现业务域词（词首匹配）
+       ./cmd/kored/zz-d2-gate-neg.go:3:var d2Neg = []string{installDir + "/sites"}
+NEG1_exit=1
+
+反例②：filewrite.go 自身出现插件业务名仍 FAIL（临时追加 var d2GateNeg = "site.create"，测后还原）
+[FAIL] 可执行代码出现业务域词（词首匹配）
+       ./cmd/kored/filewrite.go:134:var d2GateNeg = "site.create"
+[FAIL] 业务动作词（整词匹配；豁免只覆盖已合入特性的精确文件/token）
+       ./cmd/kored/filewrite.go:134:var d2GateNeg = "site.create"
+NEG2_exit=1
+
+边界声明：只 ./cmd/kored/filewrite.go、只下列精确 token 在扫描副本上中性化，
+源码原样保留；其它业务词、其它文件、红线 1/2 扫描强度不变。
+  installRootSitesSubdir -> installRootLayoutDirSubdir
+  "/sites"               -> "/layoutdirs"
+  policy.Nginx.SiteRootPrefixes -> policy.PolicyAPI.LayoutDirRootPrefixes
+  pluginapi.NginxPolicyWithSiteRoots -> pluginapi.PolicyAPILayoutDirRoots
+  SiteRootPrefixes       -> LayoutDirRootPrefixes（覆盖右值独立出现）
