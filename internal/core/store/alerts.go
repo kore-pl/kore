@@ -14,7 +14,7 @@ import (
 // 顶层 bucket `alerts` 内嵌套子桶 `events`：键 = `%020d-%06d`（unix 纳秒 + 序号，
 // 与 audit 同编码，字典序 = 时间序），id 即键；ts 不落库、由键派生（与 audit「时间
 // 由键承载」同口径）。写入时做三件事：合法性校验 → 同 title+source 5 分钟去重合并
-// （count+1，改写为最新时刻，seen 归 false）→ 超过 500 条裁掉最旧。
+// （count+=n、detail 取最新、改写为最新时刻，但保留原 seen——ADR-0077 §1.4）→ 超过 500 条裁掉最旧。
 // 全部在同一写事务内完成，无后台 goroutine / ticker（G-19）。
 
 const (
@@ -80,8 +80,8 @@ func alertEvents(tx *Tx) (*bolt.Bucket, error) {
 }
 
 // PutAlert 记录一条告警：校验 → 5 分钟窗口内同 title+source 合并（count+1、
-// 时刻改写为本次、seen 归 false——新发生重新计未读）→ 新建 → 裁剪到 500 条。
-// 返回合并或新建后的记录（Key/TsNs 已回填），供端点直接回显。
+// 时刻改写为本次、detail 取最新、保留原 seen——ADR-0077 §1.4）→ 新建（seen=false）
+// → 裁剪到 500 条。返回合并或新建后的记录（Key/TsNs 已回填），供端点直接回显。
 func (s *Store) PutAlert(severity, source, title, detail string) (AlertRecord, error) {
 	return s.PutAlertCounted(severity, source, title, detail, 1)
 }
@@ -118,13 +118,14 @@ func (s *Store) PutAlertCounted(severity, source, title, detail string, n int) (
 }
 
 // mergeAlert 在窗口内找同 title+source 记录：命中则删旧键、按当前时刻重写
-// （count+1、seen=false、detail 取最新）；未命中则新建（count=1，seen=false）。
+// （count+1、保留原 seen、detail 取最新——ADR-0077 §1.4）；未命中则新建（count=1，seen=false）。
 func mergeAlert(events *bolt.Bucket, now time.Time, severity, source, title, detail string) (AlertRecord, error) {
 	return mergeAlertCounted(events, now, 1, severity, source, title, detail)
 }
 
-// mergeAlertCounted 与 mergeAlert 同语义，命中时 count+=n、未命中时 count=n；
-// 整个合并仍在一个写事务内完成，写事务数不随 n 增长。
+// mergeAlertCounted 与 mergeAlert 同语义：命中时 count+=n、detail 取最新、保留原 Seen，
+// 未命中（新记录）时 count=n 且 Seen=false——ADR-0077 §1.4「同签名合并保留已读」。
+// 整个合并仍在一个写事务内完成，写事务数不随 n 增长；capability.denied 突发合并亦走此路径。
 func mergeAlertCounted(events *bolt.Bucket, now time.Time, n int, severity, source, title, detail string) (AlertRecord, error) {
 	ns := now.UnixNano()
 	c := events.Cursor()
@@ -148,7 +149,7 @@ func mergeAlertCounted(events *bolt.Bucket, now time.Time, n int, severity, sour
 			return AlertRecord{}, err
 		}
 		rec.Count += n
-		rec.Seen = false
+		// ADR-0077 §1.4：同类复发在窗口内只累加，不把「全部标为已读」翻回未读。
 		rec.Detail = detail
 		return writeAlert(events, rec, now)
 	}
