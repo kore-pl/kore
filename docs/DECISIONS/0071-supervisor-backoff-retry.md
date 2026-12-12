@@ -191,3 +191,9 @@ GOCACHE=/tmp/gocache-b2 GOTMPDIR=/tmp/gotmp-b2 \
 2. 若要改变 `plugin_state.restarts` 的单调性 → 先评估存量告警阈值与迁移，再开新 ADR。
 3. 若新增审计事件 detail 键 → 同轮更新 `DATA-MODEL` §9 与本节清单。
 
+---
+
+## 8. 追加注记（2026-12-12 · [ADR-0077](./0077-alert-storm-design.md) §1.2；append-only，原文不改）
+
+§4「`httpapi/alerts.go` 的反复重启告警阈值因此会更早触发，属期望行为，不改阈值」是对**旧告警信号（累计水位 `restarts`）**的历史描述。[ADR-0077](./0077-alert-storm-design.md) §1.2 已把告警信号源换为 supervisor 的连续失败事件 `retryAttempts` / `plugin.retry_exhausted`，告警不再由累计水位触发；对外 `plugin_state.restarts` 的字段名与「只增不减」单调语义不变，§7.3（含对「改成连续失败清零」的否决理由）与 §7.4 R2 **未被 supersede**。本注记只限定 §4 该句的适用范围，不改写本 ADR 原文。
+

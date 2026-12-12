@@ -315,6 +315,8 @@ for i in $(seq 1 "$points"); do ps -o rss= -p "$pid"; sleep 1; done \
 
 CI 规则：`make mem` 与 `make idle` 仅在有 `kored` 时生效（M1 起）；M0 只做静态检查（二进制不存在则跳过并标注 N/A）。每次发版前必须跑一次全量预算核对，任一失败项阻塞 tag。
 
+**红线判据归属（ADR-0077 §1.3）**：红线判据为 G-03 离线门禁（`make mem` 空载 60s 中位数 / `make idle`），运行时 `GET /system/metrics` / `GET /system/info` 采样只返回观测值、不写 critical 告警；前端本地 WARN 保留。若要做「运行时超线即通知」，须先解决 scheduler 内置采样与 G-19 定时器白名单冲突并另开 ADR，不得借运行时采样改写红线口径；见 [ADR-0077](./DECISIONS/0077-alert-storm-design.md) §1.3。
+
 ## 8. 前端体积预算与手段
 
 预算：首屏 HTML + 首屏 JS/CSS 合计 ≤ 300 KiB gzip；首屏图片 ≤ 100 KiB；插件前端资源不计入首屏（按需 `import()` 加载）。

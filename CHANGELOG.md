@@ -9,6 +9,17 @@
 
 - **彻底移除竞品迁入功能（2026-12-12 裁决）**：删除 `GET /site-import/scan`、`POST /migrate/db/preview|apply`、`GET /migrate/cron/preview`、`POST /migrate/cron/apply`、`GET /migrate/rewrite/preview`、`POST /migrate/rewrite/apply` 共 7 个端点及对应内核 handler / 支撑源码与测试；前端删除 `site-migrate.js` / `migrate-db.js` / `migrate-cron.js` / `migrate-rewrite.js` 与 dist 产物、导航与 i18n 项。端点计数 95→88（81 业务 + 7 store）。依据「我们只是对标不是为了替代，安装时保证服务器干净、由我们维护服务器」——竞品迁入要读竞品在宿主留下的存量配置，与该定位冲突。保留 kore 自有配置迁移 `/migrate/export|preview|apply`、用户自定义伪静态 `/sites/{domain}/rewrite` 与 IPv6 校验 `/firewall/ip/validate`。不 bump VERSION（删业务端点不动插件协议 `requires_kore` 区间）；G-23 留痕见 `.agents/LOG/DECISIONS.md`。
 
+## [0.1.18] - 2026-12-12
+
+> 本次是 **告警风暴修复的一版**：告警不再由打开面板生成，已读不再被同类合并翻转，并一次性清理存量噪声。均为非破坏性行为修复——对外 `restarts` 单调语义、HTTP 端点与插件协议均不变，**patch**（0.1.17 → 0.1.18），0.1.18 < 0.2.0 仍在插件仓 `requires_kore` 上界内，不触发 G-14；裁决与证据见 [ADR-0077](docs/DECISIONS/0077-alert-storm-design.md)。
+
+### Fixed
+
+- **告警不再由打开面板生成**：`GET /plugins`、`GET /system/metrics`、`GET /system/info` 三个读端点不再写告警，恢复纯读；插件类告警改由 supervisor 的 `plugin.retry_exhausted` / `plugin.crash` 事件出口经窄接口产生，由 `cmd/kored` 注入适配器复用统一出口派发通知（ADR-0054「落库成功才派发」不回退）。
+- **已读不被同类合并翻转**：告警 title 去掉易变数值（数值移入 detail），同 `title+source` 5 分钟窗口内合并只累加 `count`、detail 取最新并保留原 `seen`；只有新签名或超出窗口的记录才计未读。`capability.denied` 突发合并同口径，审计与通知不变。
+- **一次性清理存量噪声**：历史告警签名无 TTL、不会自然过期，随本版做幂等清理（写审计、可追溯），避免 title 改版后旧记录永久留在面板；不手改运行态 `state.db`（G-29）。
+- **运行时资源红线告警撤销（不夸大）**：运行时不再有 RSS / goroutine / 常驻槽位的 critical 服务端告警，前端本地 WARN 保留；红线判据仍是 G-03 离线门禁（`make mem` 空载 60s 中位数、`make idle`），运行时 GET 采样只返回观测值。若期待「运行时超线即通知」，本版明确不提供。
+
 ## [0.1.17] - 2026-12-11
 
 > 本次是 **内核稳定性与门禁缓存兼容性收口的一版**：修复 fd 卫生误关 Go runtime netpoll fd 的
