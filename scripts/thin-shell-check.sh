@@ -125,6 +125,13 @@ function neutralize(line,   f) {
     gsub(/pluginapi[.]NginxPolicyWithSiteRoots/, "pluginapi.PolicyAPILayoutDirRoots", line)
     gsub(/SiteRootPrefixes/, "LayoutDirRootPrefixes", line)
   }
+  # ADR-0079 R2（round23）：internal/core/privilege/dirprovision.go 只装配 portable 安装
+  # 布局的 "/sites" 路径常量（与上面 K1 先例同口径）；domain 是请求期不透明参数，
+  # 内核不维护业务域名词表。只对这一个精确 token 中性化：其它业务词、其它文件与
+  # 红线 1/2 扫描强度一字不动（本文件若出现 nginx / site.create 等仍照常 FAIL）。
+  if (f == "./internal/core/privilege/dirprovision.go") {
+    gsub(/\"\/sites\"/, "\"/layoutdirs\"", line)
+  }
   if (f == "./cmd/kored/credential_format.go") {
     gsub(/backups/, "archives", line); gsub(/backup/, "archive", line)
   }

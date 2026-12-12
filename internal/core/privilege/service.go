@@ -31,6 +31,9 @@ type Options struct {
 	// FileDelete 是受控删除执行面（file_delete 动作走这里，ADR-0053）；
 	// nil 时 file_delete 动作一律 E_UNSUPPORTED（fail-closed）。
 	FileDelete *FileDeleteOptions
+	// DirProvision 是受控目录预置执行面（dir_provision 动作走这里，ADR-0079）；
+	// nil 时 dir_provision 动作一律 E_UNSUPPORTED（fail-closed），不退化成 exec。
+	DirProvision *DirProvisionOptions
 	// Runner 是 systemd-run 执行器；nil 用真实实现。
 	Runner Runner
 	// Root 报告 kored 是否 root；nil 用 os.Geteuid()==0。
@@ -102,6 +105,9 @@ func (s *Service) Execute(ctx context.Context, req Request) (Result, error) {
 	}
 	if req.Action.FileBlockWrite != nil {
 		return s.executeFileBlockWrite(ctx, req)
+	}
+	if req.Action.DirProvision != nil {
+		return s.executeDirProvision(ctx, req)
 	}
 	if req.Content != "" {
 		// exec 动作不接受正文：允许它会让「同一请求一半走参数、一半走文件」的语义
