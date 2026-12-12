@@ -108,6 +108,36 @@ func TestMigrateLegacyAlertsDeletesOnlyLegacySignatures(t *testing.T) {
 	}
 }
 
+// TestMigrateFreshStoreHasNoAuditOrMarker 断言全新库（无旧记录）零副作用：Open 不写
+// deleted=0 的 store.alert_migrate 审计、不写幂等标记；重复 Open 也不产生噪声。
+// 对应 C5 F2：deleted=0 仍写审计会打红 11+ 条既有审计计数测试。
+func TestMigrateFreshStoreHasNoAuditOrMarker(t *testing.T) {
+	dir := t.TempDir()
+	for i := 0; i < 2; i++ {
+		s, err := Open(dir, testLogger())
+		if err != nil {
+			t.Fatalf("第 %d 次 Open 新库失败: %v", i+1, err)
+		}
+		all, err := s.ListAudit(AuditFilter{})
+		if err != nil || len(all) != 0 {
+			t.Errorf("第 %d 次 Open 后审计桶应为空，实际 %d 条（err=%v）", i+1, len(all), err)
+		}
+		audits, err := s.ListAudit(AuditFilter{Action: AlertMigrateAction})
+		if err != nil || len(audits) != 0 {
+			t.Errorf("第 %d 次 Open 后不应有迁移审计，实际 %d 条（err=%v）", i+1, len(audits), err)
+		}
+		if err := s.View(func(tx *Tx) error {
+			_, e := tx.Get(bucketMeta, alertMigrateMarkerKey)
+			return e
+		}); !isNotFound(err) {
+			t.Errorf("第 %d 次 Open 后不应写幂等标记，实际 err=%v", i+1, err)
+		}
+		if err := s.Close(); err != nil {
+			t.Fatalf("第 %d 次 Close 失败: %v", i+1, err)
+		}
+	}
+}
+
 // TestMigrateLegacyAlertsIdempotentAcrossReopen 断言②：同实例重复调用 0 删除；
 // 两次重新 Open（内部自动迁移）仍 0 删除、不重复写审计、保留记录不丢。
 func TestMigrateLegacyAlertsIdempotentAcrossReopen(t *testing.T) {
