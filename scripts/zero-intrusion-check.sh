@@ -3,9 +3,12 @@
 #
 # 判定分三类：
 #   1) FAIL：系统路径新增（/etc/kore、/var/lib/kore、/var/log/kore、/run/kore）、
+#            /var/www 内容新增（ADR-0079 方案 A，目录内文件级快照）、
+#            站点目录形态不符契约（0755 / kore-site:kore-site / 无特殊位）、
 #            新增 kore-<id> 用户/组、新增 kore systemd unit；
 #   2) PASS：portable 目录（data/run/logs）与 socket 全部落在隔离安装目录内；
 #   3) INFO：运行前已存在的 kore 用户/unit——属 ADR-0023 §3.5 豁免项，允许存在、不算 FAIL。
+#            本脚本未建站时，站点布局由 R5 真机 E2E（spec 0016/0017）覆盖。
 #
 # 隔离手段（G-29）：临时安装根 + 不用 `--config`（走 portable 默认路径）+ 不用 KORE_HOME
 # （让 <install> 由可执行文件位置推导，正好验证默认值），全程不碰主实例与 /etc、/var。
@@ -41,10 +44,15 @@ bad()  { FAIL=$((FAIL + 1)); echo "[FAIL] $*"; }
 info() { INFO=$((INFO + 1)); echo "[INFO] $*"; }
 
 # 系统路径快照：只记录"存在性 + 类型"，用于前后对比。
+# /var/www 例外：目录本身通常已存在，必须快照目录内条目（内容级），
+# 否则"在 /var/www 造一个文件"不会进入前后差集（ADR-0079 方案 A）。
 snapshot_paths() {
-  for p in /etc/kore /var/lib/kore /var/log/kore /run/kore; do
+  for p in /etc/kore /var/lib/kore /var/log/kore /run/kore /var/www; do
     if [ -e "$p" ]; then echo "present $p"; fi
   done
+  if [ -d /var/www ]; then
+    find /var/www -mindepth 1 -printf 'www %P\n' 2>/dev/null | sort || true
+  fi
 }
 snapshot_users() { getent passwd 2>/dev/null | awk -F: '$1 ~ /^kore-/ {print $1}' | sort; }
 snapshot_groups() { getent group 2>/dev/null | awk -F: '$1 ~ /^kore-/ {print $1}' | sort; }
@@ -150,12 +158,46 @@ fi
 AFTER_PATHS="$(snapshot_paths)"
 NEW_PATHS="$(comm -13 <(printf '%s\n' "$BEFORE_PATHS" | sed '/^$/d') <(printf '%s\n' "$AFTER_PATHS" | sed '/^$/d') || true)"
 if [ -n "$NEW_PATHS" ]; then
-  bad "本轮在系统路径下新建了目录：$(printf '%s' "$NEW_PATHS" | tr '\n' ' ')"
+  bad "本轮在系统路径下新增了路径（含 /var/www 内文件）：$(printf '%s' "$NEW_PATHS" | tr '\n' ' ')"
 else
-  ok "系统路径零新增（/etc/kore、/var/lib/kore、/var/log/kore、/run/kore）"
+  ok "系统路径零新增（/etc/kore、/var/lib/kore、/var/log/kore、/run/kore、/var/www 内容）"
 fi
 if [ -n "$BEFORE_PATHS" ]; then
   info "运行前已存在的系统路径（属既有安装，本脚本不判定）：$(printf '%s' "$BEFORE_PATHS" | tr '\n' ' ')"
+fi
+
+# ---- ADR-0079 方案 A 追加判据：站点内容落在安装根内、/var/www 零新增 ----
+# 契约（ADR-0079 §2.1/§2.2，R5 spec 0016/0017 真机实证）：<install>/sites/<domain>
+# 仅 0755、属主/组 kore-site:kore-site。0755 本身即排除 group-writable；
+# stat '%a' 原样返回四位 mode（4755/2755/1755/6755），只有恰为 755 才合规。
+# 本脚本只起最小 kored（不装站点插件），不建站 → info，不误判 FAIL；
+# /var/www 零新增由上面的 snapshot_paths fail-closed 判据守护（含目录内文件级）。
+SITES_ROOT="$TMP/sites"
+SITE_DIRS="$(find "$SITES_ROOT" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort || true)"
+if [ -n "$SITE_DIRS" ]; then
+  while IFS= read -r site_dir; do
+    [ -n "$site_dir" ] || continue
+    SITE_MODE="$(stat -c '%a' "$site_dir" 2>/dev/null || echo '?')"
+    SITE_OWNER="$(stat -c '%U:%G' "$site_dir" 2>/dev/null || echo '?')"
+    if [ "$SITE_MODE" = "755" ]; then
+      ok "站点目录 mode 0755（非 group-writable、无特殊位）：$site_dir"
+    else
+      bad "站点目录 mode = $SITE_MODE，要求 0755（非 group-writable、无 setuid/setgid/sticky）：$site_dir"
+    fi
+    if [ "$SITE_OWNER" = "kore-site:kore-site" ]; then
+      ok "站点目录属主符合契约（$SITE_OWNER）：$site_dir"
+    else
+      bad "站点目录属主 = $SITE_OWNER，要求 kore-site:kore-site：$site_dir"
+    fi
+  done <<< "$SITE_DIRS"
+  NEW_WWW="$(printf '%s\n' "$NEW_PATHS" | grep '^www ' || true)"
+  if [ -n "$NEW_WWW" ]; then
+    bad "站点内容落在安装根外：/var/www 新增 $(printf '%s' "$NEW_WWW" | tr '\n' ' ')"
+  else
+    ok "站点内容落在安装根内（<install>/sites），/var/www 零新增"
+  fi
+else
+  info "本脚本未建站（最小 kored，无站点插件），站点布局由 R5 真机 E2E 覆盖（spec 0016/0017）；/var/www 零新增仍由系统路径快照守护"
 fi
 
 # 用户/组：新增即 FAIL；原有 = 豁免 #2
