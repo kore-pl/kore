@@ -1,0 +1,7 @@
+reverify C 面抽验（2026-12-12，VM kore-c6，隔离实例 127.0.0.1:18787，G-29）
+build_exit=0
+healthz=200
+login_http=200
+panel_before={"alerts":[],"count":0,"unread":0,"limit":100}
+panel_after ={"alerts":[],"count":0,"unread":0,"limit":100}
+panel_zero_growth=True
