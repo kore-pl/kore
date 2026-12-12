@@ -57,12 +57,21 @@ const (
 type dirProvisionError struct {
 	kind string
 	msg  string
+	// modeSeen 只在「既有目标/内容的 mode 不符」时填充：让 end 审计如实回显
+	// 实际看到的四位 mode，而不是恒定写 0755（R5-b 审计谎报缺陷）。
+	modeSeen *os.FileMode
 }
 
 func (e *dirProvisionError) Error() string { return e.msg }
 
 func dpErr(kind, format string, args ...interface{}) error {
 	return &dirProvisionError{kind: kind, msg: fmt.Sprintf(format, args...)}
+}
+
+// dpModeErr 与 dpErr 同源，但额外记住冲突时实际看到的完整 mode，
+// 供 executeDirProvision 的 end 审计按真实值回显。
+func dpModeErr(seen os.FileMode, format string, args ...interface{}) error {
+	return &dirProvisionError{kind: dpKindConflict, msg: fmt.Sprintf(format, args...), modeSeen: &seen}
 }
 
 // dirProvisionOutcome 是通用层结果：只有路径/属主/权限/是否新建，不含任何内容正文。
@@ -125,6 +134,12 @@ func provisionDir(opts *DirProvisionOptions, pluginID string, action pluginapi.R
 		return zero, dpErr(dpKindSystem, "插件账户 %+v 不合法（期望 %s）", acct, ownerName)
 	}
 
+	// begin 审计在收口/幂等判定之前落盘（fail-closed）：审计写不进去就不动文件系统；
+	// 同时保证四位 mode 等冲突被拒时仍有一对 begin/end，end 可如实回显真实 mode。
+	if err := audit(target, acct.Name, mode); err != nil {
+		return zero, dpErr(dpKindSystem, "审计写入失败（fail-closed，目录未改动）：%v", err)
+	}
+
 	info, statErr := os.Lstat(target)
 	exists := statErr == nil
 	if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
@@ -141,12 +156,11 @@ func provisionDir(opts *DirProvisionOptions, pluginID string, action pluginapi.R
 		}
 	}
 
-	if err := audit(target, acct.Name, mode); err != nil {
-		return zero, dpErr(dpKindSystem, "审计写入失败（fail-closed，目录未改动）：%v", err)
-	}
 	if exists {
 		// 幂等：契约一致即 no-op，绝不重复 chown / chmod 用户已有的内容。
-		return dirProvisionOutcome{Path: target, Owner: acct.Name, Mode: mode, Created: false}, nil
+		// Mode 取实际判定看到的四位 mode（此时必为 0755，无特殊位），不用请求的
+		// mode 常量回显，避免审计与真实落盘形状脱节。
+		return dirProvisionOutcome{Path: target, Owner: acct.Name, Mode: dpModeBits(info.Mode()), Created: false}, nil
 	}
 
 	if err := os.MkdirAll(target, mode); err != nil {
@@ -222,11 +236,40 @@ func checkProvisionTarget(target string) error {
 	return nil
 }
 
-// verifyExistingDir 实现幂等契约：属主 + mode 一致才 no-op；
-// 不符或含未知内容（软链 / 非本插件属主的条目）→ REJECT，绝不静默 chown。
+// dpSpecialBits 是 ADR-0079 §2.1 明令禁止的 setuid / setgid / sticky 三类特殊位。
+const dpSpecialBits = os.ModeSetuid | os.ModeSetgid | os.ModeSticky
+
+// dpModeBits 取 os.FileMode 的四位 mode（三位 rwx + 三类特殊位），剥掉 Go 的
+// 文件类型位（ModeDir 等），使 4755 能与 0755 直接比较。
+// 绝不能用 Perm()：它只返回 0777 位，会把 setuid 目录伪装成 0755（R5-b 根因）。
+func dpModeBits(mode os.FileMode) os.FileMode {
+	return mode & (os.ModePerm | dpSpecialBits)
+}
+
+// dpModeText 用传统四位八进制文本回显 mode（0755 / 4755 / 6755 ...），
+// 避免 %#o 暴露 Go 内部高位，也避免 Perm() 把 4755 显示成 0755 误导审计。
+func dpModeText(mode os.FileMode) string {
+	special := 0
+	if mode&os.ModeSetuid != 0 {
+		special |= 4
+	}
+	if mode&os.ModeSetgid != 0 {
+		special |= 2
+	}
+	if mode&os.ModeSticky != 0 {
+		special |= 1
+	}
+	return fmt.Sprintf("%d%03o", special, mode.Perm())
+}
+
+// verifyExistingDir 实现幂等契约：属主 + 完整四位 mode 一致才 no-op；
+// 不符（含 setuid/setgid/sticky 特殊位）或含未知内容（软链 / 非本插件属主的条目）
+// → REJECT，绝不静默 chown。
 func verifyExistingDir(opts *DirProvisionOptions, target string, info os.FileInfo, acct platform.Account, mode os.FileMode) error {
-	if info.Mode().Perm() != mode {
-		return dpErr(dpKindConflict, "目录已存在但权限是 %04o（要求 %04o），拒绝静默 chown", info.Mode().Perm(), mode)
+	actual := dpModeBits(info.Mode())
+	if actual != dpModeBits(mode) {
+		return dpModeErr(actual, "目录已存在但权限是 %s（要求 %s，且不得含 setuid/setgid/sticky 位），拒绝静默 chown",
+			dpModeText(actual), dpModeText(mode))
 	}
 	if err := opts.VerifyOwner(target, acct.Name, acct.Name, mode); err != nil {
 		return dpErr(dpKindConflict, "目录已存在但属主/权限不符（%v），拒绝静默 chown", err)
@@ -243,6 +286,13 @@ func verifyExistingDir(opts *DirProvisionOptions, target string, info os.FileInf
 		}
 		if entryInfo.Mode()&os.ModeSymlink != 0 {
 			return dpErr(dpKindConflict, "目录含符号链接（拒绝软链逃逸）：%s", entryPath)
+		}
+		// 内嵌文件同样禁止特殊位：Perm() 会剥掉它们，必须在 VerifyOwner 之前
+		// 显式判定，否则 docroot 里的 4755 工具会被当成普通内容幂等接受。
+		entryBits := dpModeBits(entryInfo.Mode())
+		if entryBits&dpSpecialBits != 0 {
+			return dpModeErr(entryBits, "目录含 setuid/setgid/sticky 位的内容（拒绝接管）：%s（mode=%s）",
+				entryPath, dpModeText(entryBits))
 		}
 		if err := opts.VerifyOwner(entryPath, acct.Name, acct.Name, entryInfo.Mode().Perm()); err != nil {
 			return dpErr(dpKindConflict, "目录含非本插件属主的内容（拒绝接管）：%s（%v）", entryPath, err)
@@ -295,12 +345,18 @@ func (s *Service) executeDirProvision(ctx context.Context, req Request) (Result,
 	durMS := time.Since(start).Milliseconds()
 	if perr != nil {
 		if began {
-			s.recordDirProvisionEnd(ctx, req, argvText, unit, -1, durMS)
+			// 拒绝路径同样如实回显判定看到的四位 mode：不能写 0755 掩盖 4755。
+			endArgv := argvText
+			var modeErr *dirProvisionError
+			if errors.As(perr, &modeErr) && modeErr.modeSeen != nil {
+				endArgv = fmt.Sprintf("%s (mode=%s 拒绝)", argvText, dpModeText(*modeErr.modeSeen))
+			}
+			s.recordDirProvisionEnd(ctx, req, endArgv, unit, -1, durMS)
 		}
 		return Result{}, dirProvisionProtocolError(perr)
 	}
-	endArgv := fmt.Sprintf("%s → %s (owner=%s mode=%04o created=%t)",
-		argvText, outcome.Path, outcome.Owner, outcome.Mode, outcome.Created)
+	endArgv := fmt.Sprintf("%s → %s (owner=%s mode=%s created=%t)",
+		argvText, outcome.Path, outcome.Owner, dpModeText(outcome.Mode), outcome.Created)
 	result := Result{Executed: true, ExitCode: 0, Unit: unit, DurMS: durMS}
 	s.recordDirProvisionEnd(ctx, req, endArgv, unit, 0, durMS)
 	return result, nil

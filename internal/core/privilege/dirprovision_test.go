@@ -387,3 +387,107 @@ func TestDirProvisionServiceGates(t *testing.T) {
 		t.Fatalf("writes_host=true 应 E_INVALID，实际 %v", err)
 	}
 }
+
+// R5-b 回归（G-08 回派）：Perm() 会剥掉 setuid/setgid/sticky 位，把四位 mode
+// 伪装成 0755 幂等 no-op。本表逐条验证完整 mode 判定：四位目录 / 内嵌文件全 REJECT，
+// end 审计回显真实四位 mode；0755 仍幂等 ACCEPT，0777 / 0775 仍 REJECT。
+func TestDirProvisionFourDigitModeBits(t *testing.T) {
+	cases := []struct {
+		name     string
+		dirMode  os.FileMode
+		fileMode os.FileMode // 非 0 → 在 docroot 内嵌一个该 mode 的文件
+		accept   bool
+		wantMode string
+	}{
+		{name: "正常 0755 幂等 ACCEPT", dirMode: 0o755, accept: true, wantMode: "0755"},
+		{name: "目录 0777 group/other-writable REJECT", dirMode: 0o777, wantMode: "0777"},
+		{name: "目录 0775 group-writable REJECT", dirMode: 0o775, wantMode: "0775"},
+		{name: "目录 setuid 4755 REJECT", dirMode: os.ModeSetuid | 0o755, wantMode: "4755"},
+		{name: "目录 setgid 2755 REJECT", dirMode: os.ModeSetgid | 0o755, wantMode: "2755"},
+		{name: "目录 sticky 1755 REJECT", dirMode: os.ModeSticky | 0o755, wantMode: "1755"},
+		{name: "目录 setuid+setgid 6755 REJECT", dirMode: os.ModeSetuid | os.ModeSetgid | 0o755, wantMode: "6755"},
+		{name: "docroot 内嵌 setuid 4755 文件 REJECT", dirMode: 0o755, fileMode: os.ModeSetuid | 0o755, wantMode: "4755"},
+		{name: "docroot 内嵌 setgid 2755 文件 REJECT", dirMode: 0o755, fileMode: os.ModeSetgid | 0o755, wantMode: "2755"},
+		{name: "docroot 内嵌 sticky 1755 文件 REJECT", dirMode: 0o755, fileMode: os.ModeSticky | 0o755, wantMode: "1755"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			layout := dpSetup(t, root)
+			owners := map[string]string{}
+			opts, access := dpOptions(root, owners)
+			audit, changes := &dpCollectAuditor{}, &dpCollectChanges{}
+			svc, runner := dpNewService(opts, audit, changes, true)
+
+			target := filepath.Join(layout, "example.com")
+			if err := os.MkdirAll(target, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(target, tc.dirMode); err != nil {
+				t.Fatal(err)
+			}
+			info, err := os.Lstat(target)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := dpModeBits(info.Mode()); got != dpModeBits(tc.dirMode) {
+				t.Fatalf("环境未能落上目录 mode %s（实际 %s），本用例无证明力", dpModeText(tc.dirMode), dpModeText(got))
+			}
+			owners[target] = "kore-site"
+
+			if tc.fileMode != 0 {
+				file := filepath.Join(target, "tool")
+				if err := os.WriteFile(file, []byte("tool"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Chmod(file, tc.fileMode); err != nil {
+					t.Fatal(err)
+				}
+				finfo, err := os.Lstat(file)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := dpModeBits(finfo.Mode()); got != dpModeBits(tc.fileMode) {
+					t.Fatalf("环境未能落上文件 mode %s（实际 %s），本用例无证明力", dpModeText(tc.fileMode), dpModeText(got))
+				}
+				owners[file] = "kore-site"
+			}
+
+			perr := dpExecute(t, svc, "example.com", "", "example.com")
+			if len(audit.events) != 2 {
+				t.Fatalf("审计应 begin+end 两条：%+v", audit.events)
+			}
+			endArgv := audit.events[1].Argv
+			if !strings.Contains(endArgv, "mode="+tc.wantMode) {
+				t.Fatalf("end 审计应回显真实 mode=%s：%q", tc.wantMode, endArgv)
+			}
+
+			if tc.accept {
+				if perr != nil {
+					t.Fatalf("0755 幂等应 ACCEPT，实际 %s: %s", perr.Code, perr.Message)
+				}
+				if !strings.Contains(endArgv, "created=false") {
+					t.Fatalf("幂等 end 审计应标 created=false：%q", endArgv)
+				}
+				if len(access.calls) != 0 {
+					t.Fatalf("幂等路径不得再 chmod/chown：%+v", access.calls)
+				}
+				t.Logf("ACCEPT %s | end=%s", tc.name, endArgv)
+				return
+			}
+
+			if perr == nil || perr.Code != pluginapi.E_INVALID {
+				t.Fatalf("四位 mode 反例应 E_INVALID，实际 %+v", perr)
+			}
+			if !strings.Contains(perr.Message, tc.wantMode) {
+				t.Fatalf("拒绝文案应含真实 mode %s：%q", tc.wantMode, perr.Message)
+			}
+			if len(access.calls) != 0 || runner.called || len(changes.changes) != 0 {
+				t.Fatalf("拒绝路径不得 chmod/chown、走 exec 或写账本：access=%v runner=%t changes=%+v",
+					access.calls, runner.called, changes.changes)
+			}
+			t.Logf("REJECT %s: %s | end=%s", tc.name, perr.Message, endArgv)
+		})
+	}
+}
