@@ -1,0 +1,5 @@
+第三次尝试（2026-12-12T13:05:31+08:00）失败记录，原文不重试同参数：
+- 退出码 35（APT_FAILED）；VM 内 apt 原文：failed to write (No space left on device) / dpkg returned an error code (1)。
+- 根因：cloud image 虚拟盘仅 3.5 GiB，Go tarball + build-essential 解开后写满。
+- 已拿到的证据：VM OS Ubuntu 24.04.5 LTS、Go 1.26.8、SSH_READY、源码三处 sha256 对齐（source-sha256-vm-copy.txt）。未完成 go vet/test。
+- 处置（改参数）：保留已写入 qcow2 → virsh destroy/undefine（不删盘）→ qemu-img resize 20G → 新 seed/key 重启 → 先在 VM 内 apt-get -f install 修复半装状态再装 build-essential → 续跑测试。

@@ -1,0 +1,65 @@
+=== RUN   TestRedTeamSymlinkEscapes
+    redteam_siteroot_test.go:110: REJECT 软链→install/config(口令哈希)/root: nginx 片段第 4 行：root 站点根 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/rt-0.example.com" → 真实路径 "/tmp/TestRedTeamSymlinkEscapes407012902/001/config"（允许：/var/www/、/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/）
+    redteam_siteroot_test.go:111: REJECT 软链→install/config(口令哈希)/alias: nginx 片段第 5 行：alias alias 目标 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/rt-0.example.com" → 真实路径 "/tmp/TestRedTeamSymlinkEscapes407012902/001/config"（允许：/var/www/、/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/）
+    redteam_siteroot_test.go:110: REJECT 软链→install/data(state.db/token)/root: nginx 片段第 4 行：root 站点根 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/rt-1.example.com" → 真实路径 "/tmp/TestRedTeamSymlinkEscapes407012902/001/data"（允许：/var/www/、/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/）
+    redteam_siteroot_test.go:111: REJECT 软链→install/data(state.db/token)/alias: nginx 片段第 5 行：alias alias 目标 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/rt-1.example.com" → 真实路径 "/tmp/TestRedTeamSymlinkEscapes407012902/001/data"（允许：/var/www/、/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/）
+    redteam_siteroot_test.go:110: REJECT 软链→install/data/plugin-data/root: nginx 片段第 4 行：root 站点根 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/rt-2.example.com" → 真实路径 "/tmp/TestRedTeamSymlinkEscapes407012902/001/data/plugin-data"（允许：/var/www/、/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/）
+    redteam_siteroot_test.go:111: REJECT 软链→install/data/plugin-data/alias: nginx 片段第 5 行：alias alias 目标 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/rt-2.example.com" → 真实路径 "/tmp/TestRedTeamSymlinkEscapes407012902/001/data/plugin-data"（允许：/var/www/、/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/）
+    redteam_siteroot_test.go:110: REJECT 软链→兄弟目录install/sites-evil/root: nginx 片段第 4 行：root 站点根 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/rt-3.example.com" → 真实路径 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites-evil"（允许：/var/www/、/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/）
+    redteam_siteroot_test.go:111: REJECT 软链→兄弟目录install/sites-evil/alias: nginx 片段第 5 行：alias alias 目标 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/rt-3.example.com" → 真实路径 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites-evil"（允许：/var/www/、/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/）
+    redteam_siteroot_test.go:110: REJECT 软链→/etc/root: nginx 片段第 4 行：root 站点根 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/rt-4.example.com" → 真实路径 "/etc"（允许：/var/www/、/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/）
+    redteam_siteroot_test.go:111: REJECT 软链→/etc/alias: nginx 片段第 5 行：alias alias 目标 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/rt-4.example.com" → 真实路径 "/etc"（允许：/var/www/、/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/）
+    redteam_siteroot_test.go:110: REJECT 软链→//root: nginx 片段第 4 行：root 站点根 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/rt-5.example.com" → 真实路径 "/"（允许：/var/www/、/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/）
+    redteam_siteroot_test.go:111: REJECT 软链→//alias: nginx 片段第 5 行：alias alias 目标 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/rt-5.example.com" → 真实路径 "/"（允许：/var/www/、/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/）
+    redteam_siteroot_test.go:110: REJECT 悬空软链→install/config-missing/root: nginx 片段第 4 行：root 站点根 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/rt-6.example.com" → 真实路径 "/tmp/TestRedTeamSymlinkEscapes407012902/001/config-missing"（允许：/var/www/、/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/）
+    redteam_siteroot_test.go:111: REJECT 悬空软链→install/config-missing/alias: nginx 片段第 5 行：alias alias 目标 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/rt-6.example.com" → 真实路径 "/tmp/TestRedTeamSymlinkEscapes407012902/001/config-missing"（允许：/var/www/、/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/）
+    redteam_siteroot_test.go:110: REJECT 相对软链→../config/root: nginx 片段第 4 行：root 站点根 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/rt-7.example.com" → 真实路径 "/tmp/TestRedTeamSymlinkEscapes407012902/001/config"（允许：/var/www/、/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/）
+    redteam_siteroot_test.go:111: REJECT 相对软链→../config/alias: nginx 片段第 5 行：alias alias 目标 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/rt-7.example.com" → 真实路径 "/tmp/TestRedTeamSymlinkEscapes407012902/001/config"（允许：/var/www/、/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/）
+    redteam_siteroot_test.go:110: REJECT 软链→敏感文件config/admin.hash/root: nginx 片段第 4 行：root 站点根 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/rt-8.example.com" → 真实路径 "/tmp/TestRedTeamSymlinkEscapes407012902/001/config/admin.hash"（允许：/var/www/、/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/）
+    redteam_siteroot_test.go:111: REJECT 软链→敏感文件config/admin.hash/alias: nginx 片段第 5 行：alias alias 目标 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/rt-8.example.com" → 真实路径 "/tmp/TestRedTeamSymlinkEscapes407012902/001/config/admin.hash"（允许：/var/www/、/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/）
+    redteam_siteroot_test.go:110: REJECT 链式软链→../sites-evil/root: nginx 片段第 4 行：root 站点根 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/rt-9.example.com" → 真实路径 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites-evil"（允许：/var/www/、/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/）
+    redteam_siteroot_test.go:111: REJECT 链式软链→../sites-evil/alias: nginx 片段第 5 行：alias alias 目标 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/rt-9.example.com" → 真实路径 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites-evil"（允许：/var/www/、/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/）
+    redteam_siteroot_test.go:118: REJECT 软链环ELOOP/root: nginx 片段第 4 行：root 站点根 realpath 解析失败（fail-closed）：原文 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/rt-loop.example.com" —— EvalSymlinks: too many links
+    redteam_siteroot_test.go:119: REJECT 软链环ELOOP/alias: nginx 片段第 5 行：alias alias 目标 realpath 解析失败（fail-closed）：原文 "/tmp/TestRedTeamSymlinkEscapes407012902/001/sites/rt-loop.example.com" —— EvalSymlinks: too many links
+--- PASS: TestRedTeamSymlinkEscapes (0.00s)
+=== RUN   TestRedTeamLexical
+    redteam_siteroot_test.go:149: REJECT 变量$domain: nginx 片段第 4 行：root 站点根 不接受变量（"/tmp/TestRedTeamLexical2738261378/001/sites/$domain"）：路径必须可静态判定
+    redteam_siteroot_test.go:149: REJECT 点点逃逸到config: nginx 片段第 4 行：root 站点根 必须是规范路径（拒绝 .. / 重复分隔符 / 尾斜杠）："/tmp/TestRedTeamLexical2738261378/001/sites/../config"
+    redteam_siteroot_test.go:149: REJECT 尾斜杠: nginx 片段第 4 行：root 站点根 必须是规范路径（拒绝 .. / 重复分隔符 / 尾斜杠）："/tmp/TestRedTeamLexical2738261378/001/sites/d.example.com/"
+    redteam_siteroot_test.go:149: REJECT 重复分隔符: nginx 片段第 4 行：root 站点根 必须是规范路径（拒绝 .. / 重复分隔符 / 尾斜杠）："/tmp/TestRedTeamLexical2738261378/001/sites//d.example.com"
+    redteam_siteroot_test.go:149: REJECT 根/: nginx 片段第 4 行：root 站点根：拒绝 /（会把整机根目录当站点根，ADR-0052 §2 #1）（当前 "/"）
+    redteam_siteroot_test.go:149: REJECT 前缀本身: nginx 片段第 4 行：root 站点根 不在允许前缀内："/tmp/TestRedTeamLexical2738261378/001/sites"（允许：/var/www/、/tmp/TestRedTeamLexical2738261378/001/sites/）
+    redteam_siteroot_test.go:149: REJECT 前缀边界兄弟sites-evil: nginx 片段第 4 行：root 站点根 不在允许前缀内："/tmp/TestRedTeamLexical2738261378/001/sites-evil/d.example.com"（允许：/var/www/、/tmp/TestRedTeamLexical2738261378/001/sites/）
+    redteam_siteroot_test.go:149: REJECT 宿主/etc: nginx 片段第 4 行：root 站点根 不在允许前缀内："/etc"（允许：/var/www/、/tmp/TestRedTeamLexical2738261378/001/sites/）
+    redteam_siteroot_test.go:149: REJECT 相对路径: nginx 片段第 4 行：root 站点根 必须是绝对路径："var/www/x"
+    redteam_siteroot_test.go:153: REJECT alias变量: nginx 片段第 5 行：alias alias 目标 不接受变量（"/tmp/TestRedTeamLexical2738261378/001/sites/$domain"）：路径必须可静态判定
+    redteam_siteroot_test.go:153: REJECT alias边界: nginx 片段第 5 行：alias alias 目标 不在允许前缀内："/tmp/TestRedTeamLexical2738261378/001/sites-evil/d"（允许：/var/www/、/tmp/TestRedTeamLexical2738261378/001/sites/）
+    redteam_siteroot_test.go:158: REJECT 白名单为空: nginx 片段第 4 行：root 站点根 白名单为空（运行时未注入允许目录，fail-closed）："/var/www/d.example.com"
+--- PASS: TestRedTeamLexical (0.00s)
+=== RUN   TestRedTeamPositives
+    redteam_siteroot_test.go:173: ACCEPT 安装内真目录/root
+    redteam_siteroot_test.go:174: ACCEPT 安装内真目录/alias
+    redteam_siteroot_test.go:175: ACCEPT 前缀内软链/root
+    redteam_siteroot_test.go:176: ACCEPT 前缀内软链/alias
+    redteam_siteroot_test.go:181: ACCEPT 未创建的新站点/root
+    redteam_siteroot_test.go:182: ACCEPT 未创建的新站点/alias
+    redteam_siteroot_test.go:183: ACCEPT 显式root(/var/www)/默认策略
+    redteam_siteroot_test.go:184: ACCEPT 显式root(/var/www)/注入后
+--- PASS: TestRedTeamPositives (0.00s)
+=== RUN   TestRedTeamDefaultsAndFields
+    redteam_siteroot_test.go:190: DEFAULT SiteRootPrefixes=["/var/www/"] FastCGIDirs=["/run/php/" "/var/run/php/" "/run/php-fpm/" "/var/run/php-fpm/"] ForbiddenProxyPorts=[8787] MaxDirectives=2048 CertPrefixes=[] AuthFilePrefixes=[]
+--- PASS: TestRedTeamDefaultsAndFields (0.00s)
+=== RUN   TestRedTeamPrefixItselfSymlink
+    redteam_siteroot_test.go:231: REDTEAM-FINDING prefix-symlink/root: ACCEPT <install>/sites→<install>/config；原文 "/tmp/TestRedTeamPrefixItselfSymlink2246083764/001/sites/d.example.com" → 真实路径 "/tmp/TestRedTeamPrefixItselfSymlink2246083764/001/config/d.example.com"
+    redteam_siteroot_test.go:231: REDTEAM-FINDING prefix-symlink/alias: ACCEPT <install>/sites→<install>/config；原文 "/tmp/TestRedTeamPrefixItselfSymlink2246083764/001/sites/d.example.com" → 真实路径 "/tmp/TestRedTeamPrefixItselfSymlink2246083764/001/config/d.example.com"
+--- PASS: TestRedTeamPrefixItselfSymlink (0.00s)
+=== RUN   TestRedTeamEACCESFailClosed
+    redteam_siteroot_test.go:259: REJECT EACCES软链/root: nginx 片段第 4 行：root 站点根 realpath 解析失败（fail-closed）：原文 "/tmp/TestRedTeamEACCESFailClosed235378404/001/sites/locked/x.example.com" —— lstat /tmp/TestRedTeamEACCESFailClosed235378404/001/sites/locked/x.example.com: permission denied
+    redteam_siteroot_test.go:260: REJECT EACCES软链/alias: nginx 片段第 5 行：alias alias 目标 realpath 解析失败（fail-closed）：原文 "/tmp/TestRedTeamEACCESFailClosed235378404/001/sites/locked/x.example.com" —— lstat /tmp/TestRedTeamEACCESFailClosed235378404/001/sites/locked/x.example.com: permission denied
+--- PASS: TestRedTeamEACCESFailClosed (0.00s)
+=== RUN   TestRedTeamDanglingIntermediateSymlink
+    redteam_siteroot_test.go:285: REDTEAM-FINDING dangling-intermediate/root: ACCEPT 原文 "/tmp/TestRedTeamDanglingIntermediateSymlink2912952033/001/sites/link/sub" → 真实路径 <install>/config-missing/sub（当前尚不存在）
+    redteam_siteroot_test.go:285: REDTEAM-FINDING dangling-intermediate/alias: ACCEPT 原文 "/tmp/TestRedTeamDanglingIntermediateSymlink2912952033/001/sites/link/sub" → 真实路径 <install>/config-missing/sub（当前尚不存在）
+--- PASS: TestRedTeamDanglingIntermediateSymlink (0.00s)
+PASS
+ok  	github.com/pengtang1024/kore/pkg/pluginapi	0.009s

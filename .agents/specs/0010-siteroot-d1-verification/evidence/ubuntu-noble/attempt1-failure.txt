@@ -1,0 +1,5 @@
+首次尝试（2026-12-12T12:52:26+08:00）失败记录，原文不重试同参数：
+- run-all.log 末行原文：ROOT_COPY_FAILED
+- 上下文原文：--- step 4: copy images into libvirt storage (root) --- / ROOT_COPY_FAILED
+- 根因：bash 工具每次调用有独立 /tmp 挂载命名空间；后台 job 下载的 /tmp/kore-d1-redteam-2/noble.img 对 dsh-root 派生的 systemd --user → sudo 进程不可见（宿主新调用 ls /tmp/kore-d1-redteam-* 亦为空），故 cp 失败。
+- 处置：改变参数与路径——改为 dsh-root 直接以 root 身份下载镜像到 /mnt/data/vm/，cloud-init seed 放在工作区共享暂存目录再由 root 拷贝；不复用原参数重试。

@@ -1,0 +1,52 @@
+=== RUN   TestRT1PrefixItselfSymlinkRejected
+    redteam_fix_siteroot_test.go:96: REJECT 前缀自身软链(绝对)/root: nginx 片段第 4 行：root 站点根 允许前缀自身是符号链接（fail-closed）："/tmp/TestRT1PrefixItselfSymlinkRejected1506100557/001/sites" → "/tmp/TestRT1PrefixItselfSymlinkRejected1506100557/001/config"
+    redteam_fix_siteroot_test.go:97: REJECT 前缀自身软链(绝对)/alias: nginx 片段第 5 行：alias alias 目标 允许前缀自身是符号链接（fail-closed）："/tmp/TestRT1PrefixItselfSymlinkRejected1506100557/001/sites" → "/tmp/TestRT1PrefixItselfSymlinkRejected1506100557/001/config"
+    redteam_fix_siteroot_test.go:98: REJECT 前缀自身软链(绝对)/未创建站点: nginx 片段第 4 行：root 站点根 允许前缀自身是符号链接（fail-closed）："/tmp/TestRT1PrefixItselfSymlinkRejected1506100557/001/sites" → "/tmp/TestRT1PrefixItselfSymlinkRejected1506100557/001/config"
+    redteam_fix_siteroot_test.go:105: REJECT 前缀自身软链(相对)/root: nginx 片段第 4 行：root 站点根 允许前缀自身是符号链接（fail-closed）："/tmp/TestRT1PrefixItselfSymlinkRejected1506100557/001/sites" → "config"
+    redteam_fix_siteroot_test.go:106: REJECT 前缀自身软链(相对)/alias: nginx 片段第 5 行：alias alias 目标 允许前缀自身是符号链接（fail-closed）："/tmp/TestRT1PrefixItselfSymlinkRejected1506100557/001/sites" → "config"
+--- PASS: TestRT1PrefixItselfSymlinkRejected (0.00s)
+=== RUN   TestRT2DanglingIntermediateRejected
+    redteam_fix_siteroot_test.go:155: REJECT 悬空中间软链/相对/root: nginx 片段第 4 行：root 站点根 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRT2DanglingIntermediateRejected992587957/001/sites/mid-rel/sub" → 真实路径 "/tmp/TestRT2DanglingIntermediateRejected992587957/001/config-missing/sub"（允许：/var/www/、/tmp/TestRT2DanglingIntermediateRejected992587957/001/sites/）
+    redteam_fix_siteroot_test.go:155: REJECT 悬空中间软链/相对/alias: nginx 片段第 5 行：alias alias 目标 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRT2DanglingIntermediateRejected992587957/001/sites/mid-rel/sub" → 真实路径 "/tmp/TestRT2DanglingIntermediateRejected992587957/001/config-missing/sub"（允许：/var/www/、/tmp/TestRT2DanglingIntermediateRejected992587957/001/sites/）
+    redteam_fix_siteroot_test.go:155: REJECT 悬空中间软链/绝对/root: nginx 片段第 4 行：root 站点根 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRT2DanglingIntermediateRejected992587957/001/sites/mid-abs/sub" → 真实路径 "/tmp/TestRT2DanglingIntermediateRejected992587957/001/config-abs-missing/sub"（允许：/var/www/、/tmp/TestRT2DanglingIntermediateRejected992587957/001/sites/）
+    redteam_fix_siteroot_test.go:155: REJECT 悬空中间软链/绝对/alias: nginx 片段第 5 行：alias alias 目标 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRT2DanglingIntermediateRejected992587957/001/sites/mid-abs/sub" → 真实路径 "/tmp/TestRT2DanglingIntermediateRejected992587957/001/config-abs-missing/sub"（允许：/var/www/、/tmp/TestRT2DanglingIntermediateRejected992587957/001/sites/）
+    redteam_fix_siteroot_test.go:155: REJECT 悬空中间软链/更深目标/root: nginx 片段第 4 行：root 站点根 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRT2DanglingIntermediateRejected992587957/001/sites/mid-deep/sub" → 真实路径 "/tmp/TestRT2DanglingIntermediateRejected992587957/001/deeper/missing/tree/sub"（允许：/var/www/、/tmp/TestRT2DanglingIntermediateRejected992587957/001/sites/）
+    redteam_fix_siteroot_test.go:155: REJECT 悬空中间软链/更深目标/alias: nginx 片段第 5 行：alias alias 目标 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRT2DanglingIntermediateRejected992587957/001/sites/mid-deep/sub" → 真实路径 "/tmp/TestRT2DanglingIntermediateRejected992587957/001/deeper/missing/tree/sub"（允许：/var/www/、/tmp/TestRT2DanglingIntermediateRejected992587957/001/sites/）
+    redteam_fix_siteroot_test.go:155: REJECT 悬空软链末段/root: nginx 片段第 4 行：root 站点根 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRT2DanglingIntermediateRejected992587957/001/sites/last" → 真实路径 "/tmp/TestRT2DanglingIntermediateRejected992587957/001/config-missing"（允许：/var/www/、/tmp/TestRT2DanglingIntermediateRejected992587957/001/sites/）
+    redteam_fix_siteroot_test.go:155: REJECT 悬空软链末段/alias: nginx 片段第 5 行：alias alias 目标 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRT2DanglingIntermediateRejected992587957/001/sites/last" → 真实路径 "/tmp/TestRT2DanglingIntermediateRejected992587957/001/config-missing"（允许：/var/www/、/tmp/TestRT2DanglingIntermediateRejected992587957/001/sites/）
+    redteam_fix_siteroot_test.go:155: REJECT 多级悬空软链/root: nginx 片段第 4 行：root 站点根 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRT2DanglingIntermediateRejected992587957/001/sites/chain-a/sub" → 真实路径 "/tmp/TestRT2DanglingIntermediateRejected992587957/001/config-missing/sub"（允许：/var/www/、/tmp/TestRT2DanglingIntermediateRejected992587957/001/sites/）
+    redteam_fix_siteroot_test.go:155: REJECT 多级悬空软链/alias: nginx 片段第 5 行：alias alias 目标 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRT2DanglingIntermediateRejected992587957/001/sites/chain-a/sub" → 真实路径 "/tmp/TestRT2DanglingIntermediateRejected992587957/001/config-missing/sub"（允许：/var/www/、/tmp/TestRT2DanglingIntermediateRejected992587957/001/sites/）
+    redteam_fix_siteroot_test.go:159: ACCEPT 悬空中间软链但目标在前缀内/root
+    redteam_fix_siteroot_test.go:160: ACCEPT 悬空中间软链但目标在前缀内/alias
+--- PASS: TestRT2DanglingIntermediateRejected (0.00s)
+=== RUN   TestRT3DisableSymlinksNarrow
+    redteam_fix_siteroot_test.go:166: ACCEPT disable_symlinks on/server
+    redteam_fix_siteroot_test.go:167: ACCEPT disable_symlinks on/location
+    redteam_fix_siteroot_test.go:176: REJECT disable_symlinks/off: nginx 片段第 3 行：disable_symlinks 只允许 disable_symlinks on（拒绝 off / 变量 / 多余参数）：当前 1 项 [off]
+    redteam_fix_siteroot_test.go:176: REJECT disable_symlinks/变量: nginx 片段第 3 行：disable_symlinks 只允许 disable_symlinks on（拒绝 off / 变量 / 多余参数）：当前 1 项 [$flag]
+    redteam_fix_siteroot_test.go:176: REJECT disable_symlinks/多余参数: nginx 片段第 3 行：disable_symlinks 只允许 disable_symlinks on（拒绝 off / 变量 / 多余参数）：当前 2 项 [on extra]
+    redteam_fix_siteroot_test.go:176: REJECT disable_symlinks/零参数: nginx 片段第 3 行：disable_symlinks 只允许 disable_symlinks on（拒绝 off / 变量 / 多余参数）：当前 0 项 []
+    redteam_fix_siteroot_test.go:176: REJECT disable_symlinks/大写 ON: nginx 片段第 3 行：disable_symlinks 只允许 disable_symlinks on（拒绝 off / 变量 / 多余参数）：当前 1 项 [ON]
+--- PASS: TestRT3DisableSymlinksNarrow (0.00s)
+=== RUN   TestRT4PositivesNoRegression
+    redteam_fix_siteroot_test.go:189: ACCEPT 安装内真目录/root
+    redteam_fix_siteroot_test.go:190: ACCEPT 安装内真目录/alias
+    redteam_fix_siteroot_test.go:192: ACCEPT 未创建的新站点/root
+    redteam_fix_siteroot_test.go:193: ACCEPT 未创建的新站点/alias
+    redteam_fix_siteroot_test.go:194: ACCEPT 显式root(/var/www)/默认策略
+    redteam_fix_siteroot_test.go:195: ACCEPT 显式root(/var/www)/注入后
+--- PASS: TestRT4PositivesNoRegression (0.00s)
+=== RUN   TestRT5DefaultPolicyAndHelper
+    redteam_fix_siteroot_test.go:212: ACCEPT 默认只 /var/www/ 且 helper 仅改 SiteRootPrefixes; 默认=[/var/www/]
+--- PASS: TestRT5DefaultPolicyAndHelper (0.00s)
+=== RUN   TestRT6NewBypassAttempts
+    redteam_fix_siteroot_test.go:240: OBSERVE 前缀父目录软链/root: REJECT nginx 片段第 4 行：root 站点根 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRT6NewBypassAttempts4279606135/001/alias/sites/d.example.com" → 真实路径 "/tmp/TestRT6NewBypassAttempts4279606135/001/real/sites/d.example.com"（允许：/var/www/、/tmp/TestRT6NewBypassAttempts4279606135/001/alias/sites/）
+    redteam_fix_siteroot_test.go:241: OBSERVE 前缀父目录软链/alias: REJECT nginx 片段第 5 行：alias alias 目标 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRT6NewBypassAttempts4279606135/001/alias/sites/d.example.com" → 真实路径 "/tmp/TestRT6NewBypassAttempts4279606135/001/real/sites/d.example.com"（允许：/var/www/、/tmp/TestRT6NewBypassAttempts4279606135/001/alias/sites/）
+    redteam_fix_siteroot_test.go:244: REJECT 大小写变体/SITES: nginx 片段第 4 行：root 站点根 不在允许前缀内："/tmp/TestRT6NewBypassAttempts4279606135/001/SITES/d.example.com"（允许：/var/www/、/tmp/TestRT6NewBypassAttempts4279606135/001/sites/）
+    redteam_fix_siteroot_test.go:251: REJECT 软链+点点逃逸(字面..)/root: nginx 片段第 4 行：root 站点根 必须是规范路径（拒绝 .. / 重复分隔符 / 尾斜杠）："/tmp/TestRT6NewBypassAttempts4279606135/001/sites/escapelink/../sites/leak"
+    redteam_fix_siteroot_test.go:252: REJECT 软链+点点逃逸(目标含..)/root: nginx 片段第 4 行：root 站点根 解析符号链接后落在允许前缀外（fail-closed）：原文 "/tmp/TestRT6NewBypassAttempts4279606135/001/sites/escapelink/leak" → 真实路径 "/tmp/TestRT6NewBypassAttempts4279606135/001/config/leak"（允许：/var/www/、/tmp/TestRT6NewBypassAttempts4279606135/001/sites/）
+    redteam_fix_siteroot_test.go:259: REJECT ELOOP软链环/root: nginx 片段第 4 行：root 站点根 realpath 解析失败（fail-closed）：原文 "/tmp/TestRT6NewBypassAttempts4279606135/001/sites/loop/d" —— EvalSymlinks: too many links
+    redteam_fix_siteroot_test.go:273: REJECT EACCES权限拒绝/root: nginx 片段第 4 行：root 站点根 realpath 解析失败（fail-closed）：原文 "/tmp/TestRT6NewBypassAttempts4279606135/001/sites/locked/x/sub" —— lstat /tmp/TestRT6NewBypassAttempts4279606135/001/sites/locked/x: permission denied
+--- PASS: TestRT6NewBypassAttempts (0.00s)
+PASS
+ok  	github.com/pengtang1024/kore/pkg/pluginapi	1.025s

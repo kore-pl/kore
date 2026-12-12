@@ -3,7 +3,9 @@ package pluginapi
 import (
 	"fmt"
 	"net/url"
+	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -65,6 +67,40 @@ func DefaultNginxPolicy() NginxPolicy {
 		ForbiddenProxyPorts: []int{8787},
 		MaxDirectives:       2048,
 	}
+}
+
+// NginxPolicyWithSiteRoots 返回注入了站点根白名单的策略（ADR-0076 §3 P1 / D1）。
+//
+// 用法（D2 接线，仅 KORE_INSTALL_DIR 存在时调用）：
+//
+//	policy := pluginapi.NginxPolicyWithSiteRoots([]string{installDir + "/sites"})
+//
+// 语义（与 FileWriteOptionsWithDirs 同一注入范式）：
+//  1. 基于 DefaultNginxPolicy() 派生：除 SiteRootPrefixes 外，FastCGIDirs /
+//     ForbiddenProxyPorts / MaxDirectives / 空的证书与口令白名单全部原样保留；
+//     DefaultNginxPolicy() 本身继续只含 /var/www/（不触发 ADR-0069 §5 R2）。
+//  2. 注入的目录与默认 /var/www/ **合并而非替换**：ADR-0076 §8「合法默认集合是扩大
+//     而非替换」，既有 /var/www 站点不迁移（ADR-0069 §2 #4）。
+//  3. 目录规范化复用 normalizeFileWritePrefixDirs：绝对、无 $ / 反斜杠 / 控制字符 /
+//     .. 段、非根、补尾斜杠（尾斜杠挡住 <install>/sites-evil/ 这类前缀边界）；
+//     非法条目逐条丢弃，全部非法时只有默认 /var/www/ 生效——不放宽。
+//  4. 本函数只做词法注入，不读文件系统、不解析符号链接；realpath 收口在校验期由
+//     checkSitePathInPrefixes 完成（ADR-0076 §3 P2）。
+func NginxPolicyWithSiteRoots(siteRoots []string) NginxPolicy {
+	policy := DefaultNginxPolicy()
+	for _, prefix := range normalizeFileWritePrefixDirs(siteRoots) {
+		duplicate := false
+		for _, existing := range policy.SiteRootPrefixes {
+			if existing == prefix {
+				duplicate = true
+				break
+			}
+		}
+		if !duplicate {
+			policy.SiteRootPrefixes = append(policy.SiteRootPrefixes, prefix)
+		}
+	}
+	return policy
 }
 
 // normalized 把零值补成默认值。口径：**零值结构 = DefaultNginxPolicy()**；
@@ -516,6 +552,7 @@ var nginxLeafRules = map[string]nginxLeafRule{
 	"server_name":               {contexts: nginxInServer, validate: checkServerName},
 	"root":                      {contexts: nginxInServer | nginxInLocation, validate: checkSiteRoot},
 	"alias":                     {contexts: nginxInLocation, validate: checkAlias},
+	"disable_symlinks":          {contexts: nginxInServer | nginxInLocation, validate: checkDisableSymlinks},
 	"index":                     {contexts: nginxInServer | nginxInLocation, validate: checkIndex},
 	"auth_basic":                {contexts: nginxInServer | nginxInLocation, validate: checkAuthBasic},
 	"auth_basic_user_file":      {contexts: nginxInServer | nginxInLocation, validate: checkAuthFile},
@@ -618,7 +655,7 @@ func checkSiteRoot(v *nginxValidator, args []string) error {
 	if len(args) != 1 {
 		return fmt.Errorf("参数应为 1 个路径（当前 %d 项）", len(args))
 	}
-	return checkPathInPrefixes(args[0], v.policy.SiteRootPrefixes, "站点根",
+	return checkSitePathInPrefixes(args[0], v.policy.SiteRootPrefixes, "站点根",
 		"拒绝 /（会把整机根目录当站点根，ADR-0052 §2 #1）")
 }
 
@@ -627,8 +664,19 @@ func checkAlias(v *nginxValidator, args []string) error {
 	if len(args) != 1 {
 		return fmt.Errorf("参数应为 1 个路径（当前 %d 项）", len(args))
 	}
-	return checkPathInPrefixes(args[0], v.policy.SiteRootPrefixes, "alias 目标",
+	return checkSitePathInPrefixes(args[0], v.policy.SiteRootPrefixes, "alias 目标",
 		"拒绝 /（alias / 等价根映射，ADR-0052 §2 #2）")
+}
+
+// checkDisableSymlinks 只接受 `disable_symlinks on`：nginx 层纵深防御（ADR-0076 §3 P2）。
+//
+// off / 变量 / 多余参数一律拒绝：该指令的唯一用途是禁止 worker 跟随软链，写成 off
+// 等于反向关闭防御；写成变量或多个参数会让校验器与 nginx 的语义无法静态对齐。
+func checkDisableSymlinks(v *nginxValidator, args []string) error {
+	if len(args) != 1 || args[0] != "on" {
+		return fmt.Errorf("只允许 disable_symlinks on（拒绝 off / 变量 / 多余参数）：当前 %d 项 %v", len(args), args)
+	}
+	return nil
 }
 
 // checkPathInPrefixes 是路径类参数的统一形状校验。
@@ -654,6 +702,145 @@ func checkPathInPrefixes(value string, allowed []string, label, rootHint string)
 		}
 	}
 	return fmt.Errorf("%s 不在允许前缀内：%q（允许：%s）", label, value, strings.Join(allowed, "、"))
+}
+
+// checkSitePathInPrefixes 是 root/alias 的专用校验：先做词法收口，再做 realpath 收口。
+//
+// 为什么不放进 checkPathInPrefixes：证书/口令/FPM socket 走各自的受控目录，其注入是
+// 启动期纯词法的（filewrite_dirs.go §4）；把文件系统解析扩大到那些路径会引入
+// 「目录尚未创建就被拒绝」的启动顺序耦合。ADR-0076 §3 P2 只要求 root/alias：
+// 站点根进安装目录后，软链可把 config/（口令哈希）与 data/（state/token）经 HTTP 暴露。
+func checkSitePathInPrefixes(value string, allowed []string, label, rootHint string) error {
+	if err := checkPathInPrefixes(value, allowed, label, rootHint); err != nil {
+		return err
+	}
+	if err := validateSiteRootPrefixes(allowed, label); err != nil {
+		return err
+	}
+	return checkRealpathInPrefixes(value, allowed, label)
+}
+
+// validateSiteRootPrefixes 在校验期复核每个允许前缀自身：末段是软链就 fail-closed。
+//
+// 为什么必须的取舍：早期版本为兼容 macOS 的 /tmp → /private/tmp，额外接受「前缀解析后
+// 落点」作为合法前缀；蓝军证明这会把整个 <install>/sites 换成指向 <install>/config 的
+// 软链后仍放行（ADR-0076 §4 F2 / §9 #1，P0）。这里选最简洁且不改 API 形状的口径：
+// 不解析前缀、不接受解析后落点，前缀自身是软链即拒绝；macOS 类祖先软链路径也一律
+// fail-closed，由调用方注入无软链的真实目录前缀（D2 K2 预置 sites 真实目录）。
+// 前缀尚未创建不作拒绝：形状已由词法门限定，新建站点目录不应被启动顺序卡住。
+func validateSiteRootPrefixes(allowed []string, label string) error {
+	for _, prefix := range allowed {
+		trimmed := strings.TrimSuffix(prefix, "/")
+		if trimmed == "" {
+			continue
+		}
+		info, err := os.Lstat(trimmed)
+		switch {
+		case err == nil:
+			if info.Mode()&os.ModeSymlink == 0 {
+				continue
+			}
+			target, readErr := os.Readlink(trimmed)
+			if readErr != nil {
+				return fmt.Errorf("%s 允许前缀软链目标读取失败（fail-closed）：%q —— %v", label, trimmed, readErr)
+			}
+			return fmt.Errorf("%s 允许前缀自身是符号链接（fail-closed）：%q → %q", label, trimmed, target)
+		case os.IsNotExist(err):
+			continue
+		default:
+			return fmt.Errorf("%s 允许前缀 stat 失败（fail-closed）：%q —— %v", label, trimmed, err)
+		}
+	}
+	return nil
+}
+
+// checkRealpathInPrefixes 解析符号链接后复核落点：解析结果仍须在某个允许前缀内。
+//
+// fail-closed：解析失败（权限不足、软链环、非 ENOENT 错误）一律拒绝；错误同时带
+// 原文与解析后路径，便于排障时确认是哪条软链把站点根指到了受控目录外。
+func checkRealpathInPrefixes(value string, allowed []string, label string) error {
+	resolved, err := evalSymlinksAllowMissing(value)
+	if err != nil {
+		return fmt.Errorf("%s realpath 解析失败（fail-closed）：原文 %q —— %v", label, value, err)
+	}
+	// 只比字面允许前缀：不再把「前缀解析后的落点」也算合法。后者会让整个前缀
+	// 变成软链时（<install>/sites → <install>/config）把敏感目录洗成合法站点根。
+	for _, prefix := range allowed {
+		if pathWithinPrefix(resolved, prefix) {
+			return nil
+		}
+	}
+	return fmt.Errorf("%s 解析符号链接后落在允许前缀外（fail-closed）：原文 %q → 真实路径 %q（允许：%s）",
+		label, value, resolved, strings.Join(allowed, "、"))
+}
+
+// pathWithinPrefix 判断 candidate 是否严格落在 prefix 内（前缀必须以 / 结尾）。
+func pathWithinPrefix(candidate, prefix string) bool {
+	return strings.HasPrefix(candidate, prefix) && len(candidate) > len(prefix)
+}
+
+// evalSymlinksAllowMissing 解析 value 的符号链接；目标不存在时逐段回退后拼接。
+//
+// 为什么需要逐段回退：新建站点目录时 <install>/sites/<domain> 尚未创建，按 ENOENT
+// 直接拒绝会把「建目录」与「过校验」变成互为前提。回退从 value 向上逐段 Lstat：
+//   - 段不存在（尚未创建）：记入 tail 继续向上，直到遇到存在的祖先；
+//   - 段存在但是软链（含悬空软链）：解析其真实目标后再拼接 tail，目标无论如何
+//     都不按字面量放行——蓝军的 sites/link → ../config-missing + /sub 两级绕过
+//     正是旧实现只 Lstat 末段、把中间软链洗成字面路径造成的（ADR-0076 §9 #1 P0）；
+//   - 段存在但不是软链：用 EvalSymlinks 解析这段，再拼接 tail。
+//
+// 仅 ENOENT 走回退；其它错误（EACCES / ELOOP / Readlink 失败）原样返回，由调用方
+// fail-closed 拒绝。拼接用 filepath.Join 会消解相对软链中的 ..，但外层仍会复核落点。
+func evalSymlinksAllowMissing(value string) (string, error) {
+	resolved, err := filepath.EvalSymlinks(value)
+	if err == nil {
+		return resolved, nil
+	}
+	if !os.IsNotExist(err) {
+		return "", err
+	}
+
+	current := value
+	tail := make([]string, 0, 4)
+	for {
+		info, statErr := os.Lstat(current)
+		if statErr == nil {
+			parts := make([]string, 0, len(tail)+1)
+			if info.Mode()&os.ModeSymlink != 0 {
+				target, readErr := os.Readlink(current)
+				if readErr != nil {
+					return "", readErr
+				}
+				if !filepath.IsAbs(target) {
+					target = filepath.Join(filepath.Dir(current), target)
+				}
+				resolvedTarget, targetErr := evalSymlinksAllowMissing(target)
+				if targetErr != nil {
+					return "", targetErr
+				}
+				parts = append(parts, resolvedTarget)
+			} else {
+				resolvedCurrent, resolveErr := filepath.EvalSymlinks(current)
+				if resolveErr != nil {
+					return "", resolveErr
+				}
+				parts = append(parts, resolvedCurrent)
+			}
+			for i := len(tail) - 1; i >= 0; i-- {
+				parts = append(parts, tail[i])
+			}
+			return filepath.Join(parts...), nil
+		}
+		if !os.IsNotExist(statErr) {
+			return "", statErr
+		}
+		parent := filepath.Dir(current)
+		if parent == current {
+			return "", err // 连 "/" 都不存在/不可解析：没有可信落点，fail-closed
+		}
+		tail = append(tail, filepath.Base(current))
+		current = parent
+	}
 }
 
 // checkIndex 校验 index 文件名列表。

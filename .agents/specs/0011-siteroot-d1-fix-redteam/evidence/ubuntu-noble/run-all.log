@@ -1,0 +1,20 @@
+=== go-version: go version ===
+[exit=0]
+=== gofmt-first: gofmt -l . ===
+[exit=0]
+=== gofmt: gofmt -l . ===
+[exit=0]
+=== vet: go vet ./... ===
+[exit=0]
+=== test: go test -count=1 -timeout 200s ./... ===
+[exit=0]
+=== race: go test -race -count=1 -timeout 200s ./... ===
+[exit=0]
+=== rt-verbose: go test -count=1 -timeout 200s -v -run TestRT . ===
+[exit=0]
+=== rt-race: go test -race -count=1 -timeout 200s -v -run TestRT . ===
+[exit=0]
+=== author-verbose: go test -count=1 -timeout 200s -v -run TestSiteRoot|TestNginxPolicyWithSiteRoots . ===
+[exit=0]
+=== source-sha256: sha256sum nginxconf.go nginxconf_siteroot_test.go redteam_fix_siteroot_test.go ===
+[exit=0]

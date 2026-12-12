@@ -1,0 +1,3 @@
+47f0ea316fcde6eaa3c6a1a72689a5ae54cc5f453f603f170c47947a863b1155  /tmp/kore-d1-rt4-2/src/pluginapi/nginxconf.go
+5fd2ffc294bad5f8befbd652ea8c7f2091616fa828b7bfdfd9805397127c07b6  /tmp/kore-d1-rt4-2/src/pluginapi/nginxconf_siteroot_test.go
+714b9d81ee5d8616f043aabdc5cd9c698c72a7f1013e1e9d5206d03ebf97d8a5  /tmp/kore-d1-rt4-2/src/pluginapi/redteam_siteroot_test.go

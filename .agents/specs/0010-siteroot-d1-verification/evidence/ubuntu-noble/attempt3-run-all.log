@@ -1,0 +1,87 @@
+=== D1 REDTEAM VM RUN (attempt 3) START 2026-12-12T13:05:31+08:00 ===
+change from attempt 2: ssh/scp use -F /dev/null to bypass broken host system ssh config
+--- step 1: workspace read-only snapshot ---
+47f0ea316fcde6eaa3c6a1a72689a5ae54cc5f453f603f170c47947a863b1155  /home/pt/Work/GolandProjects/kore-pl/kore/pkg/pluginapi/nginxconf.go
+5fd2ffc294bad5f8befbd652ea8c7f2091616fa828b7bfdfd9805397127c07b6  /home/pt/Work/GolandProjects/kore-pl/kore/pkg/pluginapi/nginxconf_siteroot_test.go
+714b9d81ee5d8616f043aabdc5cd9c698c72a7f1013e1e9d5206d03ebf97d8a5  /home/pt/Work/GolandProjects/kore-pl/kore/.agents/specs/0010-siteroot-d1-verification/evidence/ubuntu-noble/redteam_siteroot_test.go
+ M pkg/pluginapi/nginxconf.go
+?? pkg/pluginapi/nginxconf_siteroot_test.go
+32a8086
+--- step 2: ensure no stale temp domain/image ---
+--- step 3: ssh key + root-side base image download ---
+image: /mnt/data/vm/kore-d1-redteam.qcow2
+file format: qcow2
+virtual size: 3.5 GiB (3758096384 bytes)
+disk size: 593 MiB
+cluster_size: 65536
+Format specific information:
+    compat: 1.1
+    compression type: zlib
+    lazy refcounts: false
+    refcount bits: 16
+    corrupt: false
+    extended l2: false
+Child node '/file':
+    filename: /mnt/data/vm/kore-d1-redteam.qcow2
+    protocol type: file
+    file length: 593 MiB (621284352 bytes)
+    disk size: 593 MiB
+/home/pt/.local/bin/dsh-root: 行 62: /home/pt/.local/state/dsh/root-exec.log: 只读文件系统
+dsh-root: 警告: 无法写入审计日志 /home/pt/.local/state/dsh/root-exec.log
+d0f743b33e8d8945e6b1f432edd15785c70507121d6e2a723b21285eddf8b57b  /tmp/kore-d1-redteam-2/go.tgz
+--- step 4: cloud-init seed (workspace shared staging) ---
+--- step 5: define + start VM ---
+WARNING  无法从安装介质检测到 osinfo 操作系统名称，使用备用名称 'generic'。
+如果您期望检测成功，请针对 virt-install 提交错误报告。
+WARNING  使用 --osinfo generic，虚拟机性能可能会受到影响。准确指定操作系统以获得最佳性能。
+
+开始安装......
+创建域......                                                   |         00:00     
+域创建完成。
+/home/pt/.local/bin/dsh-root: 行 62: /home/pt/.local/state/dsh/root-exec.log: 只读文件系统
+dsh-root: 警告: 无法写入审计日志 /home/pt/.local/state/dsh/root-exec.log
+VM_IP=192.168.122.170
+SSH_READY after cloud-init
+--- step 6: stage source + toolchain into VM ---
+47f0ea316fcde6eaa3c6a1a72689a5ae54cc5f453f603f170c47947a863b1155  /tmp/kore-d1-redteam-2/src/pluginapi/nginxconf.go
+5fd2ffc294bad5f8befbd652ea8c7f2091616fa828b7bfdfd9805397127c07b6  /tmp/kore-d1-redteam-2/src/pluginapi/nginxconf_siteroot_test.go
+714b9d81ee5d8616f043aabdc5cd9c698c72a7f1013e1e9d5206d03ebf97d8a5  /tmp/kore-d1-redteam-2/src/pluginapi/redteam_siteroot_test.go
+go version go1.26.8 linux/amd64
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+NAME="Ubuntu"
+VERSION_ID="24.04"
+VERSION="24.04.5 LTS (Noble Numbat)"
+VERSION_CODENAME=noble
+ID=ubuntu
+gcc missing -> installing build-essential inside VM
+APT_FAILED
+Preparing to unpack .../39-dpkg-dev_1.22.6ubuntu6.6_all.deb ...
+Unpacking dpkg-dev (1.22.6ubuntu6.6) ...
+Selecting previously unselected package build-essential.
+Preparing to unpack .../40-build-essential_12.10ubuntu1_amd64.deb ...
+Unpacking build-essential (12.10ubuntu1) ...
+Selecting previously unselected package libfakeroot:amd64.
+Preparing to unpack .../41-libfakeroot_1.33-1_amd64.deb ...
+Unpacking libfakeroot:amd64 (1.33-1) ...
+Selecting previously unselected package fakeroot.
+Preparing to unpack .../42-fakeroot_1.33-1_amd64.deb ...
+Unpacking fakeroot (1.33-1) ...
+Selecting previously unselected package libalgorithm-diff-perl.
+Preparing to unpack .../43-libalgorithm-diff-perl_1.201-1_all.deb ...
+Unpacking libalgorithm-diff-perl (1.201-1) ...
+Selecting previously unselected package libalgorithm-diff-xs-perl:amd64.
+Preparing to unpack .../44-libalgorithm-diff-xs-perl_0.04-8build3_amd64.deb ...
+Unpacking libalgorithm-diff-xs-perl:amd64 (0.04-8build3) ...
+Selecting previously unselected package libalgorithm-merge-perl.
+Preparing to unpack .../45-libalgorithm-merge-perl_0.08-5_all.deb ...
+Unpacking libalgorithm-merge-perl (0.08-5) ...
+Selecting previously unselected package libfile-fcntllock-perl.
+Preparing to unpack .../46-libfile-fcntllock-perl_0.22-4ubuntu5_amd64.deb ...
+Unpacking libfile-fcntllock-perl (0.22-4ubuntu5) ...
+Errors were encountered while processing:
+ /tmp/apt-dpkg-install-QRkEzJ/25-libgcc-13-dev_13.3.0-6ubuntu2~24.04.2_amd64.deb
+ /tmp/apt-dpkg-install-QRkEzJ/26-gcc-13-x86-64-linux-gnu_13.3.0-6ubuntu2~24.04.2_amd64.deb
+ /tmp/apt-dpkg-install-QRkEzJ/30-libstdc++-13-dev_13.3.0-6ubuntu2~24.04.2_amd64.deb
+ /tmp/apt-dpkg-install-QRkEzJ/31-g++-13-x86-64-linux-gnu_13.3.0-6ubuntu2~24.04.2_amd64.deb
+needrestart is being skipped since dpkg has failed
+E: Sub-process /usr/bin/dpkg returned an error code (1)

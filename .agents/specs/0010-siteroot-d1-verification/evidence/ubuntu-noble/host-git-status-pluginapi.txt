@@ -1,0 +1,2 @@
+ M pkg/pluginapi/nginxconf.go
+?? pkg/pluginapi/nginxconf_siteroot_test.go

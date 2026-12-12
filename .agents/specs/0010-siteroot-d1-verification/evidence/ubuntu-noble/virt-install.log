@@ -1,0 +1,9 @@
+WARNING  无法从安装介质检测到 osinfo 操作系统名称，使用备用名称 'generic'。
+如果您期望检测成功，请针对 virt-install 提交错误报告。
+WARNING  使用 --osinfo generic，虚拟机性能可能会受到影响。准确指定操作系统以获得最佳性能。
+
+开始安装......
+创建域......                                                   |         00:00     
+域创建完成。
+/home/pt/.local/bin/dsh-root: 行 62: /home/pt/.local/state/dsh/root-exec.log: 只读文件系统
+dsh-root: 警告: 无法写入审计日志 /home/pt/.local/state/dsh/root-exec.log

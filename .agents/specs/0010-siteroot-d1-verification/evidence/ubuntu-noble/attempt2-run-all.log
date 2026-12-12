@@ -1,0 +1,43 @@
+=== D1 REDTEAM VM RUN (attempt 2) START 2026-12-12T13:00:23+08:00 ===
+change from attempt 1: root downloads image directly into /mnt/data/vm; seed staged in workspace shared dir
+--- step 1: workspace read-only snapshot ---
+47f0ea316fcde6eaa3c6a1a72689a5ae54cc5f453f603f170c47947a863b1155  /home/pt/Work/GolandProjects/kore-pl/kore/pkg/pluginapi/nginxconf.go
+5fd2ffc294bad5f8befbd652ea8c7f2091616fa828b7bfdfd9805397127c07b6  /home/pt/Work/GolandProjects/kore-pl/kore/pkg/pluginapi/nginxconf_siteroot_test.go
+d363320461fe1d19a11893e564f4779b04ad9eb09af5aba68b358fb415e3e6f4  /home/pt/Work/GolandProjects/kore-pl/kore/.agents/specs/0010-siteroot-d1-verification/evidence/ubuntu-noble/redteam_siteroot_test.go
+ M pkg/pluginapi/nginxconf.go
+?? pkg/pluginapi/nginxconf_siteroot_test.go
+32a8086
+--- step 2: ensure no stale temp domain/image ---
+--- step 3: ssh key + root-side base image download ---
+image: /mnt/data/vm/kore-d1-redteam.qcow2
+file format: qcow2
+virtual size: 3.5 GiB (3758096384 bytes)
+disk size: 593 MiB
+cluster_size: 65536
+Format specific information:
+    compat: 1.1
+    compression type: zlib
+    lazy refcounts: false
+    refcount bits: 16
+    corrupt: false
+    extended l2: false
+Child node '/file':
+    filename: /mnt/data/vm/kore-d1-redteam.qcow2
+    protocol type: file
+    file length: 593 MiB (621284352 bytes)
+    disk size: 593 MiB
+/home/pt/.local/bin/dsh-root: 行 62: /home/pt/.local/state/dsh/root-exec.log: 只读文件系统
+dsh-root: 警告: 无法写入审计日志 /home/pt/.local/state/dsh/root-exec.log
+d0f743b33e8d8945e6b1f432edd15785c70507121d6e2a723b21285eddf8b57b  /tmp/kore-d1-redteam-2/go.tgz
+--- step 4: cloud-init seed (workspace shared staging) ---
+--- step 5: define + start VM ---
+WARNING  无法从安装介质检测到 osinfo 操作系统名称，使用备用名称 'generic'。
+如果您期望检测成功，请针对 virt-install 提交错误报告。
+WARNING  使用 --osinfo generic，虚拟机性能可能会受到影响。准确指定操作系统以获得最佳性能。
+
+开始安装......
+创建域......                                                   |         00:00     
+域创建完成。
+/home/pt/.local/bin/dsh-root: 行 62: /home/pt/.local/state/dsh/root-exec.log: 只读文件系统
+dsh-root: 警告: 无法写入审计日志 /home/pt/.local/state/dsh/root-exec.log
+VM_IP=192.168.122.98

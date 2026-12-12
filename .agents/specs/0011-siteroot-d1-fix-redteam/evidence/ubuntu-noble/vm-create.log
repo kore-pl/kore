@@ -1,0 +1,34 @@
+=== base image ===
+image: /mnt/data/vm/kore-d1-fix-rt-base.img
+file format: qcow2
+virtual size: 3.5 GiB (3758096384 bytes)
+disk size: 593 MiB
+cluster_size: 65536
+Format specific information:
+    compat: 1.1
+    compression type: zlib
+=== overlay 20G ===
+Formatting '/mnt/data/vm/kore-d1-fix-rt.qcow2', fmt=qcow2 cluster_size=65536 extended_l2=off compression_type=zlib size=21474836480 backing_file=/mnt/data/vm/kore-d1-fix-rt-base.img backing_fmt=qcow2 lazy_refcounts=off refcount_bits=16
+image: /mnt/data/vm/kore-d1-fix-rt.qcow2
+file format: qcow2
+virtual size: 20 GiB (21474836480 bytes)
+disk size: 196 KiB
+cluster_size: 65536
+backing file: /mnt/data/vm/kore-d1-fix-rt-base.img
+=== virt-install ===
+WARNING  无法从安装介质检测到 osinfo 操作系统名称，使用备用名称 'generic'。
+如果您期望检测成功，请针对 virt-install 提交错误报告。
+WARNING  使用 --osinfo generic，虚拟机性能可能会受到影响。准确指定操作系统以获得最佳性能。
+
+开始安装......
+创建域......                                                   |         00:00     
+域创建完成。
+=== domain state ===
+运行
+
+=== ifaddr (may be empty before DHCP) ===
+ 名称     MAC 地址           协议       地址
+-------------------------------------------------------------------------------
+
+/home/pt/.local/bin/dsh-root: 行 62: /home/pt/.local/state/dsh/root-exec.log: 只读文件系统
+dsh-root: 警告: 无法写入审计日志 /home/pt/.local/state/dsh/root-exec.log

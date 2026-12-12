@@ -1,0 +1,13 @@
+56438844402bcd23720096a1e4b4da853be50c74c9410e6afd8fe5b238974965  /home/pt/Work/GolandProjects/kore-pl/kore/.agents/specs/0011-siteroot-d1-fix-redteam/evidence/ubuntu-noble/pluginapi-snapshot.tgz
+Warning: Permanently added '192.168.122.21' (ED25519) to the list of known hosts.
+Warning: Permanently added '192.168.122.21' (ED25519) to the list of known hosts.
+Warning: Permanently added '192.168.122.21' (ED25519) to the list of known hosts.
+46
+Warning: Permanently added '192.168.122.21' (ED25519) to the list of known hosts.
+Warning: Permanently added '192.168.122.21' (ED25519) to the list of known hosts.
+Warning: Permanently added '192.168.122.21' (ED25519) to the list of known hosts.
+Warning: Permanently added '192.168.122.21' (ED25519) to the list of known hosts.
+1e6cd37e1ce28713fb6b5155c2fad46c2be7c822bd95edf7ef3d29e9b565cfc8  nginxconf.go
+d148ae07594983d2b9765fa566a5c97695233c56f1b57570d43f087c181a7980  nginxconf_siteroot_test.go
+f804b8ba308ae723be83a6bda2c4b3101dd0181dc2ef2fd882aa68a471ac3594  redteam_fix_siteroot_test.go
+TRANSFER_DONE

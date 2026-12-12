@@ -1,0 +1,5 @@
+第二次尝试（2026-12-12T13:00:23+08:00）中止记录：
+- 宿主 ssh 客户端不可用，原文：Bad owner or permissions on /etc/ssh/ssh_config.d/20-systemd-ssh-proxy.conf
+- ssh -G probe 同样报该错；/etc/ssh/ssh_config.d/ 与符号链接属 nobody:nogroup，宿主用户 pt 无法读取 Include 的目标配置。
+- 因此后台流水线的 SSH_READY 轮询无法成功；主动 job_kill，未产出 go vet/test 结果。
+- 处置：给 ssh / scp 增加 -F /dev/null 绕过系统配置（改变参数），VM 重建后重跑；不改宿主 /etc（宿主只读纪律）。

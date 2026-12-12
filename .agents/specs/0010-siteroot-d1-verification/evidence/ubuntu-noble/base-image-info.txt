@@ -1,0 +1,19 @@
+image: /mnt/data/vm/kore-d1-redteam.qcow2
+file format: qcow2
+virtual size: 3.5 GiB (3758096384 bytes)
+disk size: 593 MiB
+cluster_size: 65536
+Format specific information:
+    compat: 1.1
+    compression type: zlib
+    lazy refcounts: false
+    refcount bits: 16
+    corrupt: false
+    extended l2: false
+Child node '/file':
+    filename: /mnt/data/vm/kore-d1-redteam.qcow2
+    protocol type: file
+    file length: 593 MiB (621284352 bytes)
+    disk size: 593 MiB
+/home/pt/.local/bin/dsh-root: 行 62: /home/pt/.local/state/dsh/root-exec.log: 只读文件系统
+dsh-root: 警告: 无法写入审计日志 /home/pt/.local/state/dsh/root-exec.log

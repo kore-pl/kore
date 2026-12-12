@@ -1,0 +1,46 @@
+Warning: Permanently added '192.168.122.21' (ED25519) to the list of known hosts.
+Warning: Permanently added '192.168.122.21' (ED25519) to the list of known hosts.
+Warning: Permanently added '192.168.122.21' (ED25519) to the list of known hosts.
+COLLECT_DONE
+author-verbose.exit
+author-verbose.log
+collect.log
+gates-driver.log
+gofmt.exit
+gofmt-first.exit
+gofmt-first.log
+gofmt.log
+go-version.exit
+go-version.log
+host-collect.sh
+host-setup-seed.sh
+host-transfer.sh
+host-vm-create.sh
+meta-data
+out.tgz
+pluginapi-snapshot-sha256.txt
+pluginapi-snapshot.tgz
+race.exit
+race.log
+redteam_fix_siteroot_test.go
+rt-race.exit
+rt-race.log
+rt-verbose.exit
+rt-verbose.log
+run-all.log
+seed.iso
+source-sha256.exit
+source-sha256-host.txt
+source-sha256.log
+ssh_key
+ssh_key.pub
+test.exit
+test.log
+transfer.log
+user-data
+vet.exit
+vet.log
+vm-create.log
+vm-gates.sh
+vm-prep-local.log
+vm-prep.sh
