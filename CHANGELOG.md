@@ -5,9 +5,22 @@
 
 ## [Unreleased]
 
+## [0.1.19] - 2026-12-12
+
+> 本次是 **ADR-0079 R2 受控目录预置执行器落地的一版**：内核新增 domain 作为不透明参数的受控目录预置 root-action 执行器（逐段 `Lstat` / realpath 收口、属主由插件身份派生、`0755`、幂等 no-op、审计 fail-closed、不写 `changes.jsonl`），配套 SDK 声明与校验（R1 / `pkg/pluginapi/v0.6.3`）。
+> 版本定级依据 ADR-0079（accepted 分阶段）§2.5「加法不升主版本」：`dir_provision` 是对既有 root-action 声明的**纯加法**扩展，与 `argv` / `file_write` / `file_delete` / `file_block_write` 互斥，协议仍是 `kore.plugin.v1`；按 `docs/RELEASE.md` §1 为 **patch（0.1.18 → 0.1.19）**，0.1.19 < 0.2.0 仍在各插件仓 `requires_kore` 上界内（G-14），不打 v1.0.0。**0.1.19 是首个含 R2 执行器的内核版本。**
+> 同批收录已提交的竞品迁入移除（2026-12-12 裁决）与 ADR-0076 D1/D2 站点根策略装配；0.1.18 未单独打 tag，其告警风暴修复条目保留在 [0.1.18] 段并随本版一并发布。
+> 证据：`.agents/verify/site-root-r2-round23.md`（VM 内 gofmt / vet / test / -race 全绿，14 条反例全 REJECT）、`.agents/verify/site-root-r1-sdk-round23.md`、`.agents/verify/kore-v0119-release-round23.md`。
+
+### Added
+
+- **ADR-0079 R2 · 受控目录预置内核执行器**（`871207f`）：`internal/core/privilege/dirprovision.go` 新增执行器，经通用 root-action 通道在 `<install>/sites/<domain>` 预置目录；domain 只按 R1 常量校验形状、不进内核词表（G-01），父目录逐段 `Lstat` 拒软链 / 非目录 / group-writable，建前建后各做一次 realpath 收口，目标已存在且属主 + `0755` 一致时 no-op 且绝不静默 `chown`，其余冲突 fail-closed；属主固定派生 `kore-<plugin-id>`、不接受请求指定 uid；审计 begin/end 复用现有通道且不带正文，`writes_host=false`、不写 `changes.jsonl`、不调用 `os/exec`、不开新提权端点。`service.go` 按声明分派，`serve_runtime.go` 与站点根策略同源装配；`thin-shell-check.sh` 仅对本文件 + `"/sites"` 单个 token 精确豁免，红线扫描与其它词强度不变。
+- **ADR-0079 R1 · 受控目录预置声明与校验**（`e2723ca`，SDK `pkg/pluginapi/v0.6.3`）：`RootAction` 新增与既有四类声明互斥的 `DirProvision` 字段，domain 形状校验与目标模板常量收在 SDK、内核只做通用调用；`ValidateRootAction` 覆盖新形状，旧插件在新内核上行为不变。
+- **ADR-0076 D1/D2 · 站点根策略注入与内核装配 K1**（`82263c9` / `b91e13a`）：realpath 安全收口 + 站点根策略前缀由 SDK 注入，thin-shell 精确豁免按既有口径。
+
 ### Removed
 
-- **彻底移除竞品迁入功能（2026-12-12 裁决）**：删除 `GET /site-import/scan`、`POST /migrate/db/preview|apply`、`GET /migrate/cron/preview`、`POST /migrate/cron/apply`、`GET /migrate/rewrite/preview`、`POST /migrate/rewrite/apply` 共 7 个端点及对应内核 handler / 支撑源码与测试；前端删除 `site-migrate.js` / `migrate-db.js` / `migrate-cron.js` / `migrate-rewrite.js` 与 dist 产物、导航与 i18n 项。端点实测 90→83（移除 7 条，76 业务 + 7 store；旧文档 88/95 含 5 条已下线路由：a147000 site rewrite 3 + f5d3807 firewall/network 2，本次按实测订正）。依据「我们只是对标不是为了替代，安装时保证服务器干净、由我们维护服务器」——竞品迁入要读竞品在宿主留下的存量配置，与该定位冲突。保留 kore 自有配置迁移 `/migrate/export|preview|apply`（用户自定义伪静态 `/sites/{domain}/rewrite` 已于 a147000 下线、IPv6 校验 `/firewall/ip/validate` 已于 f5d3807 下线，不再计入）。不 bump VERSION（删业务端点不动插件协议 `requires_kore` 区间）；G-23 留痕见 `.agents/LOG/DECISIONS.md`。
+- **彻底移除竞品迁入功能（2026-12-12 裁决）**：删除 `GET /site-import/scan`、`POST /migrate/db/preview|apply`、`GET /migrate/cron/preview`、`POST /migrate/cron/apply`、`GET /migrate/rewrite/preview`、`POST /migrate/rewrite/apply` 共 7 个端点及对应内核 handler / 支撑源码与测试；前端删除 `site-migrate.js` / `migrate-db.js` / `migrate-cron.js` / `migrate-rewrite.js` 与 dist 产物、导航与 i18n 项。端点实测 90→83（移除 7 条，76 业务 + 7 store；旧文档 88/95 含 5 条已下线路由：a147000 site rewrite 3 + f5d3807 firewall/network 2，本次按实测订正）。依据「我们只是对标不是为了替代，安装时保证服务器干净、由我们维护服务器」——竞品迁入要读竞品在宿主留下的存量配置，与该定位冲突。保留 kore 自有配置迁移 `/migrate/export|preview|apply`（用户自定义伪静态 `/sites/{domain}/rewrite` 已于 a147000 下线、IPv6 校验 `/firewall/ip/validate` 已于 f5d3807 下线，不再计入）。本条本身不 bump VERSION（删业务端点不动插件协议 `requires_kore` 区间）；本版因 ADR-0079 R2 执行器 bump 至 0.1.19，一并收录。G-23 留痕见 `.agents/LOG/DECISIONS.md`。
 
 ## [0.1.18] - 2026-12-12
 
