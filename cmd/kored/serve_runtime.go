@@ -52,8 +52,11 @@ type service struct {
 	backend    *daemon
 	auth       *auth.Manager
 	db         *store.Store
-	privilege  *privilege.Service  // ADR-0018 提权通道执行器
-	credential *credential.Service // ADR-0026 凭据库（owner/grantee env 注入 + 4 端点）
+	// alertRecorder 是 supervisor 告警出口的适配器：构造即可落库，httpapi.New 后
+	// 回填 webhook 派发函数（ADR-0077 §1.1 / lead 分段绑定裁决）。
+	alertRecorder *alertRecorderFromStore
+	privilege     *privilege.Service      // ADR-0018 提权通道执行器
+	credential    *credential.Service     // ADR-0026 凭据库（owner/grantee env 注入 + 4 端点）
 	// channelSocket 是插件 → 内核 root-action 的独立通道 UDS（空表示未启用）。
 	channelSocket string
 	sched         *scheduler.Service // ADR-0019 定时任务调度器（单 ticker）
@@ -112,6 +115,9 @@ func buildService(cfg config, app *platform.Platform, db *store.Store) (*service
 		slog.Error("凭据库装配失败", "err", err)
 		return nil, exitState
 	}
+	// 告警适配器先于 supervisor 构造：db 已由 openStore 打开，落库路径即刻可用；
+	// webhook 派发函数在 startHTTP 里待 httpapi.New 成功后回填（分段绑定）。
+	alertRecorder := newAlertRecorder(db)
 	manager, err := supervisor.New(supervisor.Options{
 		Transport: app.Transport, Manifests: catalog, RunDir: runPlugins,
 		LogDir: filepath.Join(cfg.LogDir, "plugins"), Version: version,
@@ -120,6 +126,7 @@ func buildService(cfg config, app *platform.Platform, db *store.Store) (*service
 		InstallDir:     coreconfig.InstallRoot(),
 		ResidentMax:    cfg.snapshot.Resources.ResidentMax,
 		Auditor:        &storeAuditor{db: db},
+		AlertRecorder:  alertRecorder,
 		Credentials:    credentialSvc,
 	})
 	if err != nil {
@@ -133,7 +140,8 @@ func buildService(cfg config, app *platform.Platform, db *store.Store) (*service
 	}
 	svc := &service{
 		catalog: catalog, manager: manager, bus: frameBus, states: states,
-		db: db, backend: newDaemon(catalog, manager, frameBus, states),
+		db: db, alertRecorder: alertRecorder,
+		backend: newDaemon(catalog, manager, frameBus, states),
 		privilege: privilege.New(privilege.Options{
 			Auditor:        &rootActionAuditor{db: db},
 			ChangeRecorder: newRootChangeRecorder(cfg.StateDir),

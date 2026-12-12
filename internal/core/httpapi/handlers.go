@@ -196,8 +196,7 @@ func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 			stats = got
 		}
 	}
-	// 槽位埋点：resident 达硬上限时写一条告警（5 分钟去重由持久层收敛）。
-	s.noteSlotAlerts(stats)
+	// 纯读：槽位状态只展示，不写告警（ADR-0077 §1.3）。
 	writeJSON(w, http.StatusOK, systemInfo{
 		Report: s.opts.Report, Version: s.opts.Version, Supervisor: stats, Paths: s.opts.Paths,
 		Demotion: s.demotionInfo(),

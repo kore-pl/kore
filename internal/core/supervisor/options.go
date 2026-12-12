@@ -80,6 +80,10 @@ type Options struct {
 	// Auditor 是审计出口（M3-C）；nil 表示不审计。由装配层注入 store 实现，
 	// supervisor 只依赖该单方法接口，不 import config/store（G-01）。
 	Auditor Auditor
+	// AlertRecorder 是告警出口（ADR-0077 §1.1）；nil 表示不发告警。由装配层注入
+	// cmd/kored 适配器（store 落库 + 经 httpapi 统一出口派发通知），supervisor
+	// 只依赖本包定义的单方法窄接口，不 import config/store/httpapi（G-01）。
+	AlertRecorder AlertRecorder
 	// Credentials 在启插件时返回该插件可见的凭据 env（ADR-0026）；nil 不注入。
 	// 只返回 owner 或显式 grantee 的条目，未授权不注入、不降级。
 	Credentials Credentials

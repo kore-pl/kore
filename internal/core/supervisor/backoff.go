@@ -123,12 +123,15 @@ func (m *Manager) runRetry(inst *instance, gen uint64, cancel <-chan struct{}, t
 	case retryExhausted:
 		m.logger.Warn("插件连续启动失败，停止自动重试",
 			"plugin_id", inst.manifest.ID, "attempts", attempts)
+		lastErr := inst.snapshot().LastError
 		m.record(context.Background(), AuditEvent{
 			Subject: AuditSubjectSystem, Action: AuditRetryExhausted, Plugin: inst.manifest.ID,
 			Result: AuditResultError,
 			Detail: detail("attempts", strconv.Itoa(attempts), "next_delay", zeroDelay,
-				"err", inst.snapshot().LastError),
+				"err", lastErr),
 		})
+		// 耗尽是独立的真实事件：只在此发一条告警，不在 start 失败出口重复发。
+		m.recordAlert(context.Background(), alertRetryExhausted(inst.manifest.ID, attempts, lastErr))
 	}
 }
 

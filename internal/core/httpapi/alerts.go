@@ -4,20 +4,17 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
-
-	"github.com/pengtang1024/kore/internal/core/metrics"
 )
 
 // 告警中心（alerts bucket + /api/v1/alerts 端点）的 httpapi 侧：
 //   - AlertSink 是持久层最小接口（cmd/kored 以 store 适配器注入，本包不 import store，G-01）；
 //   - recordAlert 是内核各检查点的统一写入口（失败只 WARN，不打断请求路径）；
-//   - 埋点（docs/DATA-MODEL.md §5 / docs/CORE.md §2.4）：
+//   - 事件埋点（docs/DATA-MODEL.md §5 / docs/CORE.md §2.4 / ADR-0077 §1.1）：
 //     ① login.failed 连续 ≥3 次合并一条（登录成功清零计数，防暴力破解刷库）；
 //     ② capability.denied / root.action 拒绝（统一走 auditDenied 出口）；
-//     ③ 插件 state=failed / restarts>3（GET /plugins 观测时点写入）；
-//     ④ 资源红线（RSS>16 MiB、goroutine>20，GET /system/metrics 采样时点写入）；
-//     ⑤ 常驻槽位满（resident ≥ 3，GET /system/info 时点写入）。
-//   - 全部埋点在请求路径上同步发生，不引入任何轮询/ticker/goroutine（G-19）；
+//     ③ 插件真实失败（retry_exhausted / crash / failed 转态）由 supervisor 产生事件，
+//        经 cmd/kored 装配的适配器调用本包 RecordAlert 写入——读端点不再产生告警；
+//   - 全部埋点在事件发生点同步完成，不引入任何轮询/ticker（G-19）；
 //     重复场景由持久层 5 分钟同 title+source 去重合并收敛（store.PutAlert）。
 
 // 告警严重级（与 store 同口径的受控词表；本包不 import store，故在此声明）。
@@ -35,15 +32,8 @@ const (
 	alertSourceSlot     = "slot"
 )
 
-// 埋点阈值（G-03：RSS 红线 16 MiB / goroutine 红线 20 / 同时常驻硬上限 3；
-// 登录连续失败与插件反复重启的触发线均为 3）。
-const (
-	alertRSSRedlineKiB    = 16 * 1024
-	alertGoroutineMax     = 20
-	alertResidentMax      = 3
-	alertLoginStreakMin   = 3
-	alertPluginRestartMin = 3
-)
+// 登录连续失败触发线（连续 ≥3 次合并一条，防暴力破解刷库）。
+const alertLoginStreakMin = 3
 
 // AlertView 是一条告警的对外视图（显式字段，G-24）。ID 即存储键
 // （`%020d-%06d`），Ts 由键纳秒段派生（RFC3339Nano，仅响应字段、不落库）。
@@ -111,6 +101,14 @@ func (s *Server) recordAlertView(severity, source, title, detail string) (AlertV
 	return rec, nil
 }
 
+// RecordAlert 是供装配层（supervisor 告警适配器）使用的导出薄方法：落库与通知派发
+// 全部委托 recordAlertView，即「唯一出口」语义；不新开写入路径，不绕过 ADR-0054
+// 的「落库成功才派发」。severity/source 必须取受控词表，由调用方保证。
+func (s *Server) RecordAlert(severity, source, title, detail string) error {
+	_, err := s.recordAlertView(severity, source, title, detail)
+	return err
+}
+
 // noteDeniedAlert 保留为「能力校验被拒绝」告警的写入口：一次落库携带 n 次
 // 拒绝计数（n>1 走扩展接口，仅一次写事务/一次 fsync）。它不再自己推进突发
 // 窗口——计数由 auditDenied 的同一份 DenyBurstOutcome 提供，两个出口同源同窗。
@@ -146,50 +144,6 @@ func alertDash(v string) string {
 		return "-"
 	}
 	return v
-}
-
-// notePluginAlerts 是 GET /plugins 的告警埋点：state=failed 记 critical、
-// restarts>3 记 warning（与 web/alerts.js 本地聚合同标题，便于前端按 title 去重）。
-func (s *Server) notePluginAlerts(plugins []PluginStatus) {
-	for _, p := range plugins {
-		name := p.Name
-		if name == "" {
-			name = p.ID
-		}
-		switch {
-		case p.State == "failed":
-			s.recordAlert(alertSeverityCritical, alertSourcePlugin,
-				"插件 "+name+" 运行失败",
-				"id="+p.ID+"；已重启 "+strconv.Itoa(p.Restarts)+" 次，可到「已装插件」停用或重装")
-		case p.Restarts > alertPluginRestartMin:
-			s.recordAlert(alertSeverityWarning, alertSourcePlugin,
-				"插件 "+name+" 反复重启（"+strconv.Itoa(p.Restarts)+" 次）",
-				"id="+p.ID+"；检查插件日志或升级到新版本")
-		}
-	}
-}
-
-// noteResourceAlerts 是 GET /system/metrics 的红线埋点：RSS 与 goroutine 触线记
-// critical（红线是 G-03 硬约束，与前端「接近即 warning」的提示口径分开）。
-func (s *Server) noteResourceAlerts(snap metrics.Snapshot) {
-	if snap.RSSKiB > alertRSSRedlineKiB {
-		s.recordAlert(alertSeverityCritical, alertSourceResource, "主壳内存超红线",
-			fmt.Sprintf("当前 %.1f MiB，红线 16.0 MiB", float64(snap.RSSKiB)/1024))
-	}
-	if snap.Goroutines > alertGoroutineMax {
-		s.recordAlert(alertSeverityCritical, alertSourceResource,
-			"goroutine 数超红线（"+strconv.Itoa(snap.Goroutines)+"）",
-			"红线 20；持续增长可能是泄漏")
-	}
-}
-
-// noteSlotAlerts 是 GET /system/info 的槽位埋点：resident 达硬上限记 warning。
-func (s *Server) noteSlotAlerts(stats SupervisorStats) {
-	if stats.Resident >= alertResidentMax {
-		s.recordAlert(alertSeverityWarning, alertSourceSlot,
-			"常驻槽位已满（"+strconv.Itoa(stats.Resident)+" / "+strconv.Itoa(alertResidentMax)+"）",
-			"同时常驻已达硬上限，启用新插件需先停用一个")
-	}
 }
 
 // noteLoginFailure 是 recordLoginFailed 的告警埋点：「连续 ≥3 次合并一条」复用

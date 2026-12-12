@@ -48,6 +48,11 @@ func (m *Manager) startGuarded(ctx context.Context, inst *instance, guard func()
 		putDetail(event.Detail, "err", err.Error())
 	}
 	m.record(ctx, event)
+	if recovering && err != nil {
+		// failed → failed 是真实失败事件：一条事件一条告警（ADR-0077 §1.1 B）。
+		// 耗尽事件在退避出口单独发，不在这里重复。
+		m.recordAlert(ctx, alertStartFailed(inst.manifest.ID, err.Error()))
+	}
 	return err
 }
 
@@ -269,6 +274,8 @@ func (m *Manager) reap(inst *instance, cmd *exec.Cmd, exited chan struct{}) {
 				"attempts", strconv.Itoa(attempt), "next_delay", delay.String(),
 				"crashes", strconv.Itoa(crashes)),
 		})
+		// 崩溃是真实事件：一条事件一条告警（ADR-0077 §1.1 B）。
+		m.recordAlert(context.Background(), alertCrash(inst.manifest.ID, crashes, errorText(waitErr)))
 	}
 	close(exited)
 }

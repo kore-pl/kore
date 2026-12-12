@@ -212,6 +212,9 @@ func startHTTP(app *platform.Platform, cfg config, report envprobe.Report, svc *
 		SelfUpdateCapabilityResolver: selfUpdateCapabilityFor,
 		SelfUpdateAuditRecorder:      &selfUpdateAuditFromStore{db: svc.db},
 	}, app.Transport)
+	// ADR-0077 §1.1：supervisor 早于 httpapi 创建，这里在 New 成功后立刻回填
+	// 统一出口（落库 + webhook 派发）；之前的启动期事件已由适配器直接落库，不丢。
+	svc.alertRecorder.bind(server.RecordAlert)
 	if err := server.Start(); err != nil {
 		slog.Error("HTTP 监听失败", "err", err)
 		return nil, exitListen

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -360,8 +361,9 @@ func TestDeniedAlertHook(t *testing.T) {
 	}
 }
 
-// TestPluginAlerts 验证 GET /plugins 对 failed / restarts>3 的埋点。
-func TestPluginAlerts(t *testing.T) {
+// TestPluginReadHasNoAlertSideEffect 验证 GET /plugins 是纯读：failed / restarts>3
+// 的插件不再写告警（ADR-0077 §1.1 B；spy sink 计数为 0）。
+func TestPluginReadHasNoAlertSideEffect(t *testing.T) {
 	sink := &fakeAlertSink{}
 	s := newTestServer()
 	s.opts.Backend = versionBackend{plugins: []PluginStatus{
@@ -374,59 +376,40 @@ func TestPluginAlerts(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("插件列表状态码 = %d", rec.Code)
 	}
-	if len(sink.records) != 2 {
-		t.Fatalf("应产生 2 条告警，实际 %d: %+v", len(sink.records), sink.records)
-	}
-	if sink.records[0].Severity != alertSeverityCritical || sink.records[1].Severity != alertSeverityWarning {
-		t.Fatalf("severity 不符: %+v", sink.records)
+	if n := len(sink.records); n != 0 {
+		t.Fatalf("GET /plugins 不应写告警，实际 %d 条: %+v", n, sink.records)
 	}
 }
 
-// TestMetricsRedlineAlert 验证 RSS>16 MiB / goroutine>20 的红线埋点。
-func TestMetricsRedlineAlert(t *testing.T) {
+// TestMetricsReadHasNoAlertSideEffect 验证 GET /system/metrics 是纯读：RSS / goroutine
+// 采样值不再写 critical 告警（ADR-0077 §1.3 C；spy sink 计数为 0）。
+func TestMetricsReadHasNoAlertSideEffect(t *testing.T) {
 	sink := &fakeAlertSink{}
 	s := newTestServer()
-	s.metrics = fakeMetricsCollector{snap: metrics.Snapshot{RSSKiB: 16 * 1024, Goroutines: 25, FDs: 10}}
+	s.metrics = fakeMetricsCollector{snap: metrics.Snapshot{RSSKiB: 32 * 1024, Goroutines: 25, FDs: 10}}
 	s.alerts = sink
 	rec := serve(t, s, http.MethodGet, "/api/v1/system/metrics")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("采样状态码 = %d", rec.Code)
 	}
-	// RSS 恰好等于红线不触发（>），goroutine 25 > 20 触发。
-	if len(sink.records) != 1 || sink.records[0].Source != alertSourceResource {
-		t.Fatalf("应仅 goroutine 触发一条 resource 告警: %+v", sink.records)
-	}
-	s.metrics = fakeMetricsCollector{snap: metrics.Snapshot{RSSKiB: 16*1024 + 1, Goroutines: 5, FDs: 10}}
-	rec = serve(t, s, http.MethodGet, "/api/v1/system/metrics")
-	if rec.Code != http.StatusOK {
-		t.Fatalf("采样状态码 = %d", rec.Code)
-	}
-	if len(sink.records) != 2 || sink.records[1].Title != "主壳内存超红线" {
-		t.Fatalf("RSS 超红线应触发: %+v", sink.records)
+	if n := len(sink.records); n != 0 {
+		t.Fatalf("GET /system/metrics 不应写告警，实际 %d 条: %+v", n, sink.records)
 	}
 }
 
-// TestSlotAlert 验证 resident 达硬上限 3 的槽位埋点。
-func TestSlotAlert(t *testing.T) {
+// TestSystemInfoReadHasNoAlertSideEffect 验证 GET /system/info 是纯读：常驻槽位满
+// 不再写告警（ADR-0077 §1.3 C；spy sink 计数为 0）。
+func TestSystemInfoReadHasNoAlertSideEffect(t *testing.T) {
 	sink := &fakeAlertSink{}
 	s := newTestServer()
-	s.opts.Backend = slotStatsBackend{}
+	s.opts.Backend = fullSlotsBackend{}
 	s.alerts = sink
 	rec := serve(t, s, http.MethodGet, "/api/v1/system/info")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("系统信息状态码 = %d", rec.Code)
 	}
-	// slotStatsBackend 返回 resident=2（未达 3）不应触发。
-	if len(sink.records) != 0 {
-		t.Fatalf("resident=2 不应触发槽位告警: %+v", sink.records)
-	}
-	s.opts.Backend = fullSlotsBackend{}
-	rec = serve(t, s, http.MethodGet, "/api/v1/system/info")
-	if rec.Code != http.StatusOK {
-		t.Fatalf("系统信息状态码 = %d", rec.Code)
-	}
-	if len(sink.records) != 1 || sink.records[0].Source != alertSourceSlot {
-		t.Fatalf("resident=3 应触发槽位告警: %+v", sink.records)
+	if n := len(sink.records); n != 0 {
+		t.Fatalf("GET /system/info 不应写告警，实际 %d 条: %+v", n, sink.records)
 	}
 }
 
@@ -435,4 +418,95 @@ type fullSlotsBackend struct{ versionBackend }
 
 func (fullSlotsBackend) Stats(context.Context) (SupervisorStats, error) {
 	return SupervisorStats{Resident: 3, ResidentMax: 2, LazySlots: 0}, nil
+}
+
+// failingAlertSink 让落库必然失败，用于验证「落库成功才派发」不被绕过（ADR-0054）。
+type failingAlertSink struct{ err error }
+
+func (f failingAlertSink) PutAlert(string, string, string, string) (AlertView, error) {
+	return AlertView{}, f.err
+}
+func (f failingAlertSink) ListAlerts(AlertQuery) ([]AlertView, int, error) { return nil, 0, nil }
+func (f failingAlertSink) MarkAlertSeen(string) error                     { return nil }
+
+// webhookReceiver 起一个只数 payload 的短命接收端。
+func webhookReceiver(t *testing.T, payloads chan<- webhookPayload) *httptest.Server {
+	t.Helper()
+	receiver := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var p webhookPayload
+		_ = json.NewDecoder(r.Body).Decode(&p)
+		payloads <- p
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(receiver.Close)
+	return receiver
+}
+
+// TestRecordAlertPersistsThenDispatchesOnce 验证导出薄方法：一次调用恰好一次落库 +
+// 一次 dispatchAlert（ADR-0054 / ADR-0077 §1.1 B，通知出口不回退）。
+func TestRecordAlertPersistsThenDispatchesOnce(t *testing.T) {
+	payloads := make(chan webhookPayload, 2)
+	receiver := webhookReceiver(t, payloads)
+
+	sink := &fakeAlertSink{}
+	srv, _, _ := alertsAuthServer(t, adminResolver, sink)
+	target, err := srv.webhooks.add(webhookWriteBody{
+		Events: []string{alertSourcePlugin}, Severities: []string{alertSeverityCritical},
+		URL: receiver.URL,
+	})
+	if err != nil {
+		t.Fatalf("新增通道失败: %v", err)
+	}
+	if _, ok := srv.webhooks.updateEnabled(target.ID, true); !ok {
+		t.Fatalf("启用通道失败")
+	}
+
+	if err := srv.RecordAlert(alertSeverityCritical, alertSourcePlugin, "插件 echo 启动失败", "id=echo"); err != nil {
+		t.Fatalf("RecordAlert 返回错误: %v", err)
+	}
+	if n := len(sink.records); n != 1 {
+		t.Fatalf("一次事件应恰好落一条告警，实际 %d 条: %+v", n, sink.records)
+	}
+	select {
+	case p := <-payloads:
+		if p.Source != alertSourcePlugin || p.Severity != alertSeverityCritical ||
+			p.Title != "插件 echo 启动失败" || p.Detail != "id=echo" {
+			t.Fatalf("payload 不符: %+v", p)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatalf("3s 内未收到 webhook")
+	}
+	select {
+	case p := <-payloads:
+		t.Fatalf("一次事件不应派发两次: %+v", p)
+	case <-time.After(150 * time.Millisecond):
+	}
+}
+
+// TestRecordAlertNoDispatchOnPersistFailure 验证 ADR-0054 不变量：落库失败一律不派发。
+func TestRecordAlertNoDispatchOnPersistFailure(t *testing.T) {
+	payloads := make(chan webhookPayload, 2)
+	receiver := webhookReceiver(t, payloads)
+
+	sinkErr := errors.New("落库失败")
+	srv := New(Options{Alerts: failingAlertSink{err: sinkErr}}, nil)
+	target, err := srv.webhooks.add(webhookWriteBody{
+		Events: []string{alertSourcePlugin}, Severities: []string{alertSeverityCritical},
+		URL: receiver.URL,
+	})
+	if err != nil {
+		t.Fatalf("新增通道失败: %v", err)
+	}
+	if _, ok := srv.webhooks.updateEnabled(target.ID, true); !ok {
+		t.Fatalf("启用通道失败")
+	}
+
+	if err := srv.RecordAlert(alertSeverityCritical, alertSourcePlugin, "插件 echo 崩溃", "id=echo"); !errors.Is(err, sinkErr) {
+		t.Fatalf("应返回落库错误，实际 %v", err)
+	}
+	select {
+	case p := <-payloads:
+		t.Fatalf("落库失败却派发了通知（ADR-0054 回退）: %+v", p)
+	case <-time.After(150 * time.Millisecond):
+	}
 }

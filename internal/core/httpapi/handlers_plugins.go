@@ -26,8 +26,7 @@ func (s *Server) handlePlugins(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.alignIndexVersions(plugins)
-	// 告警埋点：state=failed / restarts>3 的插件写一条告警（5 分钟去重由持久层收敛）。
-	s.notePluginAlerts(plugins)
+	// 纯读：插件失败告警只由 supervisor 的真实失败事件产生（ADR-0077 §1.1）。
 	writeJSON(w, http.StatusOK, pluginList{Plugins: plugins})
 }
 
