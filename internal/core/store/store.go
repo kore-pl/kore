@@ -119,6 +119,13 @@ func Open(stateDir string, logger *slog.Logger) (*Store, error) {
 	if logger == nil {
 		logger = slog.Default()
 	}
+	// 存量噪声一次性清理（ADR-0077 §1.5）：删除/审计/标记在同一写事务；失败只 WARN，
+	// 不阻断启动，下次 Open 重试（审计失败不提交删除）。
+	if deleted, err := s.MigrateLegacyAlerts(); err != nil {
+		logger.Warn("存量告警清理失败，将在下次启动重试", "path", path, "err", err)
+	} else if deleted > 0 {
+		logger.Info("存量告警噪声已一次性清理", "path", path, "deleted", deleted)
+	}
 	logger.Info("状态库已打开", "path", path, "schema_version", SchemaVersion)
 	return s, nil
 }
