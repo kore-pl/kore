@@ -14,7 +14,8 @@ import (
 type recordAlertFunc func(severity, source, title, detail string) error
 
 // 编译期守卫：确保导出薄方法的签名与 late-bound 回填点一致。
-var _ recordAlertFunc = (*httpapi.Server).RecordAlert
+// 用方法值（绑定 receiver）而非方法表达式——后者首参是 *Server，签名不等于 recordAlertFunc。
+var _ recordAlertFunc = (&httpapi.Server{}).RecordAlert
 
 // alertRecorderFromStore 实现 supervisor.AlertRecorder，采用分段绑定：
 //   - 落库：构造时即复用 serve_alerts.go 的 alertSinkFromStore（→ PutAlertCounted），

@@ -192,7 +192,9 @@ func TestRetryExhaustedEmitsExactlyOneAlert(t *testing.T) {
 	if n := countAlertTitle(got, "意外退出"); n != 1 {
 		t.Fatalf("一次崩溃应恰好 1 条告警，实际 %d: %+v", n, got)
 	}
-	if n := countAlertTitle(got, "启动失败"); n != 3 {
+	// 用完整稳定 title 作片段：耗尽告警「插件 echo 连续启动失败已达上限」不含
+	// 「插件 echo 启动失败」，故只命中 3 条 start-failed，不与 exhausted 子串误匹配。
+	if n := countAlertTitle(got, "插件 echo 启动失败"); n != 3 {
 		t.Fatalf("三次失败重试应恰好 3 条告警，实际 %d: %+v", n, got)
 	}
 }
