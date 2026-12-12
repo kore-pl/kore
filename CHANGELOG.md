@@ -5,6 +5,16 @@
 
 ## [Unreleased]
 
+## [0.1.20] - 2026-12-12
+
+> 本次是 **ADR-0079 R5 四位 mode 绕过缺陷修复的一版**：`dir_provision` 原用 `os.FileMode.Perm()` 判定既有目录 / 内嵌文件权限，剥掉 setuid / setgid / sticky 位，导致 `4755` / `2755` / `1755` 被当成 `0755` 幂等 no-op 放行并谎报审计；本版改用完整四位 mode（只剥文件类型位）判定，特殊位一律 REJECT，审计 end 如实回显真实 mode。
+> 纯行为修复：对外协议 `kore.plugin.v1` 与插件 `requires_kore` 区间不变，按 `docs/RELEASE.md` §1 为 **patch（0.1.19 → 0.1.20）**，不打 v1.0.0；**0.1.20 是首个含本修复的版本**（已发版 v0.1.19 不含）。
+> 证据：`.agents/verify/site-root-r2-mode-fix-round23.md`（VM 内 gofmt / vet / test / -race 全绿，10 条四位 mode 用例逐条通过）、`.agents/verify/kore-v0120-release-round23.md`。
+
+### Fixed
+
+- **拒绝 dir_provision 四位 mode 特殊位绕过**（`f16fcfb`，ADR-0079 R5 发现）：`dpModeBits` / `dpSpecialBits` 用完整 `os.FileMode` 判定既有目录与 docroot 内嵌文件，`4755` / `2755` / `1755` / `6755` 等全部 `E_INVALID` 拒绝，不再静默 chown 或走 exec；`Perm()` 剥位缺陷不再生效（未改 platform 公共函数，避免波及 filewrite / filedelete）。审计 begin 前移到幂等判定之前，保证拒绝路径也有一对 begin/end；end 按真实四位 mode 回显，不再谎报 `mode=0755 created=false`。`0755` 幂等 no-op 与 `0777` / `0775` 拒绝行为不变。
+
 ## [0.1.19] - 2026-12-12
 
 > 本次是 **ADR-0079 R2 受控目录预置执行器落地的一版**：内核新增 domain 作为不透明参数的受控目录预置 root-action 执行器（逐段 `Lstat` / realpath 收口、属主由插件身份派生、`0755`、幂等 no-op、审计 fail-closed、不写 `changes.jsonl`），配套 SDK 声明与校验（R1 / `pkg/pluginapi/v0.6.3`）。
