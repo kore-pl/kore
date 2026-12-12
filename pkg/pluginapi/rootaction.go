@@ -58,7 +58,47 @@ type RootAction struct {
 	// `# kore:begin/end <plugin>` 标记块，其余字节逐字保留。请求体用 `content`
 	// （块体），不带 args。
 	FileBlockWrite *FileBlockWrite `json:"block_write,omitempty"`
+	// DirProvision 声明本动作是**受控目录预置**（ADR-0079 方案 A，R1）。
+	//
+	// 与 argv / file_write / file_delete / block_write 互斥：内核以安装用户身份预置
+	// <install>/sites/<domain> 目录，属主从当前插件身份派生 kore-<id>（0755）。
+	// 请求体只用 args[0]（单层 domain 段，不透明参数），不接受属主名——防越权指定 root。
+	// 写在安装目录 A 圈内：writes_host 必须为 false，不进 changes.jsonl。
+	DirProvision *DirProvision `json:"dir_provision,omitempty"`
 }
+
+// DirProvision 是 root_actions[] 的第五种声明：受控目录预置（ADR-0079 方案 A）。
+//
+// 与 argv / file_write / file_delete / block_write 互斥：不执行外部命令，请求体只用
+// args[0]（单层 domain 段，内核按不透明参数处理，不进业务域名词表，G-01）。内核以安装
+// 用户身份预置 <install>/sites/<domain>，属主从当前插件身份派生 kore-<id>（0755）；
+// 已存在且契约一致按 no-op 接受，属主/权限不符或含未知内容一律拒绝（绝不静默 chown）。
+//
+// 字段刻意只有三个具体类型：路径模板、权限、属主来源都由协议固定，插件没有任何可调
+// 自由度——尤其没有 owner 字段（属主不接受插件指定，防越权指定 root），没有 domain
+// 字段（domain 只在请求期传入），没有 any / object（G-24）。
+type DirProvision struct {
+	// TargetTemplate 是目标路径模板，必须逐字等于 "<install>/sites/<domain>"。
+	// 占位符由内核在 R2 按 InstallRoot 与请求 args[0] 展开；插件不得提供绝对路径、
+	// ..、软链特征或控制字符——路径收口（逐段 Lstat + realpath）属 R2 执行器。
+	TargetTemplate string `json:"target_template"`
+	// Mode 是目录落盘权限，只接受 "0" + 三位八进制（即 0755）：拒绝 setuid(4xxx) /
+	// setgid(2xxx) / sticky(1xxx) 四位模式与任何其它位（沿用 shapeOctalMode 的纪律）。
+	Mode string `json:"mode"`
+	// OwnerSource 是属主来源，只接受 "plugin_identity"：内核从当前插件身份派生
+	// kore-<plugin-id>，不接受 owner=root 等任何外部指定。
+	OwnerSource string `json:"owner_source"`
+}
+
+// 目录预置声明的协议常量（改值属安全边界调整，须同步 ADR-0079）。
+const (
+	// DirProvisionTargetTemplate 是唯一允许的目标路径模板（安装根/sites/domain）。
+	DirProvisionTargetTemplate = "<install>/sites/<domain>"
+	// DirProvisionMode 是唯一允许的目录权限（无 setuid / setgid / sticky）。
+	DirProvisionMode = "0755"
+	// DirProvisionOwnerSourcePluginIdentity 是唯一允许的属主来源。
+	DirProvisionOwnerSourcePluginIdentity = "plugin_identity"
+)
 
 // PurgeOp 是结构化回滚操作：白名单 kind + 参数，由内核分派执行，永不拼 shell。
 //
@@ -230,7 +270,19 @@ func ValidateRootAction(action RootAction) error {
 	if fileSemantics > 1 {
 		return fmt.Errorf("file_write / file_delete / block_write 不能同时声明：一个动作只能有一种文件语义")
 	}
-	if action.FileBlockWrite != nil {
+	// dir_provision 是第五种声明：与四种旧声明全部互斥（ADR-0079 §2.1）。
+	if action.DirProvision != nil && (action.FileWrite != nil || action.FileDelete != nil || action.FileBlockWrite != nil) {
+		return fmt.Errorf("dir_provision 与 file_write / file_delete / block_write 不能同时声明：一个动作只能有一种语义")
+	}
+	if action.DirProvision != nil {
+		if err := validateDirProvisionAction(action); err != nil {
+			return err
+		}
+		// 目录预置不跑子进程，timeout_s 无意义；允许缺省 0，填了就必须合法。
+		if action.TimeoutS != 0 && (action.TimeoutS < MinRootTimeoutS || action.TimeoutS > MaxRootTimeoutS) {
+			return fmt.Errorf("timeout_s=%d 超出 %d–%d", action.TimeoutS, MinRootTimeoutS, MaxRootTimeoutS)
+		}
+	} else if action.FileBlockWrite != nil {
 		if err := validateFileBlockAction(action); err != nil {
 			return err
 		}
@@ -365,4 +417,87 @@ func allowedCommandNames() string {
 	}
 	sort.Strings(names)
 	return strings.Join(names, "/")
+}
+
+// validateDirProvisionAction 校验 dir_provision 动作的跨字段一致性（供 ValidateRootAction 调用）。
+func validateDirProvisionAction(action RootAction) error {
+	if err := ValidateDirProvision(action.DirProvision); err != nil {
+		return err
+	}
+	if len(action.Argv) != 0 {
+		return fmt.Errorf("dir_provision 动作不得声明 argv（目录预置不执行外部命令，当前 %d 项）", len(action.Argv))
+	}
+	if action.WritesHost {
+		return fmt.Errorf("dir_provision 动作必须 writes_host=false（安装内 A 圈，不进 changes.jsonl）")
+	}
+	if action.PurgeOp != nil || action.PurgeKind != "" {
+		return fmt.Errorf("dir_provision 动作不得声明 purge_op / purge_kind（无反向原语，回滚靠 rm -rf <install>）")
+	}
+	return nil
+}
+
+// dirProvisionModePattern 只认 "0" + 三位八进制（0755）：前导 0 表示无特殊位，
+// 4xxx / 2xxx / 1xxx 这类四位模式会带 setuid / setgid / sticky 位，必须拒绝。
+var dirProvisionModePattern = regexp.MustCompile(`^0[0-7]{3}$`)
+
+// dirProvisionDomainPattern 是 args[0] 的单层 domain 段（内核不解释、不缓存，G-01）。
+var dirProvisionDomainPattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+
+// ValidateDirProvision 校验目录预置声明的形状：目标模板 / 权限 / 属主来源都必须是协议常量。
+//
+// 路径收口（逐段 Lstat + realpath）由 R2 执行器在展开 install root 后完成；本函数只保证
+// 声明里没有任何可被展开成逃逸路径的自由度。
+func ValidateDirProvision(decl *DirProvision) error {
+	if decl == nil {
+		return fmt.Errorf("dir_provision 为空")
+	}
+	target := decl.TargetTemplate
+	switch {
+	case target == "":
+		return fmt.Errorf("dir_provision.target_template 必填（必须为 %q）", DirProvisionTargetTemplate)
+	case hasControlRune(target):
+		return fmt.Errorf("dir_provision.target_template 含控制字符")
+	case strings.Contains(target, ".."):
+		return fmt.Errorf("dir_provision.target_template 不得含 ..（%q）", target)
+	case strings.HasPrefix(target, "/"):
+		return fmt.Errorf("dir_provision.target_template 不得是绝对路径（%q；install root 只能由内核展开）", target)
+	case strings.ContainsAny(target, `\@`) || strings.Contains(target, "->"):
+		return fmt.Errorf("dir_provision.target_template 含软链特征（%q）", target)
+	case target != DirProvisionTargetTemplate:
+		return fmt.Errorf("dir_provision.target_template=%q 必须精确为 %q", target, DirProvisionTargetTemplate)
+	}
+	if !dirProvisionModePattern.MatchString(decl.Mode) {
+		return fmt.Errorf("dir_provision.mode=%q 必须是 0 + 三位八进制（如 0755；拒 setuid/setgid/sticky 四位模式）", decl.Mode)
+	}
+	if decl.Mode != DirProvisionMode {
+		return fmt.Errorf("dir_provision.mode=%q 必须为 %q（目录契约固定 0755）", decl.Mode, DirProvisionMode)
+	}
+	if decl.OwnerSource != DirProvisionOwnerSourcePluginIdentity {
+		return fmt.Errorf("dir_provision.owner_source=%q 只接受 %q（属主从当前插件身份派生，不接受 owner=root）",
+			decl.OwnerSource, DirProvisionOwnerSourcePluginIdentity)
+	}
+	return nil
+}
+
+// ValidateDirProvisionDomain 校验请求 args[0] 的单层 domain 段（R2 执行器入口复用）。
+//
+// domain 是不透明参数：只校验形状，不查词表、不缓存（G-01）。拒绝空 / 控制字符 /
+// 斜杠（含反斜杠）/ `.` / `..` 及其变体，避免拼出 <install>/sites 之外的路径。
+func ValidateDirProvisionDomain(domain string) error {
+	if domain == "" {
+		return fmt.Errorf("domain（args[0]）不能为空")
+	}
+	if hasControlRune(domain) {
+		return fmt.Errorf("domain（args[0]）含控制字符")
+	}
+	if strings.ContainsAny(domain, `/\`) {
+		return fmt.Errorf("domain（args[0]）%q 必须是单层段，不得含斜杠", domain)
+	}
+	if domain == "." || domain == ".." || strings.Contains(domain, "..") {
+		return fmt.Errorf("domain（args[0]）%q 不得为 . / .. 或含 ..", domain)
+	}
+	if !dirProvisionDomainPattern.MatchString(domain) {
+		return fmt.Errorf("domain（args[0]）%q 必须匹配 ^[A-Za-z0-9._-]+$", domain)
+	}
+	return nil
 }
