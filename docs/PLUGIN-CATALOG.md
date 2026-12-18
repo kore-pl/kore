@@ -52,7 +52,9 @@
 | `waf` | WAF | 生产级 | lazy | 8 MiB | `net:read` `net:write` `waf:read` | `site`(可选前置) | 与 `site` 内建反代二选一 | 64 | WAF/拦截日志 + L7 CC 限流 + UA/目录扫描/防盗链 | M4 | `kore-plugin-waf` |
 | `ssh-guard` | SSH 加固 | 基础级 | oneshot | 峰值 10 MiB | `system:admin` `system:read` | `firewall`(可选) | — | 32 | 失败封禁/配置审计 | M3 | `kore-plugin-ssh-guard` |
 | `integrity` | 文件完整性 | 基础级 | oneshot | 峰值 12 MiB | `integrity:read` `system:read` | — | — | 32 | 关键文件哈希基线 | M3 | `kore-plugin-integrity` |
-| `network` | 网络管理 | 生产级 | lazy | 6 MiB | `system:admin` `net:read` `net:write` | — | 与宿主 netplan / NetworkManager / systemd-networkd 配置共存（只读探测优先） | 16 | 网卡/地址/网关/DNS/路由 + 监听端口 + 连通性自检；写面产出可复核计划（断网保护 + 零侵入备份） | M5 | `kore-plugin-network` |
+| `network` | 网络管理 | 生产级（`depth_level`；网络能力插件，见下方口径注） | lazy | 6 MiB | `system:admin` `net:read` `net:write` | — | 与宿主 netplan / NetworkManager / systemd-networkd 配置共存（只读探测优先） | 16 | 网卡/地址/网关/DNS/路由 + 监听端口 + 连通性自检；写面产出可复核计划（断网保护 + 零侵入备份） | M5 | `kore-plugin-network` |
+
+> **`network` 的口径（2026-12-18 对齐，回答「表内第 23 行 vs 汇总 22」）**：`kore-plugin-network` 已交付（0.2.1，`depth_level=production`，索引收录），能力面达生产级；但**按 [ADR-0064](./DECISIONS/0064-product-grading-17-3.md) 名单表口径它不在 22 个产品插件之列**。两条真源各管一件事：`info.json` 决定**等级**，ADR-0064 名单表决定**产品成员**。所以本表出现 **23 个插件条目**、§6 汇总仍写 **22 个产品插件**——不是漏数，是统计对象不同（与 README / AGENTS 的「22 产品 + `echo` + `terminal` / `process` / `discover` + `network`」同口径）。**把 `network` 纳入产品评级须新开 ADR 改名单**（届时为 20 生产级 / 23 产品，并同轮回写 README / AGENTS / 商店 / 安装器文案与 `copy-consistency-check` 的 EXPECT）；未改名单前不得写 20 / 23。
 
 ## 5. app 族
 
@@ -78,7 +80,7 @@
 | `resident` | **2** | `site`(10) `monitor`(6) → 合计 **16 MiB（目标 ≤19.2，余量 8.0）** |
 | `lazy`（默认） | 14 | `cron` `runtime-php` `runtime-node` `runtime-python` `db-mysql` `db-postgres` `redis` `logs` `firewall` `waf` `dns` `container` `sysconfig` `service` |
 | `oneshot` | 6 | `ssl` `file` `backup` `ssh-guard` `integrity` `app-deploy` |
-| 合计 | **22** | 常驻 **2 / 22 = 9.1%**，其余 lazy/oneshot 按需 |
+| 合计 | **22** | 常驻 **2 / 22 = 9.1%**，其余 lazy/oneshot 按需（**本表只数 22 个产品插件**；`network` 不在其中，含它则 23 个插件条目，见 §4 口径注与 §6.0） |
 
 **每个里程碑的同时常驻数**（硬门禁 ≤3）：
 
@@ -97,7 +99,7 @@
 | **生产级** | 19 | `site` `ssl` `runtime-php` `db-mysql` `file` `backup` `cron` `logs` `monitor` `firewall` `redis` `app-deploy` `runtime-node` `runtime-python` `db-postgres` `dns` `container` `waf` `service` | 边界用例 + 故障注入 + 完整错误处理；`tests/fault/` 必须存在 | 商店标「生产级」 |
 | **基础级** | 3 | `ssh-guard` `integrity` `sysconfig` | 核心路径可用；边界用例与高级配置延到 v1.1 | 商店标「基础级 · 边界能力 v1.1」 |
 
-> 口径澄清：索引中 `echo` 的 depth_level 为 `production`（0.1.7，与仓库 `info.json` 一致），但它是 M1 验证件、不参与 19 生产级 / 3 基础级评级；19/3 统计只数 22 个产品插件。**索引 / 仓库 `info.json` 的 `depth_level` 口径为 26 production / 1 basic（仅 `integrity`）；`echo` 计入 27 仓 depth 统计、不参与产品评级。**（2026-12-01 新增 `network` 0.1.0 production）
+> 口径澄清：索引中 `echo` 的 depth_level 为 `production`（0.1.7，与仓库 `info.json` 一致），但它是 M1 验证件、不参与 19 生产级 / 3 基础级评级；19/3 统计只数 22 个产品插件。**索引 / 仓库 `info.json` 的 `depth_level` 口径为 26 production / 1 basic（仅 `integrity`）；`echo` 计入 27 仓 depth 统计、不参与产品评级。**（2026-12-01 新增 `network`；2026-12-18 核对 `network` 0.2.1、`depth_level=production`，属网络能力插件，**不计入本表 19 / 3**，见 §4 口径注）
 
 **升级判据**（基础级 → 生产级，两条都要满足）：① 边界用例覆盖（异常输入、并发、权限不足、资源耗尽各 ≥1 例并进 CI）；② 故障注入通过（`kill -9`、超时、磁盘满、cgroup 超限四类各 1 次，行为符合 `PLUGIN-CATALOG` §8 DoD）。等级不是永久标签，v1.1 目标是把剩余 2 个基础级（`ssh-guard` / `integrity`）升到生产级；`waf` 已按 [ADR-0070](./DECISIONS/0070-waf-product-grade-18-2.md) 升生产级（附 B1–B3 技术债）。
 

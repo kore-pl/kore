@@ -62,7 +62,7 @@ Kore 是**多仓库项目**：内核一仓、插件中心一仓、每个插件�
 内核不含任何运维业务：功能由 **27 个插件仓库**提供（22 个产品插件：19 项生产级 + 3 项基础级；另有 `echo` 验证件、`terminal` / `process` / `discover` 3 个通用能力插件与 `network` 网络能力插件），每个插件独立仓库、独立版本线、独立 CI，可以只装需要的那些。
 首次安装可选 **8 类场景预设**一键成型——预设 embed 在二进制里，可刷新到新版本，离线环境下也有目录兜底；装完之后由软件商店自管：装什么、卸什么、升不升，用户说了算，没有审核队列、没有账号。
 
-**和宝塔 / 1Panel 的关系**（不贬低竞品，只说取舍）：Kore 覆盖 **23 项能力域——19 项生产级 / 3 项基础级（能力边界延 v1.1：`ssh-guard` / `integrity` / `sysconfig`）/ 6 项明确不做**（分级口径见 [ADR-0064](docs/DECISIONS/0064-product-grading-17-3.md) §8 与 [ADR-0070](docs/DECISIONS/0070-waf-product-grade-18-2.md)）。**明示不做，比含糊对标更可信**：不做的 6 项是多用户 RBAC、集群 / 多机、模板市场、厂商云存储深度集成、拖拽建站、多语言（i18n）。
+**和宝塔 / 1Panel 的关系**（不贬低竞品，只说取舍）：Kore 覆盖 **25 项能力域——22 项由生产级插件承载 / 3 项由基础级插件承载（能力边界延 v1.1：`ssh-guard` / `integrity` / `sysconfig`）/ 6 项明确不做**（分级口径见 [ADR-0064](docs/DECISIONS/0064-product-grading-17-3.md) §8 与 [ADR-0070](docs/DECISIONS/0070-waf-product-grade-18-2.md)，能力域逐行实数见 [FEATURE-PARITY](docs/FEATURE-PARITY.md) §0/§2）。**明示不做，比含糊对标更可信**：不做的 6 项是多用户 RBAC、集群 / 多机、模板市场、厂商云存储深度集成、拖拽建站、多语言（i18n）。
 
 **现状**：v1.0 = **Linux GA**；macOS 12+ / Windows 10 1809+ 为 **preview**（可用，隔离与限额降级，见上文「支持的平台」）。
 

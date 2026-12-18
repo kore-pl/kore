@@ -4,7 +4,7 @@
 # 规则C1：真源解析 fail-closed —— 只读解析四份真源，任一份解析不出即 FAIL 并点名文档，
 #         禁止静默回退硬编码；EXPECT 常量只用于与解析结果交叉断言（口径变更须同步本脚本）。
 #           · docs/PLUGIN-CATALOG.md §6.1 两个名单表（生产级 19 / 基础级 3，合计产品插件 22）
-#           · docs/FEATURE-PARITY.md 口径行（覆盖 23 项能力域；分项 21+2 须自洽）
+#           · docs/FEATURE-PARITY.md 口径行（覆盖 25 项能力域；分项 22+3 须自洽）
 #           · ../kore-plugins/presets/*.json（8 类场景预设，须为合法 JSON 且有 id）
 #           · ../kore-plugin-* 仓目录数（27 个插件仓库）
 # 规则C2：表述断言 —— 扫描目标中「N 项能力域 / N 项生产级 / N 项基础级 / N 个产品插件 /
@@ -59,7 +59,7 @@ SCRIPT = os.environ.get("COPY_CHECK_SCRIPT") or os.path.join(
 
 # 断言常量：只与真源解析结果交叉核对，解析失败绝不回退到这些值。
 EXPECT = {
-    "domains": 23,
+    "domains": 25,
     "prod": 19,
     "basic": 3,
     "product": 22,
@@ -392,7 +392,17 @@ def run_check(root):
         for message in mismatches:
             bad("常量交叉断言失败：%s（口径已变更，须同步本脚本 EXPECT 与文案）" % message)
     else:
-        ok("常量交叉断言：23/19/3/22/8/27 与真源一致（常量仅交叉核对，不参与兜底）")
+        ok(
+            "常量交叉断言：%d/%d/%d/%d/%d/%d 与真源一致（常量仅交叉核对，不参与兜底）"
+            % (
+                EXPECT["domains"],
+                EXPECT["prod"],
+                EXPECT["basic"],
+                EXPECT["product"],
+                EXPECT["presets"],
+                EXPECT["repos"],
+            )
+        )
 
     hits = {key: 0 for key in ("domains", "prod", "basic", "product", "presets", "repos")}
     scanned = 0
