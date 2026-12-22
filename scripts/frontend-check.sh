@@ -79,16 +79,20 @@ printf '[OK] 首屏体积达标：%d 字节 ≤ %d 字节，余量 %d 字节\n' 
 # 把他人 728 行概览实现带进首屏、期间零报警）。这里保留同一条非阻断告警，让漂移在
 # review 里可见。
 #
-# 基线语义：一份「已评审、来源写清」的首屏快照。当前基线 = 2026-12-20
-# SolidJS + Vite 构建链（ADR-0080 阶段1）首次落地时的实测值，逐文件 gzip -9：
-#   index.html 259 B · index.js 20687 B · index.css 13159 B = 合计 34105 B
+# 基线语义：一份「已评审、来源写清」的首屏快照。当前基线 = 2026-12-23
+# 45 个视图全部迁移完成后的 VM 集成构建实测值（ADR-0080 阶段1，独立 verifier
+# integration-build2 在 Ubuntu 24.04 VM 内构建），逐文件 gzip -9：
+#   index.html 259 B · index.js 77386 B · index.css 17001 B = 合计 94646 B
+# 相对上一快照（2026-12-20 三视图骨架 34105 B）的增长全部来自视图迁移本身：
+# 共享壳层、i18n 表与大量视图进入入口 bundle。距 G-03 红线 307200 B 仍有约 69% 余量；
+# 后续若要把入口 bundle 继续拆小，属性能优化卡，届时再更新本快照。
 # 来源命令：for f in web/dist/index.html web/dist/index.js web/dist/index.css; do
 #             gzip -9 -c "$f" | wc -c; done
 # 合法增长落地时，同轮把下面三个数字更新为新快照并在提交说明里写明来源；
 # 不更新就会每次跑都 WARN——这正是设计意图：首屏变大必须有人签字，不能靠余量悄悄吃掉。
-# 触发条件：合计 > 基线 +5%（当前 35810 B）。
+# 触发条件：合计 > 基线 +5%（当前 99378 B）。
 declare -A BASE_FILES=(
-  [index.html]=259 [index.js]=20687 [index.css]=13159
+  [index.html]=259 [index.js]=77386 [index.css]=17001
 )
 BASE_TOTAL=0
 for f in "${FILES[@]}"; do
