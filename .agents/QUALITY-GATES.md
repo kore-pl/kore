@@ -49,7 +49,7 @@
 | G-30 | 明文凭据入库 | 触发：任何写 `docs/` 或 `.agents/verify/` 的提交 / 验收报告；取证：`make secret-check`，扫描 `MYSQL_ROOT_PASSWORD=` / `MYSQL_PWD=` / `REDIS_PASSWORD=` / `REDISCLI_AUTH=` / `KORE_MYSQL_PASSWORD=` / `KORE_REDIS_PASSWORD=` / `ADMIN_PASSWORD=` 以及 JSON 的 `"password"` / `"secret"` / `"token"` 键 | 非占位值零命中；占位只允许 `***` / `[REDACTED]` / `$VAR` / `<placeholder>` / `********` / `...` / `…`。防的事故：2026-11-23 `.agents/verify/round3-live.md` 把 `common-mysql` 的 root 明文口令写进验收报告并推送公开仓库（`3fa40f2`） | 命中即阻断：把凭据字面量替换为 `***` 后重跑；**禁止**为了让门禁变绿删证据或改判定结论——本门禁扫 `.agents/verify/` 是 §5.6 豁免规则的唯一例外，只许替换凭据字面量 | implementer 自跑 + verifier 复跑 | 检查点 |
 | G-31 | 零侵入 | 评审对照 [ADR-0023](../docs/DECISIONS/0023-zero-intrusion.md) §3.5；`make zero-intrusion-check`（第 11 段，判据见 ADR §3.6） | 安装目录外只允许 4 项——systemd unit（`/etc/systemd/system/kore.service` + enable 软链）、插件系统用户 `kore-<id>`、用户批准的宿主变更（须有 `<install>/data/changes.jsonl` 可回滚）、显式 `make install` 的二进制；新增任何安装目录外写入必须先改 ADR-0023 | 改动退回 | verifier | 合并前 |
 | G-32 | 图表规范（十一条判据） | 评审对照 [docs/FRONTEND.md](../docs/FRONTEND.md) §13 十一条判据；机械可回读项：有数据点的时序 / 柱状图 `grep -rn "tooltip: *{ *show: *false" web/` **零命中**；`make frontend` 首屏 gzip 与改前逐字节一致；`find web/dist -name '*.map'` 为空；**真浏览器复核**（桌面 hover + 手机 390×844 tap 各必须出读数面板，<20 点可见逐点标注） | ① 首屏 `FILES` 不含图表产物、首屏 gzip 不因图表增长；② 图表实例 ≤12 且第 13 个**硬拒绝**（非静默降级）；③ 切走视图 dispose 后实例计数 `=== 0`；④ 单图 ≤1000 点（超出采样）；⑤ 时序用 Canvas / 等效位图 + 采样、静态占比优先 SVG；⑥ 全局 resize 单点 100ms 防抖；⑦ 懒加载、不进首屏；⑧ 不需要的坐标轴 / 装饰性 tooltip / 高亮 / 标记点显式关闭；⑨ 精简配置与可读性不冲突——**读数面板不在精简范围内**；⑩ 短窗口多轮验收（3 轮 × 60s，实例数与 heap 不单调增长）；⑪ **每个数据点可读**：hover 与 tap 都出面板、显示准确数值 + 单位（`12.3 MiB` 不是 `12.3`），面板 `pointer-events:none`，数据点 <20 可直接标注，图注 / `aria-label` 保留区间与最近值 | 缺读数面板、只给取整值、或把 `tooltip` 一刀切关掉 → 返工；拿「库默认支持 tooltip」替代实测 → 同判不通过；首屏 gzip 增长 → 按 G-03 阻断级失败 | implementer 自测 + verifier 按 §13-11 真浏览器复跑 | 检查点（UI 交付） |
-| G-33 | 产品可用性（7 自动 + 4 人工） | `bash scripts/usability-check.sh`（`make check` **第 20 段，WARN 级**；`--self-test` 为正反例自证）：A1 插件仓 `Test.*ZeroParam` in-process 用例并 `go test -run ZeroParam` 真跑；A2 `info.json.presets`；A3 `invalid("...")` 文案；A4 `web/*.js` 用户字符串术语；A5 视图空状态+跳转；A6 `web/app.js` 一级菜单；A7 `web/usability.yaml` 主流程 | 正例 `backup` PASS；四反例（去 presets / message 改纯码 / UI 加「实例」/ 导航 11 项）必须 FAIL；无新增 FAIL | 新增违规修插件/视图，或登记 `scripts/usability-pending.txt` 并写裁决期限；存量条目修好即删（移出清单 = 转硬判据）；`make check` 段内 FAIL 只 WARN 不阻断，脚本单跑 exit 1 | implementer 自跑 + verifier 复跑 | 检查点（UI/插件交付） |
+| G-33 | 产品可用性（7 自动 + 4 人工） | `bash scripts/usability-check.sh`（`make check` **第 20 段，WARN 级**；`--self-test` 为正反例自证）：A1 插件仓 `Test.*ZeroParam` in-process 用例并 `go test -run ZeroParam` 真跑；A2 `info.json.presets`；A3 `invalid("...")` 文案；A4 `web/src` 用户字符串术语；A5 `registry.tsx` VIEW_KEYS 视图空状态+跳转；A6 `web/src/Shell.tsx` HUB_DEFS 一级菜单；A7 `web/usability.yaml` 主流程（每视图） | 正例 `backup` PASS；五反例（去 presets / message 改纯码 / UI 加「实例」/ 导航 11 项 / 视图缺空状态）必须 FAIL；无新增 FAIL | 新增违规修插件/视图，或登记 `scripts/usability-pending.txt` 并写裁决期限；存量条目修好即删（移出清单 = 转硬判据）；`make check` 段内 FAIL 只 WARN 不阻断，脚本单跑 exit 1 | implementer 自跑 + verifier 复跑 | 检查点（UI/插件交付） |
 
 > **F-2 边界（第 17 段 / G-16 兼容性基线，即交叉编译门禁的覆盖范围，勿误读）**：`make check` 第 17 段（`make cross-build` 复用 `make cross`）的编译口径自 2026-11-24 起是**全仓**——五个目标下每个**非测试**包都要编译过（`go build ./...`），同时仍产出 `./cmd/kored` 五目标二进制。旧口径只编译 `./cmd/kored` 依赖闭包，只被测试 / 工具 / 未来入口引用、不在该闭包内的包会被漏掉（反例实测见下）。因此「17 段绿」=「全仓非测试包可跨平台 + 主程序可构建」。
 >
@@ -347,10 +347,12 @@ M0 只有文档与骨架，没有业务源码，以下门禁记 **N/A + 原因**
 | A1 | 写操作零参数不得返回 `E_INVALID`（允许 `E_NEED_ROOT` / `E_UNAVAILABLE` / `E_CONFIRM_REQUIRED`） | 插件仓必须存在 `func Test*ZeroParam` 的 **in-process** 用例（`package main` 的 `dispatch()` 或 `internal/*` 的 `Call()`，fakeExec 级替身，不碰真系统）；门禁 `GOWORK=off go test -run ZeroParam -count=1 ./...` **真跑**，PASS 才算过。只登记不跑 = 不满足 |
 | A2 | `info.json` 必填 `presets`；create 类（`methods` 含 `*.create` / `*.add`）≥1 个预设 | `json` 解析 + `presets` 必须为数组；create 类空数组即违规 |
 | A3 | `invalid("...")` 的 message ≥8 字且含「请/应/需/例/如」 | 源码正则取字面量，逐条校验；变量入参无法静态核对，计入 `unverified`（人工 WARN 面） |
-| A4 | 用户可见字符串零内部术语（实例 / 生命周期 / capability / revision） | 扫 `web/*.js` 与插件 `web/*.js|*.html` 的字符串字面量；HTML 按可见文本行（整行注释不计） |
-| A5 | 每个视图必须有空状态 + 跳转 | 视图集合 = `SHELL_ROUTES` / `HUB_DEFS` 引用到的懒加载模块 + 内联视图；文件须含 `empty-state` 且含 `button(` / `navigate(` / `scrollIntoView` |
-| A6 | 一级菜单 ≤10 且 `store` / `plugins` 不得并存 | 解析 `web/*.js` 的一级路由注册表（`SHELL_ROUTES` / `HUB_DEFS` / `HUB_ROUTES` / `FIRST_LEVEL_ROUTES`，不绑死文件名）；找不到注册表 → 显式 FAIL（不许静默跳过） |
-| A7 | 主流程 ≤3 点击 | `web/usability.yaml` 的 `views.<id>.main_flow` 标注，步数 1–3；缺标注即违规 |
+| A4 | 用户可见字符串零内部术语（实例 / 生命周期 / capability / revision） | 扫 `web/src/**/*.ts|*.tsx` 的字符串字面量与 JSX 文本节点（`{...}` 表达式、注释、i18n key 不计）与插件 `web/*.js|*.html` 的字符串字面量；HTML 按可见文本行（整行注释不计） |
+| A5 | 每个视图必须有空状态 + 跳转 | 视图集合 = `web/src/views/registry.tsx` 的 `VIEW_KEYS`，逐个查 `web/src/views/<key>/index.tsx`；文件须含 `EmptyState` / `empty-state` 且含 `button(` / `<button` / `navigate(` / `scrollIntoView` / `href=` / `onAction=` |
+| A6 | 一级菜单 ≤10 且 `store` / `plugins` 不得并存 | 解析 `web/src/Shell.tsx` 的 `HUB_DEFS` 一级 id（深度 1 的 `id:`；tab 的 `sub:`、分区的 `view:` 不算）；找不到注册表 → 显式 FAIL（不许静默跳过） |
+| A7 | 主流程 ≤3 点击 | `web/usability.yaml` 的 `views.<view-key>.main_flow` 标注，`view-key` 全集 = `VIEW_KEYS`，步数 1–3；缺标注即违规 |
+
+> **解析口径（ADR-0080 阶段1）**：A4–A7 的真源是 `web/src/**`（`Shell.tsx` 的 `HUB_DEFS`、`views/registry.tsx` 的 `VIEW_KEYS`、`usability.yaml`）；旧 `web/*.js` 是迁移过渡文件，不参与判定。新结构缺失 / 格式漂移 → 显式 FAIL，不静默跳过；判据本身未放宽。
 
 ### 7.2 四条人工判据（WARN，不自动判）
 
@@ -375,8 +377,9 @@ M0 只有文档与骨架，没有业务源码，以下门禁记 **N/A + 原因**
 
 ### 7.5 自证
 
-`bash scripts/usability-check.sh --self-test` 内置 5 个 fixture：正例 PASS；反例① 去 `presets` → A2 FAIL；
-反例② message 改纯错误码 → A3 FAIL；反例③ UI 加「实例」→ A4 FAIL；反例④ 导航 11 项 → A6 FAIL。
+`bash scripts/usability-check.sh --self-test` 内置 7 个 fixture：正例 PASS；反例① 去 `presets` → A2 FAIL；
+反例② message 改纯错误码 → A3 FAIL；反例③ UI 加「实例」→ A4 FAIL（插件 web 与 `web/src` 两条路径）；
+反例④ 导航 11 项 → A6 FAIL；反例⑤ 视图缺空状态与跳转 → A5 FAIL；tab 超推荐值仍 exit 0。
 新加判据必须同时补 fixture，否则视为判据不可信。
 
 ## 8. fault 真跑串行纪律（2026-12-02 OOM 失控复盘后落地）

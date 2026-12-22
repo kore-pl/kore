@@ -58,5 +58,15 @@ A3 runtime-node 14
 A3 runtime-php 15
 A3 runtime-python 31
 A3 waf 23
-A4 web/alerts.js 2
-A4 web/app.js 1
+# 2026-12-22（ADR-0080 阶段1 门禁换源）：A4 改扫 web/src，旧 web/*.js 不再被解析——
+#   上面两条 A4（alerts.js / app.js）随口径移除，属于「不再检查」而非「已修好」；
+#   旧文件删除后自然消失，人工验收仍可按原文核对。
+# A4 web/src/api/client.ts:260「当前实例不支持该功能」→ 用户可见文案含内部术语「实例」，
+#   需改成「当前版本/环境不支持该功能」之类；由视图 owner 修复后删除本行。
+A4 web/src/api/client.ts 1
+# A5 概览视图用 empty-hint，没有 EmptyState / empty-state 空状态出口；由概览迁移卡补齐后删除本行。
+A5 web/src/views/dashboard/index.tsx 1
+# A5 设置页无空状态出口；由设置迁移卡补齐（或经裁决明确设置类页面不适用）后删除本行。
+A5 web/src/views/settings/index.tsx 1
+# A5 运行环境视图（2026-12-22 迁移落地）尚无 EmptyState 空状态出口；由 runtimes 迁移卡补齐后删除本行。
+A5 web/src/views/runtimes/index.tsx 1
