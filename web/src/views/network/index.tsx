@@ -3,7 +3,7 @@
 // 写操作只生成执行计划（原值→新值→备份→应用→回读→回滚），不自动改网络；
 // 插件未安装 / 无权限时给可操作空态或真实原因，不伪造成功。
 import { Match, Switch, createSignal } from 'solid-js'
-import Tabs from '../../components/Tabs'
+import { EmptyState, Tabs } from '../../components'
 import ChangesPanel from './ChangesPanel'
 import DnsConfigPanel from './DnsConfigPanel'
 import IfacesPanel from './IfacesPanel'
@@ -53,7 +53,16 @@ export default function NetworkView() {
         class="net-tabs"
       >
         <div class="net-body">
-          <Switch>
+          <Switch
+            fallback={
+              <EmptyState
+                title="这个网络分区没有内容"
+                description="分区可能已被重命名，或链接已过期；回到连通性自检继续。"
+                actionText="回到连通性"
+                onAction={() => setTab('status')}
+              />
+            }
+          >
             <Match when={tab() === 'status'}>
               <StatusPanel refreshTick={refreshTick()} />
             </Match>

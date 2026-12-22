@@ -5,7 +5,7 @@
 // 旧版在「设置 → 安全」，新信息架构里收口到本页。
 // 纪律：不轮询；进入或手动刷新时取一次；卸载即中止请求。
 import { Show, createMemo, createSignal, onSettled } from 'solid-js'
-import { ConfirmDialog, ErrorState, Loading } from '../../components'
+import { ConfirmDialog, EmptyState, ErrorState, Loading } from '../../components'
 import { t } from '../../i18n'
 import { toApiError, type ApiError } from '../../api/client'
 import { logout } from '../../store/auth'
@@ -272,6 +272,15 @@ export default function UserCenterView() {
             />
           }
         >
+          <Show when={!overview()}>
+            <EmptyState
+              title="账户总览暂时没有数据"
+              description="服务没有返回账户安全总览，下面的会话与登录记录仍可查看；重新读取一次通常就能恢复。"
+              actionText="重新读取"
+              onAction={() => void loadAll()}
+            />
+          </Show>
+
           <OverviewCards
             overview={overview()}
             onPassword={() => setPasswordOpen(true)}

@@ -4,7 +4,7 @@
 // 最近 200 条投递记录；数据只来自 /api/v1/webhook，写请求由共享 client 带 CSRF 双提交头。
 // 纪律：不轮询（测试后只做一次有界刷新）、卸载即中止请求并清定时器。
 import { Show, createMemo, createSignal, onSettled } from 'solid-js'
-import { ConfirmDialog, ErrorState, Loading } from '../../components'
+import { ConfirmDialog, EmptyState, ErrorState, Loading } from '../../components'
 import { t } from '../../i18n'
 import { toApiError, type ApiError } from '../../api/client'
 import { formatTime } from '../../utils/format'
@@ -250,15 +250,26 @@ export default function WebhookView() {
         }
       >
         <Show when={!loading()} fallback={<Loading label="正在读取通知通道" />}>
-          <ChannelList
-            targets={targets()}
-            busyId={busyId()}
-            onAdd={focusForm}
-            onRefresh={() => void load(true)}
-            onTest={(target) => void handleTest(target)}
-            onToggle={(target) => void handleToggle(target)}
-            onDelete={(target) => setConfirming(target)}
-          />
+          <Show
+            when={targets().length > 0}
+            fallback={
+              <EmptyState
+                title="还没有通知通道"
+                description="没有通道时告警只在站内显示。添加一条后先发测试，确认能收到再启用。"
+                actionText="添加第一个通道"
+                onAction={focusForm}
+              />
+            }
+          >
+            <ChannelList
+              targets={targets()}
+              busyId={busyId()}
+              onRefresh={() => void load(true)}
+              onTest={(target) => void handleTest(target)}
+              onToggle={(target) => void handleToggle(target)}
+              onDelete={(target) => setConfirming(target)}
+            />
+          </Show>
           <div class="wh-grid">
             <ChannelForm busy={creating()} onSubmit={handleCreate} />
             <DeliveryHistory history={history()} />

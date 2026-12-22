@@ -3,7 +3,7 @@
 // 跨插件循环调用插件现成的 invoke，不在内核实现任何业务（薄壳红线 G-13）。
 // 功能对照与契约引用见 .agents/specs/0018-frontend-solidjs/views-batch.md。
 import { Match, Show, Switch, onSettled } from 'solid-js'
-import { ConfirmDialog } from '../../components'
+import { ConfirmDialog, EmptyState } from '../../components'
 import { tt } from './copy'
 import ExecutionPanel from './ExecutionPanel'
 import PreviewPanel from './PreviewPanel'
@@ -55,7 +55,20 @@ export default function BatchView() {
         </Match>
 
         <Match when={c.step() === 1}>
-          <Show when={c.opContext()}>
+          <Show
+            when={c.opContext()}
+            fallback={
+              <EmptyState
+                title={tt('noOpTitle', '还没有可执行的操作')}
+                description={tt(
+                  'noOpDesc',
+                  '这个场景没有可选操作，或页面状态已过期。回到场景选择重新开始即可。',
+                )}
+                actionText={tt('noOpAction', '重新选择场景')}
+                onAction={() => c.goBack()}
+              />
+            }
+          >
             {(ctx) => (
               <TargetPicker
                 scenario={ctx().scenario}
@@ -76,7 +89,17 @@ export default function BatchView() {
         </Match>
 
         <Match when={c.step() === 2}>
-          <Show when={c.previewContext()}>
+          <Show
+            when={c.previewContext()}
+            fallback={
+              <EmptyState
+                title={tt('noPreviewTitle', '没有可预览的清单')}
+                description={tt('noPreviewDesc', '目标选择可能已失效；回到上一步重新勾选后再预览。')}
+                actionText={tt('noPreviewAction', '回到目标选择')}
+                onAction={() => c.goBack()}
+              />
+            }
+          >
             {(ctx) => (
               <PreviewPanel
                 scenario={ctx().scenario}

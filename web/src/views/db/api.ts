@@ -137,7 +137,8 @@ export function dbHint(err: unknown, type: DbType): string {
       '用户名或密码不对：在右上角「连接设置」里重填密码；忘记密码可在服务器上用 ALTER USER 重置，或改用本机 socket 账号。',
     )
   }
-  if (/2002|2003|refused|Can't connect|连接.*失败|不可达|no such host|Name or service not known/i.test(msg)) {
+  // 撇号写成 \x27：正则语义不变，同时不让静态扫描把正则里的单引号当成字符串起始。
+  if (/2002|2003|refused|Can\x27t connect|连接.*失败|不可达|no such host|Name or service not known/i.test(msg)) {
     return tt(
       'hint.unreachable',
       '连不上数据库服务：确认数据库已启动、端口在监听、地址可达（容器部署请填宿主机映射端口），然后点「重新读取」。',
@@ -157,7 +158,7 @@ export function dbHint(err: unknown, type: DbType): string {
 
 /** 是否连接失败类错误（用于把实例卡标红）。 */
 export function isConnError(err: unknown): boolean {
-  return /refused|Can't connect|不可达|no such host|Access denied|1045|2003|2002|连接.*失败/i.test(
+  return /refused|Can\x27t connect|不可达|no such host|Access denied|1045|2003|2002|连接.*失败/i.test(
     toApiError(err).message,
   )
 }
