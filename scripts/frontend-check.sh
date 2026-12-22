@@ -82,17 +82,18 @@ printf '[OK] 首屏体积达标：%d 字节 ≤ %d 字节，余量 %d 字节\n' 
 # 基线语义：一份「已评审、来源写清」的首屏快照。当前基线 = 2026-12-23
 # 45 个视图全部迁移完成后的 VM 集成构建实测值（ADR-0080 阶段1，独立 verifier
 # integration-build2 在 Ubuntu 24.04 VM 内构建），逐文件 gzip -9：
-#   index.html 259 B · index.js 77386 B · index.css 17001 B = 合计 94646 B
-# 相对上一快照（2026-12-20 三视图骨架 34105 B）的增长全部来自视图迁移本身：
-# 共享壳层、i18n 表与大量视图进入入口 bundle。距 G-03 红线 307200 B 仍有约 69% 余量；
-# 后续若要把入口 bundle 继续拆小，属性能优化卡，届时再更新本快照。
+#   index.html 259 B · index.js 52280 B · index.css 17001 B = 合计 69540 B
+# 相对上一快照（2026-12-20 三视图骨架 34105 B）的增长来自视图迁移（共享壳层与
+# 大量视图进入入口 bundle）；2026-12-23 英文表改为按需加载（独立 chunk）后入口
+# 再降 25106 B。距 G-03 红线 307200 B 仍有约 77% 余量；后续若继续拆小入口，
+# 属性能优化卡，届时再更新本快照。
 # 来源命令：for f in web/dist/index.html web/dist/index.js web/dist/index.css; do
 #             gzip -9 -c "$f" | wc -c; done
 # 合法增长落地时，同轮把下面三个数字更新为新快照并在提交说明里写明来源；
 # 不更新就会每次跑都 WARN——这正是设计意图：首屏变大必须有人签字，不能靠余量悄悄吃掉。
-# 触发条件：合计 > 基线 +5%（当前 99378 B）。
+# 触发条件：合计 > 基线 +5%（当前 73017 B）。
 declare -A BASE_FILES=(
-  [index.html]=259 [index.js]=77386 [index.css]=17001
+  [index.html]=259 [index.js]=52280 [index.css]=17001
 )
 BASE_TOTAL=0
 for f in "${FILES[@]}"; do
