@@ -1,0 +1,2474 @@
+{
+ "base": "http://127.0.0.1:18892",
+ "startedAt": "2026-12-22T18:51:03.083Z",
+ "browserVersion": "161.0.8219.4",
+ "mobile": [
+  {
+   "key": "dashboard",
+   "route": "/dashboard/dashboard",
+   "ready": true,
+   "screenshot": "mobile-dashboard-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 62,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/monitor/monitor.system",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 0,
+   "errorStates": 0,
+   "finalHash": "#/dashboard/dashboard",
+   "innerTextLen": 713,
+   "title": "概览 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "sites",
+   "route": "/sites/sites?section=sites",
+   "ready": true,
+   "screenshot": "mobile-sites-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 42,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 0,
+   "errorStates": 0,
+   "finalHash": "#/sites/sites?section=sites",
+   "innerTextLen": 251,
+   "title": "网站 / 网站 / 网站 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "batch",
+   "route": "/sites/sites?section=batch",
+   "ready": true,
+   "screenshot": "mobile-batch-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 34,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 0,
+   "errorStates": 0,
+   "finalHash": "#/sites/sites?section=batch",
+   "innerTextLen": 231,
+   "title": "网站 / 网站 / 批量操作 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "runtimes",
+   "route": "/sites/runtimes",
+   "ready": true,
+   "screenshot": "mobile-runtimes-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 40,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/sites/runtimes",
+   "innerTextLen": 156,
+   "title": "网站 / 运行环境 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "appdeploy",
+   "route": "/sites/appdeploy?section=appdeploy",
+   "ready": true,
+   "screenshot": "mobile-appdeploy-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 39,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/sites/appdeploy?section=appdeploy",
+   "innerTextLen": 96,
+   "title": "网站 / 应用部署 / 应用部署 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "container",
+   "route": "/sites/appdeploy?section=container",
+   "ready": true,
+   "screenshot": "mobile-container-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 46,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/sites/appdeploy?section=container",
+   "innerTextLen": 140,
+   "title": "网站 / 应用部署 / 容器 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "db",
+   "route": "/db/db?section=db",
+   "ready": true,
+   "screenshot": "mobile-db-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 57,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/db/db?section=db",
+   "innerTextLen": 153,
+   "title": "数据库 / 数据库 / 数据库 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "db-tables",
+   "route": "/db/db?section=db-tables",
+   "ready": true,
+   "screenshot": "mobile-db-tables-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 36,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/db/db?section=db-tables",
+   "innerTextLen": 116,
+   "title": "数据库 / 数据库 / 表数据 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "slowquery",
+   "route": "/db/db?section=slowquery",
+   "ready": true,
+   "screenshot": "mobile-slowquery-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 36,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/db-mysql/db-mysql.instances",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/db-postgres/db-postgres.instances",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/db/db?section=slowquery",
+   "innerTextLen": 149,
+   "title": "数据库 / 数据库 / 慢查询分析 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "redis",
+   "route": "/db/redis",
+   "ready": true,
+   "screenshot": "mobile-redis-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 46,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/db/redis",
+   "innerTextLen": 110,
+   "title": "数据库 / Redis · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "files",
+   "route": "/files/files",
+   "ready": true,
+   "screenshot": "mobile-files-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 52,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/file/file.list",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/file/file.trash.list",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/files/files",
+   "innerTextLen": 147,
+   "title": "文件管理 / 文件管理 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "backup",
+   "route": "/files/backup",
+   "ready": true,
+   "screenshot": "mobile-backup-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 34,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/files/backup",
+   "innerTextLen": 132,
+   "title": "文件管理 / 备份 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "store",
+   "route": "/store/store",
+   "ready": true,
+   "screenshot": "mobile-store-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 49,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 0,
+   "errorStates": 0,
+   "finalHash": "#/store/store",
+   "innerTextLen": 871,
+   "title": "软件商店 / 软件商店 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "plugins",
+   "route": "/store/plugins",
+   "ready": true,
+   "screenshot": "mobile-plugins-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 35,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/store/plugins",
+   "innerTextLen": 93,
+   "title": "软件商店 / 插件管理 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "monitor",
+   "route": "/monitor/monitor?section=monitor",
+   "ready": true,
+   "screenshot": "mobile-monitor-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 52,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/monitor/monitor.config.get",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/monitor/monitor.system",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/monitor/monitor?section=monitor",
+   "innerTextLen": 355,
+   "title": "监控 / 监控 / 监控 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "health",
+   "route": "/monitor/monitor?section=health",
+   "ready": true,
+   "screenshot": "mobile-health-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 38,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/monitor/monitor?section=health",
+   "innerTextLen": 145,
+   "title": "监控 / 监控 / 系统体检 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "report",
+   "route": "/monitor/monitor?section=report",
+   "ready": true,
+   "screenshot": "mobile-report-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 34,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/monitor/monitor?section=report",
+   "innerTextLen": 196,
+   "title": "监控 / 监控 / 运行报告 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "topology",
+   "route": "/monitor/monitor?section=topology",
+   "ready": true,
+   "screenshot": "mobile-topology-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 45,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/container/container.list",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/site/site.list",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/discover/discover.ports",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/monitor/monitor?section=topology",
+   "innerTextLen": 252,
+   "title": "监控 / 监控 / 服务拓扑 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "disk-analysis",
+   "route": "/monitor/monitor?section=disk-analysis",
+   "ready": true,
+   "screenshot": "mobile-disk-analysis-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 34,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/monitor/monitor?section=disk-analysis",
+   "innerTextLen": 244,
+   "title": "监控 / 监控 / 磁盘分析 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "logs",
+   "route": "/monitor/logs",
+   "ready": true,
+   "screenshot": "mobile-logs-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 56,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/monitor/logs",
+   "innerTextLen": 109,
+   "title": "监控 / 日志 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "process",
+   "route": "/monitor/process",
+   "ready": true,
+   "screenshot": "mobile-process-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 35,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/monitor/process",
+   "innerTextLen": 105,
+   "title": "监控 / 进程 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "service",
+   "route": "/monitor/service",
+   "ready": true,
+   "screenshot": "mobile-service-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 39,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/monitor/service",
+   "innerTextLen": 114,
+   "title": "监控 / 服务管理 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "alert-rules",
+   "route": "/monitor/alert?section=alert-rules",
+   "ready": true,
+   "screenshot": "mobile-alert-rules-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 34,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 2,
+   "errorStates": 0,
+   "finalHash": "#/monitor/alert?section=alert-rules",
+   "innerTextLen": 217,
+   "title": "监控 / 告警 / 告警规则 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "fault-drill",
+   "route": "/monitor/alert?section=fault-drill",
+   "ready": true,
+   "screenshot": "mobile-fault-drill-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 38,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 2,
+   "errorStates": 0,
+   "finalHash": "#/monitor/alert?section=fault-drill",
+   "innerTextLen": 622,
+   "title": "监控 / 告警 / 故障演练 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "log-alerts",
+   "route": "/monitor/alert?section=log-alerts",
+   "ready": true,
+   "screenshot": "mobile-log-alerts-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 45,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/logs/logs.sources",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/monitor/alert?section=log-alerts",
+   "innerTextLen": 316,
+   "title": "监控 / 告警 / 日志告警 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "tasks",
+   "route": "/tasks/tasks?section=tasks",
+   "ready": true,
+   "screenshot": "mobile-tasks-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 48,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/tasks/tasks?section=tasks",
+   "innerTextLen": 437,
+   "title": "计划任务 / 计划任务 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "calendar",
+   "route": "/tasks/tasks?section=calendar",
+   "ready": true,
+   "screenshot": "mobile-calendar-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 38,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/cron/cron.list",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 0,
+   "errorStates": 0,
+   "finalHash": "#/tasks/tasks?section=calendar",
+   "innerTextLen": 291,
+   "title": "计划任务 / 运维日历 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "macros",
+   "route": "/tasks/tasks?section=macros",
+   "ready": true,
+   "screenshot": "mobile-macros-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 35,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/tasks/tasks?section=macros",
+   "innerTextLen": 145,
+   "title": "计划任务 / 操作宏 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "firewall",
+   "route": "/security/network?section=firewall",
+   "ready": true,
+   "screenshot": "mobile-firewall-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 44,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/firewall/firewall.status",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/security/network?section=firewall",
+   "innerTextLen": 123,
+   "title": "安全 / 网络边界 / 防火墙 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "waf",
+   "route": "/security/network?section=waf",
+   "ready": true,
+   "screenshot": "mobile-waf-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 53,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/waf/waf.status",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/security/network?section=waf",
+   "innerTextLen": 154,
+   "title": "安全 / 网络边界 / Web 防火墙 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "sshguard",
+   "route": "/security/network?section=sshguard",
+   "ready": true,
+   "screenshot": "mobile-sshguard-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 37,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/ssh-guard/ssh-guard.status",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/security/network?section=sshguard",
+   "innerTextLen": 121,
+   "title": "安全 / 网络边界 / SSH 防护 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "dns",
+   "route": "/security/network?section=dns",
+   "ready": true,
+   "screenshot": "mobile-dns-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 35,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/dns/dns.status",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/security/network?section=dns",
+   "innerTextLen": 128,
+   "title": "安全 / 网络边界 / DNS 解析 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "network",
+   "route": "/security/network?section=network",
+   "ready": true,
+   "screenshot": "mobile-network-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 38,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/network/network.netStatus",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/network/network.netStatus",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/network/network.netStatus",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/network/network.netStatus",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/network/network.netStatus",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/network/network.netStatus",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/network/network.netStatus",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/network/network.netStatus",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/security/network?section=network",
+   "innerTextLen": 210,
+   "title": "安全 / 网络边界 / 网络管理 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "ssl",
+   "route": "/security/ssl?section=ssl",
+   "ready": true,
+   "screenshot": "mobile-ssl-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 39,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/security/ssl?section=ssl",
+   "innerTextLen": 148,
+   "title": "安全 / SSL / SSL · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "cert-lifecycle",
+   "route": "/security/ssl?section=cert-lifecycle",
+   "ready": true,
+   "screenshot": "mobile-cert-lifecycle-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 47,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/security/ssl?section=cert-lifecycle",
+   "innerTextLen": 134,
+   "title": "安全 / SSL / 证书看板 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "integrity",
+   "route": "/security/integrity?section=integrity",
+   "ready": true,
+   "screenshot": "mobile-integrity-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 38,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/integrity/integrity.status",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/integrity/integrity.schedule.get",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/integrity/integrity.baseline.list",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/security/integrity?section=integrity",
+   "innerTextLen": 167,
+   "title": "安全 / 完整性 / 完整性 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "discover",
+   "route": "/security/integrity?section=discover",
+   "ready": true,
+   "screenshot": "mobile-discover-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 50,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/discover/discover.ports",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/discover/discover.summary",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/discover/discover.services",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/discover/discover.config.get",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/security/integrity?section=discover",
+   "innerTextLen": 169,
+   "title": "安全 / 完整性 / 服务发现 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "terminal",
+   "route": "/terminal/terminal",
+   "ready": true,
+   "screenshot": "mobile-terminal-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 41,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/terminal/terminal",
+   "innerTextLen": 51,
+   "title": "终端 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "settings",
+   "route": "/settings/settings?section=settings",
+   "ready": true,
+   "screenshot": "mobile-settings-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 71,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 0,
+   "errorStates": 0,
+   "finalHash": "#/settings/settings?section=settings",
+   "innerTextLen": 3327,
+   "title": "设置 / 设置 / 设置 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "webhook",
+   "route": "/settings/settings?section=webhook",
+   "ready": true,
+   "screenshot": "mobile-webhook-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 42,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 2,
+   "errorStates": 0,
+   "finalHash": "#/settings/settings?section=webhook",
+   "innerTextLen": 971,
+   "title": "设置 / 设置 / 通知通道 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "sysconfig",
+   "route": "/settings/sysconfig",
+   "ready": true,
+   "screenshot": "mobile-sysconfig-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 48,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/sysconfig/sysconfig.capabilities",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/settings/sysconfig",
+   "innerTextLen": 154,
+   "title": "设置 / 系统设置 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "user-center",
+   "route": "/settings/user-center",
+   "ready": true,
+   "screenshot": "mobile-user-center-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 44,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/settings/user-center",
+   "innerTextLen": 1571,
+   "title": "设置 / 账户中心 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "snapshot",
+   "route": "/settings/governance?section=snapshot",
+   "ready": true,
+   "screenshot": "mobile-snapshot-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 52,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/settings/governance?section=snapshot",
+   "innerTextLen": 294,
+   "title": "设置 / 配置治理 / 配置快照 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "migrate",
+   "route": "/settings/governance?section=migrate",
+   "ready": true,
+   "screenshot": "mobile-migrate-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 37,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/settings/governance?section=migrate",
+   "innerTextLen": 524,
+   "title": "设置 / 配置治理 / 配置迁移 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "config-drift",
+   "route": "/settings/governance?section=config-drift",
+   "ready": true,
+   "screenshot": "mobile-config-drift-20261223.png",
+   "dims": {
+    "width": 390,
+    "height": 844
+   },
+   "waitMs": 39,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/settings/governance?section=config-drift",
+   "innerTextLen": 325,
+   "title": "设置 / 配置治理 / 配置漂移 · Kore",
+   "busyAtShot": false
+  }
+ ],
+ "desktop": [
+  {
+   "key": "dashboard",
+   "route": "/dashboard/dashboard",
+   "ready": true,
+   "screenshot": "dashboard-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 1542
+   },
+   "waitMs": 57,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/monitor/monitor.system",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 0,
+   "errorStates": 0,
+   "finalHash": "#/dashboard/dashboard",
+   "innerTextLen": 762,
+   "title": "概览 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "sites",
+   "route": "/sites/sites?section=sites",
+   "ready": true,
+   "screenshot": "sites-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 38,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 0,
+   "errorStates": 0,
+   "finalHash": "#/sites/sites?section=sites",
+   "innerTextLen": 251,
+   "title": "网站 / 网站 / 网站 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "batch",
+   "route": "/sites/sites?section=batch",
+   "ready": true,
+   "screenshot": "batch-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 39,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 0,
+   "errorStates": 0,
+   "finalHash": "#/sites/sites?section=batch",
+   "innerTextLen": 231,
+   "title": "网站 / 网站 / 批量操作 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "runtimes",
+   "route": "/sites/runtimes",
+   "ready": true,
+   "screenshot": "runtimes-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 45,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/sites/runtimes",
+   "innerTextLen": 156,
+   "title": "网站 / 运行环境 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "appdeploy",
+   "route": "/sites/appdeploy?section=appdeploy",
+   "ready": true,
+   "screenshot": "appdeploy-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 48,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/sites/appdeploy?section=appdeploy",
+   "innerTextLen": 96,
+   "title": "网站 / 应用部署 / 应用部署 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "container",
+   "route": "/sites/appdeploy?section=container",
+   "ready": true,
+   "screenshot": "container-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 41,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/sites/appdeploy?section=container",
+   "innerTextLen": 140,
+   "title": "网站 / 应用部署 / 容器 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "db",
+   "route": "/db/db?section=db",
+   "ready": true,
+   "screenshot": "db-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 50,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/db/db?section=db",
+   "innerTextLen": 153,
+   "title": "数据库 / 数据库 / 数据库 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "db-tables",
+   "route": "/db/db?section=db-tables",
+   "ready": true,
+   "screenshot": "db-tables-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 43,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/db/db?section=db-tables",
+   "innerTextLen": 116,
+   "title": "数据库 / 数据库 / 表数据 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "slowquery",
+   "route": "/db/db?section=slowquery",
+   "ready": true,
+   "screenshot": "slowquery-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 40,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/db-postgres/db-postgres.instances",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/db-mysql/db-mysql.instances",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/db/db?section=slowquery",
+   "innerTextLen": 149,
+   "title": "数据库 / 数据库 / 慢查询分析 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "redis",
+   "route": "/db/redis",
+   "ready": true,
+   "screenshot": "redis-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 48,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/db/redis",
+   "innerTextLen": 110,
+   "title": "数据库 / Redis · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "files",
+   "route": "/files/files",
+   "ready": true,
+   "screenshot": "files-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 61,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/file/file.list",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/file/file.trash.list",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/files/files",
+   "innerTextLen": 147,
+   "title": "文件管理 / 文件管理 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "backup",
+   "route": "/files/backup",
+   "ready": true,
+   "screenshot": "backup-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 50,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/files/backup",
+   "innerTextLen": 132,
+   "title": "文件管理 / 备份 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "store",
+   "route": "/store/store",
+   "ready": true,
+   "screenshot": "store-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 1223
+   },
+   "waitMs": 61,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 0,
+   "errorStates": 0,
+   "finalHash": "#/store/store",
+   "innerTextLen": 871,
+   "title": "软件商店 / 软件商店 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "plugins",
+   "route": "/store/plugins",
+   "ready": true,
+   "screenshot": "plugins-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 41,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/store/plugins",
+   "innerTextLen": 93,
+   "title": "软件商店 / 插件管理 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "monitor",
+   "route": "/monitor/monitor?section=monitor",
+   "ready": true,
+   "screenshot": "monitor-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 50,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/monitor/monitor.config.get",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/monitor/monitor.system",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/monitor/monitor?section=monitor",
+   "innerTextLen": 355,
+   "title": "监控 / 监控 / 监控 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "health",
+   "route": "/monitor/monitor?section=health",
+   "ready": true,
+   "screenshot": "health-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 40,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/monitor/monitor?section=health",
+   "innerTextLen": 145,
+   "title": "监控 / 监控 / 系统体检 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "report",
+   "route": "/monitor/monitor?section=report",
+   "ready": true,
+   "screenshot": "report-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 39,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/monitor/monitor?section=report",
+   "innerTextLen": 196,
+   "title": "监控 / 监控 / 运行报告 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "topology",
+   "route": "/monitor/monitor?section=topology",
+   "ready": true,
+   "screenshot": "topology-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 47,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/container/container.list",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/site/site.list",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/discover/discover.ports",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/monitor/monitor?section=topology",
+   "innerTextLen": 252,
+   "title": "监控 / 监控 / 服务拓扑 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "disk-analysis",
+   "route": "/monitor/monitor?section=disk-analysis",
+   "ready": true,
+   "screenshot": "disk-analysis-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 55,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/monitor/monitor?section=disk-analysis",
+   "innerTextLen": 244,
+   "title": "监控 / 监控 / 磁盘分析 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "logs",
+   "route": "/monitor/logs",
+   "ready": true,
+   "screenshot": "logs-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 46,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/monitor/logs",
+   "innerTextLen": 109,
+   "title": "监控 / 日志 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "process",
+   "route": "/monitor/process",
+   "ready": true,
+   "screenshot": "process-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 38,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/monitor/process",
+   "innerTextLen": 105,
+   "title": "监控 / 进程 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "service",
+   "route": "/monitor/service",
+   "ready": true,
+   "screenshot": "service-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 47,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/monitor/service",
+   "innerTextLen": 114,
+   "title": "监控 / 服务管理 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "alert-rules",
+   "route": "/monitor/alert?section=alert-rules",
+   "ready": true,
+   "screenshot": "alert-rules-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 994
+   },
+   "waitMs": 52,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 2,
+   "errorStates": 0,
+   "finalHash": "#/monitor/alert?section=alert-rules",
+   "innerTextLen": 217,
+   "title": "监控 / 告警 / 告警规则 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "fault-drill",
+   "route": "/monitor/alert?section=fault-drill",
+   "ready": true,
+   "screenshot": "fault-drill-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 1327
+   },
+   "waitMs": 57,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 2,
+   "errorStates": 0,
+   "finalHash": "#/monitor/alert?section=fault-drill",
+   "innerTextLen": 622,
+   "title": "监控 / 告警 / 故障演练 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "log-alerts",
+   "route": "/monitor/alert?section=log-alerts",
+   "ready": true,
+   "screenshot": "log-alerts-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 50,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/logs/logs.sources",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/monitor/alert?section=log-alerts",
+   "innerTextLen": 316,
+   "title": "监控 / 告警 / 日志告警 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "tasks",
+   "route": "/tasks/tasks?section=tasks",
+   "ready": true,
+   "screenshot": "tasks-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 44,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/tasks/tasks?section=tasks",
+   "innerTextLen": 472,
+   "title": "计划任务 / 计划任务 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "calendar",
+   "route": "/tasks/tasks?section=calendar",
+   "ready": true,
+   "screenshot": "calendar-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 942
+   },
+   "waitMs": 70,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/cron/cron.list",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 0,
+   "errorStates": 0,
+   "finalHash": "#/tasks/tasks?section=calendar",
+   "innerTextLen": 261,
+   "title": "计划任务 / 运维日历 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "macros",
+   "route": "/tasks/tasks?section=macros",
+   "ready": true,
+   "screenshot": "macros-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 40,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/tasks/tasks?section=macros",
+   "innerTextLen": 145,
+   "title": "计划任务 / 操作宏 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "firewall",
+   "route": "/security/network?section=firewall",
+   "ready": true,
+   "screenshot": "firewall-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 48,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/firewall/firewall.status",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/security/network?section=firewall",
+   "innerTextLen": 123,
+   "title": "安全 / 网络边界 / 防火墙 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "waf",
+   "route": "/security/network?section=waf",
+   "ready": true,
+   "screenshot": "waf-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 54,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/waf/waf.status",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/security/network?section=waf",
+   "innerTextLen": 154,
+   "title": "安全 / 网络边界 / Web 防火墙 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "sshguard",
+   "route": "/security/network?section=sshguard",
+   "ready": true,
+   "screenshot": "sshguard-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 52,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/ssh-guard/ssh-guard.status",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/security/network?section=sshguard",
+   "innerTextLen": 121,
+   "title": "安全 / 网络边界 / SSH 防护 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "dns",
+   "route": "/security/network?section=dns",
+   "ready": true,
+   "screenshot": "dns-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 45,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/dns/dns.status",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/security/network?section=dns",
+   "innerTextLen": 128,
+   "title": "安全 / 网络边界 / DNS 解析 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "network",
+   "route": "/security/network?section=network",
+   "ready": true,
+   "screenshot": "network-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 50,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/network/network.netStatus",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/network/network.netStatus",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/network/network.netStatus",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/network/network.netStatus",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/network/network.netStatus",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/network/network.netStatus",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/network/network.netStatus",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/network/network.netStatus",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/security/network?section=network",
+   "innerTextLen": 210,
+   "title": "安全 / 网络边界 / 网络管理 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "ssl",
+   "route": "/security/ssl?section=ssl",
+   "ready": true,
+   "screenshot": "ssl-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 54,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/security/ssl?section=ssl",
+   "innerTextLen": 148,
+   "title": "安全 / SSL / SSL · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "cert-lifecycle",
+   "route": "/security/ssl?section=cert-lifecycle",
+   "ready": true,
+   "screenshot": "cert-lifecycle-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 41,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/security/ssl?section=cert-lifecycle",
+   "innerTextLen": 134,
+   "title": "安全 / SSL / 证书看板 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "integrity",
+   "route": "/security/integrity?section=integrity",
+   "ready": true,
+   "screenshot": "integrity-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 44,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/integrity/integrity.status",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/integrity/integrity.baseline.list",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/integrity/integrity.schedule.get",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/security/integrity?section=integrity",
+   "innerTextLen": 167,
+   "title": "安全 / 完整性 / 完整性 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "discover",
+   "route": "/security/integrity?section=discover",
+   "ready": true,
+   "screenshot": "discover-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 46,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/discover/discover.summary",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/discover/discover.services",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/discover/discover.ports",
+     "kind": "api"
+    },
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/discover/discover.config.get",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/security/integrity?section=discover",
+   "innerTextLen": 169,
+   "title": "安全 / 完整性 / 服务发现 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "terminal",
+   "route": "/terminal/terminal",
+   "ready": true,
+   "screenshot": "terminal-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 49,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/terminal/terminal",
+   "innerTextLen": 51,
+   "title": "终端 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "settings",
+   "route": "/settings/settings?section=settings",
+   "ready": true,
+   "screenshot": "settings-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 4945
+   },
+   "waitMs": 75,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 0,
+   "errorStates": 0,
+   "finalHash": "#/settings/settings?section=settings",
+   "innerTextLen": 3377,
+   "title": "设置 / 设置 / 设置 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "webhook",
+   "route": "/settings/settings?section=webhook",
+   "ready": true,
+   "screenshot": "webhook-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 2033
+   },
+   "waitMs": 60,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 2,
+   "errorStates": 0,
+   "finalHash": "#/settings/settings?section=webhook",
+   "innerTextLen": 971,
+   "title": "设置 / 设置 / 通知通道 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "sysconfig",
+   "route": "/settings/sysconfig",
+   "ready": true,
+   "screenshot": "sysconfig-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 49,
+   "pageerrors": [],
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ],
+   "httpErrors": [
+    {
+     "status": 404,
+     "url": "http://127.0.0.1:18892/api/v1/invoke/sysconfig/sysconfig.capabilities",
+     "kind": "api"
+    }
+   ],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/settings/sysconfig",
+   "innerTextLen": 154,
+   "title": "设置 / 系统设置 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "user-center",
+   "route": "/settings/user-center",
+   "ready": true,
+   "screenshot": "user-center-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 2940
+   },
+   "waitMs": 50,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/settings/user-center",
+   "innerTextLen": 1785,
+   "title": "设置 / 账户中心 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "snapshot",
+   "route": "/settings/governance?section=snapshot",
+   "ready": true,
+   "screenshot": "snapshot-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 907
+   },
+   "waitMs": 47,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/settings/governance?section=snapshot",
+   "innerTextLen": 294,
+   "title": "设置 / 配置治理 / 配置快照 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "migrate",
+   "route": "/settings/governance?section=migrate",
+   "ready": true,
+   "screenshot": "migrate-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 1019
+   },
+   "waitMs": 36,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/settings/governance?section=migrate",
+   "innerTextLen": 524,
+   "title": "设置 / 配置治理 / 配置迁移 · Kore",
+   "busyAtShot": false
+  },
+  {
+   "key": "config-drift",
+   "route": "/settings/governance?section=config-drift",
+   "ready": true,
+   "screenshot": "config-drift-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 900
+   },
+   "waitMs": 48,
+   "pageerrors": [],
+   "consoleErrors": [],
+   "httpErrors": [],
+   "requestFailed": [],
+   "emptyStates": 1,
+   "errorStates": 0,
+   "finalHash": "#/settings/governance?section=config-drift",
+   "innerTextLen": 325,
+   "title": "设置 / 配置治理 / 配置漂移 · Kore",
+   "busyAtShot": false
+  }
+ ],
+ "themeLocale": {
+  "theme": [
+   {
+    "scene": "dashboard",
+    "before": {
+     "theme": "auto",
+     "effective": "light",
+     "stored": null
+    },
+    "afterToggle": {
+     "theme": "dark",
+     "effective": "dark",
+     "stored": "dark",
+     "colorScheme": "dark"
+    },
+    "file": "dashboard-dark-desktop-20261223.png",
+    "dims": {
+     "width": 1440,
+     "height": 1542
+    }
+   },
+   {
+    "scene": "store",
+    "effective": "dark",
+    "file": "store-dark-desktop-20261223.png",
+    "dims": {
+     "width": 1440,
+     "height": 1223
+    }
+   },
+   {
+    "scene": "settings",
+    "control": "segmented",
+    "state": {
+     "effective": "dark",
+     "theme": "dark",
+     "stored": "dark"
+    },
+    "file": "settings-dark-desktop-20261223.png",
+    "dims": {
+     "width": 1440,
+     "height": 4945
+    }
+   }
+  ],
+  "locale": [
+   {
+    "scene": "dashboard",
+    "before": {
+     "lang": "zh-CN",
+     "stored": null
+    },
+    "after": {
+     "lang": "en-US",
+     "stored": "en-US",
+     "navTexts": [
+      "Overview",
+      "Websites",
+      "Databases",
+      "Files",
+      "App Store",
+      "Monitoring",
+      "Scheduled Tasks",
+      "Security",
+      "Terminal",
+      "Settings",
+      "打开导航",
+      "Search\nCtrl K",
+      "告警",
+      "切换到深色主题",
+      "EN",
+      "Settings",
+      "重新检测",
+      "管理",
+      "告警中心",
+      "告警中心"
+     ],
+     "headings": [
+      "Overview",
+      "系统运行正常，指标不全",
+      "插件",
+      "告警",
+      "待办事项",
+      "详情"
+     ],
+     "bareKeys": [],
+     "hasEnglish": true
+    },
+    "file": "dashboard-en-desktop-20261223.png",
+    "dims": {
+     "width": 1440,
+     "height": 1542
+    }
+   },
+   {
+    "scene": "settings",
+    "after": {
+     "lang": "en-US",
+     "hasEnglish": true,
+     "bareKeyCandidates": [
+      "login.success",
+      "security.js",
+      "credentials.js",
+      "audit.js",
+      "kore.plugin.v1",
+      "github.com"
+     ]
+    },
+    "file": "settings-en-desktop-20261223.png",
+    "dims": {
+     "width": 1440,
+     "height": 4964
+    }
+   }
+  ]
+ },
+ "login": {
+  "mobile": {
+   "hash": "#/dashboard",
+   "title": "概览 · Kore",
+   "lang": "zh-CN",
+   "theme": "light"
+  },
+  "desktop": {
+   "hash": "#/dashboard",
+   "title": "概览 · Kore",
+   "lang": "zh-CN",
+   "theme": "light"
+  }
+ },
+ "finishedAt": "2026-12-22T18:51:48.205Z"
+}

@@ -1,0 +1,6 @@
+VM 内 docs-check（快照 + 本轮报告/证据）：
+  $ bash scripts/docs-check.sh        → DOCS_CHECK_EXIT=1
+  docs-check: 3 pass, 1 warn, 2 fail
+  grep e2e-round2 14-docs-check.log   → 无命中（本报告与证据文件均通过元信息/链接检查）
+失败项均为既有问题（其它 spec 的元信息缺失、docs 行数 WARN 等），与 ADR-0080 阶段1 前端无关。
+完整输出见 14-docs-check.log。

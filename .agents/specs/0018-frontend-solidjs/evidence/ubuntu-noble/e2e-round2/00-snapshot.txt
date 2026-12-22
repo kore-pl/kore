@@ -1,0 +1,10 @@
+快照来源: 宿主工作树 /home/pt/Work/GolandProjects/kore-pl/kore（含未提交改动；不是 git archive）
+快照时间: 2026-12-23T02:38:38+08:00 (Asia/Shanghai)
+快照包:   kore-snapshot.tar.gz  236,407,678 字节
+sha256:   cf1c5afa5a813d37ecd34cbb3884d4591837d2de091f10efad64f3663de1ed9d
+成员数:   4713（tar -tzf 计数；socket 文件被 tar 跳过）
+排除:     .git、web/node_modules、.verify-gocache*、.verify-gomodcache、.gomodcache-pyext、
+          web/dist、.tmp、.tmp-*、.kore-local*、data、logs、run、bin、dist、.screenshots
+传输:     scp → VM ~/_scratch/kore-snapshot.tar.gz
+VM 校验:  cf1c5afa5a813d37ecd34cbb3884d4591837d2de091f10efad64f3663de1ed9d  （与宿主逐字一致）
+解压:     tar -xzf → ~/kore，EXTRACT_EXIT=0

@@ -1,0 +1,133 @@
+{
+ "theme": [
+  {
+   "scene": "dashboard",
+   "before": {
+    "scrollY": 0,
+    "theme": "auto",
+    "effective": "light",
+    "storedTheme": null,
+    "lang": "zh-CN",
+    "storedLocale": null
+   },
+   "after": {
+    "scrollY": 0,
+    "theme": "dark",
+    "effective": "dark",
+    "storedTheme": "dark",
+    "lang": "zh-CN",
+    "storedLocale": null
+   },
+   "file": "dashboard-dark-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 1542
+   },
+   "scrollY": 0
+  },
+  {
+   "scene": "store",
+   "state": {
+    "scrollY": 0,
+    "theme": "dark",
+    "effective": "dark",
+    "storedTheme": "dark",
+    "lang": "zh-CN",
+    "storedLocale": null
+   },
+   "file": "store-dark-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 1223
+   },
+   "scrollY": 0
+  },
+  {
+   "scene": "settings",
+   "control": "segmented",
+   "state": {
+    "scrollY": 0,
+    "theme": "dark",
+    "effective": "dark",
+    "storedTheme": "dark",
+    "lang": "zh-CN",
+    "storedLocale": null
+   },
+   "file": "settings-dark-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 5050
+   },
+   "scrollY": 0
+  }
+ ],
+ "locale": [
+  {
+   "scene": "dashboard",
+   "state": {
+    "lang": "zh-CN",
+    "stored": "en-US",
+    "navTexts": [
+     "概览",
+     "网站",
+     "数据库",
+     "文件管理",
+     "软件商店",
+     "监控",
+     "计划任务",
+     "安全",
+     "终端",
+     "设置",
+     "打开导航",
+     "搜索\nCtrl K",
+     "告警",
+     "切换到浅色主题",
+     "中",
+     "设置",
+     "重新检测",
+     "管理",
+     "告警中心",
+     "告警中心"
+    ],
+    "headings": [
+     "概览",
+     "系统运行正常，指标不全",
+     "插件",
+     "告警",
+     "待办事项",
+     "详情"
+    ],
+    "bareKeys": [],
+    "hasEnglish": false
+   },
+   "file": "dashboard-en-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 1542
+   },
+   "scrollY": 0
+  },
+  {
+   "scene": "settings",
+   "state": {
+    "lang": "zh-CN",
+    "hasEnglish": false,
+    "bareKeyCandidates": [
+     "login.success",
+     "security.js",
+     "credentials.js",
+     "audit.js",
+     "kore.plugin.v1",
+     "github.com"
+    ],
+    "bareKeyUnknown": []
+   },
+   "file": "settings-en-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 5050
+   },
+   "scrollY": 0
+  }
+ ]
+}

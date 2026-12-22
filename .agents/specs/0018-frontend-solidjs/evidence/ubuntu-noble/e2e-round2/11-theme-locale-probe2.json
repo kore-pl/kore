@@ -1,0 +1,85 @@
+{
+ "locale": [
+  {
+   "scene": "dashboard",
+   "state": {
+    "scrollY": 0,
+    "lang": "en-US",
+    "storedLocale": "en-US",
+    "theme": "light",
+    "storedTheme": "light"
+   },
+   "checks": {
+    "lang": "en-US",
+    "stored": "en-US",
+    "navTexts": [
+     "Overview",
+     "Websites",
+     "Databases",
+     "Files",
+     "App Store",
+     "Monitoring",
+     "Scheduled Tasks",
+     "Security",
+     "Terminal",
+     "Settings",
+     "打开导航",
+     "Search\nCtrl K",
+     "告警",
+     "切换到深色主题",
+     "EN",
+     "Settings",
+     "重新检测",
+     "管理",
+     "告警中心",
+     "告警中心"
+    ],
+    "headings": [
+     "Overview",
+     "系统运行正常，指标不全",
+     "插件",
+     "告警",
+     "待办事项",
+     "详情"
+    ],
+    "bareKeys": [],
+    "hasEnglish": true
+   },
+   "file": "dashboard-en-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 1542
+   },
+   "scrollY": 0
+  },
+  {
+   "scene": "settings",
+   "state": {
+    "scrollY": 0,
+    "lang": "en-US",
+    "storedLocale": "en-US",
+    "theme": "light",
+    "storedTheme": "light"
+   },
+   "checks": {
+    "lang": "en-US",
+    "hasEnglish": true,
+    "bareKeyCandidates": [
+     "login.success",
+     "security.js",
+     "credentials.js",
+     "audit.js",
+     "kore.plugin.v1",
+     "github.com"
+    ],
+    "bareKeyUnknown": []
+   },
+   "file": "settings-en-desktop-20261223.png",
+   "dims": {
+    "width": 1440,
+    "height": 5174
+   },
+   "scrollY": 0
+  }
+ ]
+}
