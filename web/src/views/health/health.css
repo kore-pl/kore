@@ -1,0 +1,211 @@
+/* 系统体检视图样式（web/src/views/health）：
+   类名统一 kore-health- 前缀，只服务本视图；颜色全部走 var(--kore-*) 令牌，
+   深浅主题由 html[data-kore-effective] 自动切换；间距 4/8/12/16/24；手机触摸目标 ≥44px。 */
+
+.kore-health {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-6);
+  min-width: 0;
+  padding-bottom: var(--kore-space-6);
+}
+
+/* ===== 页头 ===== */
+.kore-health-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--kore-space-4);
+  flex-wrap: wrap;
+}
+
+.kore-health-head-text { min-width: 0; flex: 1 1 320px; }
+
+.kore-health-title {
+  margin: 0;
+  font-size: var(--kore-font-20);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.kore-health-sub {
+  margin: var(--kore-space-1) 0 0;
+  max-width: 72ch;
+  font-size: var(--kore-font-13);
+  line-height: 1.6;
+  color: var(--kore-text-2);
+}
+
+.kore-health-run { flex: none; min-height: 36px; }
+
+/* ===== 空态 ===== */
+
+/* ===== 健康分 ===== */
+.kore-health-score {
+  --health-tone: var(--kore-text-3);
+  display: flex;
+  align-items: center;
+  gap: var(--kore-space-6);
+  flex-wrap: wrap;
+  padding: var(--kore-space-4) var(--kore-space-6);
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-container);
+  background: var(--kore-bg-1);
+}
+
+.kore-health-score.is-good { --health-tone: var(--kore-success); }
+.kore-health-score.is-warn { --health-tone: var(--kore-warning); }
+.kore-health-score.is-bad { --health-tone: var(--kore-danger); }
+
+.kore-health-score-num {
+  font-size: var(--kore-font-32);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--health-tone);
+}
+
+.kore-health-score-unit {
+  font-size: var(--kore-font-14);
+  font-weight: 400;
+  color: var(--kore-text-3);
+}
+
+.kore-health-score-meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-1);
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.kore-health-score-label {
+  font-size: var(--kore-font-16);
+  font-weight: 600;
+  color: var(--kore-text-1);
+}
+
+.kore-health-score-counts {
+  font-size: var(--kore-font-13);
+  color: var(--kore-text-2);
+}
+
+.kore-health-score-time {
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.kore-health-score-bar {
+  flex: 1 1 160px;
+  min-width: 120px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--kore-bg-0);
+  overflow: hidden;
+}
+
+.kore-health-score-fill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--health-tone);
+  transition: width 0.35s ease;
+}
+
+/* ===== 分项清单 ===== */
+.kore-health-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kore-health-item {
+  --health-tone: var(--kore-text-3);
+  display: flex;
+  gap: var(--kore-space-3);
+  align-items: flex-start;
+  padding: var(--kore-space-3) var(--kore-space-4);
+  border: 1px solid var(--kore-border-2);
+  border-left: 3px solid var(--health-tone);
+  border-radius: var(--kore-radius-container);
+  background: var(--kore-bg-1);
+}
+
+.kore-health-item.is-ok { --health-tone: var(--kore-success); }
+.kore-health-item.is-warn { --health-tone: var(--kore-warning); }
+.kore-health-item.is-bad { --health-tone: var(--kore-danger); }
+
+.kore-health-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--health-tone);
+}
+
+.kore-health-item-body { flex: 1; min-width: 0; }
+
+.kore-health-item-top {
+  display: flex;
+  align-items: baseline;
+  gap: var(--kore-space-2);
+  flex-wrap: wrap;
+}
+
+.kore-health-item-name {
+  font-size: var(--kore-font-14);
+  font-weight: 600;
+  color: var(--kore-text-1);
+}
+
+.kore-health-item-badge {
+  padding: 1px var(--kore-space-2);
+  border: 1px solid var(--health-tone);
+  border-radius: 999px;
+  font-size: var(--kore-font-12);
+  color: var(--health-tone);
+  white-space: nowrap;
+}
+
+.kore-health-item-detail {
+  margin: var(--kore-space-1) 0 0;
+  font-size: var(--kore-font-13);
+  line-height: 1.6;
+  color: var(--kore-text-2);
+  overflow-wrap: anywhere;
+}
+
+.kore-health-item-fix {
+  margin: var(--kore-space-1) 0 0;
+  font-size: var(--kore-font-13);
+  line-height: 1.6;
+  color: var(--kore-text-1);
+  overflow-wrap: anywhere;
+}
+
+.kore-health-fix-tag {
+  margin-right: var(--kore-space-1);
+  font-weight: 600;
+  color: var(--kore-info);
+}
+
+/* ===== 手机（<640px）：单列、触摸目标 ≥44px ===== */
+@media (max-width: 639px) {
+  .kore-health { gap: var(--kore-space-4); }
+  .kore-health-run { width: 100%; min-height: var(--kore-touch); }
+  .kore-health-score { padding: var(--kore-space-4); gap: var(--kore-space-3); }
+  .kore-health-score-num { font-size: 44px; }
+  .kore-health-score-bar { flex-basis: 100%; order: 3; }
+  .kore-health-item { padding: var(--kore-space-3); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kore-health-score-fill { transition: none; }
+}

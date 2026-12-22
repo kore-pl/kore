@@ -1,0 +1,219 @@
+/* 运维日历视图样式（web/src/views/calendar）：
+   类名统一 calendar- 前缀；颜色只走 var(--kore-*) 令牌；间距 4/8/12/16/24；
+   手机（<640px）月网格只留日期，任务改在下方日程清单里点（触摸目标 ≥44px）。 */
+
+.calendar-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-4);
+  min-width: 0;
+  padding-bottom: var(--kore-space-6);
+}
+
+/* ===== 页头 ===== */
+.calendar-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--kore-space-3);
+}
+
+.calendar-head-text { min-width: 0; flex: 1 1 280px; }
+
+.calendar-title {
+  margin: 0;
+  font-size: var(--kore-font-20);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.calendar-sub {
+  margin: var(--kore-space-1) 0 0;
+  max-width: 72ch;
+  font-size: var(--kore-font-13);
+  line-height: 1.6;
+  color: var(--kore-text-2);
+}
+
+.calendar-nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--kore-space-1); }
+
+.calendar-month {
+  min-width: 108px;
+  text-align: center;
+  font-weight: 600;
+  color: var(--kore-text-1);
+}
+
+/* ===== 图例 ===== */
+.calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kore-space-4);
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-2);
+}
+
+.calendar-legend-item { display: inline-flex; align-items: center; gap: var(--kore-space-1); }
+
+.calendar-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--kore-text-3);
+}
+
+.calendar-dot.is-kernel, .calendar-chip.is-kernel .calendar-dot, .calendar-agenda-item.is-kernel .calendar-dot {
+  background: var(--kore-term-magenta);
+}
+.calendar-dot.is-plugin, .calendar-chip.is-plugin .calendar-dot, .calendar-agenda-item.is-plugin .calendar-dot {
+  background: var(--kore-info);
+}
+.calendar-dot.is-crontab, .calendar-chip.is-crontab .calendar-dot, .calendar-agenda-item.is-crontab .calendar-dot {
+  background: var(--kore-term-cyan);
+}
+
+/* ===== 月网格 ===== */
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--kore-border-1);
+  border: 1px solid var(--kore-border-1);
+  border-radius: var(--kore-radius-container);
+  overflow: hidden;
+}
+
+.calendar-week {
+  padding: var(--kore-space-2) var(--kore-space-1);
+  text-align: center;
+  font-size: var(--kore-font-12);
+  font-weight: 600;
+  color: var(--kore-text-2);
+  background: var(--kore-bg-2);
+}
+
+.calendar-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-1);
+  min-height: 104px;
+  min-width: 0;
+  padding: var(--kore-space-1) var(--kore-space-2) var(--kore-space-2);
+  background: var(--kore-bg-1);
+}
+
+.calendar-cell.is-out { background: var(--kore-bg-2); opacity: 0.5; }
+.calendar-cell.is-today { outline: 2px solid var(--kore-info); outline-offset: -2px; }
+
+.calendar-daynum {
+  font-size: var(--kore-font-12);
+  font-weight: 600;
+  color: var(--kore-text-2);
+}
+
+.calendar-cell.is-today .calendar-daynum { color: var(--kore-info); }
+
+.calendar-chips { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.calendar-chip {
+  display: flex;
+  align-items: center;
+  gap: var(--kore-space-1);
+  width: 100%;
+  min-width: 0;
+  min-height: 24px;
+  padding: 2px var(--kore-space-1);
+  text-align: left;
+  color: var(--kore-text-2);
+  background: var(--kore-bg-0);
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-control);
+  font: inherit;
+  font-size: var(--kore-font-12);
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.calendar-chip:hover { color: var(--kore-text-1); border-color: var(--kore-border-1); }
+.calendar-chip:focus-visible { outline: 2px solid var(--kore-info); outline-offset: 1px; }
+
+.calendar-chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ===== 手机日程清单（桌面隐藏） ===== */
+.calendar-agenda { display: none; flex-direction: column; gap: var(--kore-space-3); }
+
+.calendar-agenda-day { display: flex; flex-direction: column; gap: var(--kore-space-1); }
+
+.calendar-agenda-date {
+  font-size: var(--kore-font-12);
+  font-weight: 600;
+  color: var(--kore-text-2);
+}
+
+.calendar-agenda-item {
+  display: flex;
+  align-items: center;
+  gap: var(--kore-space-2);
+  min-height: var(--kore-touch);
+  padding: var(--kore-space-2) var(--kore-space-3);
+  text-align: left;
+  color: var(--kore-text-1);
+  background: var(--kore-bg-1);
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-control);
+  font: inherit;
+  font-size: var(--kore-font-13);
+  cursor: pointer;
+}
+
+.calendar-agenda-name { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.calendar-agenda-source { flex: 0 0 auto; font-size: var(--kore-font-12); color: var(--kore-text-3); }
+
+/* ===== 页脚 / 详情 ===== */
+.calendar-foot {
+  margin: 0;
+  font-size: var(--kore-font-12);
+  line-height: 1.6;
+  color: var(--kore-text-3);
+}
+
+.calendar-hint { margin: 0; font-size: var(--kore-font-12); color: var(--kore-text-3); }
+
+.calendar-detail {
+  display: grid;
+  grid-template-columns: minmax(80px, 120px) minmax(0, 1fr);
+  gap: var(--kore-space-2) var(--kore-space-3);
+  margin: 0;
+  font-size: var(--kore-font-13);
+}
+
+.calendar-detail dt { color: var(--kore-text-3); }
+.calendar-detail dd { margin: 0; color: var(--kore-text-1); word-break: break-word; }
+
+.calendar-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--kore-font-12); }
+.calendar-break { overflow-wrap: anywhere; }
+
+/* ===== 手机 ===== */
+@media (max-width: 639px) {
+  .calendar-nav { width: 100%; justify-content: space-between; }
+  .calendar-nav .btn { flex: 1 1 auto; min-height: var(--kore-touch); }
+  .calendar-month { order: -1; flex: 1 1 100%; text-align: left; padding: 0 var(--kore-space-1); }
+
+  .calendar-cell { min-height: 64px; padding: var(--kore-space-1); }
+  .calendar-chips { display: none; }
+  .calendar-daynum { font-size: var(--kore-font-12); }
+  .calendar-week { padding: var(--kore-space-1) 0; }
+
+  .calendar-agenda { display: flex; }
+
+  .calendar-detail { grid-template-columns: minmax(0, 1fr); gap: var(--kore-space-1); }
+  .calendar-detail dt { margin-top: var(--kore-space-2); font-size: var(--kore-font-12); }
+}

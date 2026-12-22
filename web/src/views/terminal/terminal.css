@@ -1,0 +1,566 @@
+/* 终端视图（web/src/views/terminal）的补充样式。
+   主壳 main.css 已有 .term / .term-bar / .term-stage / .term-screen / .term-input /
+   .term-foot / .term-fg-* 等基础类；这里只追加新结构（标签栏、工具条、面板、传输进度）
+   与必要的移动端覆盖。颜色一律 var(--kore-*)，间距走 4/8/12/16/24 节奏。 */
+
+.term-view {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* 状态行让位给按钮组：长错误文案换行而不是把工具栏挤出去。 */
+.term-view .term-status {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.term-err-details {
+  display: block;
+  max-width: 100%;
+  margin-top: 4px;
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-3);
+}
+
+.term-err-details summary {
+  cursor: pointer;
+}
+
+.term-err-details pre {
+  margin: 4px 0 0;
+  padding: 6px 8px;
+  max-width: 100%;
+  box-sizing: border-box;
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: var(--kore-bg-0);
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-control);
+}
+
+/* ===== 标签栏 ===== */
+
+.term-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--kore-border-2);
+  background: var(--kore-bg-1);
+  min-height: 44px;
+  scrollbar-width: thin;
+}
+
+.term-tab-wrap {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-control);
+  background: var(--kore-bg-0);
+  overflow: hidden;
+}
+
+.term-tab-wrap:has(.term-tab.is-active) {
+  border-color: var(--kore-info);
+}
+
+.term-tab {
+  min-height: 42px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-12);
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.term-tab:hover {
+  color: var(--kore-text-1);
+  background: var(--kore-bg-2);
+}
+
+.term-tab.is-active {
+  color: var(--kore-text-1);
+  background: var(--kore-bg-2);
+  box-shadow: inset 0 -2px 0 var(--kore-info);
+}
+
+.term-tab-x,
+.term-tab-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-height: 44px;
+  min-width: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-14);
+  cursor: pointer;
+}
+
+.term-tab-x {
+  border-left: 1px solid var(--kore-border-2);
+}
+
+.term-tab-x:hover {
+  color: var(--kore-danger);
+  background: var(--kore-bg-2);
+}
+
+.term-tab-add {
+  border: 1px dashed var(--kore-border-1);
+  border-radius: var(--kore-radius-control);
+  font-size: var(--kore-font-16);
+}
+
+.term-tab-add:hover {
+  color: var(--kore-info);
+  border-color: var(--kore-info);
+}
+
+/* ===== 第二排工具条 ===== */
+
+.term-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--kore-border-2);
+  background: var(--kore-bg-1);
+}
+
+.term-tools .btn {
+  min-height: 36px;
+}
+
+/* ===== 面板（历史 / 片段 / 传输 / 搜索 / 设置 / 会话） ===== */
+
+.term-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--kore-border-2);
+  border-top: 0;
+  background: var(--kore-bg-0);
+  border-radius: 0 0 var(--kore-radius-control) var(--kore-radius-control);
+  max-height: 42vh;
+  overflow: auto;
+}
+
+.term-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-3);
+}
+
+.term-panel-title {
+  font-weight: 600;
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-13);
+}
+
+.term-panel-subhead {
+  padding-top: 4px;
+  border-top: 1px solid var(--kore-border-1);
+  font-weight: 600;
+  color: var(--kore-text-2);
+}
+
+.term-panel-ops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.term-fld {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.term-input-text {
+  flex: 1 1 220px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 8px;
+  font-size: var(--kore-font-13);
+  font-family: inherit;
+  color: var(--kore-text-1);
+  background: var(--kore-bg-1);
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-control);
+}
+
+.term-input-text:focus {
+  border-color: var(--kore-info);
+  outline: none;
+}
+
+.term-hint {
+  margin: 0;
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-3);
+  line-height: 1.5;
+}
+
+.term-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  font-size: var(--kore-font-13);
+  color: var(--kore-text-1);
+  cursor: pointer;
+}
+
+.term-check input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  accent-color: var(--kore-info);
+}
+
+.term-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.term-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--kore-border-1);
+}
+
+.term-item:first-child {
+  border-top: 0;
+}
+
+.term-item-main {
+  flex: 1 1 240px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.term-item-name {
+  font-size: var(--kore-font-13);
+  color: var(--kore-text-1);
+}
+
+.term-item-cmd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-3);
+  word-break: break-all;
+}
+
+.term-item-ops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* ===== 输入历史 ===== */
+
+.term-hist-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: var(--kore-font-12);
+  border-top: 1px solid var(--kore-border-1);
+}
+
+.term-hist-item:first-child {
+  border-top: 0;
+}
+
+.term-hist-at {
+  flex: 0 0 auto;
+  color: var(--kore-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.term-hist-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--kore-text-2);
+  word-break: break-all;
+}
+
+/* ===== 文件传输 ===== */
+
+.term-xfer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 0;
+  border-top: 1px solid var(--kore-border-1);
+}
+
+.term-xfer:first-child {
+  border-top: 0;
+}
+
+.term-xfer-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--kore-font-12);
+}
+
+.term-xfer-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--kore-text-1);
+}
+
+.term-xfer-pct {
+  flex: 0 0 auto;
+  color: var(--kore-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.term-xfer-bar {
+  height: 6px;
+  background: var(--kore-bg-2);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.term-xfer-bar > i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--kore-info);
+  transition: width 0.15s linear;
+}
+
+.term-xfer-bar.is-done > i {
+  background: var(--kore-success);
+}
+
+.term-xfer-bar.is-fail > i {
+  background: var(--kore-danger);
+}
+
+.term-xfer-msg {
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-3);
+  word-break: break-all;
+}
+
+.term-xfer-msg.is-fail {
+  color: var(--kore-danger);
+}
+
+/* ===== 搜索回看 ===== */
+
+.term-search-hit {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--kore-border-1);
+  padding: 6px 4px;
+  font-size: var(--kore-font-12);
+}
+
+.term-search-hit:first-child {
+  border-top: 0;
+}
+
+.term-search-hit:hover,
+.term-search-hit:focus-visible {
+  background: var(--kore-bg-2);
+  outline: none;
+}
+
+.term-search-at {
+  display: inline-block;
+  min-width: 3.5em;
+  color: var(--kore-text-3);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.term-search-text {
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--kore-text-2);
+  word-break: break-all;
+}
+
+.term-hit {
+  outline: 2px solid var(--kore-warning);
+  outline-offset: -2px;
+  background: var(--kore-warning-bg);
+}
+
+/* ===== 会话恢复条 ===== */
+
+.term-sess {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--kore-warning);
+  background: var(--kore-warning-bg);
+  border-radius: var(--kore-radius-control);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.term-sess-title {
+  font-size: var(--kore-font-13);
+  font-weight: 600;
+}
+
+.term-sess-sub {
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-2);
+}
+
+.term-sess-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-2);
+}
+
+.term-sess-meta {
+  flex: 1 1 320px;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  word-break: break-all;
+}
+
+.term-sess-ops {
+  display: flex;
+  gap: 6px;
+}
+
+/* ===== 屏幕与输入层 ===== */
+
+.term-screens {
+  min-height: 100%;
+}
+
+.term-line {
+  white-space: pre;
+}
+
+.term-cursor {
+  display: inline-block;
+  min-width: 0.6em;
+  background: var(--kore-text-1);
+  color: var(--kore-bg-0);
+  box-shadow: 0 0 0 1px var(--kore-text-1);
+}
+
+/* 桌面端输入层只承接键盘，不挡鼠标选中复制；手机端才露出可点的输入条。 */
+.term-view .term-input {
+  pointer-events: none;
+}
+
+.term:fullscreen {
+  height: 100vh;
+  padding: 8px;
+  background: var(--kore-bg-0);
+  border-radius: 0;
+}
+
+.term:fullscreen .term-stage {
+  border-radius: var(--kore-radius-control);
+}
+
+/* ===== 移动端（<640）：命中区 ≥44px、输入条固定底部、面板不挤占终端 ===== */
+
+@media (max-width: 639px) {
+  .term-tools .btn {
+    flex: 1 1 auto;
+    min-height: var(--kore-touch);
+  }
+
+  .term-panel {
+    max-height: none;
+  }
+
+  .term-panel-ops {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .term-panel-ops .btn,
+  .term-item-ops .btn,
+  .term-sess-ops .btn,
+  .term-hist-item .btn,
+  .term-panel .btn {
+    flex: 1 1 auto;
+    min-height: var(--kore-touch);
+  }
+
+  .term-item-ops {
+    width: 100%;
+  }
+
+  .term-input-text {
+    flex: 1 1 100%;
+    min-height: var(--kore-touch);
+    font-size: 16px; /* 防 iOS 聚焦放大 */
+  }
+
+  .term-check {
+    min-height: var(--kore-touch);
+  }
+
+  .term-view .term-input {
+    pointer-events: auto;
+    position: fixed;
+    inset: auto 0 0 0;
+    width: auto;
+    height: var(--kore-touch);
+    padding: 0 12px;
+    opacity: 1;
+    color: var(--kore-text-1);
+    background: var(--kore-bg-1);
+    caret-color: var(--kore-text-1);
+    border-top: 1px solid var(--kore-border-2);
+    font-size: 16px;
+  }
+
+  .term-view .term-stage {
+    padding-bottom: calc(var(--kore-touch) + 12px);
+  }
+}

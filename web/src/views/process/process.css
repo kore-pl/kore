@@ -1,0 +1,187 @@
+/* 进程视图补充样式（web/src/views/process/process.css）
+   基础表格 / 抽屉 / 确认框沿用 styles/main.css 的 .proc-* 类；这里只补：
+   趋势图（Canvas + 读数面板）、端口表、守护建议卡、全系统工具与详情趋势区。
+   令牌全部来自 main.css 的 --kore-*，不新增 hex。 */
+
+.proc-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-3);
+}
+
+.proc-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kore-space-2);
+  padding: var(--kore-space-2) var(--kore-space-4) var(--kore-space-3);
+  font-size: var(--kore-font-12);
+}
+
+.proc-th-label {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--kore-touch);
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-12);
+}
+
+/* ---- 趋势图（Canvas，G-32） ---- */
+.proc-chart-body { padding: var(--kore-space-3) var(--kore-space-4) var(--kore-space-4); }
+
+.proc-chart-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--kore-space-3);
+}
+
+.proc-chart-mini { min-width: 0; }
+
+.proc-chart-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--kore-space-2);
+  font-size: var(--kore-font-13);
+  color: var(--kore-text-2);
+}
+
+.proc-chart-val {
+  margin-left: auto;
+  color: var(--kore-text-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.proc-chart-box { position: relative; display: block; }
+
+.proc-chart-canvas {
+  display: block;
+  width: 100%;
+  height: 120px;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.proc-chart-canvas:focus-visible { outline: 2px solid var(--kore-info); outline-offset: 2px; }
+
+.proc-chart-tip {
+  position: absolute;
+  z-index: var(--z-tip);
+  min-width: 96px;
+  padding: var(--kore-space-1) var(--kore-space-2);
+  border: 1px solid var(--kore-border-1);
+  border-radius: var(--kore-radius-control);
+  background: var(--kore-bg-1);
+  box-shadow: var(--kore-shadow);
+  font-size: var(--kore-font-12);
+  line-height: 1.5;
+  color: var(--kore-text-1);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.proc-chart-tip-time { color: var(--kore-text-3); font-size: var(--kore-font-12); }
+.proc-chart-tip-row { display: flex; align-items: center; gap: var(--kore-space-1); }
+.proc-chart-tip-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.proc-chart-note { margin: var(--kore-space-2) 0 0; font-size: var(--kore-font-12); color: var(--kore-text-3); line-height: 1.5; }
+
+/* ---- 详情内趋势区 ---- */
+.proc-trend-section {
+  margin-top: var(--kore-space-4);
+  padding-top: var(--kore-space-3);
+  border-top: 1px solid var(--kore-border-2);
+}
+
+/* ---- 端口表 ---- */
+.proc-port-wrap { overflow-x: auto; }
+
+.proc-port-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--kore-font-12);
+  table-layout: fixed;
+}
+
+.proc-port-table th {
+  padding: var(--kore-space-1) var(--kore-space-2);
+  text-align: left;
+  font-weight: 400;
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-3);
+  border-bottom: 1px solid var(--kore-border-2);
+}
+
+.proc-port-table td {
+  padding: var(--kore-space-2);
+  border-top: 1px solid var(--kore-border-2);
+  word-break: break-all;
+  font-variant-numeric: tabular-nums;
+}
+
+.proc-port-table tbody tr:first-child td { border-top: 0; }
+.proc-port-meta { margin: var(--kore-space-2) 0 0; font-size: var(--kore-font-12); color: var(--kore-text-3); line-height: 1.6; }
+
+/* ---- 守护建议 ---- */
+.proc-wd-card {
+  padding: var(--kore-space-2) var(--kore-space-3);
+  background: var(--kore-bg-0);
+  border: 1px solid var(--kore-border-2);
+  border-left: 3px solid var(--kore-info);
+  border-radius: var(--kore-radius-control);
+}
+
+.proc-wd-row { margin: 0 0 var(--kore-space-2); font-size: var(--kore-font-12); line-height: 1.7; color: var(--kore-text-2); word-break: break-word; }
+.proc-wd-row:last-child { margin-bottom: 0; }
+.proc-wd-k { color: var(--kore-text-3); }
+
+.proc-wd-pre {
+  margin: var(--kore-space-1) 0;
+  max-height: 180px;
+  overflow: auto;
+  padding: var(--kore-space-2);
+  background: var(--kore-bg-1);
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-control);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--kore-font-12);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.proc-wd-boundary { margin: var(--kore-space-2) 0 0; font-size: var(--kore-font-12); color: var(--kore-text-3); line-height: 1.6; }
+
+/* ---- 全系统工具 ---- */
+.proc-global-actions { display: flex; flex-wrap: wrap; gap: var(--kore-space-2); padding: var(--kore-space-2) var(--kore-space-4) 0; }
+.proc-global-body { padding: var(--kore-space-2) var(--kore-space-4) var(--kore-space-4); }
+.proc-global-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--kore-space-2); margin-bottom: var(--kore-space-2); }
+.proc-global-filter .proc-input { flex: 1 1 160px; }
+.proc-global-meta { margin: var(--kore-space-2) 0 0; font-size: var(--kore-font-12); color: var(--kore-text-3); line-height: 1.6; }
+
+/* ---- 手机（<640px）：触摸目标 ≥44px，端口表转卡片 ---- */
+@media (max-width: 639px) {
+  .proc-global-actions .btn,
+  .proc-global-filter .btn,
+  .proc-global-filter .proc-input { min-height: var(--kore-touch); }
+  .proc-chart-grid { grid-template-columns: 1fr; }
+  .proc-chart-canvas { height: 96px; }
+  .proc-port-table thead { display: none; }
+  .proc-port-table,
+  .proc-port-table tbody,
+  .proc-port-table tr,
+  .proc-port-table td { display: block; width: 100%; }
+  .proc-port-table tr { padding: var(--kore-space-2) 0; border-top: 1px solid var(--kore-border-2); }
+  .proc-port-table tbody tr:first-child { border-top: 0; }
+  .proc-port-table td { padding: 2px var(--kore-space-2); border-top: 0; }
+  .proc-port-table td::before {
+    content: attr(data-label) '：';
+    display: inline-block;
+    min-width: 52px;
+    color: var(--kore-text-3);
+    font-size: var(--kore-font-12);
+  }
+}
+
+@media (min-width: 640px) {
+  .proc-chart-grid { grid-template-columns: 1fr 1fr; }
+}

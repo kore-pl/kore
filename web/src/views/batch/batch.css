@@ -1,0 +1,667 @@
+/* 批量操作视图样式（web/src/views/batch/batch.css）
+   约束：
+   - 颜色只写 var(--kore-*) 令牌（深浅色由 theme.css 的 data-kore-effective 切换）；
+   - 间距走 4/8/12/16/24，字号走 12/13/14/15/16/20/32，圆角走 4/6；
+   - 类名统一 batch- 前缀，不污染其它视图；
+   - 手机 390px：无整页横向滚动，所有可点元素命中区 ≥44px。 */
+
+/* ===== 页面骨架 ===== */
+
+.batch-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-4);
+  min-width: 0;
+}
+
+.batch-hero {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.batch-eyebrow {
+  margin: 0 0 var(--kore-space-1);
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.batch-title {
+  margin: 0;
+  color: var(--kore-text-1);
+  font-size: var(--kore-font-32);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -.02em;
+}
+
+.batch-lede {
+  margin: var(--kore-space-2) 0 0;
+  max-width: 68ch;
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-13);
+  line-height: 1.6;
+}
+
+/* ===== 四步进度 ===== */
+
+.batch-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kore-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.batch-step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kore-space-2);
+  min-height: 34px;
+  padding: 0 var(--kore-space-3);
+  color: var(--kore-text-3);
+  background: var(--kore-bg-1);
+  border: 1px solid var(--kore-border-1);
+  border-radius: 999px;
+  font-size: var(--kore-font-12);
+  white-space: nowrap;
+  transition: color .15s ease, background .15s ease, border-color .15s ease;
+}
+
+.batch-step-index {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: var(--kore-text-3);
+  background: var(--kore-bg-2);
+  border-radius: 50%;
+  font-size: var(--kore-font-12);
+  font-weight: 600;
+}
+
+.batch-step-index svg { width: 10px; height: 10px; }
+
+.batch-step.is-active {
+  color: var(--kore-text-1);
+  background: color-mix(in srgb, var(--kore-info) 10%, var(--kore-bg-1));
+  border-color: color-mix(in srgb, var(--kore-info) 60%, var(--kore-border-1));
+}
+
+.batch-step.is-active .batch-step-index {
+  color: var(--kore-bg-0);
+  background: var(--kore-info);
+}
+
+.batch-step.is-done { color: var(--kore-text-2); }
+
+.batch-step.is-done .batch-step-index {
+  color: var(--kore-success);
+  background: color-mix(in srgb, var(--kore-success) 18%, var(--kore-bg-2));
+}
+
+/* ===== 状态行 ===== */
+
+.batch-status {
+  margin: 0;
+  min-height: 20px;
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-13);
+  line-height: 1.5;
+}
+
+.batch-status.is-ok { color: var(--kore-success); }
+.batch-status.is-fail { color: var(--kore-danger); }
+.batch-status.is-muted { color: var(--kore-text-3); }
+
+/* ===== 面板 ===== */
+
+.batch-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-3);
+  min-width: 0;
+  padding: var(--kore-space-4);
+  background: var(--kore-bg-1);
+  border: 1px solid var(--kore-border-1);
+  border-radius: var(--kore-radius-container);
+}
+
+.batch-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--kore-space-3);
+  flex-wrap: wrap;
+}
+
+.batch-panel-heading { min-width: 0; }
+
+.batch-panel-title {
+  margin: 0;
+  color: var(--kore-text-1);
+  font-size: var(--kore-font-15);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.batch-panel-sub {
+  margin: var(--kore-space-1) 0 0;
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+  line-height: 1.5;
+}
+
+/* ===== 场景卡片 ===== */
+
+.batch-scenarios {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--kore-space-3);
+}
+
+.batch-scenario {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--kore-space-3);
+  min-height: 44px;
+  padding: var(--kore-space-4);
+  color: var(--kore-text-1);
+  text-align: left;
+  background: linear-gradient(180deg, var(--kore-bg-1), color-mix(in srgb, var(--kore-bg-2) 55%, var(--kore-bg-1)));
+  border: 1px solid var(--kore-border-1);
+  border-radius: var(--kore-radius-container);
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, transform .15s ease;
+}
+
+.batch-scenario:hover {
+  background: linear-gradient(180deg, var(--kore-bg-1), var(--kore-bg-2));
+  border-color: color-mix(in srgb, var(--kore-info) 45%, var(--kore-border-1));
+  transform: translateY(-1px);
+}
+
+.batch-scenario:focus-visible {
+  outline: 2px solid var(--kore-info);
+  outline-offset: 2px;
+}
+
+.batch-scenario-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  color: var(--kore-info);
+  background: radial-gradient(120% 120% at 20% 0%, color-mix(in srgb, var(--kore-info) 22%, transparent), color-mix(in srgb, var(--kore-info) 8%, var(--kore-bg-2)));
+  border: 1px solid color-mix(in srgb, var(--kore-info) 25%, var(--kore-border-2));
+  border-radius: var(--kore-radius-container);
+}
+
+.batch-scenario-icon svg { width: 20px; height: 20px; }
+
+.batch-scenario-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-1);
+  flex: 1;
+  min-width: 0;
+}
+
+.batch-scenario-title {
+  color: var(--kore-text-1);
+  font-size: var(--kore-font-15);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.batch-scenario-desc {
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+  line-height: 1.6;
+}
+
+.batch-scenario-copy .chip { align-self: flex-start; margin-top: var(--kore-space-1); }
+
+/* ===== 操作切换 ===== */
+
+.batch-op-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kore-space-2);
+}
+
+.batch-op {
+  min-height: 36px;
+  padding: 0 var(--kore-space-3);
+  color: var(--kore-text-2);
+  background: var(--kore-bg-2);
+  border: 1px solid var(--kore-border-1);
+  border-radius: 999px;
+  font-size: var(--kore-font-13);
+  cursor: pointer;
+  transition: color .15s ease, background .15s ease, border-color .15s ease;
+}
+
+.batch-op:hover {
+  color: var(--kore-text-1);
+  border-color: color-mix(in srgb, var(--kore-info) 45%, var(--kore-border-1));
+}
+
+.batch-op.is-active {
+  color: var(--kore-text-1);
+  background: color-mix(in srgb, var(--kore-info) 12%, var(--kore-bg-1));
+  border-color: color-mix(in srgb, var(--kore-info) 60%, var(--kore-border-1));
+}
+
+.batch-op.is-danger {
+  color: var(--kore-danger);
+  border-color: color-mix(in srgb, var(--kore-danger) 45%, var(--kore-border-1));
+}
+
+.batch-op.is-danger.is-active {
+  background: color-mix(in srgb, var(--kore-danger) 10%, var(--kore-bg-1));
+  border-color: var(--kore-danger);
+}
+
+/* ===== 目标清单 ===== */
+
+.batch-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kore-space-2);
+  flex-wrap: wrap;
+}
+
+.batch-count {
+  margin: 0;
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+}
+
+.batch-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kore-space-2);
+}
+
+.batch-toolbar-actions .btn {
+  min-height: 32px;
+  font-size: var(--kore-font-12);
+}
+
+.batch-targets {
+  display: flex;
+  flex-direction: column;
+  max-height: 360px;
+  overflow-y: auto;
+  background: var(--kore-bg-0);
+  border: 1px solid var(--kore-border-1);
+  border-radius: var(--kore-radius-container);
+}
+
+.batch-target {
+  display: flex;
+  align-items: center;
+  gap: var(--kore-space-3);
+  min-height: 44px;
+  padding: var(--kore-space-2) var(--kore-space-3);
+  border-bottom: 1px solid var(--kore-border-2);
+  cursor: pointer;
+  transition: background .12s ease;
+}
+
+.batch-target:last-child { border-bottom: 0; }
+.batch-target:hover { background: var(--kore-bg-1); }
+
+.batch-target input[type='checkbox'] {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--kore-info);
+  cursor: pointer;
+}
+
+.batch-target-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-1);
+  flex: 1;
+  min-width: 0;
+}
+
+.batch-target-name {
+  color: var(--kore-text-1);
+  font-size: var(--kore-font-13);
+  line-height: 1.4;
+  word-break: break-all;
+}
+
+.batch-target-meta {
+  overflow: hidden;
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.batch-target .kore-status {
+  flex: 0 0 auto;
+  max-width: 45%;
+}
+
+/* ===== 动作条 / 提示 ===== */
+
+.batch-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--kore-space-2);
+  flex-wrap: wrap;
+}
+
+.batch-actions .batch-meta { margin-right: auto; }
+.batch-actions .btn { min-height: 36px; }
+
+.batch-meta {
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+}
+
+.batch-hint {
+  margin: 0;
+  padding: var(--kore-space-4);
+  color: var(--kore-text-3);
+  text-align: center;
+  font-size: var(--kore-font-13);
+  line-height: 1.7;
+  border: 1px dashed var(--kore-border-1);
+  border-radius: var(--kore-radius-container);
+}
+
+.batch-hint.is-warn {
+  padding: var(--kore-space-2) var(--kore-space-3);
+  color: var(--kore-warning);
+  text-align: left;
+  border-color: color-mix(in srgb, var(--kore-warning) 45%, var(--kore-border-1));
+}
+
+/* ===== 预览 ===== */
+
+.batch-preview-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--kore-space-2);
+}
+
+.batch-preview-figure {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--kore-space-1);
+  margin-right: var(--kore-space-2);
+}
+
+.batch-preview-count {
+  color: var(--kore-text-1);
+  font-size: var(--kore-font-20);
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.batch-preview-unit { color: var(--kore-text-3); font-size: var(--kore-font-12); }
+
+.batch-preview-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--kore-bg-0);
+  border: 1px solid var(--kore-border-1);
+  border-radius: var(--kore-radius-container);
+}
+
+.batch-preview-item {
+  display: flex;
+  align-items: center;
+  gap: var(--kore-space-3);
+  min-height: 40px;
+  padding: var(--kore-space-2) var(--kore-space-3);
+  border-bottom: 1px solid var(--kore-border-2);
+  font-size: var(--kore-font-13);
+}
+
+.batch-preview-item:last-child { border-bottom: 0; }
+
+.batch-preview-index {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  color: var(--kore-text-3);
+  background: var(--kore-bg-2);
+  border-radius: 50%;
+  font-size: var(--kore-font-12);
+}
+
+.batch-preview-name { flex: 1; min-width: 0; word-break: break-all; }
+
+.batch-preview-note {
+  flex: 0 0 auto;
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+}
+
+/* ===== 危险提示 ===== */
+
+.batch-warning {
+  display: flex;
+  gap: var(--kore-space-3);
+  padding: var(--kore-space-3) var(--kore-space-4);
+  color: var(--kore-text-1);
+  background: color-mix(in srgb, var(--kore-danger) 8%, var(--kore-bg-1));
+  border: 1px solid color-mix(in srgb, var(--kore-danger) 45%, var(--kore-border-1));
+  border-left: 3px solid var(--kore-danger);
+  border-radius: var(--kore-radius-container);
+}
+
+.batch-warning svg {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  color: var(--kore-danger);
+}
+
+/* 可逆的危险操作（如批量停用站点）用警告黄，不占 danger 红（DESIGN-SYSTEM C7）。 */
+.batch-warning.is-warn {
+  background: color-mix(in srgb, var(--kore-warning) 8%, var(--kore-bg-1));
+  border-color: color-mix(in srgb, var(--kore-warning) 45%, var(--kore-border-1));
+  border-left-color: var(--kore-warning);
+}
+
+.batch-warning.is-warn svg { color: var(--kore-warning); }
+
+.batch-warning-title {
+  margin: 0;
+  font-size: var(--kore-font-13);
+  line-height: 1.6;
+}
+
+.batch-warning-sub {
+  margin: var(--kore-space-1) 0 0;
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-12);
+  line-height: 1.5;
+}
+
+/* ===== 执行与结果 ===== */
+
+.batch-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--kore-space-3);
+}
+
+.batch-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-1);
+  padding: var(--kore-space-3);
+  background: var(--kore-bg-2);
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-container);
+}
+
+.batch-stat-value {
+  color: var(--kore-text-1);
+  font-size: var(--kore-font-20);
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.batch-stat-label { color: var(--kore-text-3); font-size: var(--kore-font-12); }
+.batch-stat.is-ok .batch-stat-value { color: var(--kore-success); }
+.batch-stat.is-fail .batch-stat-value { color: var(--kore-danger); }
+
+.batch-progress {
+  height: 6px;
+  overflow: hidden;
+  background: var(--kore-bg-2);
+  border-radius: 999px;
+}
+
+.batch-progress-fill {
+  height: 100%;
+  background: var(--kore-info);
+  border-radius: inherit;
+  transition: width .2s ease;
+}
+
+.batch-progress.is-done .batch-progress-fill { background: var(--kore-success); }
+
+.batch-run-line {
+  margin: 0;
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-13);
+  line-height: 1.5;
+}
+
+.batch-results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-2);
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.batch-result {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--kore-space-3);
+  padding: var(--kore-space-2) var(--kore-space-3);
+  background: var(--kore-bg-0);
+  border: 1px solid var(--kore-border-1);
+  border-left: 3px solid var(--kore-border-1);
+  border-radius: var(--kore-radius-control);
+  font-size: var(--kore-font-13);
+}
+
+.batch-result.is-ok { border-left-color: var(--kore-success); }
+.batch-result.is-fail { border-left-color: var(--kore-danger); }
+
+.batch-badge {
+  flex: 0 0 auto;
+  padding: 0 var(--kore-space-2);
+  border-radius: 999px;
+  font-size: var(--kore-font-12);
+  line-height: 1.7;
+}
+
+.batch-result.is-ok .batch-badge {
+  color: var(--kore-success);
+  background: color-mix(in srgb, var(--kore-success) 12%, transparent);
+}
+
+.batch-result.is-fail .batch-badge {
+  color: var(--kore-danger);
+  background: color-mix(in srgb, var(--kore-danger) 12%, transparent);
+}
+
+.batch-result-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-1);
+  min-width: 0;
+}
+
+.batch-result-name {
+  color: var(--kore-text-1);
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.batch-result-detail {
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-12);
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+/* ===== 手机（<640px）===== */
+
+@media (max-width: 639px) {
+  .batch-page { gap: var(--kore-space-3); }
+
+  /* 步骤条在窄屏横向滚动，滚动条隐藏；整页不产生横向溢出。 */
+  .batch-steps {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: var(--kore-space-1);
+    scrollbar-width: none;
+  }
+  .batch-steps::-webkit-scrollbar { display: none; }
+  .batch-step { flex: 0 0 auto; min-height: var(--kore-touch); }
+
+  .batch-panel { padding: var(--kore-space-3); }
+  .batch-scenarios { grid-template-columns: 1fr; }
+  .batch-scenario { padding: var(--kore-space-3); }
+  .batch-op { min-height: var(--kore-touch); }
+  .batch-toolbar-actions .btn { min-height: var(--kore-touch); }
+
+  .batch-targets { max-height: none; }
+  .batch-target { min-height: 48px; }
+  .batch-target .kore-status { max-width: 50%; }
+
+  .batch-actions { flex-direction: column-reverse; align-items: stretch; }
+  .batch-actions .batch-meta { margin: 0; text-align: center; }
+  .batch-actions .btn { width: 100%; min-height: var(--kore-touch); }
+
+  .batch-preview-list,
+  .batch-results { max-height: none; }
+
+  .batch-preview-item { flex-wrap: wrap; }
+  .batch-preview-note { margin-left: calc(20px + var(--kore-space-3)); }
+
+  .batch-stat { padding: var(--kore-space-2); }
+  .batch-stat-value { font-size: var(--kore-font-15); }
+}
+
+/* 尊重系统的「减少动态效果」。 */
+@media (prefers-reduced-motion: reduce) {
+  .batch-step,
+  .batch-scenario,
+  .batch-op,
+  .batch-target,
+  .batch-progress-fill { transition: none; }
+  .batch-scenario:hover { transform: none; }
+}

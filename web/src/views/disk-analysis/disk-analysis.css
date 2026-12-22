@@ -1,0 +1,323 @@
+/* 磁盘分析视图样式（web/src/views/disk-analysis）：
+   类名统一 kore-disk- 前缀；颜色只走 var(--kore-*) 令牌；间距 4/8/12/16/24；
+   手机（<640px）触摸目标 ≥44px；动效尊重 prefers-reduced-motion。 */
+
+.kore-disk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-4);
+  min-width: 0;
+  padding-bottom: var(--kore-space-6);
+}
+
+/* ===== 页头 ===== */
+.kore-disk-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--kore-space-4);
+  flex-wrap: wrap;
+}
+
+.kore-disk-head-text { min-width: 0; flex: 1 1 320px; }
+
+.kore-disk-title {
+  margin: 0;
+  font-size: var(--kore-font-20);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.kore-disk-sub {
+  margin: var(--kore-space-1) 0 0;
+  font-size: var(--kore-font-13);
+  color: var(--kore-text-2);
+  line-height: 1.6;
+  max-width: 76ch;
+}
+
+.kore-disk-run { flex: none; }
+
+.kore-disk-tabs .kore-tablist { flex-wrap: wrap; }
+
+.kore-disk-hint {
+  margin: 0;
+  padding: var(--kore-space-2) var(--kore-space-3);
+  border-left: 3px solid var(--kore-info);
+  border-radius: var(--kore-radius-control);
+  background: var(--kore-bg-1);
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-12);
+  line-height: 1.6;
+}
+
+/* ===== 进度 ===== */
+.kore-disk-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-2);
+  padding: var(--kore-space-3) var(--kore-space-4);
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-container);
+  background: var(--kore-bg-1);
+}
+
+.kore-disk-progress-track {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--kore-bg-0);
+}
+
+.kore-disk-progress-bar {
+  display: block;
+  height: 100%;
+  width: 32%;
+  border-radius: 3px;
+  background: var(--kore-info);
+  animation: kore-disk-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes kore-disk-slide {
+  0% { margin-left: -32%; }
+  100% { margin-left: 100%; }
+}
+
+/* ===== 空态 ===== */
+
+/* ===== 结果 ===== */
+.kore-disk-result { display: flex; flex-direction: column; gap: var(--kore-space-4); }
+
+.kore-disk-banner {
+  padding: var(--kore-space-2) var(--kore-space-3);
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-control);
+  background: var(--kore-bg-1);
+  font-size: var(--kore-font-12);
+  line-height: 1.6;
+  color: var(--kore-text-2);
+  overflow-wrap: anywhere;
+}
+
+.kore-disk-banner.is-hint { border-color: var(--kore-warning); color: var(--kore-text-1); }
+
+.kore-disk-summary {
+  margin: 0;
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-3);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.kore-disk-grid {
+  display: grid;
+  grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+  gap: var(--kore-space-4);
+  align-items: start;
+}
+
+.kore-disk-right { display: flex; flex-direction: column; gap: var(--kore-space-4); min-width: 0; }
+
+.kore-disk-card { padding: var(--kore-space-4); min-width: 0; }
+
+/* 读数面板要能溢出卡片（G-32 §13-12）：覆盖 .panel 的 overflow:hidden。 */
+.panel.kore-disk-card { overflow: visible; margin-bottom: 0; }
+
+.kore-disk-card-title {
+  margin: 0 0 var(--kore-space-3);
+  font-size: var(--kore-font-15);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.kore-disk-muted {
+  margin: var(--kore-space-2) 0 0;
+  font-size: var(--kore-font-12);
+  line-height: 1.6;
+  color: var(--kore-text-3);
+}
+
+/* ===== 占比环 ===== */
+.kore-disk-ring-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--kore-space-3);
+  min-width: 0;
+}
+
+.kore-disk-ring {
+  width: 240px;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.kore-disk-arc {
+  cursor: pointer;
+  transition: opacity 0.12s ease;
+  outline: none;
+}
+
+.kore-disk-arc:hover,
+.kore-disk-arc.is-active { opacity: 0.8; }
+
+.kore-disk-arc:focus-visible { stroke-width: 38px; }
+
+.kore-disk-legend {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kore-disk-legend li + li { border-top: 1px solid var(--kore-border-2); }
+
+.kore-disk-legend-item {
+  display: flex;
+  align-items: center;
+  gap: var(--kore-space-2);
+  width: 100%;
+  min-height: 36px;
+  padding: var(--kore-space-1) var(--kore-space-2);
+  border: 0;
+  border-radius: var(--kore-radius-control);
+  background: none;
+  color: var(--kore-text-1);
+  font: inherit;
+  font-size: var(--kore-font-12);
+  text-align: left;
+  cursor: pointer;
+}
+
+.kore-disk-legend-item:hover { background: var(--kore-bg-2); }
+
+.kore-disk-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+
+.kore-disk-legend-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kore-disk-legend-val {
+  color: var(--kore-text-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 读数面板：绝对定位在环容器内，容器不裁切；pointer-events:none 不挡手势。 */
+.kore-disk-tip {
+  position: absolute;
+  z-index: var(--z-tip, 50);
+  max-width: 280px;
+  padding: var(--kore-space-2) var(--kore-space-3);
+  border: 1px solid var(--kore-border-1);
+  border-radius: var(--kore-radius-container);
+  background: var(--kore-bg-2);
+  box-shadow: var(--kore-shadow);
+  color: var(--kore-text-1);
+  font-size: var(--kore-font-12);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+
+/* ===== 大文件 ===== */
+.kore-disk-files { margin: 0; padding: 0; list-style: none; }
+
+.kore-disk-file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--kore-space-3);
+  align-items: center;
+  padding: var(--kore-space-2) 0;
+  border-top: 1px solid var(--kore-border-2);
+  font-size: var(--kore-font-13);
+}
+
+.kore-disk-file:first-child { border-top: 0; }
+
+.kore-disk-file-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.kore-disk-file-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.kore-disk-file-path {
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-3);
+  overflow-wrap: anywhere;
+}
+
+.kore-disk-file-time {
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.kore-disk-file-size {
+  font-weight: 600;
+  color: var(--kore-warning);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ===== 建议 ===== */
+.kore-disk-advice-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--kore-space-2); }
+
+.kore-disk-advice {
+  display: flex;
+  gap: var(--kore-space-3);
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: var(--kore-space-3);
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-container);
+  background: var(--kore-bg-0);
+}
+
+.kore-disk-advice-main { display: flex; flex-direction: column; gap: var(--kore-space-1); min-width: 0; }
+
+.kore-disk-advice-title { font-size: var(--kore-font-13); font-weight: 600; }
+
+.kore-disk-advice-reason { font-size: var(--kore-font-12); color: var(--kore-text-3); line-height: 1.6; }
+
+.kore-disk-go { flex: none; }
+
+.kore-disk-foot {
+  margin: var(--kore-space-2) 0 0;
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-3);
+  line-height: 1.6;
+}
+
+.kore-disk-foot code { font-size: var(--kore-font-12); }
+
+/* ===== 手机（<640px）：单列、触摸目标 ≥44px ===== */
+@media (max-width: 639px) {
+  .kore-disk { gap: var(--kore-space-3); }
+  .kore-disk-head { gap: var(--kore-space-2); }
+  .kore-disk-run { width: 100%; min-height: var(--kore-touch); }
+  .kore-disk-grid { grid-template-columns: minmax(0, 1fr); }
+  .kore-disk-legend-item { min-height: var(--kore-touch); }
+  .kore-disk-file { grid-template-columns: minmax(0, 1fr) auto; }
+  .kore-disk-file-time { display: none; }
+  .kore-disk-advice { flex-direction: column; }
+  .kore-disk-go { width: 100%; min-height: var(--kore-touch); }
+  .kore-disk-ring { width: 200px; }
+}
+
+@media (max-width: 1023px) and (min-width: 640px) {
+  .kore-disk-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kore-disk-progress-bar { animation: none; width: 40%; }
+  .kore-disk-arc { transition: none; }
+}

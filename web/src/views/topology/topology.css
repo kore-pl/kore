@@ -1,0 +1,210 @@
+/* 服务拓扑视图样式（web/src/views/topology）：
+   类名统一 kore-topo- 前缀；颜色只走 var(--kore-*) 令牌；间距 4/8/12/16/24。
+   窄屏（<640px）用 CSS 切到等价列表，不做 JS 宽度探测（conventions §8）。
+   触摸目标 ≥44px；动效只做 hover 描边，尊重 prefers-reduced-motion。 */
+
+.kore-topo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-3);
+  min-width: 0;
+  padding-bottom: var(--kore-space-6);
+}
+
+.kore-topo-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--kore-space-4);
+  flex-wrap: wrap;
+}
+
+.kore-topo-head-text { min-width: 0; flex: 1 1 320px; }
+
+.kore-topo-title {
+  margin: 0;
+  font-size: var(--kore-font-20);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.kore-topo-sub {
+  margin: var(--kore-space-1) 0 0;
+  max-width: 76ch;
+  font-size: var(--kore-font-13);
+  line-height: 1.6;
+  color: var(--kore-text-2);
+}
+
+.kore-topo-refresh { flex: none; }
+
+.kore-topo-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kore-space-2) var(--kore-space-4);
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-2);
+}
+
+.kore-topo-legend-item { display: inline-flex; align-items: center; gap: var(--kore-space-1); }
+
+.kore-topo-legend-item i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+/* ===== 关系图 ===== */
+.kore-topo-stage {
+  position: relative;
+  overflow: auto;
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-container);
+  background: var(--kore-bg-0);
+  min-height: 220px;
+}
+
+.kore-topo-svg {
+  display: block;
+  width: 100%;
+  min-width: 560px;
+  height: auto;
+  touch-action: pan-x pan-y;
+}
+
+.kore-topo-edge { stroke: var(--kore-border-1); stroke-width: 1.5; fill: none; }
+
+.kore-topo-edge-dir { stroke: var(--kore-text-3); stroke-width: 1.5; fill: var(--kore-text-3); }
+
+.kore-topo-node { cursor: pointer; outline: none; }
+
+.kore-topo-node-box {
+  fill: var(--kore-bg-1);
+  stroke-width: 1.5;
+  transition: stroke-width 0.15s ease;
+}
+
+.kore-topo-node:hover .kore-topo-node-box,
+.kore-topo-node:focus-visible .kore-topo-node-box { stroke-width: 2.5; }
+
+.kore-topo-node:focus-visible .kore-topo-node-box { outline: 2px solid var(--kore-info); }
+
+.kore-topo-node-name { fill: var(--kore-text-1); font-size: 12px; font-weight: 600; }
+
+.kore-topo-node-meta { fill: var(--kore-text-3); font-size: 10px; }
+
+/* ===== 手机列表（桌面隐藏） ===== */
+.kore-topo-list {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-container);
+  background: var(--kore-bg-1);
+}
+
+.kore-topo-list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--kore-space-2);
+  min-height: var(--kore-touch);
+  padding: var(--kore-space-2) var(--kore-space-3);
+  font-size: var(--kore-font-13);
+}
+
+.kore-topo-list-row + .kore-topo-list-row { border-top: 1px solid var(--kore-border-2); }
+
+.kore-topo-list-main {
+  display: flex;
+  align-items: center;
+  gap: var(--kore-space-2);
+  flex: 1;
+  min-width: 0;
+  min-height: var(--kore-touch);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kore-topo-list-main:hover .kore-topo-list-name { color: var(--kore-info); }
+
+.kore-topo-list-dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+
+.kore-topo-list-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+.kore-topo-list-go {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--kore-touch);
+  color: var(--kore-info);
+  font-size: var(--kore-font-12);
+  text-decoration: none;
+}
+
+/* ===== 说明 ===== */
+.kore-topo-note {
+  margin: 0;
+  font-size: var(--kore-font-12);
+  line-height: 1.6;
+  color: var(--kore-text-3);
+}
+
+.kore-topo-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ===== 读数面板：fixed 挂视图顶层，不被 stage 的 overflow 裁切（G-32 §13-12）。
+   pointer-events:none 不挡手势；只有内部「查看详情」链接恢复可点。 ===== */
+.kore-topo-tip {
+  position: fixed;
+  z-index: var(--z-tip, 50);
+  width: 240px;
+  padding: var(--kore-space-2) var(--kore-space-3);
+  border: 1px solid var(--kore-border-1);
+  border-radius: var(--kore-radius-container);
+  background: var(--kore-bg-2);
+  box-shadow: var(--kore-shadow);
+  color: var(--kore-text-1);
+  font-size: var(--kore-font-12);
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.kore-topo-tip-title { font-weight: 600; margin-bottom: 2px; }
+
+.kore-topo-tip-row { color: var(--kore-text-2); overflow-wrap: anywhere; }
+
+.kore-topo-tip-go {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin-top: var(--kore-space-1);
+  color: var(--kore-info);
+  font-size: var(--kore-font-12);
+  text-decoration: none;
+  pointer-events: auto;
+}
+
+/* ===== 手机（<640px）：stage 隐藏、列表显示（与旧实现同一断点） ===== */
+@media (max-width: 640px) {
+  .kore-topo-stage { display: none; }
+  .kore-topo-list { display: block; }
+  .kore-topo-refresh { width: 100%; min-height: var(--kore-touch); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kore-topo-node-box { transition: none; }
+}

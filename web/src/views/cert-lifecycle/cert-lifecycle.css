@@ -1,0 +1,147 @@
+/* 证书看板样式（web/src/views/cert-lifecycle/）：新类统一 .clv- 前缀，
+   只复用 --kore-* 令牌与 main.css 的基础类，不覆盖其它视图。 */
+
+/* ===== 页面骨架 ===== */
+.clv-page { min-width: 0; }
+.clv-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--kore-space-3); }
+.clv-head-text { flex: 1 1 420px; min-width: 0; }
+.clv-head-actions { flex: 0 0 auto; align-items: center; }
+.clv-auto {
+  display: inline-flex; align-items: center; gap: var(--kore-space-2);
+  color: var(--kore-text-2); font-size: var(--kore-font-12);
+  min-height: 32px; cursor: pointer;
+}
+.clv-auto input { width: 16px; height: 16px; accent-color: var(--kore-info); }
+
+/* ===== 页面级提示 ===== */
+.clv-notice {
+  display: flex; align-items: flex-start; gap: var(--kore-space-2);
+  margin-bottom: var(--kore-space-4); padding: var(--kore-space-2) var(--kore-space-3);
+  background: var(--kore-bg-1); border: 1px solid var(--kore-border-1);
+  border-left: 3px solid var(--kore-info); border-radius: var(--kore-radius-container);
+  font-size: var(--kore-font-12); line-height: 1.5;
+}
+.clv-notice.is-ok { border-left-color: var(--kore-success); }
+.clv-notice.is-error { border-left-color: var(--kore-danger); }
+.clv-notice-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.clv-notice-close {
+  flex: 0 0 auto; min-width: 32px; min-height: 32px; padding: 0;
+  background: transparent; border: 0; color: var(--kore-text-3);
+  font-size: var(--kore-font-20); line-height: 1; cursor: pointer;
+}
+.clv-notice-close:hover { color: var(--kore-text-1); }
+
+/* ===== 概览卡 ===== */
+.clv-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--kore-space-3); margin-bottom: var(--kore-space-2); }
+.clv-stat {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0;
+  padding: var(--kore-space-3) var(--kore-space-4);
+  background: var(--kore-bg-1); border: 1px solid var(--kore-border-1);
+  border-radius: var(--kore-radius-container);
+}
+.clv-stat-k { color: var(--kore-text-2); font-size: var(--kore-font-12); }
+.clv-stat-v {
+  color: var(--kore-text-1); font-size: var(--kore-font-32); font-weight: 600;
+  line-height: 1.1; font-variant-numeric: tabular-nums;
+}
+.clv-stat-hint { color: var(--kore-text-3); font-size: var(--kore-font-12); }
+.clv-stat[data-tone='warn'] .clv-stat-v { color: var(--kore-warning); }
+.clv-stat[data-tone='fatal'] .clv-stat-v { color: var(--kore-danger); }
+.clv-stat[data-tone='good'] .clv-stat-v { color: var(--kore-success); }
+
+.clv-note { margin: var(--kore-space-1) 0 var(--kore-space-3); color: var(--kore-text-3); font-size: var(--kore-font-12); line-height: 1.5; }
+
+/* ===== 表格（桌面表格 / 手机卡片） ===== */
+.clv-table-host {
+  overflow-x: auto;
+  border: 1px solid var(--kore-border-1); border-radius: var(--kore-radius-container);
+  background: var(--kore-bg-1);
+}
+.clv-table { width: 100%; border-collapse: collapse; font-size: var(--kore-font-13); }
+.clv-table th {
+  padding: var(--kore-space-2) var(--kore-space-4); text-align: left;
+  color: var(--kore-text-3); font-size: var(--kore-font-12); font-weight: 400;
+  white-space: nowrap; border-bottom: 1px solid var(--kore-border-2);
+}
+.clv-table td { padding: var(--kore-space-3) var(--kore-space-4); vertical-align: top; border-top: 1px solid var(--kore-border-2); }
+.clv-row { cursor: pointer; }
+.clv-row:hover { background: var(--kore-bg-2); }
+.clv-row:focus-visible { outline: 2px solid var(--kore-info); outline-offset: -2px; }
+.clv-row.is-soon { box-shadow: inset 3px 0 0 var(--kore-warning); }
+.clv-row.is-expired { box-shadow: inset 3px 0 0 var(--kore-danger); }
+.clv-cell-domain { min-width: 160px; }
+.clv-domain { font-weight: 600; word-break: break-all; }
+
+/* ===== 文本与状态 ===== */
+.clv-muted { display: block; color: var(--kore-text-3); font-size: var(--kore-font-12); line-height: 1.5; }
+.clv-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--kore-font-12); word-break: break-all; }
+.clv-truncate { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.clv-fail { color: var(--kore-danger); font-size: var(--kore-font-12); }
+.clv-pill {
+  display: inline-block; margin: 1px var(--kore-space-1) 1px 0; padding: 1px var(--kore-space-2);
+  background: var(--kore-bg-2); border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-control); color: var(--kore-text-2);
+  font-size: var(--kore-font-12); white-space: nowrap;
+}
+.clv-pill.is-ok { color: var(--kore-success); border-color: var(--kore-success); }
+.clv-pill.is-off { color: var(--kore-text-3); }
+.clv-days {
+  display: inline-block; padding: 1px var(--kore-space-2); border-radius: 999px;
+  font-size: var(--kore-font-12); font-weight: 600; font-variant-numeric: tabular-nums;
+  white-space: nowrap; background: var(--kore-bg-2); color: var(--kore-text-2);
+}
+.clv-days[data-tone='ok'] { color: var(--kore-success); }
+.clv-days[data-tone='warn'] { color: var(--kore-warning); }
+.clv-days[data-tone='fatal'] { color: var(--kore-danger); }
+
+/* ===== 快捷操作 ===== */
+.clv-ops { display: flex; flex-wrap: wrap; gap: var(--kore-space-1); }
+.clv-btn {
+  min-height: 36px; padding: 0 var(--kore-space-3);
+  color: var(--kore-text-1); background: var(--kore-bg-2);
+  border: 1px solid var(--kore-border-1); border-radius: var(--kore-radius-control);
+  font: inherit; font-size: var(--kore-font-12); cursor: pointer;
+}
+.clv-btn:hover:not(:disabled) { border-color: var(--kore-info); }
+.clv-btn:disabled { color: var(--kore-text-3); border-color: var(--kore-border-2); cursor: not-allowed; }
+.clv-btn-danger { color: var(--kore-danger); }
+.clv-btn-danger:hover:not(:disabled) { border-color: var(--kore-danger); }
+
+/* ===== 展开详情 ===== */
+.clv-detail td { background: var(--kore-bg-2); padding: var(--kore-space-3) var(--kore-space-4); }
+.clv-detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--kore-space-2) var(--kore-space-4); }
+.clv-detail-item { min-width: 0; }
+.clv-detail-k { color: var(--kore-text-3); font-size: var(--kore-font-12); margin-bottom: 2px; }
+.clv-detail-v { color: var(--kore-text-1); font-size: var(--kore-font-13); line-height: 1.5; word-break: break-all; }
+
+/* ===== 断点：640 / 1024 ===== */
+@media (max-width: 1023px) {
+  .clv-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 639px) {
+  .clv-head { flex-direction: column; align-items: stretch; }
+  .clv-head-actions { justify-content: flex-start; }
+  .clv-head-actions .btn, .clv-auto, .clv-ops .clv-btn, .clv-notice-close { min-height: var(--kore-touch); }
+  .clv-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--kore-space-2); }
+  .clv-stat { padding: var(--kore-space-2) var(--kore-space-3); }
+  .clv-stat-v { font-size: var(--kore-font-20); }
+  /* 表格转卡片：字段名走 td 的 data-label。 */
+  .clv-table-host { border: 0; background: transparent; overflow: visible; }
+  .clv-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .clv-table, .clv-table tbody, .clv-table tr, .clv-table td { display: block; width: 100%; box-sizing: border-box; }
+  .clv-table tbody tr.clv-row {
+    margin-bottom: var(--kore-space-2); padding: var(--kore-space-2) 0;
+    background: var(--kore-bg-1); border: 1px solid var(--kore-border-1);
+    border-radius: var(--kore-radius-container);
+  }
+  .clv-table tbody tr.clv-row.is-soon { border-color: var(--kore-warning); box-shadow: none; }
+  .clv-table tbody tr.clv-row.is-expired { border-color: var(--kore-danger); box-shadow: none; }
+  .clv-table td { display: flex; align-items: flex-start; gap: var(--kore-space-3); padding: var(--kore-space-1) var(--kore-space-3); border: 0; }
+  .clv-table td::before { content: attr(data-label); flex: 0 0 76px; padding-top: 2px; color: var(--kore-text-3); font-size: var(--kore-font-12); }
+  .clv-table td.clv-cell-domain { flex-wrap: wrap; }
+  .clv-detail { display: block; }
+  .clv-detail td { display: block; }
+  .clv-detail td::before { content: none; }
+  .clv-ops { flex: 1 1 auto; }
+  .clv-ops .clv-btn { flex: 1 1 auto; }
+}

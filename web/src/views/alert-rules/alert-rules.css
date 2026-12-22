@@ -1,0 +1,358 @@
+/* 告警规则视图样式（web/src/views/alert-rules/**）：只在 .ar-view 作用域内使用。
+   颜色全部走 var(--kore-*)，间距走 4/8/12/16/24，圆角 4/6；手机断点 640。 */
+
+.ar-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-6);
+  max-width: 980px;
+  min-width: 0;
+}
+
+/* ===== 页头：一个焦点（H1）+ 一句定位 + 规则概览 ===== */
+.ar-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--kore-space-4);
+  padding-top: var(--kore-space-2);
+}
+
+.ar-hero-copy { min-width: 0; }
+
+.ar-eyebrow {
+  margin: 0 0 var(--kore-space-2);
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.ar-title {
+  margin: 0;
+  color: var(--kore-text-1);
+  font-size: var(--kore-font-32);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.ar-lede {
+  max-width: 62ch;
+  margin: var(--kore-space-3) 0 0;
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-13);
+  line-height: 1.7;
+}
+
+.ar-pulse {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kore-space-2);
+}
+
+.ar-pulse-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kore-space-2);
+  min-height: 34px;
+  padding: 0 var(--kore-space-3);
+  color: var(--kore-text-2);
+  background: var(--kore-bg-1);
+  border: 1px solid var(--kore-border-1);
+  border-radius: 999px;
+  font-size: var(--kore-font-12);
+  white-space: nowrap;
+}
+
+.ar-pulse-item strong {
+  color: var(--kore-text-1);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ar-pulse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--kore-text-3);
+  flex: 0 0 auto;
+}
+
+.ar-pulse-dot.is-info { background: var(--kore-info); }
+.ar-pulse-dot.is-ok { background: var(--kore-success); }
+
+/* ===== 提示条 ===== */
+.ar-notice,
+.ar-error {
+  margin: 0;
+  padding: var(--kore-space-2) var(--kore-space-3);
+  background: var(--kore-bg-1);
+  border: 1px solid var(--kore-border-1);
+  border-radius: var(--kore-radius-control);
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-13);
+  line-height: 1.6;
+}
+
+.ar-notice { border-left: 3px solid var(--kore-success); }
+
+.ar-error {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--kore-space-2);
+  border-left: 3px solid var(--kore-danger);
+}
+
+.ar-error > span { min-width: 0; }
+
+/* ===== 卡片 ===== */
+.ar-panel { margin-bottom: 0; }
+
+.ar-panel .panel-head { flex-wrap: wrap; }
+
+.ar-panel-body { padding: var(--kore-space-4); }
+
+.ar-count {
+  margin-left: var(--kore-space-1);
+  color: var(--kore-text-3);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.ar-help {
+  margin: 0 0 var(--kore-space-3);
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+  line-height: 1.6;
+}
+
+.ar-muted {
+  margin: 0;
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+  line-height: 1.6;
+}
+
+/* ===== 表单 ===== */
+.ar-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-3);
+}
+
+.ar-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--kore-space-3);
+}
+
+.ar-threshold { position: relative; }
+.ar-threshold .field-input { padding-right: 56px; }
+
+.ar-threshold-unit {
+  position: absolute;
+  top: 50%;
+  right: var(--kore-space-3);
+  transform: translateY(-50%);
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+  pointer-events: none;
+}
+
+.ar-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--kore-space-2);
+}
+
+/* ===== 规则列表 ===== */
+.ar-rules {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ar-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kore-space-3);
+  padding: var(--kore-space-3) var(--kore-space-4);
+}
+
+.ar-rule + .ar-rule { border-top: 1px solid var(--kore-border-2); }
+
+.ar-rule-main { flex: 1 1 280px; min-width: 0; }
+
+.ar-rule-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--kore-space-2);
+}
+
+.ar-rule-name {
+  color: var(--kore-text-1);
+  font-size: var(--kore-font-14);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ar-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 0 var(--kore-space-2);
+  color: var(--kore-text-3);
+  background: var(--kore-bg-2);
+  border: 1px solid var(--kore-border-2);
+  border-radius: 999px;
+  font-size: var(--kore-font-12);
+  white-space: nowrap;
+}
+
+.ar-badge.is-on { color: var(--kore-success); }
+.ar-badge.is-off { color: var(--kore-text-3); }
+
+.ar-rule-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kore-space-1) var(--kore-space-2);
+  margin: var(--kore-space-1) 0 0;
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+  line-height: 1.6;
+}
+
+.ar-rule-meta strong {
+  color: var(--kore-text-2);
+  font-weight: 600;
+}
+
+.ar-num { font-variant-numeric: tabular-nums; }
+
+.ar-sep { color: var(--kore-border-1); }
+
+.ar-rule-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kore-space-1);
+}
+
+/* ===== 最近告警 ===== */
+.ar-unread {
+  margin-left: var(--kore-space-2);
+  color: var(--kore-warning);
+  font-size: var(--kore-font-12);
+  font-weight: 400;
+}
+
+.ar-alert-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ar-alert {
+  display: flex;
+  gap: var(--kore-space-3);
+  padding: var(--kore-space-2) var(--kore-space-3);
+  background: var(--kore-bg-0);
+  border: 1px solid var(--kore-border-1);
+  border-left: 3px solid var(--kore-text-3);
+  border-radius: var(--kore-radius-control);
+}
+
+.ar-alert.is-critical { border-left-color: var(--kore-danger); }
+.ar-alert.is-warning { border-left-color: var(--kore-warning); }
+.ar-alert.is-info { border-left-color: var(--kore-info); }
+
+.ar-alert-dot {
+  width: 6px;
+  height: 6px;
+  margin-top: var(--kore-space-2);
+  border-radius: 50%;
+  background: var(--kore-text-3);
+  flex: 0 0 auto;
+}
+
+.ar-alert.is-critical .ar-alert-dot { background: var(--kore-danger); }
+.ar-alert.is-warning .ar-alert-dot { background: var(--kore-warning); }
+.ar-alert.is-info .ar-alert-dot { background: var(--kore-info); }
+
+.ar-alert-main { flex: 1 1 auto; min-width: 0; }
+
+.ar-alert-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--kore-space-2);
+}
+
+.ar-alert-sev {
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-12);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ar-alert-title {
+  color: var(--kore-text-1);
+  font-size: var(--kore-font-13);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ar-alert-count,
+.ar-alert-new {
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+  white-space: nowrap;
+}
+
+.ar-alert-new { color: var(--kore-danger); }
+
+.ar-alert-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--kore-space-2);
+  margin: 2px 0 0;
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+  line-height: 1.6;
+}
+
+.ar-alert-detail { color: var(--kore-text-2); overflow-wrap: anywhere; }
+
+/* ===== 手机（<640px）：单列、触摸目标 44px、输入 16px 防聚焦放大 ===== */
+@media (max-width: 639px) {
+  .ar-view { gap: var(--kore-space-4); }
+  .ar-title { font-size: var(--kore-font-20); }
+  .ar-hero { align-items: flex-start; }
+  .ar-pulse { width: 100%; }
+  .ar-pulse-item { flex: 1 1 auto; justify-content: center; }
+  .ar-pulse .btn { flex: 1 1 100%; min-height: var(--kore-touch); }
+
+  .ar-panel-body { padding: var(--kore-space-3); }
+  .ar-panel .panel-head .btn { min-height: var(--kore-touch); }
+
+  .ar-form-grid { grid-template-columns: 1fr; }
+  .ar-view .field-input { font-size: 16px; }
+  .ar-form-actions .btn { flex: 1 1 auto; min-height: var(--kore-touch); }
+
+  .ar-rule { padding: var(--kore-space-3); }
+  .ar-rule-actions { width: 100%; }
+  .ar-rule-actions .btn { flex: 1 1 auto; min-height: var(--kore-touch); }
+
+  .ar-alert { padding: var(--kore-space-2); }
+  .ar-error .btn { min-height: var(--kore-touch); }
+}

@@ -1,0 +1,427 @@
+/* 配置漂移视图样式（web/src/views/config-drift/**）：只在 .drift-view 作用域内使用。
+   颜色全部走 var(--kore-*) 令牌（深浅主题自动切换）；间距 4/8/12/16/24；断点 640。 */
+
+.drift-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-6);
+  max-width: 1080px;
+  min-width: 0;
+}
+
+/* ===== 页头 ===== */
+.drift-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--kore-space-4);
+  padding-top: var(--kore-space-2);
+}
+
+.drift-hero-copy {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+.drift-eyebrow {
+  margin: 0 0 var(--kore-space-2);
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.drift-title {
+  margin: 0;
+  color: var(--kore-text-1);
+  font-size: var(--kore-font-32);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.drift-lede {
+  margin: var(--kore-space-3) 0 0;
+  max-width: 72ch;
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-13);
+  line-height: 1.7;
+}
+
+.drift-pulse {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kore-space-1);
+  margin: 0;
+  padding: var(--kore-space-1);
+  background: var(--kore-bg-1);
+  border: 1px solid var(--kore-border-1);
+  border-radius: var(--kore-radius-container);
+}
+
+.drift-pulse-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 96px;
+  max-width: 220px;
+  padding: var(--kore-space-2) var(--kore-space-3);
+}
+
+.drift-pulse-item + .drift-pulse-item {
+  border-left: 1px solid var(--kore-border-2);
+}
+
+.drift-pulse-item dt {
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+}
+
+.drift-pulse-item dd {
+  margin: 0;
+  color: var(--kore-text-1);
+  font-size: var(--kore-font-15);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ===== 说明条：信息，不是错误 ===== */
+.drift-note {
+  padding: var(--kore-space-3) var(--kore-space-4);
+  background: var(--kore-bg-1);
+  border: 1px solid var(--kore-border-1);
+  border-left: 3px solid var(--kore-info);
+  border-radius: var(--kore-radius-container);
+}
+
+.drift-note-title {
+  margin: 0 0 var(--kore-space-1);
+  color: var(--kore-text-1);
+  font-size: var(--kore-font-13);
+  font-weight: 600;
+}
+
+.drift-note-text {
+  margin: 0;
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-12);
+  line-height: 1.7;
+}
+
+/* ===== 卡片 ===== */
+.drift-card {
+  margin-bottom: 0;
+}
+
+.drift-card .panel-head {
+  flex-wrap: wrap;
+}
+
+.drift-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-3);
+  padding: var(--kore-space-4);
+}
+
+.drift-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kore-space-2);
+}
+
+.drift-bar-label {
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-12);
+}
+
+.drift-select {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.drift-btn {
+  min-height: var(--kore-touch);
+  touch-action: manipulation;
+}
+
+.drift-inline {
+  margin: 0;
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-12);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.drift-inline.is-muted {
+  color: var(--kore-text-3);
+}
+
+.drift-inline.is-ok {
+  color: var(--kore-success);
+}
+
+.drift-inline.is-warn {
+  color: var(--kore-warning);
+}
+
+.drift-muted {
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+}
+
+.drift-audit-note {
+  margin: 0;
+  padding: var(--kore-space-2) var(--kore-space-3);
+  color: var(--kore-warning);
+  background: var(--kore-bg-0);
+  border: 1px solid var(--kore-border-2);
+  border-left: 3px solid var(--kore-warning);
+  border-radius: var(--kore-radius-control);
+  font-size: var(--kore-font-12);
+  line-height: 1.6;
+}
+
+/* ===== 结果横幅：图形 + 文本双通道 ===== */
+.drift-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--kore-space-2);
+  margin: 0;
+  padding: var(--kore-space-3) var(--kore-space-4);
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-container);
+  font-size: var(--kore-font-15);
+  font-weight: 600;
+}
+
+.drift-banner.is-ok {
+  color: var(--kore-success);
+  border-color: var(--kore-success);
+  background: var(--kore-bg-1);
+}
+
+.drift-banner.is-warn {
+  color: var(--kore-warning);
+  border-color: var(--kore-warning);
+  background: var(--kore-bg-1);
+}
+
+.drift-banner-dot {
+  width: var(--kore-space-2);
+  height: var(--kore-space-2);
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* ===== 回滚失败清单 ===== */
+.drift-fail-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drift-fail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kore-space-2);
+  padding: var(--kore-space-2) var(--kore-space-3);
+  background: var(--kore-bg-0);
+  border: 1px solid var(--kore-border-2);
+  border-left: 3px solid var(--kore-danger);
+  border-radius: var(--kore-radius-control);
+  font-size: var(--kore-font-12);
+}
+
+.drift-fail code {
+  color: var(--kore-text-1);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.drift-fail-action {
+  padding: 0 var(--kore-space-2);
+  color: var(--kore-text-2);
+  border: 1px solid var(--kore-border-1);
+  border-radius: var(--kore-radius-control);
+}
+
+/* ===== 漂移清单 ===== */
+.drift-change-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drift-change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kore-space-2) var(--kore-space-3);
+  padding: var(--kore-space-2) var(--kore-space-3);
+  background: var(--kore-bg-0);
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-control);
+  font-size: var(--kore-font-13);
+}
+
+.drift-change-kind {
+  flex: 0 0 auto;
+  padding: 1px var(--kore-space-2);
+  color: var(--kore-text-2);
+  background: var(--kore-bg-2);
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-control);
+  font-size: var(--kore-font-12);
+  font-weight: 600;
+}
+
+.drift-change-kind.is-added {
+  color: var(--kore-success);
+  border-color: var(--kore-success);
+}
+
+.drift-change-kind.is-removed {
+  color: var(--kore-danger);
+  border-color: var(--kore-danger);
+}
+
+.drift-change-kind.is-version {
+  color: var(--kore-warning);
+  border-color: var(--kore-warning);
+}
+
+.drift-change-kind.is-enabled {
+  color: var(--kore-info);
+  border-color: var(--kore-info);
+}
+
+.drift-change-target {
+  flex: 0 1 180px;
+  min-width: 0;
+  color: var(--kore-text-1);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--kore-font-12);
+  overflow-wrap: anywhere;
+}
+
+.drift-change-values {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kore-space-1) var(--kore-space-2);
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.drift-change-k {
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+}
+
+.drift-arrow {
+  color: var(--kore-text-3);
+}
+
+.drift-trace {
+  flex: 1 1 100%;
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-12);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.drift-trace-who {
+  color: var(--kore-text-1);
+  font-weight: 600;
+}
+
+.drift-trace-unknown {
+  color: var(--kore-text-3);
+  font-style: italic;
+}
+
+/* ===== 回滚确认弹层 ===== */
+.drift-confirm p {
+  margin: 0 0 var(--kore-space-2);
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-13);
+  line-height: 1.6;
+}
+
+.drift-confirm p:last-child {
+  margin-bottom: 0;
+}
+
+.drift-confirm-error {
+  color: var(--kore-danger) !important;
+  overflow-wrap: anywhere;
+}
+
+/* ===== 手机（<640px）：单列、触摸目标 ≥44px ===== */
+@media (max-width: 639px) {
+  .drift-hero {
+    align-items: stretch;
+  }
+
+  .drift-title {
+    font-size: var(--kore-font-20);
+  }
+
+  .drift-pulse {
+    width: 100%;
+  }
+
+  .drift-pulse-item {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+    padding: var(--kore-space-2);
+  }
+
+  .drift-pulse-item dd {
+    font-size: var(--kore-font-13);
+    white-space: normal;
+  }
+
+  .drift-card-body {
+    padding: var(--kore-space-3);
+  }
+
+  .drift-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .drift-select,
+  .drift-btn {
+    width: 100%;
+    flex-basis: auto;
+  }
+
+  /* 16px 防 iOS 聚焦时自动放大 */
+  .drift-select {
+    font-size: var(--kore-font-16);
+  }
+
+  .drift-change {
+    align-items: flex-start;
+  }
+
+  .drift-change-target,
+  .drift-change-values {
+    flex-basis: 100%;
+  }
+}

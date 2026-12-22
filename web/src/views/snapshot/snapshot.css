@@ -1,0 +1,441 @@
+/* 配置快照视图样式（web/src/views/snapshot/**）：只在 .snap-view 作用域内使用。
+   颜色全部走 var(--kore-*)；间距 4/8/12/16/24；圆角 4/6；断点 640。 */
+
+.snap-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-6);
+  max-width: 1080px;
+  min-width: 0;
+}
+
+/* ===== 页头 ===== */
+.snap-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--kore-space-4);
+  padding-top: var(--kore-space-2);
+}
+
+.snap-hero-copy {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+.snap-eyebrow {
+  margin: 0 0 var(--kore-space-2);
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.snap-title {
+  margin: 0;
+  color: var(--kore-text-1);
+  font-size: var(--kore-font-32);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.snap-lede {
+  margin: var(--kore-space-3) 0 0;
+  max-width: 72ch;
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-13);
+  line-height: 1.7;
+}
+
+/* 概览胶囊：数字在前、标签在后，等宽数字不抖动。 */
+.snap-pulse {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kore-space-1);
+  margin: 0;
+  padding: var(--kore-space-1);
+  background: var(--kore-bg-1);
+  border: 1px solid var(--kore-border-1);
+  border-radius: var(--kore-radius-container);
+}
+
+.snap-pulse-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 96px;
+  padding: var(--kore-space-2) var(--kore-space-3);
+}
+
+.snap-pulse-item + .snap-pulse-item {
+  border-left: 1px solid var(--kore-border-2);
+}
+
+.snap-pulse-item dt {
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+}
+
+.snap-pulse-item dd {
+  margin: 0;
+  color: var(--kore-text-1);
+  font-size: var(--kore-font-15);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ===== 说明条：信息，不是错误 ===== */
+.snap-note {
+  padding: var(--kore-space-3) var(--kore-space-4);
+  background: var(--kore-bg-1);
+  border: 1px solid var(--kore-border-1);
+  border-left: 3px solid var(--kore-info);
+  border-radius: var(--kore-radius-container);
+}
+
+.snap-note-title {
+  margin: 0 0 var(--kore-space-1);
+  color: var(--kore-text-1);
+  font-size: var(--kore-font-13);
+  font-weight: 600;
+}
+
+.snap-note-text {
+  margin: 0;
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-12);
+  line-height: 1.7;
+}
+
+/* ===== 卡片内部 ===== */
+.snap-card {
+  margin-bottom: 0;
+}
+
+.snap-card .panel-head {
+  flex-wrap: wrap;
+}
+
+.snap-create {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kore-space-2);
+  align-items: center;
+  padding: var(--kore-space-4);
+}
+
+.snap-name-input {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.snap-create-btn {
+  flex: 0 0 auto;
+  min-height: var(--kore-touch);
+}
+
+.snap-inline {
+  margin: 0;
+  padding: 0 var(--kore-space-4) var(--kore-space-3);
+  font-size: var(--kore-font-12);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.snap-inline.is-err {
+  color: var(--kore-danger);
+}
+
+.snap-inline.is-ok {
+  color: var(--kore-success);
+}
+
+.snap-inline.is-warn {
+  color: var(--kore-warning);
+}
+
+.snap-list-body {
+  padding: var(--kore-space-4);
+}
+
+.snap-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.snap-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kore-space-3);
+  align-items: center;
+  padding: var(--kore-space-3) var(--kore-space-4);
+  background: var(--kore-bg-0);
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-container);
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.snap-row:hover {
+  border-color: var(--kore-border-1);
+  background: var(--kore-bg-1);
+}
+
+.snap-row-main {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.snap-row-name {
+  margin: 0;
+  color: var(--kore-text-1);
+  font-size: var(--kore-font-14);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.snap-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kore-space-2);
+  margin: var(--kore-space-1) 0 0;
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+}
+
+.snap-id {
+  color: var(--kore-text-3);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--kore-font-12);
+  overflow-wrap: anywhere;
+}
+
+.snap-ops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kore-space-2);
+}
+
+.snap-ops .btn {
+  min-height: var(--kore-touch);
+}
+
+/* ===== 差异 ===== */
+.snap-diff-body {
+  padding: var(--kore-space-4);
+}
+
+.snap-help {
+  margin: 0 0 var(--kore-space-3);
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-12);
+  line-height: 1.7;
+}
+
+.snap-diff-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.snap-diff-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kore-space-2) var(--kore-space-3);
+  padding: var(--kore-space-2) var(--kore-space-3);
+  background: var(--kore-bg-0);
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-control);
+  font-size: var(--kore-font-13);
+}
+
+.snap-kind {
+  flex: 0 0 auto;
+  padding: 1px var(--kore-space-2);
+  color: var(--kore-text-2);
+  background: var(--kore-bg-2);
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-control);
+  font-size: var(--kore-font-12);
+  font-weight: 600;
+}
+
+.snap-kind.is-version {
+  color: var(--kore-warning);
+  border-color: var(--kore-warning);
+}
+
+.snap-kind.is-enabled {
+  color: var(--kore-info);
+  border-color: var(--kore-info);
+}
+
+.snap-kind.is-added {
+  color: var(--kore-success);
+  border-color: var(--kore-success);
+}
+
+.snap-kind.is-removed {
+  color: var(--kore-danger);
+  border-color: var(--kore-danger);
+}
+
+.snap-plugin-id {
+  flex: 1 1 160px;
+  min-width: 0;
+  color: var(--kore-text-1);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--kore-font-12);
+  overflow-wrap: anywhere;
+}
+
+.snap-fromto {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kore-space-2);
+  color: var(--kore-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.snap-arrow {
+  color: var(--kore-text-3);
+}
+
+.snap-tag {
+  padding: 1px var(--kore-space-2);
+  color: var(--kore-text-3);
+  border: 1px dashed var(--kore-border-1);
+  border-radius: var(--kore-radius-control);
+  font-size: var(--kore-font-12);
+  white-space: nowrap;
+}
+
+/* ===== 回滚结果 ===== */
+.snap-result-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-2);
+  padding: var(--kore-space-4);
+}
+
+.snap-result-body .snap-inline {
+  padding: 0;
+}
+
+.snap-fail-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.snap-fail-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kore-space-2);
+  padding: var(--kore-space-2) var(--kore-space-3);
+  background: var(--kore-bg-0);
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-control);
+  font-size: var(--kore-font-12);
+}
+
+.snap-fail-row code {
+  color: var(--kore-text-1);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.snap-muted {
+  color: var(--kore-text-3);
+  overflow-wrap: anywhere;
+}
+
+.snap-confirm-error {
+  margin: var(--kore-space-2) 0 0;
+  color: var(--kore-danger);
+  font-size: var(--kore-font-12);
+  overflow-wrap: anywhere;
+}
+
+/* 只给屏幕阅读器：视觉上完全隐藏但不从无障碍树移除。 */
+.snap-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ===== 手机（<640px）：单列、触摸目标 ≥44px、输入框 16px 防聚焦放大 ===== */
+@media (max-width: 639px) {
+  .snap-hero {
+    align-items: stretch;
+  }
+
+  .snap-pulse {
+    width: 100%;
+  }
+
+  .snap-pulse-item {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: var(--kore-space-2);
+  }
+
+  .snap-pulse-item dd {
+    font-size: var(--kore-font-13);
+    white-space: normal;
+  }
+
+  .snap-create {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .snap-name-input {
+    flex-basis: auto;
+    font-size: var(--kore-font-16);
+  }
+
+  .snap-create-btn,
+  .snap-ops .btn {
+    width: 100%;
+    min-height: var(--kore-touch);
+  }
+
+  .snap-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .snap-ops {
+    width: 100%;
+  }
+
+  .snap-diff-row {
+    align-items: flex-start;
+  }
+
+  .snap-plugin-id,
+  .snap-fromto {
+    flex-basis: 100%;
+  }
+}

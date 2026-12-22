@@ -1,0 +1,320 @@
+/* 已装插件管理视图补充样式（web/src/views/plugins）。
+   基础类（.plugin-table / .plugin-id / .ver-* / .panel / .btn / .notice / .field-input）
+   在 styles/main.css；这里只补本视图的新结构，全部作用域在 .plugins-view 下，避免污染其它视图。
+   约束：颜色只走 var(--kore-*)，间距 4/8/12/16/24，字号走令牌，<640px 触摸目标 ≥44px。 */
+
+.plugins-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-4);
+  min-width: 0;
+}
+
+/* ---- 页头 ---- */
+.plugins-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--kore-space-3);
+}
+
+.plugins-head-main { min-width: 0; }
+
+.plugins-title {
+  margin: 0;
+  font-size: var(--kore-font-20);
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+
+.plugins-sub {
+  margin: var(--kore-space-1) 0 0;
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+  font-variant-numeric: tabular-nums;
+}
+
+.plugins-head-actions { display: flex; flex-wrap: wrap; gap: var(--kore-space-2); }
+
+/* ---- 提示条：成功绿、警告黄、错误沿用 .notice 红 ---- */
+.plugins-notice { margin: 0; }
+.plugins-notice-ok { border-color: var(--kore-success); border-left-color: var(--kore-success); }
+.plugins-notice-ok .notice-dot { background: var(--kore-success); }
+
+/* ---- 汇总条 ---- */
+.plugins-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kore-space-2) var(--kore-space-4);
+  padding: var(--kore-space-3) var(--kore-space-4);
+  background: var(--kore-bg-1);
+  border: 1px solid var(--kore-border-1);
+  border-radius: var(--kore-radius-container);
+}
+
+.plugins-summary-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-2);
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.plugins-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kore-space-1) var(--kore-space-3);
+}
+
+.plugins-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kore-space-1);
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-12);
+  white-space: nowrap;
+}
+
+.plugins-count-value {
+  color: var(--kore-text-1);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.plugins-summary-total { margin: 0; color: var(--kore-text-2); font-size: var(--kore-font-12); }
+.plugins-upgradable { color: var(--kore-warning); }
+
+.plugins-summary-ops {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kore-space-2);
+}
+
+.plugins-summary-status { font-size: var(--kore-font-12); color: var(--kore-text-3); }
+.plugins-summary-status.is-ok { color: var(--kore-success); }
+.plugins-summary-status.is-fail { color: var(--kore-danger); }
+
+/* 失败项逐条铺开（一行一条），不只留一个失败计数。 */
+.plugins-view .store-upgrade-fails {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: var(--kore-font-12);
+  color: var(--kore-danger);
+  overflow-wrap: anywhere;
+}
+.plugins-view .store-upgrade-fail { margin: 2px 0; line-height: 1.5; }
+
+/* ---- 批量操作条 ---- */
+.plugins-batch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kore-space-2);
+  padding: var(--kore-space-2) var(--kore-space-3);
+  background: var(--kore-bg-2);
+  border: 1px solid var(--kore-border-1);
+  border-radius: var(--kore-radius-control);
+}
+
+.plugins-batch-count { color: var(--kore-text-2); font-size: var(--kore-font-12); }
+.plugins-batch-status { flex: 1 1 100%; color: var(--kore-text-3); font-size: var(--kore-font-12); }
+
+/* ---- 表格 ---- */
+.plugins-table-host { min-width: 0; }
+
+/* 只在桌面开横向滚动：手机上 .plugin-table 已由 main.css 转成卡片，不该再有滚动容器。 */
+@media (min-width: 640px) {
+  .plugins-table-host { overflow-x: auto; }
+}
+
+.plugins-view .plugin-table tbody tr.plugin-row:hover { background: var(--kore-bg-1); }
+
+.plugins-view .plugin-ver {
+  white-space: nowrap;
+  color: var(--kore-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.plugins-view .plugin-state-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kore-space-1);
+  min-width: 0;
+}
+
+.plugins-view .plugins-crash-tag {
+  color: var(--kore-warning);
+  border-color: var(--kore-warning);
+  white-space: nowrap;
+}
+
+.plugins-view .plugins-crash-note { color: var(--kore-warning); }
+
+.plugins-view .ver-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-1);
+  min-width: 0;
+}
+
+.plugins-major {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 20px;
+  padding: 0 var(--kore-space-2);
+  color: var(--kore-warning);
+  border: 1px solid var(--kore-warning);
+  border-radius: var(--kore-radius-control);
+  font-size: var(--kore-font-12);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ---- 勾选 ---- */
+.plugins-view .plugins-id-line {
+  display: flex;
+  align-items: center;
+  gap: var(--kore-space-2);
+  min-width: 0;
+}
+
+.plugins-view .plugins-pick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  cursor: pointer;
+}
+
+.plugins-view .plugin-pick-cb {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--kore-info);
+  cursor: pointer;
+}
+
+.plugins-view .plugin-pick-all { margin-right: var(--kore-space-2); vertical-align: middle; }
+
+/* 四态色点补齐（main.css 只有 ok / warn / fail） */
+.plugins-view .dot.info { background: var(--kore-info); }
+.plugins-view .dot.na { background: var(--kore-text-3); }
+
+/* ---- 详情行 ---- */
+.plugins-view .plugin-detail-row > td { padding: 0; }
+
+.plugins-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kore-space-2);
+  padding: var(--kore-space-2) var(--kore-space-3);
+  background: var(--kore-bg-2);
+  border-top: 1px solid var(--kore-border-1);
+}
+
+.plugins-detail-ops {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kore-space-2);
+}
+
+.plugins-view .plugins-detail .row-note { flex: 1 1 100%; margin: 0; }
+
+/* 卸载不可逆：危险色只给它 */
+.plugins-danger { color: var(--kore-danger); border-color: var(--kore-danger); }
+.plugins-danger:hover:not(:disabled) { border-color: var(--kore-danger); }
+
+/* ---- 插件 UI 沙箱面板 ---- */
+.plugins-ui-panel { margin: 0; }
+.plugins-ui-note {
+  margin: 0;
+  padding: 0 var(--kore-space-4) var(--kore-space-4);
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+}
+
+/* ---- 二次确认正文 ---- */
+.plugins-confirm-lines { display: flex; flex-direction: column; gap: var(--kore-space-2); }
+.plugins-confirm-lines p { margin: 0; }
+.plugins-risk-major { color: var(--kore-warning); font-weight: 600; }
+
+/* ---- 设置抽屉 ---- */
+.plugins-config-head { display: flex; flex-direction: column; gap: var(--kore-space-1); }
+.plugins-config-title { margin: 0; font-size: var(--kore-font-15); font-weight: 600; }
+.plugins-config-meta { margin: 0; color: var(--kore-text-3); font-size: var(--kore-font-12); }
+
+.plugins-config-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kore-space-2);
+}
+.plugins-config-search .field-input { flex: 1 1 220px; min-width: 0; }
+.plugins-config-search-count { color: var(--kore-text-3); font-size: var(--kore-font-12); }
+
+.plugins-config-fields { display: flex; flex-direction: column; gap: var(--kore-space-3); }
+
+.plugins-config-advanced {
+  border-top: 1px dashed var(--kore-border-2);
+  padding-top: var(--kore-space-2);
+}
+.plugins-config-advanced > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--kore-touch);
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-12);
+  cursor: pointer;
+}
+.plugins-config-advanced[open] > summary { color: var(--kore-text-1); }
+
+.plugins-config-empty {
+  margin: 0;
+  padding: var(--kore-space-3);
+  color: var(--kore-text-2);
+  background: var(--kore-bg-2);
+  border: 1px dashed var(--kore-border-2);
+  border-radius: var(--kore-radius-control);
+  font-size: var(--kore-font-12);
+}
+
+.plugins-default { margin: 0; color: var(--kore-text-3); font-size: var(--kore-font-12); line-height: 1.6; }
+.plugins-default.is-changed { color: var(--kore-warning); }
+
+.plugins-config-status { margin: 0; font-size: var(--kore-font-12); }
+.plugins-config-status.is-ok { color: var(--kore-success); }
+.plugins-config-status.is-warn { color: var(--kore-warning); }
+.plugins-config-status.is-fail { color: var(--kore-danger); }
+
+.plugins-check { width: 20px; height: 20px; accent-color: var(--kore-info); }
+
+.plugins-list { display: flex; flex-direction: column; gap: var(--kore-space-2); }
+.plugins-list-row { display: flex; align-items: center; gap: var(--kore-space-2); }
+.plugins-list-row .field-input { flex: 1 1 auto; min-width: 0; }
+.plugins-list-add { align-self: flex-start; }
+
+/* ---- 手机（<640px）：触摸目标 ≥44px，按钮整行可点 ---- */
+@media (max-width: 639px) {
+  .plugins-summary { align-items: stretch; }
+  .plugins-summary-ops { width: 100%; }
+  .plugins-summary-ops .btn { flex: 1 1 auto; }
+  .plugins-batch-bar .btn { flex: 1 1 auto; }
+  .plugins-head-actions .btn { min-height: var(--kore-touch); }
+  .plugins-detail { flex-direction: column; align-items: stretch; }
+  .plugins-detail-ops .btn { flex: 1 1 auto; min-height: var(--kore-touch); }
+  .plugins-view .plugins-pick { min-width: var(--kore-touch); min-height: var(--kore-touch); }
+  .plugins-view .plugin-pick-cb { width: 22px; height: 22px; }
+  .plugins-list-row .btn { min-height: var(--kore-touch); }
+  /* 详情行不是数据行：不参与手机端的卡片内边距 / 分隔线，内容自己带内边距。 */
+  .plugins-view .plugin-detail-row { padding: 0; border-top: 0; }
+  .plugins-view .plugin-detail-row > td { display: block; padding: 0; }
+}

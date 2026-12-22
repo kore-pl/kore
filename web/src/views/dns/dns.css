@@ -1,0 +1,216 @@
+/* DNS 解析视图样式（web/src/views/dns）：
+   类名统一 dns- 前缀，只服务本视图；颜色全部走 var(--kore-*) 令牌，深浅主题自动切换；
+   间距只用 4/8/12/16/24；手机（<640px）触摸目标 ≥44px、表单字号 16px。 */
+
+.dns-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-4);
+  min-width: 0;
+  padding-bottom: var(--kore-space-6);
+}
+
+/* ===== 页头 ===== */
+.dns-hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--kore-space-4);
+  flex-wrap: wrap;
+}
+.dns-hero-text { min-width: 0; flex: 1 1 320px; }
+.dns-eyebrow {
+  margin: 0 0 var(--kore-space-1);
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.dns-title {
+  margin: 0;
+  font-size: var(--kore-font-20);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.dns-lede {
+  margin: var(--kore-space-1) 0 0;
+  max-width: 78ch;
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-13);
+  line-height: 1.65;
+}
+.dns-hero-actions { flex: none; display: flex; gap: var(--kore-space-2); align-items: center; }
+.dns-tabs .kore-tablist { flex-wrap: wrap; }
+.dns-body { min-width: 0; }
+
+/* ===== 面板 ===== */
+.dns-panel { margin-bottom: 0; }
+.dns-panel-head { flex-wrap: wrap; row-gap: var(--kore-space-1); }
+.dns-panel-meta { flex-wrap: wrap; justify-content: flex-end; row-gap: var(--kore-space-1); min-width: 0; }
+.dns-panel-body { padding: var(--kore-space-4); min-width: 0; }
+
+/* ===== 提示条 ===== */
+.dns-callout {
+  margin: var(--kore-space-3) 0;
+  padding: var(--kore-space-3);
+  background: var(--kore-bg-1);
+  border: 1px solid var(--kore-border-2);
+  border-left: 3px solid var(--kore-info);
+  border-radius: var(--kore-radius-control);
+  font-size: var(--kore-font-13);
+  line-height: 1.6;
+}
+.dns-callout:first-child { margin-top: 0; }
+.dns-callout.is-warn { border-left-color: var(--kore-warning); }
+.dns-callout.is-error { border-left-color: var(--kore-danger); }
+.dns-callout.is-ok { border-left-color: var(--kore-success); }
+.dns-callout-title { margin: 0 0 var(--kore-space-1); color: var(--kore-text-1); font-weight: 600; font-size: var(--kore-font-13); }
+.dns-callout-body { color: var(--kore-text-2); }
+.dns-callout-body p { margin: 0 0 var(--kore-space-1); }
+.dns-callout-body p:last-child { margin-bottom: 0; }
+
+/* ===== 键值栅格 / 通用文本 ===== */
+.dns-kv {
+  display: grid;
+  grid-template-columns: minmax(88px, max-content) minmax(0, 1fr);
+  gap: var(--kore-space-1) var(--kore-space-3);
+  margin: 0 0 var(--kore-space-3);
+  font-size: var(--kore-font-13);
+}
+.dns-kv dt { color: var(--kore-text-3); font-size: var(--kore-font-12); }
+.dns-kv dd { margin: 0; min-width: 0; color: var(--kore-text-1); white-space: pre-wrap; word-break: break-word; }
+.dns-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--kore-font-12); }
+.dns-hint { margin: var(--kore-space-2) 0; color: var(--kore-text-3); font-size: var(--kore-font-12); line-height: 1.6; }
+.dns-link { color: var(--kore-info); font-size: var(--kore-font-13); }
+.dns-list { margin: 0; padding-left: var(--kore-space-6); color: var(--kore-text-2); font-size: var(--kore-font-13); line-height: 1.7; }
+
+/* ===== 状态胶囊 ===== */
+.dns-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kore-space-1);
+  min-height: 22px;
+  padding: 0 var(--kore-space-2);
+  color: var(--kore-text-2);
+  background: var(--kore-bg-2);
+  border: 1px solid var(--kore-border-2);
+  border-radius: 999px;
+  font-size: var(--kore-font-12);
+  white-space: nowrap;
+}
+.dns-chip.is-ok { color: var(--kore-success); border-color: var(--kore-success); }
+.dns-chip.is-warn { color: var(--kore-warning); border-color: var(--kore-warning); }
+.dns-chip.is-fail { color: var(--kore-danger); border-color: var(--kore-danger); }
+.dns-chip.is-info { color: var(--kore-info); border-color: var(--kore-info); }
+.dns-chip.is-na { color: var(--kore-text-3); }
+
+/* ===== 命令块 ===== */
+.dns-cmds { display: flex; flex-direction: column; gap: var(--kore-space-1); margin: var(--kore-space-2) 0; }
+.dns-cmd {
+  display: block;
+  max-height: 160px;
+  overflow: auto;
+  padding: var(--kore-space-2) var(--kore-space-3);
+  color: var(--kore-term-cyan);
+  background: var(--kore-bg-0);
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-control);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--kore-font-12);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.dns-cmd:focus-visible { outline: 2px solid var(--kore-info); outline-offset: 1px; }
+
+/* ===== 解析状态 ===== */
+.dns-status-top { display: flex; align-items: center; gap: var(--kore-space-2); flex-wrap: wrap; margin-bottom: var(--kore-space-3); }
+.dns-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--kore-space-2);
+  margin-bottom: var(--kore-space-3);
+}
+.dns-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--kore-space-2) var(--kore-space-3);
+  background: var(--kore-bg-0);
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-control);
+}
+.dns-cell-label { color: var(--kore-text-3); font-size: var(--kore-font-12); word-break: break-word; }
+.dns-cell-value { font-size: var(--kore-font-13); color: var(--kore-text-1); word-break: break-word; }
+.dns-engine-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--kore-space-2); padding: var(--kore-space-1) 0; }
+.dns-details { margin-top: var(--kore-space-3); color: var(--kore-text-3); font-size: var(--kore-font-12); }
+.dns-details > summary { cursor: pointer; color: var(--kore-text-2); }
+.dns-details > summary:hover { color: var(--kore-text-1); }
+
+/* ===== 表单 ===== */
+.dns-svc-form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--kore-space-3); margin-bottom: var(--kore-space-3); }
+.dns-svc-form select.field-input { min-width: 0; width: 100%; }
+.dns-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--kore-space-3);
+  align-items: end;
+  margin-bottom: var(--kore-space-2);
+}
+.dns-write-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--kore-space-3);
+  align-items: end;
+}
+.dns-form-ops { display: flex; align-items: center; gap: var(--kore-space-2); flex-wrap: wrap; margin-top: var(--kore-space-3); }
+.dns-reload-form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--kore-space-3); }
+.dns-reload-form .field { flex: 1 1 240px; }
+.dns-msg { min-height: 18px; color: var(--kore-text-3); font-size: var(--kore-font-12); line-height: 1.6; }
+.dns-msg.is-ok { color: var(--kore-success); }
+.dns-msg.is-warn { color: var(--kore-warning); }
+.dns-msg.is-fail { color: var(--kore-danger); }
+
+/* ===== 查询 ===== */
+.dns-query-result { margin-top: var(--kore-space-3); }
+.dns-query-head { display: flex; align-items: center; gap: var(--kore-space-2); flex-wrap: wrap; margin-bottom: var(--kore-space-2); }
+
+/* ===== 区域与记录 ===== */
+.dns-records { margin-top: var(--kore-space-4); padding-top: var(--kore-space-3); border-top: 1px solid var(--kore-border-2); }
+.dns-records-head { display: flex; align-items: center; gap: var(--kore-space-2); flex-wrap: wrap; margin-bottom: var(--kore-space-2); }
+.dns-records-title { margin: 0; font-size: var(--kore-font-15); font-weight: 600; }
+.dns-file { word-break: break-all; }
+.dns-row-ops { display: flex; gap: var(--kore-space-1); flex-wrap: wrap; }
+.dns-row-btn { min-height: 32px; white-space: nowrap; }
+.dns-empty-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--kore-space-2);
+  padding: var(--kore-space-4);
+  background: var(--kore-bg-0);
+  border: 1px dashed var(--kore-border-1);
+  border-radius: var(--kore-radius-container);
+}
+.dns-empty-title { margin: 0; font-size: var(--kore-font-13); font-weight: 600; }
+
+/* ===== 手机（<640px）===== */
+@media (max-width: 639px) {
+  .dns-hero { flex-direction: column; }
+  .dns-hero-actions { width: 100%; }
+  .dns-hero-actions .btn { flex: 1 1 auto; }
+  .dns-view .btn { min-height: var(--kore-touch); }
+  .dns-view .field-input,
+  .dns-view select.field-input,
+  .dns-view input.field-input { font-size: 16px; }
+  .dns-kv { grid-template-columns: 1fr; }
+  .dns-kv dt { margin-top: var(--kore-space-1); }
+  .dns-grid { grid-template-columns: 1fr; }
+  .dns-svc-form { grid-template-columns: 1fr; }
+  .dns-form-grid { grid-template-columns: 1fr; }
+  .dns-write-grid { grid-template-columns: 1fr; }
+  .dns-panel-meta { justify-content: flex-start; }
+  .dns-form-ops .btn { flex: 1 1 auto; }
+}

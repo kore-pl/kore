@@ -1,0 +1,399 @@
+/* 系统设置视图样式（web/src/views/sysconfig）：
+   类名统一 sysconfig- 前缀，只服务本视图；颜色全部走 var(--kore-*) 令牌，深浅主题自动切换；
+   间距只用 4/8/12/16/24；手机（<640px）触摸目标 ≥44px、表单字号 16px 防聚焦放大。 */
+
+.sysconfig-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-4);
+  min-width: 0;
+  padding-bottom: var(--kore-space-6);
+}
+
+/* ===== 页头 ===== */
+.sysconfig-hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--kore-space-4);
+  flex-wrap: wrap;
+}
+.sysconfig-hero-text { flex: 1 1 320px; min-width: 0; }
+.sysconfig-eyebrow {
+  margin: 0 0 var(--kore-space-1);
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.sysconfig-title {
+  margin: 0;
+  font-size: var(--kore-font-20);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.sysconfig-lede {
+  margin: var(--kore-space-1) 0 0;
+  max-width: 78ch;
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-13);
+  line-height: 1.65;
+}
+.sysconfig-hero-actions { flex: none; display: flex; gap: var(--kore-space-2); align-items: center; }
+
+/* ===== 写能力摘要条 ===== */
+.sysconfig-caps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-2);
+  min-width: 0;
+  padding: var(--kore-space-3) var(--kore-space-4);
+  background: var(--kore-bg-1);
+  border: 1px solid var(--kore-border-2);
+  border-left: 3px solid var(--kore-info);
+  border-radius: var(--kore-radius-container);
+}
+.sysconfig-caps-main {
+  display: flex;
+  align-items: center;
+  gap: var(--kore-space-2);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.sysconfig-caps-version {
+  margin-left: auto;
+  color: var(--kore-text-3);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--kore-font-12);
+}
+.sysconfig-caps-details { color: var(--kore-text-2); font-size: var(--kore-font-12); }
+.sysconfig-caps-details > summary {
+  cursor: pointer;
+  color: var(--kore-text-2);
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+}
+.sysconfig-caps-details > summary:hover { color: var(--kore-text-1); }
+.sysconfig-blockers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-2);
+  margin: var(--kore-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sysconfig-blocker {
+  padding: var(--kore-space-3);
+  background: var(--kore-bg-0);
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-control);
+}
+.sysconfig-blocker-head {
+  display: flex;
+  align-items: center;
+  gap: var(--kore-space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--kore-space-1);
+}
+.sysconfig-blocker-why { margin: 0 0 var(--kore-space-1); color: var(--kore-text-2); line-height: 1.6; }
+.sysconfig-blocker-next { margin: 0; color: var(--kore-text-3); line-height: 1.6; }
+
+/* ===== 分区 ===== */
+.sysconfig-tabs { min-width: 0; }
+.sysconfig-tabs .kore-tablist { flex-wrap: wrap; }
+.sysconfig-panel { margin-bottom: var(--kore-space-4); }
+.sysconfig-grid-2 .sysconfig-panel { margin-bottom: 0; }
+.sysconfig-panel-head { flex-wrap: wrap; row-gap: var(--kore-space-1); }
+.sysconfig-panel-heading { min-width: 0; }
+.sysconfig-panel-desc {
+  margin: var(--kore-space-1) 0 0;
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+  line-height: 1.5;
+}
+.sysconfig-panel-aside { flex-wrap: wrap; justify-content: flex-end; row-gap: var(--kore-space-1); }
+.sysconfig-panel-body { padding: var(--kore-space-4); min-width: 0; }
+
+/* ===== 通用排版 ===== */
+.sysconfig-sub {
+  margin: var(--kore-space-4) 0 var(--kore-space-2);
+  color: var(--kore-text-1);
+  font-size: var(--kore-font-13);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.sysconfig-sub:first-child { margin-top: 0; }
+.sysconfig-hint { margin: 0; color: var(--kore-text-3); font-size: var(--kore-font-12); line-height: 1.6; }
+.sysconfig-caption { margin: var(--kore-space-2) 0 0; color: var(--kore-text-3); font-size: var(--kore-font-12); line-height: 1.6; }
+.sysconfig-inline-note { color: var(--kore-text-3); font-size: var(--kore-font-12); }
+.sysconfig-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--kore-font-12);
+  word-break: break-word;
+}
+
+/* ===== 提示条 ===== */
+.sysconfig-callout {
+  margin: var(--kore-space-3) 0;
+  padding: var(--kore-space-3);
+  background: var(--kore-bg-0);
+  border: 1px solid var(--kore-border-2);
+  border-left: 3px solid var(--kore-info);
+  border-radius: var(--kore-radius-control);
+  font-size: var(--kore-font-13);
+  line-height: 1.6;
+}
+.sysconfig-callout:first-child { margin-top: 0; }
+.sysconfig-callout.is-warn { border-left-color: var(--kore-warning); }
+.sysconfig-callout.is-error { border-left-color: var(--kore-danger); }
+.sysconfig-callout.is-ok { border-left-color: var(--kore-success); }
+.sysconfig-callout-title { margin: 0 0 var(--kore-space-1); color: var(--kore-text-1); font-weight: 600; font-size: var(--kore-font-13); }
+.sysconfig-callout-body { color: var(--kore-text-2); }
+.sysconfig-callout-body p { margin: 0 0 var(--kore-space-2); }
+.sysconfig-callout-body p:last-child { margin-bottom: 0; }
+
+/* ===== 键值栅格 ===== */
+.sysconfig-kv {
+  display: grid;
+  grid-template-columns: minmax(96px, max-content) minmax(0, 1fr);
+  gap: var(--kore-space-1) var(--kore-space-3);
+  margin: 0 0 var(--kore-space-3);
+  font-size: var(--kore-font-13);
+}
+.sysconfig-kv dt { color: var(--kore-text-3); font-size: var(--kore-font-12); }
+.sysconfig-kv dd { margin: 0; min-width: 0; color: var(--kore-text-1); white-space: pre-wrap; word-break: break-word; }
+
+/* ===== 状态胶囊 ===== */
+.sysconfig-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kore-space-1);
+  min-height: 22px;
+  padding: 0 var(--kore-space-2);
+  color: var(--kore-text-2);
+  background: var(--kore-bg-2);
+  border: 1px solid var(--kore-border-2);
+  border-radius: 999px;
+  font-size: var(--kore-font-12);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.sysconfig-chip.is-ok { color: var(--kore-success); border-color: var(--kore-success); }
+.sysconfig-chip.is-warn { color: var(--kore-warning); border-color: var(--kore-warning); }
+.sysconfig-chip.is-fail { color: var(--kore-danger); border-color: var(--kore-danger); }
+.sysconfig-chip.is-info { color: var(--kore-info); border-color: var(--kore-info); }
+.sysconfig-chip.is-na { color: var(--kore-text-3); }
+
+/* ===== 指标卡 ===== */
+.sysconfig-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--kore-space-2);
+  margin-bottom: var(--kore-space-3);
+}
+.sysconfig-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-1);
+  min-width: 0;
+  padding: var(--kore-space-3);
+  background: var(--kore-bg-0);
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-control);
+}
+.sysconfig-stat-label { color: var(--kore-text-3); font-size: var(--kore-font-12); }
+.sysconfig-stat-value { color: var(--kore-text-1); font-size: var(--kore-font-20); font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.sysconfig-stat-value.is-display { font-size: var(--kore-font-32); letter-spacing: -0.02em; }
+.sysconfig-stat-hint { color: var(--kore-text-3); font-size: var(--kore-font-12); line-height: 1.5; word-break: break-word; }
+
+/* ===== 比例条 ===== */
+.sysconfig-meters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--kore-space-3);
+  margin-bottom: var(--kore-space-3);
+}
+.sysconfig-meter-block { min-width: 0; }
+.sysconfig-meter { display: flex; flex-direction: column; gap: var(--kore-space-1); }
+.sysconfig-meter-track {
+  height: 6px;
+  overflow: hidden;
+  background: var(--kore-bg-2);
+  border-radius: 999px;
+}
+.sysconfig-meter-fill {
+  height: 100%;
+  background: var(--kore-info);
+  border-radius: inherit;
+  transition: width 0.2s ease;
+}
+.sysconfig-meter-fill.is-warn { background: var(--kore-warning); }
+.sysconfig-meter-fill.is-high { background: var(--kore-danger); }
+.sysconfig-meter-text { color: var(--kore-text-3); font-size: var(--kore-font-12); line-height: 1.5; word-break: break-word; }
+
+/* ===== 双列布局 ===== */
+.sysconfig-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--kore-space-4);
+  align-items: start;
+}
+.sysconfig-grid-2 .sysconfig-panel + .sysconfig-panel { margin-top: 0; }
+
+/* ===== 表格辅助 ===== */
+.sysconfig-table-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kore-space-2);
+  flex-wrap: wrap;
+}
+.sysconfig-table-head .sysconfig-sub { margin-bottom: 0; }
+.sysconfig-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kore-space-2);
+  min-height: 32px;
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-12);
+  cursor: pointer;
+}
+.sysconfig-check input { flex: 0 0 auto; }
+
+/* ===== 表单 ===== */
+.sysconfig-form-ops {
+  display: flex;
+  align-items: center;
+  gap: var(--kore-space-2);
+  flex-wrap: wrap;
+  margin-top: var(--kore-space-3);
+}
+.sysconfig-view .btn:focus-visible,
+.sysconfig-view .field-input:focus-visible,
+.sysconfig-view summary:focus-visible {
+  outline: 2px solid var(--kore-info);
+  outline-offset: 1px;
+}
+.sysconfig-blocked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-1);
+  margin: var(--kore-space-2) 0 0;
+  padding: var(--kore-space-2) var(--kore-space-3);
+  color: var(--kore-text-2);
+  background: var(--kore-warning-bg);
+  border: 1px solid var(--kore-warning);
+  border-radius: var(--kore-radius-control);
+  font-size: var(--kore-font-12);
+  line-height: 1.6;
+}
+.sysconfig-blocked strong { color: var(--kore-warning); font-weight: 600; }
+.sysconfig-msg {
+  margin: var(--kore-space-2) 0 0;
+  min-height: 18px;
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+  line-height: 1.6;
+  word-break: break-word;
+}
+.sysconfig-msg.is-ok { color: var(--kore-success); }
+.sysconfig-msg.is-warn { color: var(--kore-warning); }
+.sysconfig-msg.is-fail { color: var(--kore-danger); }
+
+/* ===== 折叠原文 ===== */
+.sysconfig-details { margin-top: var(--kore-space-3); color: var(--kore-text-3); font-size: var(--kore-font-12); }
+.sysconfig-details > summary { cursor: pointer; color: var(--kore-text-2); min-height: 24px; display: flex; align-items: center; }
+.sysconfig-details > summary:hover { color: var(--kore-text-1); }
+.sysconfig-raw {
+  max-height: 240px;
+  overflow: auto;
+  margin: var(--kore-space-2) 0 0;
+  padding: var(--kore-space-3);
+  color: var(--kore-text-2);
+  background: var(--kore-bg-0);
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-control);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--kore-font-12);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ===== hosts 编辑器 ===== */
+.sysconfig-editor { display: flex; flex-direction: column; gap: var(--kore-space-2); }
+.sysconfig-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kore-space-2);
+  flex-wrap: wrap;
+}
+.sysconfig-editor-count { color: var(--kore-text-3); font-size: var(--kore-font-12); font-variant-numeric: tabular-nums; }
+.sysconfig-host-rows { display: flex; flex-direction: column; gap: var(--kore-space-2); }
+.sysconfig-host-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 0.8fr) minmax(180px, 1.4fr) max-content;
+  gap: var(--kore-space-2);
+  align-items: center;
+  min-width: 0;
+}
+.sysconfig-host-ip { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+/* ===== 磁盘候选 ===== */
+.sysconfig-candidates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--kore-space-3);
+}
+.sysconfig-candidate {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-2);
+  min-width: 0;
+  padding: var(--kore-space-3);
+  background: var(--kore-bg-0);
+  border: 1px solid var(--kore-border-2);
+  border-radius: var(--kore-radius-container);
+}
+.sysconfig-candidate-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--kore-space-2);
+  flex-wrap: wrap;
+}
+.sysconfig-candidate-meta { color: var(--kore-text-3); font-size: var(--kore-font-12); }
+.sysconfig-candidate-persist {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.6fr) minmax(0, 1fr);
+  gap: var(--kore-space-2);
+}
+
+/* ===== 手机（<640px）===== */
+@media (max-width: 639px) {
+  .sysconfig-hero { flex-direction: column; }
+  .sysconfig-hero-actions { width: 100%; }
+  .sysconfig-hero-actions .btn { flex: 1 1 auto; }
+  .sysconfig-view .btn { min-height: var(--kore-touch); }
+  .sysconfig-view .field-input,
+  .sysconfig-view select.field-input,
+  .sysconfig-view input.field-input { font-size: 16px; }
+  .sysconfig-kv { grid-template-columns: 1fr; }
+  .sysconfig-kv dt { margin-top: var(--kore-space-1); }
+  .sysconfig-stats { grid-template-columns: 1fr; }
+  .sysconfig-meters { grid-template-columns: 1fr; }
+  .sysconfig-grid-2 { grid-template-columns: 1fr; }
+  .sysconfig-caps-version { margin-left: 0; }
+  .sysconfig-panel-aside { justify-content: flex-start; }
+  .sysconfig-form-ops .btn { flex: 1 1 auto; }
+  .sysconfig-host-row { grid-template-columns: 1fr; }
+  .sysconfig-host-row .btn { width: 100%; }
+  .sysconfig-candidates { grid-template-columns: 1fr; }
+  .sysconfig-candidate-persist { grid-template-columns: 1fr; }
+  .sysconfig-check { min-height: var(--kore-touch); }
+  .sysconfig-caps-details > summary,
+  .sysconfig-details > summary { min-height: var(--kore-touch); }
+}

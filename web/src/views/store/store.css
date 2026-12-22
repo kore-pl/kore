@@ -1,0 +1,206 @@
+/* 软件商店视图补充样式（web/src/views/store）。
+   基础类（.store-*、.store-card、.store-grid…）已在 styles/main.css；
+   这里只补新结构：批量升级中心、勾选、更新说明、预设运行结果、状态条动作。
+   约束：颜色只走 var(--kore-*)，间距 4/8/12/16/24，<640px 触摸目标 ≥44px。 */
+
+.store-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kore-space-2);
+}
+
+/* 状态筛选组与分类组同为 chips 行 */
+.store-scopes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kore-space-2);
+}
+
+/* 成功提示条：与错误红条区分（.notice 默认是危险色） */
+.store-notice-ok {
+  border-color: var(--kore-success);
+  border-left-color: var(--kore-success);
+}
+
+.store-restart-detail {
+  margin-top: var(--kore-space-2);
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-2);
+}
+.store-restart-detail summary { cursor: pointer; }
+.store-restart-code {
+  display: inline-block;
+  margin-top: var(--kore-space-1);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+.store-preset-desc {
+  margin: 0;
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-3);
+  overflow-wrap: anywhere;
+}
+.store-preset-run {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-2);
+  margin-top: var(--kore-space-3);
+  padding: var(--kore-space-2) var(--kore-space-3);
+  background: var(--kore-bg-2);
+  border: 1px solid var(--kore-border-1);
+  border-radius: var(--kore-radius-control);
+}
+.store-preset-run-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--kore-space-2);
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-2);
+}
+.store-preset-run-head strong { font-size: var(--kore-font-13); color: var(--kore-text-1); }
+
+.store-sse-note {
+  margin: 0;
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-3);
+}
+
+/* ---- 升级勾选 / 更新说明 ---- */
+.store-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--kore-space-2);
+  min-height: 32px;
+  cursor: pointer;
+}
+.store-pick-cb {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex: 0 0 auto;
+  accent-color: var(--kore-info);
+  cursor: pointer;
+}
+.store-pick-text { font-size: var(--kore-font-12); color: var(--kore-text-2); }
+
+.store-notes {
+  background: var(--kore-bg-2);
+  border: 1px solid var(--kore-border-1);
+  border-radius: var(--kore-radius-control);
+}
+.store-notes-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--kore-space-2);
+  min-height: 32px;
+  padding: 0 var(--kore-space-3);
+  font-size: var(--kore-font-12);
+  color: var(--kore-info);
+  cursor: pointer;
+}
+.store-notes-summary:focus-visible { outline: 2px solid var(--kore-info); outline-offset: 2px; }
+.store-notes-body { padding: 0 var(--kore-space-3) var(--kore-space-2); }
+.store-notes-empty { margin: 0; font-size: var(--kore-font-12); color: var(--kore-text-3); }
+
+/* ---- 卡片状态条里的动作 ---- */
+.store-status-hint {
+  display: block;
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-3);
+}
+.store-status-action { min-height: 32px; }
+.store-status-link { font-size: var(--kore-font-12); color: var(--kore-info); }
+
+/* ---- 批量升级中心 ---- */
+.store-batch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kore-space-2) var(--kore-space-3);
+  flex: 1 1 100%;
+  padding: var(--kore-space-2) var(--kore-space-3);
+  background: var(--kore-bg-1);
+  border: 1px solid var(--kore-border-1);
+  border-left: 3px solid var(--kore-info);
+  border-radius: var(--kore-radius-container);
+}
+.store-pick-all {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kore-space-2);
+  min-height: 32px;
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-2);
+  cursor: pointer;
+}
+.store-batch-count { font-size: var(--kore-font-12); color: var(--kore-text-2); }
+.store-batch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kore-space-2);
+  margin-left: auto;
+}
+.store-batch-note {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-3);
+}
+.store-batch-results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-2);
+  flex: 1 1 100%;
+}
+.store-batch-result-list {
+  max-height: 180px;
+  overflow: auto;
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-2);
+}
+.store-batch-result-list li { margin: 2px 0; overflow-wrap: anywhere; }
+.store-batch-result-ok { color: var(--kore-success); }
+.store-batch-result-fail { color: var(--kore-danger); }
+.store-batch-result-restart { color: var(--kore-warning); }
+
+.store-risk {
+  margin: 0;
+  font-size: var(--kore-font-12);
+  color: var(--kore-text-2);
+  overflow-wrap: anywhere;
+}
+.store-risk.is-major { color: var(--kore-warning); font-weight: 600; }
+.store-confirm { display: flex; flex-direction: column; gap: var(--kore-space-2); }
+
+/* ---- 卸载（不可逆）：危险色只给这一类 ---- */
+.store-btn-uninstall {
+  color: var(--kore-danger);
+  border-color: var(--kore-danger);
+}
+
+/* ---- 分页 ---- */
+.store-pager-host { margin-top: var(--kore-space-2); }
+.store-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kore-space-2);
+}
+
+/* ---- 小屏（<640px）：可点元素 ≥44px（裁决41） ---- */
+@media (max-width: 639px) {
+  .store-head-actions .btn,
+  .store-pick,
+  .store-pick-all,
+  .store-notes-summary,
+  .store-status-action,
+  .store-pager .btn { min-height: var(--kore-touch); }
+  .store-pick-cb { width: 22px; height: 22px; }
+  .store-batch-actions { width: 100%; margin-left: 0; }
+  .store-batch-actions .btn { flex: 1 1 auto; min-height: var(--kore-touch); }
+}
