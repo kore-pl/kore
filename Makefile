@@ -65,7 +65,7 @@ IDLE_CPU_MS_MAX ?= 60
 GOROUTINES_MAX  ?= 20
 FD_MAX          ?= 64
 
-.PHONY: help build cross cross-build cross-vet compat-info vet test test-real-faults race race-full pluginapi-race web-dist frontend mem idle budget-check docs-check secret-check repo-check canonical-check log-check wt-check oss-check case-check store-check presets-check version-check check clean fmt
+.PHONY: help build cross cross-build cross-vet compat-info vet test test-real-faults race race-full pluginapi-race web-build web-dist frontend mem idle budget-check docs-check secret-check repo-check canonical-check log-check wt-check oss-check case-check store-check presets-check version-check check clean fmt
 
 help: ## 显示本帮助（默认目标）
 	@echo "$(APP) $(VERSION) — 极简内核驱动 · 插件定义能力 · 资源零侵占"
@@ -74,27 +74,44 @@ help: ## 显示本帮助（默认目标）
 	@echo ""
 	@awk 'BEGIN { FS = ":.*##" } /^[a-zA-Z_-]+:.*##/ { printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
-# web-dist 保证 embed 需要的 web/dist 主壳产物存在：web/dist 被 .gitignore 忽略，
-# 干净检出直接 make build / vet / test 会因 //go:embed 找不到文件而失败（实测 exit 2）。
-# 四十三个文件 = 首屏六件套（index/style/app/shell + i18n.js + i18n-zh-CN.js）+ 二十二个视图模块
-# （store/files/sites/tasks/monitor/settings/terminal/db/logs/process/ssl/backups/redis/firewall/waf/dns/sshguard/runtimes/integrity/container/discover）
-# + 八个按需子模块（files-l2 / site-edit / config-panel / monitor-cards / db-l2 / search / audit / alerts）
-# + 五个个性化组件（onboarding.js/css、theme.js/css、shortcuts.js；shell 首屏后懒加载，不进首屏六件套）
-# + 英文包（i18n/en-US.js，运行期按需注入，不进首屏）。
-# 只在缺失或源更新时拷贝，不删目录、不跑体积门禁，开销为几次 stat。
-WEB_SRC_FILES := index.html app.js style.css shell.js i18n.js store.js files.js files-l2.js sites.js site-edit.js config-panel.js tasks.js monitor.js monitor-cards.js settings.js security.js terminal.js db.js db-l2.js db-mysql.js db-postgres.js db-tables.js logs.js process.js service.js ssl.js backups.js redis.js firewall.js waf.js dns.js network.js sshguard.js runtimes.js integrity.js container.js appdeploy.js discover.js search.js audit.js alerts.js credentials.js onboarding.js onboarding.css theme.js theme.css shortcuts.js health.js calendar.js batch.js report.js topology.js snapshot.js webhook.js webhook.css migrate.js alert-rules.js disk-analysis.js fault-drill.js macros.js cert-lifecycle.js config-drift.js slow-query.js log-alerts.js user-center.js plugins-view.js sysconfig.js
-# 语言包源码在 web/i18n/ 下，产物拍平成 web/dist/i18n-<locale>.js：
-# 内核静态路由只托管「单段文件名」（server.go handleAsset 拒绝含 / 的路径），
-# 不为了子目录去放宽内核的遍历面（ADR-0021）。
+# ── 主壳前端构建链（ADR-0080 阶段1：SolidJS + Vite + pnpm）──
+# 产物固定三件：web/dist/index.html + index.js + index.css（vite.config.ts 关闭 hash 命名），
+# 与 web/embed.go 的 //go:embed 精确路径一一对应；web/dist 被 .gitignore 忽略。
+# 旧原生 JS（web/*.js / web/i18n/*.js）在阶段1迁移期保留，但不再进 dist、不再被 embed。
+#
+# pnpm 定位：非交互 shell 不加载 nvm，pnpm 常常不在 PATH。顺序 = PATH > 固定候选（nvm 当前 node 24 的 bin）；
+# 都找不到时由 web-build 报 FAIL（可用 `make web-build PNPM=/path/to/pnpm` 覆盖）。
+PNPM_NVM_CANDIDATE := $(HOME)/.nvm/versions/node/v24.21.0/bin/pnpm
+PNPM ?= $(shell command -v pnpm 2>/dev/null || { [ -x "$(PNPM_NVM_CANDIDATE)" ] && echo "$(PNPM_NVM_CANDIDATE)"; })
+WEB_DIR        := web
+WEB_DIST       := $(WEB_DIR)/dist
+# //go:embed 依赖的三件产物（web/embed.go）
+WEB_DIST_FILES := $(WEB_DIST)/index.html $(WEB_DIST)/index.js $(WEB_DIST)/index.css
+# 构建输入（判断 dist 是否过期）：src/** + 入口模板 + 依赖清单/锁 + Vite/TS 配置
+WEB_SRC_DEPS   := $(WEB_DIR)/src $(WEB_DIR)/index.html $(WEB_DIR)/package.json $(WEB_DIR)/pnpm-lock.yaml $(WEB_DIR)/vite.config.ts $(wildcard $(WEB_DIR)/tsconfig*.json)
+# 构建戳记放在 gitignored 的 node_modules 下：不污染 dist，也不入库
+WEB_BUILD_STAMP := $(WEB_DIR)/node_modules/.kore-web-build.stamp
 
+web-build: ## 主壳前端 Vite 生产构建（ADR-0080；node_modules 缺失时先按锁文件安装）
+	@if [ ! -f $(WEB_DIR)/package.json ]; then echo "[SKIP] $(WEB_DIR)/package.json 未就绪（旧架构检出），前端构建跳过"; exit 0; fi; \
+	if [ -z "$(PNPM)" ] || [ ! -x "$(PNPM)" ]; then echo "[FAIL] 未找到 pnpm：主壳前端需要 pnpm（ADR-0080）。可 PNPM=/path/to/pnpm 覆盖"; exit 1; fi; \
+	export PATH="$$(dirname "$(PNPM)"):$$PATH"; \
+	if ! command -v node >/dev/null 2>&1; then echo "[FAIL] 未找到 node：主壳前端需要 Node 24+（ADR-0080）"; exit 1; fi; \
+	if [ ! -d $(WEB_DIR)/node_modules ]; then echo "[..] $(WEB_DIR)/node_modules 缺失 → pnpm install --frozen-lockfile"; pnpm -C $(WEB_DIR) install --frozen-lockfile; fi; \
+	echo "[RUN ] pnpm -C $(WEB_DIR) run build（tsc -b && vite build）"; \
+	pnpm -C $(WEB_DIR) run build; \
+	touch $(WEB_BUILD_STAMP); \
+	echo "[OK] Vite 构建完成: $(WEB_DIST_FILES)"
+
+# web-dist 保证 embed 需要的主壳产物存在：web/dist 被 .gitignore 忽略，
+# 干净检出直接 make build / vet / test / race-full / cross-build 会因 //go:embed 找不到文件而失败。
+# 只在三件产物缺失、构建戳记缺失或源比戳记新时调用 web-build；否则只做几次 stat。
 web-dist:
-	@mkdir -p web/dist; \
-	for f in $(WEB_SRC_FILES); do \
-	  if [ ! -f "web/$$f" ]; then continue; fi; \
-	  if [ ! -f "web/dist/$$f" ] || [ "web/$$f" -nt "web/dist/$$f" ]; then cp "web/$$f" "web/dist/$$f"; fi; \
-	done; \
-	if [ ! -f web/dist/i18n-zh-CN.js ] || [ web/i18n/zh-CN.js -nt web/dist/i18n-zh-CN.js ]; then cp web/i18n/zh-CN.js web/dist/i18n-zh-CN.js; fi; \
-	if [ ! -f web/dist/i18n-en-US.js ] || [ web/i18n/en-US.js -nt web/dist/i18n-en-US.js ]; then cp web/i18n/en-US.js web/dist/i18n-en-US.js; fi
+	@stale=0; \
+	for f in $(WEB_DIST_FILES); do [ -f "$$f" ] || stale=1; done; \
+	[ -f $(WEB_BUILD_STAMP) ] || stale=1; \
+	if [ "$$stale" -eq 0 ] && [ -n "$$(find $(WEB_SRC_DEPS) -type f -newer $(WEB_BUILD_STAMP) 2>/dev/null | head -n1)" ]; then stale=1; fi; \
+	if [ "$$stale" -eq 0 ]; then echo "[SKIP] web/dist 已是最新（Vite 三件套不旧于源）"; else $(MAKE) --no-print-directory web-build; fi
 
 build: web-dist ## 构建主壳二进制（本机 GOOS/GOARCH；cmd/kored 未就绪时 SKIP）
 	@if [ ! -d "$(CMD)" ]; then echo "[SKIP] cmd/kored 未就绪（M0 阶段正常），M1 实现"; exit 0; fi; \
@@ -214,7 +231,7 @@ race: ## -race 跑并发边界用例（本仓无 ./tests/boundary/ 时 SKIP）
 # 实测 52s：cmd/kored 51.7s 主导，go test 包级并行 → internal/* 合计只多 0.47s，
 # 「只跑 ./internal/... + ./cmd/kored 省时间」不成立（等价 52s，却少覆盖 ./web）。
 # web-dist 前置：web/embed.go 用 //go:embed 嵌 web/dist，干净树上没有它 → 全包 setup failed；
-# 该目标只做本地文件拷贝（无 npm / 无网络），与 vet / test 同约定。
+# 该目标按需跑 Vite 构建（ADR-0080），与 vet / test 同约定。
 race-full: web-dist ## 全仓 -race（数据竞争检测，第 19 段，实测约 52s）
 	@bash scripts/race-full-check.sh
 
@@ -224,18 +241,9 @@ race-full: web-dist ## 全仓 -race（数据竞争检测，第 19 段，实测�
 pluginapi-race: ## pkg/pluginapi（嵌套 module）全量 -race（第 21 段，阻断级，实测约 1.3s）
 	@bash scripts/pluginapi-race-check.sh
 
-frontend: web-dist ## 构建前端产物并核对首屏体积（M2-D：零依赖静态拷贝 + gzip ≤300 KiB）
-	@if [ ! -f web/index.html ] || [ ! -f web/app.js ] || [ ! -f web/style.css ]; then echo "[SKIP] web/ 壳未就绪，M2 实现"; exit 0; fi; \
-	for f in $(WEB_SRC_FILES); do \
-	  if [ ! -f "web/$$f" ]; then echo "[SKIP] web/$$f 缺失（主壳产物不齐），M2 实现"; exit 0; fi; \
-	done; \
-	rm -rf web/dist; \
-	mkdir -p web/dist; \
-	cp $(addprefix web/,$(WEB_SRC_FILES)) web/dist/; \
-	cp web/i18n/zh-CN.js web/dist/i18n-zh-CN.js; \
-	cp web/i18n/en-US.js web/dist/i18n-en-US.js; \
-	echo "[OK] 前端静态产物已打包: web/dist（$$(( $(words $(WEB_SRC_FILES)) + 2 )) 文件，零依赖；首屏 6 件套 + 22 视图模块 + 插件管理视图 + 按需子模块/组件 + 英文包）"; \
-	bash scripts/frontend-check.sh
+frontend: ## 主壳前端 Vite 构建 + 首屏体积门禁（G-03：gzip ≤300 KiB；ADR-0080）
+	@$(MAKE) --no-print-directory web-build
+	@bash scripts/frontend-check.sh
 
 mem: ## 采样 VmRSS：日常 5 点 ≈10s（默认）/ 收口 MEM_POINTS=60 ≈65s；含 RssAnon/RssFile 诊断（目标 8192 / 红线 16384 KiB）
 	@echo "[INFO] 预算（G-03）：主壳 VmRSS 目标 $(MAIN_RSS_KIB_GOAL) / 红线 $(MAIN_RSS_KIB_RED) KiB · 单插件 目标 $(PLUGIN_RSS_KIB_GOAL) / 红线 $(PLUGIN_RSS_KIB_RED) KiB · 合计 目标 $(TOTAL_RSS_KIB_GOAL) / 红线 $(TOTAL_RSS_KIB_RED) KiB · 常驻插件数 ≤$(MAX_PLUGINS)"

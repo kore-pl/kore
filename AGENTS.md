@@ -124,11 +124,12 @@ kore 是一个**多仓库项目**：内核 + 插件中心 + 每插件一仓。�
 | `make build` | 构建主壳 `bin/kored`（`CGO_ENABLED=0` + `-trimpath` + `-s -w`） | 可用：产出 `bin/kored` |
 | `make build` 后（换公钥） | **必须重启 kored**：公钥编入二进制，旧进程仍用旧公钥验新签名 → 商店全部 401 | 见 [docs/RUNBOOK.md](docs/RUNBOOK.md) §1 七步 |
 | `make race` | 并发边界用例 `-race`：只跑 `./tests/boundary/...`（无该目录时 SKIP，新增用例后自动生效）；插件仓同源目标由 `scripts/race-gate-sync.sh` 模板渲染（禁手改 24 份） | 可用：本仓当前无 boundary → **恒 SKIP，所以本仓竞争检查看下一行**；15 仓 `-race` 真跑全绿（44s） |
-| `make race-full` | **全仓 `-race`（第 19 段判据本体，阻断级）**：`GOWORK=off CGO_ENABLED=1 go test -race -count=1 -timeout 600s ./...`；`WARNING: DATA RACE` / 测试失败 / 编译失败一律 FAIL，缺 cgo 直接 FAIL（不静默跳过），干净树上自动补 `web-dist`（embed 依赖） | 可用：实测 exit 0 / 52.16s / 16 包 / 零 DATA RACE；`make check` 第 19/21 段 |
+| `make race-full` | **全仓 `-race`（第 19 段判据本体，阻断级）**：`GOWORK=off CGO_ENABLED=1 go test -race -count=1 -timeout 600s ./...`；`WARNING: DATA RACE` / 测试失败 / 编译失败一律 FAIL，缺 cgo 直接 FAIL（不静默跳过），干净树上自动补 `web-dist`（Vite 构建，embed 依赖） | 可用：实测 exit 0 / 52.16s / 16 包 / 零 DATA RACE；`make check` 第 19/21 段 |
 | `make pluginapi-race` | **嵌套 module `pkg/pluginapi` 全量 `-race`（第 21 段判据本体，阻断级）**：`GOWORK=off CGO_ENABLED=1 go test -race -count=1 -timeout 600s ./...`（在 `pkg/pluginapi` 内跑）；根 module 的 `./...` **不跨 module 遍历**，故第 17/19 段都盖不到它的 12 个测试文件；测试失败 / 数据竞争 / 编译失败一律 FAIL，缺 cgo 直接 FAIL，一个包都没跑到也 FAIL | 可用：实测 exit 0 / 1.28–1.64s / 2 包 / 零 DATA RACE；`make check` 第 21/21 段；`make test` 同步包含该 module（非 -race） |
 | `make vet` / `make test` | `go vet ./...` / `go test -timeout 200s ./...` + 嵌套 module `pkg/pluginapi` 同一命令（根 `./...` 不遍历它；测试面非 `-race`，`-race` 判据在第 21 段） | 可用：真跑（`go.mod` + `cmd/` + `internal/` 已就绪，SKIP 条件不再成立；`make vet` 已验证 `[OK]`，exit 0；`make test` 末行 `[OK] go test 通过（根 module + 嵌套 module pkg/pluginapi）`） |
 | `make mem` | 采样 RSS + `smaps_rollup`/`status` 拆分，按新证据口径出中位数（G-03 入口） | 可用：M0 无进程时 SKIP；有 `kored` 时出实数 |
-| `make frontend` | 构建 `web/dist` 并用 gzip 核对首屏体积 | SKIP：无 `web/package.json`，M2 起生效 |
+| `make web-build` | 主壳前端 Vite 生产构建（`pnpm -C web run build`；`node_modules` 缺失时先 `pnpm install --frozen-lockfile`，pnpm 自动探测 PATH / nvm，ADR-0080） | 可用：产出 `web/dist/index.html` + `index.js` + `index.css` |
+| `make frontend` | Vite 构建 `web/dist` 三件套并用 gzip 核对首屏体积（G-03：≤300 KiB gzip；ADR-0080） | 可用：`bash scripts/frontend-check.sh` |
 | `make repo-check` | 跨仓库边界检查：无插件代码 / 无插件 import / 无旧 SDK 路径 / 无索引 / 无 submodule | 可用（G-13 入口）：**5 pass / 0 fail**，M0 真跑 |
 | `make compat-info` | 打印构建参数 + `file` + `go version -m`，并在 `go.mod` 就绪时复用 `make cross` 跑五目标**全仓**交叉编译（**信息入口，不阻断**；阻断判据在 `make cross-build`） | 可用：参数已钉死；无 `bin/kored` 时对二进制部分 SKIP；交叉编译**真跑**（不是 `[N/A]`） |
 | `make cross-build` | 交叉编译门禁（G-16，`make check` 第 17 段，**阻断级**）：复用 `make cross` 五目标**全仓** `go build ./...` + `kored` 五产物；失败贴首个编译错误原文并 exit 1 | 可用：五目标全过时 `[OK]`；实测热 1.61–1.88s / 冷 19.67s（全仓口径） |

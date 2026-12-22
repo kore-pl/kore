@@ -45,11 +45,11 @@ if [ "$(CGO_ENABLED=1 go env CGO_ENABLED 2>/dev/null || echo 0)" != "1" ]; then
 fi
 
 # web/embed.go 用 //go:embed 嵌 web/dist：干净树上没有它 → 所有依赖 web 的包 setup failed，
-# 报错与数据竞争无关，会变成"原因不对的 FAIL"。web-dist 只做本地文件拷贝（无 npm / 无网络），
-# 缺了就补一次，保证本段在任何树上都只因真实测试结果红绿。
-if [ ! -f web/dist/app.js ]; then
-  echo "[INFO] web/dist 缺失（//go:embed 依赖）→ 先跑 make web-dist（纯本地拷贝）"
-  if ! make --no-print-directory web-dist >/dev/null 2>&1 || [ ! -f web/dist/app.js ]; then
+# 报错与数据竞争无关，会变成"原因不对的 FAIL"。web-dist 按需跑 Vite 构建（ADR-0080，
+# 需要 node+pnpm；已是最新时只做几次 stat），缺了就补一次，保证本段在任何树上都只因真实测试结果红绿。
+if [ ! -f web/dist/index.html ] || [ ! -f web/dist/index.js ] || [ ! -f web/dist/index.css ]; then
+  echo "[INFO] web/dist 缺失（//go:embed 依赖）→ 先跑 make web-dist（Vite 构建，需 node+pnpm）"
+  if ! make --no-print-directory web-dist >/dev/null 2>&1 || [ ! -f web/dist/index.html ]; then
     echo "[FAIL] web/dist 生成失败：无法编译 embed 包，本段不能给出有效结论（不允许当作跳过）"
     exit 1
   fi
