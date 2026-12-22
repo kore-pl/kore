@@ -60,7 +60,7 @@
 
 ## 4. 契约引用（方法 → 入参 → 前端消费字段 → Go 真源）
 
-内核入口：`POST /api/v1/invoke/<plugin>/<plugin>.<method>`，body 必须是 JSON 对象，成功直接返回 result，失败为 `{ code, message, detail?, hint? }`（[handlers_invoke.go](../../../../internal/core/httpapi/handlers_invoke.go)）。插件可用性来自 `GET /api/v1/plugins`（[handlers_plugins.go](../../../../internal/core/httpapi/handlers_plugins.go)、[types.go PluginStatus](../../../../internal/core/httpapi/types.go)）。
+内核入口：`POST /api/v1/invoke/<plugin>/<plugin>.<method>`，body 必须是 JSON 对象，成功直接返回 result，失败为 `{ code, message, detail?, hint? }`（[handlers_invoke.go](../../../internal/core/httpapi/handlers_invoke.go)）。插件可用性来自 `GET /api/v1/plugins`（[handlers_plugins.go](../../../internal/core/httpapi/handlers_plugins.go)、[types.go PluginStatus](../../../internal/core/httpapi/types.go)）。
 
 | 方法 | 入参 | 前端消费的结果字段 | Go 真源 |
 | --- | --- | --- | --- |

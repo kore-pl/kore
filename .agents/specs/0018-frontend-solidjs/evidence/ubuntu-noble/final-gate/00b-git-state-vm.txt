@@ -1,0 +1,124 @@
+Warning: Permanently added '192.168.122.6' (ED25519) to the list of known hosts.
+HEAD: d7c529a982261ca521b9ee73a8f0f8cdb8a0ad2d
+HEAD short: d7c529a 2026-12-23 03:02:22 +0800 [agent:lead] docs(agents): E2E 第二轮全视图双端证据（95 张截图、深色/英文态）与旧前端处置调研
+branch: main
+
+=== git status --short ===
+ M .agents/BOARD.md
+MM .agents/LOG/DECISIONS.md
+ D dist/kore-0.1.11.tar.gz
+ D dist/kore-0.1.11.tar.gz.sha256
+ M scripts/docs-check.sh
+ M web/app.js
+ M web/shell.js
+?? .agents/.agents/
+?? .agents/specs/0013-status-combined-size-fix/
+?? .agents/specs/0014-local-uninstall/
+?? .agents/specs/0015-leftover-cleanup/
+?? .agents/specs/0016-gocache-cleanup/
+?? .agents/specs/0016-r5-siteroot-e2e/
+?? .agents/specs/0017-r5-fix-reverify/
+?? .agents/verify/appdeploy-templates-e2e-round23.md
+?? .agents/verify/appdeploy-write-e2e-round22.md
+?? .agents/verify/container-engine-ui-verify.md
+?? .agents/verify/d1-checkpoint-push-round23.md
+?? .agents/verify/d2-checkpoint-push-round23.md
+?? .agents/verify/deploy-d2.md
+?? .agents/verify/deploy-r67.md
+?? .agents/verify/direction-vs-version-diagnosis-2026-12-12.md
+?? .agents/verify/dns-engine-ui-verify.md
+?? .agents/verify/doc-drift-r25.md
+?? .agents/verify/docker-group-grant-round21.md
+?? .agents/verify/e2e-content-write.md
+?? .agents/verify/e2e-deploy-write.md
+?? .agents/verify/e2e-system-write.md
+?? .agents/verify/fault-serial.md
+?? .agents/verify/fd-hygiene-gogc-round23.md
+?? .agents/verify/g11-nongoal-gate-round23.md
+?? .agents/verify/g15-tags-round23.md
+?? .agents/verify/g18-presets-isolated-round17.md
+?? .agents/verify/g18-presets-round23.md
+?? .agents/verify/g28-appdeploy-discover-maturity.md
+?? .agents/verify/g28-dns-container-engine-ui.md
+?? .agents/verify/g28-engine-install-fixed.md
+?? .agents/verify/g28-engine-install-ui.md
+?? .agents/verify/gitea-502-diagnosis-round23.md
+?? .agents/verify/index-files-closeout-round23.md
+?? .agents/verify/kore-v0119-release-round23.md
+?? .agents/verify/kore-v0120-release-round23.md
+?? .agents/verify/local-deploy-round14.md
+?? .agents/verify/local-plugin-067-round20.md
+?? .agents/verify/local-update-plan.md
+?? .agents/verify/make-check-cache-unified-round23.md
+?? .agents/verify/make-check-green-round23.md
+?? .agents/verify/module-correctness-review-2026-12-12.md
+?? .agents/verify/offline-dir-doc-drift-round23.md
+?? .agents/verify/portable-main-migration-round23.md
+?? .agents/verify/portable-unified-dir-isolated-round23.md
+?? .agents/verify/post-fix-gate-mem-round23d.md
+?? .agents/verify/push-origin-round23.md
+?? .agents/verify/r1-checkpoint-commit-round23.md
+?? .agents/verify/r1r2-batch-push-round23.md
+?? .agents/verify/r2-checkpoint-commit-round23.md
+?? .agents/verify/r20-scribe.md
+?? .agents/verify/r21-scribe.md
+?? .agents/verify/r3-checkpoint-commit-round23.md
+?? .agents/verify/r4-checkpoint-commit-round23.md
+?? .agents/verify/race-cache-fallback-round23.md
+?? .agents/verify/redis-timeout-msg.md
+?? .agents/verify/rel-doc-fix.md
+?? .agents/verify/release-0.1.17-final-round23.md
+?? .agents/verify/release-0.1.17-round23.md
+?? .agents/verify/release-backfill-round23.md
+?? .agents/verify/release-batch-plan.md
+?? .agents/verify/release-batch-prep.md
+?? .agents/verify/release-d2-r80.md
+?? .agents/verify/release-doc-align-2026-12-08.md
+?? .agents/verify/release-doc-verify-independent.md
+?? .agents/verify/release-inject-verify.md
+?? .agents/verify/release-prep-r2.md
+?? .agents/verify/release-r67.md
+?? .agents/verify/release-r79.md
+?? .agents/verify/release-v0112.md
+?? .agents/verify/run-user-model.md
+?? .agents/verify/runtime-recovery-round23.md
+?? .agents/verify/sdk-tag-v063-round23.md
+?? .agents/verify/site-backup-batch-push-round23.md
+?? .agents/verify/site-root-k2-adr-round23.md
+?? .agents/verify/site-root-r3-round23.md
+?? .agents/verify/site-root-r4-evidence/
+?? .agents/verify/site-root-r4-round23.md
+?? .agents/verify/site-root-r5-reverify-round23.md
+?? .agents/verify/site-root-r5-round23.md
+?? .agents/verify/site-v0121-push-retry-round23.md
+?? .agents/verify/site-v0121-round23.md
+?? .agents/verify/sup-golden-d.md
+?? .agents/verify/sup-golden-p.md
+?? .agents/verify/two-repo-push-round23.md
+?? .agents/verify/unified-dir-survey-round23.md
+?? .agents/verify/v10-gate-status-final-round23.md
+?? .agents/verify/v10-gate-status-round17.md
+?? .agents/verify/v10-gate-status-round23.md
+?? .agents/verify/v10-host-evidence.md
+?? .agents/verify/v10-measure-round23.md
+?? .agents/verify/v10-mem-ab-round23c.md
+?? .agents/verify/v10-mem-fresh-round23b.md
+?? .agents/verify/v10-perf-sameversion-round23.md
+?? .agents/verify/waf-e2e-rootcause-round23.md
+?? config/
+?? docs/DECISIONS/0079-site-root-controlled-dir-action.md
+?? docs/prototypes/
+
+=== git diff --stat (unstaged) ===
+ .agents/BOARD.md               |    1 +
+ .agents/LOG/DECISIONS.md       |   22 +
+ dist/kore-0.1.11.tar.gz        |  Bin 5123637 -> 0 bytes
+ dist/kore-0.1.11.tar.gz.sha256 |    1 -
+ scripts/docs-check.sh          |   53 ++-
+ web/app.js                     | 1026 ++++++++++++++++++++++++++++++++++------
+ web/shell.js                   |    4 +-
+ 7 files changed, 955 insertions(+), 152 deletions(-)
+
+=== git diff --cached --stat ===
+ .agents/LOG/DECISIONS.md | 2 --
+ 1 file changed, 2 deletions(-)

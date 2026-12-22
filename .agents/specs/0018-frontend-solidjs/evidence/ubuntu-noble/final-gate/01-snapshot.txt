@@ -1,0 +1,6 @@
+snapshot_time=2026-12-23T03:07:55+08:00
+snapshot_source=/home/pt/Work/GolandProjects/kore-pl (工作树，非 git archive)
+snapshot_file=kore-pl-snapshot-20261223T030755.tar
+snapshot_exclusions: .verify-gocache* .verify-gomodcache .gomodcache-pyext .tmp .tmp-build-check .screenshots .tmp-final-gate cookies.txt node_modules .pnpm-store web/dist dist-legacy kore/{data,logs,run,bin} .kore-local*
+6540dca442e2b3c5226c0be32a7ad5cd772ce9f7171ff1fd91ac6bad44149b68  .tmp-final-gate/kore-pl-snapshot-20261223T030755.tar
+TAR_EXIT=0
