@@ -1,0 +1,9 @@
+=== 截图清单（2026-12-23T04:19:01+08:00）===
+a-login-zh-desktop.png: PNG image data, 1440 x 900, 8-bit/color RGB, non-interlaced
+identify: a-login-zh-desktop.png 1440x900 PNG sRGB
+en-boot-desktop.png: PNG image data, 1440 x 1542, 8-bit/color RGB, non-interlaced
+identify: en-boot-desktop.png 1440x1542 PNG sRGB
+en-desktop.png: PNG image data, 1440 x 1542, 8-bit/color RGB, non-interlaced
+identify: en-desktop.png 1440x1542 PNG sRGB
+zh-back-desktop.png: PNG image data, 1440 x 1542, 8-bit/color RGB, non-interlaced
+identify: zh-back-desktop.png 1440x1542 PNG sRGB

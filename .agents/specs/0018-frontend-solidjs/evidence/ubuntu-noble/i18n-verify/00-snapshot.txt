@@ -1,0 +1,8 @@
+=== 快照 ===
+SNAP_TIME=2026-12-23T04:08:50+08:00
+SNAP_SOURCE=/home/pt/Work/GolandProjects/kore-pl/kore (工作树，含未提交改动)
+SNAP_FILE=.tmp-i18nv/kore-snapshot.tar.gz
+SNAP_SIZE=247425518
+SNAP_SHA256=b3d7538dd8769e6dfea4978c39e9d4549d64768042b3f653a481cd7595ecfc9b
+SNAP_MEMBERS=4874
+EXCLUDED=./.git ./web/node_modules ./node_modules ./.verify-gocache* ./web/dist ./.tmp* ./.kore-local* ./data ./logs ./run ./bin ./dist ./.screenshots

@@ -1,0 +1,288 @@
+{
+  "base": "http://127.0.0.1:18893/",
+  "out": "/tmp/kore-i18nv/shots",
+  "steps": {
+    "a": {
+      "htmlLang": "zh-CN",
+      "storedLocale": null,
+      "loginSub": "管理员登录 · 本机控制台",
+      "loginPlaceholders": [
+        "请输入账号",
+        "请输入口令"
+      ],
+      "loginBtnText": "登录",
+      "hasChinese": true,
+      "navAfterLogin": [
+        "概览",
+        "网站",
+        "数据库",
+        "文件管理",
+        "软件商店",
+        "监控",
+        "计划任务",
+        "安全",
+        "终端",
+        "设置"
+      ],
+      "topbarTitle": "概览",
+      "localeBtnText": "中"
+    },
+    "b": {
+      "nav": [
+        "Overview",
+        "Websites",
+        "Databases",
+        "Files",
+        "App Store",
+        "Monitoring",
+        "Scheduled Tasks",
+        "Security",
+        "Terminal",
+        "Settings"
+      ],
+      "topbarTitle": "Overview",
+      "htmlLang": "en-US",
+      "storedLocale": "en-US",
+      "bareKeys": [],
+      "enChunkLoaded": true,
+      "screenshot": "/tmp/kore-i18nv/shots/en-desktop.png"
+    },
+    "c": {
+      "firstNav": {
+        "labels": [
+          "Overview",
+          "Websites",
+          "Databases",
+          "Files",
+          "App Store",
+          "Monitoring",
+          "Scheduled Tasks",
+          "Security",
+          "Terminal",
+          "Settings"
+        ],
+        "t": 23
+      },
+      "langAtStart": "en-US",
+      "navSnapshots": [
+        {
+          "labels": [
+            "Overview",
+            "Websites",
+            "Databases",
+            "Files",
+            "App Store",
+            "Monitoring",
+            "Scheduled Tasks",
+            "Security",
+            "Terminal",
+            "Settings"
+          ],
+          "t": 23
+        }
+      ],
+      "enChunkEntries": [
+        "index3.js"
+      ],
+      "navNow": [
+        "Overview",
+        "Websites",
+        "Databases",
+        "Files",
+        "App Store",
+        "Monitoring",
+        "Scheduled Tasks",
+        "Security",
+        "Terminal",
+        "Settings"
+      ],
+      "screenshot": "/tmp/kore-i18nv/shots/en-boot-desktop.png"
+    },
+    "d": {
+      "nav": [
+        "概览",
+        "网站",
+        "数据库",
+        "文件管理",
+        "软件商店",
+        "监控",
+        "计划任务",
+        "安全",
+        "终端",
+        "设置"
+      ],
+      "htmlLang": "zh-CN",
+      "storedLocale": "zh-CN",
+      "screenshot": "/tmp/kore-i18nv/shots/zh-back-desktop.png"
+    }
+  },
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "pageErrors": [],
+  "failedRequests": [],
+  "bareKeys": [],
+  "assertions": [
+    {
+      "name": "a.登录页中文",
+      "pass": true,
+      "detail": {
+        "htmlLang": "zh-CN",
+        "storedLocale": null,
+        "loginSub": "管理员登录 · 本机控制台",
+        "loginPlaceholders": [
+          "请输入账号",
+          "请输入口令"
+        ],
+        "loginBtnText": "登录",
+        "hasChinese": true,
+        "navAfterLogin": [
+          "概览",
+          "网站",
+          "数据库",
+          "文件管理",
+          "软件商店",
+          "监控",
+          "计划任务",
+          "安全",
+          "终端",
+          "设置"
+        ],
+        "topbarTitle": "概览",
+        "localeBtnText": "中"
+      }
+    },
+    {
+      "name": "a.登录后中文导航",
+      "pass": true,
+      "detail": [
+        "概览",
+        "网站",
+        "数据库",
+        "文件管理",
+        "软件商店",
+        "监控",
+        "计划任务",
+        "安全",
+        "终端",
+        "设置"
+      ]
+    },
+    {
+      "name": "b.导航变英文",
+      "pass": true,
+      "detail": [
+        "Overview",
+        "Websites",
+        "Databases",
+        "Files",
+        "App Store",
+        "Monitoring",
+        "Scheduled Tasks",
+        "Security",
+        "Terminal",
+        "Settings"
+      ]
+    },
+    {
+      "name": "b.无裸键名",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "b.html lang=en-US",
+      "pass": true,
+      "detail": "en-US"
+    },
+    {
+      "name": "b.en-US chunk 已加载",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "c.首帧导航即英文（无中文闪烁）",
+      "pass": true,
+      "detail": [
+        "Overview",
+        "Websites",
+        "Databases",
+        "Files",
+        "App Store",
+        "Monitoring",
+        "Scheduled Tasks",
+        "Security",
+        "Terminal",
+        "Settings"
+      ]
+    },
+    {
+      "name": "c.启动时 html lang=en-US",
+      "pass": true,
+      "detail": "en-US"
+    },
+    {
+      "name": "c.重载时先取 en-US chunk",
+      "pass": true,
+      "detail": [
+        "index.js",
+        "index3.js",
+        "index13.js",
+        "index7.js",
+        "index2.js"
+      ]
+    },
+    {
+      "name": "c.导航序列无中文→英文翻转",
+      "pass": true,
+      "detail": [
+        {
+          "labels": [
+            "Overview",
+            "Websites",
+            "Databases",
+            "Files",
+            "App Store",
+            "Monitoring",
+            "Scheduled Tasks",
+            "Security",
+            "Terminal",
+            "Settings"
+          ],
+          "t": 23
+        }
+      ]
+    },
+    {
+      "name": "d.切回中文导航",
+      "pass": true,
+      "detail": [
+        "概览",
+        "网站",
+        "数据库",
+        "文件管理",
+        "软件商店",
+        "监控",
+        "计划任务",
+        "安全",
+        "终端",
+        "设置"
+      ]
+    },
+    {
+      "name": "d.存储回到 zh-CN",
+      "pass": true,
+      "detail": "zh-CN"
+    }
+  ],
+  "browserVersion": "161.0.8219.4",
+  "summary": {
+    "assertions": 12,
+    "passed": 12,
+    "failed": [],
+    "pageErrors": 0,
+    "failedRequests": 0,
+    "consoleErrors": 3
+  }
+}
