@@ -1,6 +1,6 @@
 # 0010 · D1（站点根 SDK 策略注入 + realpath 收口）独立复跑与蓝军反例审
 
-> 状态: **已完成（2026-12-12 13:12:25 +08:00）** · 角色: verifier / red-team（d1-redteam）
+> 状态: **已完成（2026-12-12 13:12:25 +08:00）** · 里程碑: M5 · 角色: verifier / red-team（d1-redteam）
 > 结论: VM 内 gofmt / vet / test / -race **全绿**；任务书列名的软链反例 **全部 REJECT**；但蓝军另发现 **2 类 realpath 绕过**（前缀自身软链、悬空中间软链），触发 ADR-0076 §9 #1 复审条件 → **不放行 D2**。
 > 依据: ADR-0076（proposed）§3 P1/P2、§4 F2、§7、§9 #1、§10 D1；对照 `.agents/verify/site-root-d1-sdk-round23.md`
 > 写域: 仅本目录（`spec.md` + `evidence/ubuntu-noble/**`）与 `.agents/verify/site-root-d1-redteam-round23.md`。宿主只读；一切 go 命令在临时 VM 内执行；未改源码 / 测试 / ADR / 配置 / 索引 / 运行态；未提交 / push / tag；VM 已清理；未打印凭据。

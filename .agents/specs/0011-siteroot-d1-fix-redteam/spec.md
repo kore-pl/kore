@@ -1,6 +1,6 @@
 # 0011 · D1 修复蓝军独立复验（site-root-d1-fix-redteam，round23）
 
-> 状态：已完成（2026-12-12 13:59:26 +0800） · 角色：red-team（d1-fix-redteam）；独立复验，不复用实现者结论
+> 状态: 已完成（2026-12-12 13:59:26 +0800） · 里程碑: M5 · 角色：red-team（d1-fix-redteam）；独立复验，不复用实现者结论
 > 结论：**VM 内四门禁全绿；三类反例逐条原文全 REJECT / 正例全 ACCEPT；未发现新绕过；ADR-0076 §9 #1 触发条件已消除 → 建议放行 D2（进入 K1/K2 实施）**。
 > 依据：ADR-0076 §9 #1 / §10 D1→D2；对照 `.agents/verify/site-root-d1-fix-round23.md`、spec `0010-siteroot-d1-verification` 与 `.agents/verify/site-root-d1-redteam-round23.md`。
 > 写域：仅本目录（`spec.md` + `evidence/ubuntu-noble/**`）与 `.agents/verify/site-root-d1-fix-redteam-round23.md`。宿主未跑任何 go 命令；未改源码 / 测试 / ADR / 配置 / 索引 / 运行态；未提交 / push / tag；未碰 8787 / `.kore-local*` / `data` / `bin/kored` / `kore.service`；未打印凭据；VM 已 `destroy` + `undefine --remove-all-storage`。
