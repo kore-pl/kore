@@ -356,7 +356,10 @@ zero-intrusion-check: ## 零侵入门禁（ADR-0023：隔离安装根下验证"�
 	@echo "[RUN ] zero-intrusion-check（ADR-0023）"
 	@bash scripts/zero-intrusion-check.sh
 
-# repo-check 说明：第 2、3 项（kore-plugin- 引用 / 旧 SDK 路径）排除 `.agents/verify/`：
+# repo-check 说明：第 2 项（kore-plugin- 引用）由 scripts/repo-check-plugin-refs.sh 执行，
+# 扫描面是 git 跟踪的 *.go（.tmp/ 模块缓存与构建缓存不是源码）；测试夹具里的插件生成文本
+# 按 scripts/repo-check-allowlist.txt 逐文件次数封顶放行，新增仍然 FAIL。
+# 第 3 项（旧 SDK 路径）排除 `.agents/verify/`：
 # 那是冻结的验收证据，必然引用旧路径做对照；不排除会让"一次 FAIL 永久自锁"。
 # 排除范围仅限 verify 目录，`.agents/` 其余文件（WORKFLOW / BOARD / ROLES 等）照常扫描。
 # *.go 代码不因目录豁免而成例外——代码里出现旧路径仍是硬错误。
@@ -370,13 +373,10 @@ repo-check: ## 跨仓库边界检查（本仓库不含插件代码 / 插件 impo
 	  echo "[OK] 无插件代码目录（plugins/ 下无 *.go）"; \
 	  pass=$$((pass + 1)); \
 	fi; \
-	if grep -rn --exclude-dir=.git --exclude-dir=verify --include='*.go' 'kore-plugin-' . >/dev/null 2>&1; then \
-	  echo "[FAIL] 源码中出现 kore-plugin- 引用（内核不得 import 插件仓库）"; \
-	  grep -rn --exclude-dir=.git --exclude-dir=verify --include='*.go' 'kore-plugin-' . | head -5 || true; \
-	  fail=$$((fail + 1)); \
-	else \
-	  echo "[OK] 无任何 kore-plugin- 源码导入"; \
+	if bash scripts/repo-check-plugin-refs.sh; then \
 	  pass=$$((pass + 1)); \
+	else \
+	  fail=$$((fail + 1)); \
 	fi; \
 	if grep -rn --exclude-dir=.git --exclude-dir=verify --include='*.go' --include='*.md' 'internal/pluginapi' . >/dev/null 2>&1; then \
 	  echo "[FAIL] 仍引用旧 SDK 路径 internal/pluginapi（应为 pkg/pluginapi）"; \

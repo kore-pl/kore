@@ -1,0 +1,12 @@
+# repo-check 允许清单（G-13 第 2 项：源码中的 kore-plugin- 引用）
+#
+# 格式：<仓库相对路径> <允许命中次数> <理由>
+# 只登记「测试夹具镜像插件生成文本 / 注释引用」，且次数是上限：
+# 同一文件新增命中、或出现新文件，repo-check 仍然 FAIL。
+# 本文件由 scripts/repo-check-plugin-refs.sh 读取；增删条目必须在提交说明里写清依据。
+
+internal/core/filewrite/classsuffix_test.go 1 测试夹具：镜像 kore-plugin-waf 写出的 nginx 受管块标记文本
+internal/core/httpapi/site_rewrite_inline_test.go 2 测试夹具与注释：与 kore-plugin-site 的受管块标记逐字一致
+pkg/pluginapi/nginxwafserver_test.go 1 测试夹具：镜像 kore-plugin-waf 生成的 nginx 标记文本
+pkg/pluginapi/nginxwaf_test.go 1 测试夹具：镜像 kore-plugin-waf 生成的 nginx 标记文本
+pkg/pluginapi/nginxwafv2_test.go 1 测试夹具：镜像 kore-plugin-waf 生成的 nginx 标记文本
