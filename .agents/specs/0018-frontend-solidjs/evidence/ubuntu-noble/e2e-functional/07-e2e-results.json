@@ -1,0 +1,237 @@
+{
+  "scenarios": {
+    "site": {
+      "status": "ok",
+      "steps": [
+        {
+          "action": "create e2e2.kore.test",
+          "ok": true,
+          "createdNow": false,
+          "text": "Kore\n控制台\n概览\n网站\n数据库\n文件管理\n软件商店\n监控\n计划任务\n安全\n终端\n设置\nSolidJS · ADR-0080\n网站 / 网站 / 网站\n搜索\nCtrl K\n中\n你正在使用初始口令，建议尽快修改密码。\n去修改\n×\n网站\n运行环境\n应用部署\n网站\n批量操作\n网站\n\n填域名一次提交即可建站：目录自动推断并可选自动创建；SSL 与伪静态收在高级选项，点域名继续管理。\n\n连接配置\n刷新\n1\n个站点\n宿主 nginx\n运行中 1 · 已确认生效 1\n\n站点列表已刷新\n\n一键建站\n填域名即可：目录自动推断、可自动创建；SSL 与伪静态在「高级选项」里\n域名（小写，至少两个标签）\n*\n必填\n\n只填这一项就能建站；目录、SSL 与伪静态都有默认值或可稍后再配。\n\n站点目录\n\n按后端默认根自动推断；要放别处就直接改。没改过时不会把目录提交给后端，装在哪里由后端决定。\n\n同时创建站点目录并放一个默认首页（推荐，开箱就能访问）\n\n不勾选也可建站：只写 nginx 配置，目录请你自己准备；文件管理插件没装或没权限时会自动跳过这一步并如实提示。\n\n高级选项（SSL / 伪静态 / PHP / 端口，默认不用填）\n一键创建站点\n站点列表\n共 1 个站点\n全部\n运行中\n已停用\ne2e2.kore.test\nvhost 存在\nnginx -t 通过\n已加载\n管理\n停用\n状态\n删除"
+        },
+        {
+          "action": "create e2e-del.kore.test",
+          "ok": true,
+          "createdNow": true
+        },
+        {
+          "action": "disable e2e-del.kore.test",
+          "ok": true,
+          "text": "Kore\n控制台\n概览\n网站\n数据库\n文件管理\n软件商店\n监控\n计划任务\n安全\n终端\n设置\nSolidJS · ADR-0080\n网站 / 网站 / 网站\n搜索\nCtrl K\n中\n你正在使用初始口令，建议尽快修改密码。\n去修改\n×\n网站\n运行环境\n应用部署\n网站\n批量操作\n网站\n\n填域名一次提交即可建站：目录自动推断并可选自动创建；SSL 与伪静态收在高级选项，点域名继续管理。\n\n连接配置\n刷新\n2\n个站点\n宿主 nginx\n运行中 1 · 已确认生效 1\n\n已停用 e2e-del.kore.test（applied=true，reloaded=true）\n\n停用结果 · e2e-del.kore.test\n插件返回\n关闭\n域名\te2e-del.kore.test\nvhost 路径\t/etc/nginx/conf.d/kore-site-e2e-del.kore.test.conf\nnginx -t\t\n通过\n\n已 reload\t\n已重载\n\n整体生效\t\n已生效\n\n配置变更\t是\n启用状态\t已停用\n一键建站\n填域名即可：目录自动推断、可自动创建；SSL 与伪静态在「高级选项」里\n域名（小写，至少两个标签）\n*\n必填\n\n只填这一项就能建站；目录、SSL 与伪静态都有默认值或可稍后再配。\n\n站点目录\n\n按后端默认根自动推断；要放别处就直接改。没改过时不会把目录提交给后端，装在哪里由后端决定。\n\n同时创建站点目录并放一个默认首页（推荐，开箱就能访问）\n\n不勾选也可建站：只写 nginx 配置，目录请你自己准备；文件管理插件没装或没权限时会自动跳过这一步并如实提示。\n\n高级选项（SSL / 伪静态 / PHP / 端口，默认不用填）\n一键创建站点\n站点列表\n共 2 个站点\n全部\n运行中\n已停用\ne2e-del.kore.test\n已停用\nvhost 存在\nnginx -t 通过\n未加载\n管理\n启用\n状态\n删除\ne2e2.kore.test\nvhost 存在\nnginx -t 通过\n已加载\n管理\n停用\n状态\n删除"
+        },
+        {
+          "action": "enable e2e-del.kore.test",
+          "ok": true,
+          "text": "Kore\n控制台\n概览\n网站\n数据库\n文件管理\n软件商店\n监控\n计划任务\n安全\n终端\n设置\nSolidJS · ADR-0080\n网站 / 网站 / 网站\n搜索\nCtrl K\n中\n你正在使用初始口令，建议尽快修改密码。\n去修改\n×\n网站\n运行环境\n应用部署\n网站\n批量操作\n网站\n\n填域名一次提交即可建站：目录自动推断并可选自动创建；SSL 与伪静态收在高级选项，点域名继续管理。\n\n连接配置\n刷新\n2\n个站点\n宿主 nginx\n运行中 2 · 已确认生效 2\n\n已启用 e2e-del.kore.test（applied=true，reloaded=true）\n\n启用结果 · e2e-del.kore.test\n插件返回\n关闭\n域名\te2e-del.kore.test\nvhost 路径\t/etc/nginx/conf.d/kore-site-e2e-del.kore.test.conf\nnginx -t\t\n通过\n\n已 reload\t\n已重载\n\n整体生效\t\n已生效\n\n配置变更\t是\n启用状态\t已启用\n一键建站\n填域名即可：目录自动推断、可自动创建；SSL 与伪静态在「高级选项」里\n域名（小写，至少两个标签）\n*\n必填\n\n只填这一项就能建站；目录、SSL 与伪静态都有默认值或可稍后再配。\n\n站点目录\n\n按后端默认根自动推断；要放别处就直接改。没改过时不会把目录提交给后端，装在哪里由后端决定。\n\n同时创建站点目录并放一个默认首页（推荐，开箱就能访问）\n\n不勾选也可建站：只写 nginx 配置，目录请你自己准备；文件管理插件没装或没权限时会自动跳过这一步并如实提示。\n\n高级选项（SSL / "
+        },
+        {
+          "action": "delete e2e-del.kore.test",
+          "ok": true,
+          "buttons": [
+            "×",
+            "取消",
+            "确认删除"
+          ],
+          "text": "Kore\n控制台\n概览\n网站\n数据库\n文件管理\n软件商店\n监控\n计划任务\n安全\n终端\n设置\nSolidJS · ADR-0080\n网站 / 网站 / 网站\n搜索\nCtrl K\n中\n你正在使用初始口令，建议尽快修改密码。\n去修改\n×\n网站\n运行环境\n应用部署\n网站\n批量操作\n网站\n\n填域名一次提交即可建站：目录自动推断并可选自动创建；SSL 与伪静态收在高级选项，点域名继续管理。\n\n连接配置\n刷新\n1\n个站点\n宿主 nginx\n运行中 1 · 已确认生效 1\n\n已处理删除：e2e-del.kore.test\n\n删除结果 · e2e-del.kore.test\n插件返回\n关闭\n域名\te2e-del.kore.test\nvhost 路径\t/etc/nginx/conf.d/kore-site-e2e-del.kore.test.conf\nnginx -t\t\n通过\n\n已 reload\t\n已重载\n\n整体生效\t\n已生效\n\n已删除\t是\n一键建站\n填域名即可：目录自动推断、可自动创建；SSL 与伪静态在「高级选项」里\n域名（小写，至少两个标签）\n*\n必填\n\n只填这一项就能建站；目录、SSL 与伪静态都有默认值或可稍后再配。\n\n站点目录\n\n按后端默认根自动推断；要放别处就直接改。没改过时不会把目录提交给后端，装在哪里由后端决定。\n\n同时创建站点目录并放一个默认首页（推荐，开箱就能访问）\n\n不勾选也可建站：只写 nginx 配置，目录请你自己准备；文件管理插件没装或没权限时会自动跳过这一步并如实提示。\n\n高级选项（SSL / 伪静态 / PHP / 端口，默认不用填）\n一键创建站点\n站点列表\n共 1 个站点\n全部\n运行中\n已停用\ne2e2.kore.test\nvhost 存在\nnginx -t 通过\n已加载\n管理\n停用\n状态\n删除"
+        },
+        {
+          "action": "e2e2 still listed",
+          "ok": true
+        }
+      ],
+      "desktopShot": "/home/kore/e2e/shots/site-functional-desktop-20261223.png",
+      "mobileShot": "/home/kore/e2e/shots/site-functional-mobile-20261223.png"
+    },
+    "file": {
+      "status": "ok",
+      "steps": [
+        {
+          "action": "mkdir demo-dir",
+          "ok": true,
+          "row": 1
+        },
+        {
+          "action": "create note.txt",
+          "ok": true
+        },
+        {
+          "action": "select note.txt",
+          "ok": true,
+          "buttons": [
+            "批量删除（进回收站）",
+            "编辑",
+            "下载"
+          ]
+        },
+        {
+          "action": "edit+save note.txt",
+          "ok": true,
+          "taCount": 1,
+          "taGone": false,
+          "saveNote": "",
+          "editorPaneAfter": 0,
+          "text": "Kore\n控制台\n概览\n网站\n数据库\n文件管理\n软件商店\n监控\n计划任务\n安全\n终端\n设置\nSolidJS · ADR-0080\n文件管理 / 文件管理\n搜索\nCtrl K\n中\n你正在使用初始口令，建议尽快修改密码。\n去修改\n×\n文件管理\n备份\n\nKORE 控制台 · 文件\n\n文件管理\n\n浏览、上传、下载、压缩、解压、改权限与移动；路径始终以根目录相对形式显示。\n\n2\n当前条目\n6\n回收站可恢复\n/tmp/e2e-files\n当前位置\n根目录\n/\ntmp\n/\ne2e-files\n上一级\n已选 1 项\n改名\n复制到\n属性\n压缩\n批量移动\n批量删除（进回收站）\n取消选择\n按文件名\n按内容\n搜索\n按文件名：支持 * 通配；直接输入 report 会自动按 *report* 匹配\n共 2 项 · /tmp/e2e-files\n目录内容\n2 项\n文件\n回收站（6）\n当前目录的文件与目录列表\n\t名称\t大小\t修改时间\t权限\t操作\n\t目录\ndemo-dir/\t—\t2026-12-22 19:42:44\t0755\t\n\t文件\nnote.txt\t28 B\t2026-12-22 20:01:31\t0644\t\n文件预览\n/tmp/e2e-files/note.txt\n0644\n0 B · 2026-12-22 20:01:25\n编辑\n下载\n在线编辑上限 5 MiB"
+        },
+        {
+          "action": "delete note.txt to trash",
+          "ok": true,
+          "buttons": [
+            "×",
+            "取消",
+            "移入回收站"
+          ],
+          "text": "Kore\n控制台\n概览\n网站\n数据库\n文件管理\n软件商店\n监控\n计划任务\n安全\n终端\n设置\nSolidJS · ADR-0080\n文件管理 / 文件管理\n搜索\nCtrl K\n中\n你正在使用初始口令，建议尽快修改密码。\n去修改\n×\n文件管理\n备份\n\nKORE 控制台 · 文件\n\n文件管理\n\n浏览、上传、下载、压缩、解压、改权限与移动；路径始终以根目录相对形式显示。\n\n1\n当前条目\n7\n回收站可恢复\n/tmp/e2e-files\n当前位置\n根目录\n/\ntmp\n/\ne2e-files\n上一级\n上传\n新建\n刷新\n按文件名\n按内容\n搜索\n按文件名：支持 * 通配；直接输入 report 会自动按 *report* 匹配\n共 1 项 · /tmp/e2e-files\n目录内容\n1 项\n文件\n回收站（7）\n当前目录的文件与目录列表\n\t名称\t大小\t修改时间\t权限\t操作\n\t目录\ndemo-dir/\t—\t2026-12-22 19:42:44\t0755\t\n文件预览\n\n点击左侧文件预览内容；目录请点击进入。"
+        },
+        {
+          "action": "trash lists note.txt",
+          "ok": true,
+          "text": "Kore\n控制台\n概览\n网站\n数据库\n文件管理\n软件商店\n监控\n计划任务\n安全\n终端\n设置\nSolidJS · ADR-0080\n文件管理 / 文件管理\n搜索\nCtrl K\n中\n你正在使用初始口令，建议尽快修改密码。\n去修改\n×\n文件管理\n备份\n\nKORE 控制台 · 文件\n\n文件管理\n\n浏览、上传、下载、压缩、解压、改权限与移动；路径始终以根目录相对形式显示。\n\n7\n当前条目\n7\n回收站可恢复\n回收站\n当前位置\n回收站共 7 项\n回收站\n7 项\n文件\n回收站（7）\n已选 0 项 / 共 7 项\n恢复所选\n彻底删除所选\n清空回收站\n回收站条目\n选择\n\t原路径\t类型\t大小\t删除时间\t操作\n\t\n/tmp/e2e-files/note.txt\t文件\t28 B\t2026-12-22 20:02:05\t恢复彻底删除\n\t\n/tmp/e2e-files/note.txt\t文件\t28 B\t2026-12-22 19:58:45\t恢复彻底删除\n\t\n/tmp/e2e-files/note.txt\t文件\t28 B\t2026-12-22 19:56:32\t恢复彻底删除\n\t\n/tmp/e2e-files/note.txt\t文件\t28 B\t2026-12-22 19:54:51\t恢复彻底删除\n\t\n/tmp/e2e-files/note.txt\t文件\t28 B\t2026-12-22 19:53:07\t恢复彻底删除\n\t\n/tmp/e2e-files/note.txt\t文件\t28 B\t2026-12-22 19:50:22\t恢复彻底删除\n\t\n/tmp/e2e-files/note.txt\t文件\t28 B\t2026-12-22 19:44:07\t恢复彻底删除\n文件预览\n\n点击左侧文件预览内容；目录请点击进入。"
+        }
+      ],
+      "debugEdit": {
+        "editorPane": 1,
+        "saveOps": [
+          "保存",
+          "取消"
+        ],
+        "saveNoteText": "保存会用乐观锁校验；被其他会话改过会提示刷新。",
+        "taAria": "编辑文件：note.txt",
+        "saveButtons": [
+          "保存"
+        ],
+        "after": {
+          "taGone": false,
+          "saveNote": "",
+          "editorPane": 0
+        }
+      },
+      "desktopShot": "/home/kore/e2e/shots/file-functional-desktop-20261223.png",
+      "mobileShot": "/home/kore/e2e/shots/file-functional-mobile-20261223.png"
+    },
+    "backup": {
+      "status": "ok",
+      "steps": [
+        {
+          "action": "create+run backup e2e-backup",
+          "ok": true,
+          "text": "Kore\n控制台\n概览\n网站\n数据库\n文件管理\n软件商店\n监控\n计划任务\n安全\n终端\n设置\nSolidJS · ADR-0080\n文件管理 / 备份\n搜索\nCtrl K\n中\n你正在使用初始口令，建议尽快修改密码。\n去修改\n×\n文件管理\n备份\n\n文件 · 备份与还原\n\n备份\n\n打包目录、定时执行、按份数保留与完整性校验；恢复与删除都需要页面内二次确认。\n\n备份插件 v0.7.1\n导入备份\n备份设置\n刷新\n\n备份已创建：e2e-backup-20261222T200216Z · 618 B · 2 条目 · sha cbe7a951ecec · 7ms\n\n备份份数\n1\n按备份目录实际文件统计\n占用空间\n618 B\n压缩包与 sidecar 合计\n最早一份\n2026-12-22 20:02:16\n保留策略的清理起点\n最新一份\n2026-12-22 20:02:16\n永不删除的一份\n新建备份\n选预设一键填好，或手动填写\n从预设开始（可选）\n选一个预设会自动填好下面的参数；想要别的范围，直接改就行。\n网站全量备份\n配置文件备份\n数据库备份\n整机关键数据\n\n备份所有站点目录（自动发现 /var/www、/srv/www 等已存在的目录）。参数已自动填好，仍可自行修改。\n\n名称\n*\n必填\n\n备份列表里显示的名字，例：site-20261222\n\n压缩\ngzip 压缩\n不压缩（tar）\n备份源路径（每行一个）\n已自动检测\n检测到 1 个可直接备份的目录 · 只读探测 20:02:14\n重新检测\n网站目录\n/var/www/html\n已填入\n网站目录\n/usr/share/nginx/html\n加入允许根路径\n应用目录\n/opt\n加入允许根路径\n配置目录\n/etc/nginx\n加入允许根路径\n数据目录\n/var/lib/mysql\n用数据库备份预设\n按站点 / 数据库选择（可选）\n站点 0 个（未配置）· 数据库 0 个（未配置）\n重新检测\n\nsite 插件还没有站点清单（未建过站点）。怎么办：先到「网站」页建一个站点，再点「重新检测」。\n\ndb-mysql 插件还没有连接配置。怎么办：先到「数据库」页连上一个 MySQL 实例，再点「重新检测」。\n\n还没有可勾选的站点或数据库。怎么办：先到「网站」页建站点、或在「数据库」页连上数据库，再点「重新检测」； 也可以直接手填下面的路径与库名。\n\n排除 glob（可选）\n\n逗号或换行分隔，例：*.log, node_modules\n\n备份对象\n站点目录\nMySQL 数据库\n创建备份\n\n路径必须在「备份设置」里的允许根路径之下；点右上角「备份设置」可改备份目录与白名单。符号链接按链接记录。\n\n备份完成 · 618 B · 2 条目\n成功\n校验值 cbe7a951ecec\n\n创建结果 · e2e-backup-20261222T200216Z\n\n大小\n618 B（618 B）\n条目\n2\nsha256\ncbe7a951ecec14387817399f92c8756189295b2e24e09dac723a7225332d272c\n耗时\n7 ms\n备份列表\n1 个\n刷新\n名称\t创建时间\t大小\t条目\tSHA256\t状态\t操作\n\ne2e-backup\n站点\ne2e-backup-20261222T200216Z\t2026-12-22 20:02:16\t618 B\t2\tcbe7a951ecec\t\n正常\n\t\n下载\n校验\n恢复\n删除\n\n每页 50 行；列表按备份目录实际文件排列。\n\n最近作业\n定时 / 手动备份的执行进度\n刷新\n状态\t名称\t维度\t开始时间\t条目\t大小\t错误\n\n成功\n\t\ne2e-backup\ne2e-backup-20261222T200216Z\n\tsite\t2026-12-22 20:02:16\t2\t615 B\t—\n\n成功\n\t\ne2e-backup\ne2e-backup-20261222T195856Z\n\tsite\t2026-12-22 19:58:56\t2\t615 B\t—\n\n成功\n\t\ne2e-backup\ne2e-backup-20261222T195318Z\n\tsite\t2026-12-22 19:53:18\t2\t615 B\t—\n\n成功\n\t\ne2e-backup\ne2e-backup-20261222T195032Z\n\tsite\t2026-12-22 19:50:32\t2\t615 B\t—\n\n成功\n\t\ne2e-backup\ne2e-backup-20261222T194509Z\n\tsite\t2026-12-22 19:45:09\t2\t615 B\t—\n定时备份\n内核调度 · 到点自动打包并清理\n常用方案\n点一下同时填好执行频率与保留份数；之后仍可手改。\n每日 7 天\n每周 4 周\n每月 12 月\n执行频率\n每天 3 点\n每 6 小时\n每周日 2 点\n自定义 cron\n\n顶层预设优先；需要别的表达式时选「自定义 cron」。\n\n保留份数（1–100）\n\n清理任务排在打包后 1 分钟，避免同刻并发多留一份。\n\n定时备份的路径（每行一个）\n已自动检测\n\n自动检测结果：1 个目录可直接填入。改过路径后不会再被覆盖。\n\n备份对象\n站点目录\nMySQL 数据库\n数据库名（选 MySQL 数据库时必填）\n\n例"
+        },
+        {
+          "action": "delete backup",
+          "ok": true,
+          "buttons": [
+            "×",
+            "取消",
+            "确认删除"
+          ],
+          "text": "Kore\n控制台\n概览\n网站\n数据库\n文件管理\n软件商店\n监控\n计划任务\n安全\n终端\n设置\nSolidJS · ADR-0080\n文件管理 / 备份\n搜索\nCtrl K\n中\n你正在使用初始口令，建议尽快修改密码。\n去修改\n×\n文件管理\n备份\n\n文件 · 备份与还原\n\n备份\n\n打包目录、定时执行、按份数保留与完整性校验；恢复与删除都需要页面内二次确认。\n\n备份插件 v0.7.1\n导入备份\n备份设置\n刷新\n\n已删除备份 e2e-backup-20261222T200216Z\n\n备份份数\n0\n按备份目录实际文件统计\n占用空间\n0 B\n压缩包与 sidecar 合计\n最早一份\n—\n保留策略的清理起点\n最新一份\n—\n永不删除的一份\n新建备份\n选预设一键填好，或手动填写\n从预设开始（可选）\n选一个预设会自动填好下面的参数；想要别的范围，直接改就行。\n网站全量备份\n配置文件备份\n数据库备份\n整机关键数据\n\n备份所有站点目录（自动发现 /var/www、/srv/www 等已存在的目录）。参数已自动填好，仍可自行修改。\n\n名称\n*\n必填\n\n备份列表里显示的名字，例：site-20261222\n\n压缩\ngzip 压缩\n不压缩（tar）\n备份源路径（每行一个）\n已自动检测\n检测到 1 个可直接备份的目录 · 只读探测 20:02:14\n重新检测\n网站目录\n/var/www/html\n已填入\n网站目录\n/usr/share/nginx/html\n加入允许根路径\n应用目录\n/opt\n加入允许根路径\n配置目录\n/etc/nginx\n加入允许根路径\n数据目录\n/var/lib/mysql\n用数据库备份预设\n按站点 / 数据库选择（可选）\n站点 0 个（未配置）· 数据库 0 个（未配置）\n重新检测\n\nsite 插件还没有站点清单（未建过站点）。怎么办：先到「网站」页建一个站点，再点「重新检测」。\n\ndb-mysql 插件还没有连接配置。怎么办：先到「数据库」页连上一个 MySQL 实例，再点「重新检测」。\n\n还没有可勾选的站点或数据库。怎么办：先到「网站」页建站点、或在「数据库」页连上数据库，再点「重新检测」； 也可以直接手填下面的路径与库名。\n\n排除 glob（可选）\n\n逗号或换行分隔，例：*.log, node_modules\n\n备份对象\n站点目录\nMySQL 数据库\n创建备份\n\n路径必须在「备份设置」里的允许根路径之下；点右上角「备份设置」可改备份目录与白名单。符号链接按链接记录。\n\n备份完成 · 618 B · 2 条目\n成功\n校验值 cbe7a951ecec\n\n创建结果 · e2e-backup-20261222T200216Z\n\n大小\n618 B（618 B）\n条目\n2\nsha256\ncbe7a951ecec14387817399f92c8756189295b2e24e09"
+        }
+      ],
+      "desktopShot": "/home/kore/e2e/shots/backup-functional-desktop-20261223.png",
+      "rowCount": 6,
+      "mobileShot": "/home/kore/e2e/shots/backup-functional-mobile-20261223.png"
+    },
+    "db": {
+      "status": "ok",
+      "steps": [
+        {
+          "action": "connect MySQL 127.0.0.1:3306 as kore",
+          "ok": true,
+          "text": "Kore\n控制台\n概览\n网站\n数据库\n文件管理\n软件商店\n监控\n计划任务\n安全\n终端\n设置\nSolidJS · ADR-0080\n数据库 / 数据库 / 数据库\n搜索\nCtrl K\n中\n你正在使用初始口令，建议尽快修改密码。\n去修改\n×\n数据库\nRedis\n数据库\n表数据\n慢查询分析\n数据库\n\nMySQL / MariaDB 与 PostgreSQL 的连接、库表浏览、只读 SQL 控制台、表结构与慢查询；本机数据库可自动检测并一键连接。\n\nMySQL\nPostgreSQL\n已连接\n\n已连接 MariaDB 10.11.14（127.0.0.1:3306）\n\n连接信息来自插件设置，保存后下一次调用立即生效；要改地址或密码点「连接设置」。\n\n已连接「默认连接」 · 10.11.14（127.0.0.1:3306）\n\n修改连接\n重新检测\nMySQL 连接\n1 个连接\n连接设置\n默认连接\n可达\n127.0.0.1:3306\n10.11.14\n连接状态\n默认连接\n连接线程\n1\n运行时长\n24 分\n查询总数\n209\n慢查询\n0\n最大连接\n151\n版本\n10.11.14-MariaDB-0ubuntu0.24.04.1\n数据库\n1 个库\n新建数据库\n导入\n显示系统库\n\n当前连接未提供库容量统计，这里只列库名。\n\nkore_e2e\n浏览表\n导出\n删除\nSQL 控制台\nCtrl+Enter 执行\n\n仅支持 SELECT / SHOW / DESCRIBE / EXPLAIN\n\n查询 1\n查询 2\n查询 3\n查询历史（0）\n执行\n导出 CSV\n导出 JSON\nCSV 带 UTF-8 BOM，Excel 打开中文不乱码\n\n执行 SQL 后在此查看结果\n\n表结构\n\n先在上方数据库列表点一个库，表名会出现在这里。\n\n慢查询分析\n按总耗时排序\n\n基于 performance_schema 的 digest 聚合（只读）：需要 performance_schema=ON 且当前账号有读取权限；不读慢查询日志文件。\n\n库\n全部库\nkore_e2e\n阈值\n≥ 100 ms\n≥ 500 ms\n≥ 1000 ms\n条数\n10 条\n20 条\n50 条\n分析\n\n选好库与阈值后点「分析」；阈值越低、条数越多，聚合查询本身越慢（只读，不改服务端）。\n\nSQL 写入（INSERT / UPDATE / 结构变更）\n两级确认 · 不可回滚\n▸\n用户与授权\n创建账号 · 授权 · 删除\n▸"
+        },
+        {
+          "action": "open database kore_e2e",
+          "ok": true,
+          "text": "Kore\n控制台\n概览\n网站\n数据库\n文件管理\n软件商店\n监控\n计划任务\n安全\n终端\n设置\nSolidJS · ADR-0080\n数据库 / 数据库 / 数据库\n搜索\nCtrl K\n中\n你正在使用初始口令，建议尽快修改密码。\n去修改\n×\n数据库\nRedis\n数据库\n表数据\n慢查询分析\n数据库\n\nMySQL / MariaDB 与 PostgreSQL 的连接、库表浏览、只读 SQL 控制台、表结构与慢查询；本机数据库可自动检测并一键连接。\n\nMySQL\nPostgreSQL\n已连接\n\n已连接 MariaDB 10.11.14（127.0.0.1:3306）\n\n连接信息来自插件设置，保存后下一次调用立即生效；要改地址或密码点「连接设置」。\n\n已连接「默认连接」 · 10.11.14（127.0.0.1:3306）\n\n修改连接\n重新检测\nMySQL 连接\n1 个连接\n连接设置\n默认连接\n可达\n127.0.0.1:3306\n10.11.14\n连接状态\n默认连接\n连接线程\n1\n运行时长\n24 分\n查询总数\n209\n慢查询\n0\n最大连接\n151\n版本\n10.11.14-MariaDB-0ubuntu0.24.04.1\n数据库\n1 个库\n新建数据库\n导入\n显示系统库\n\n当前连接未提供库容量统计，这里只列库名。\n\nkore_e2e\n浏览表\n导出\n删除\nSQL 控制台\nCtrl+Enter 执行\n\n仅支持 SELECT / SHOW / DESCRIBE / EXPLAIN\n\n查询 1\n查询 2\n查询 3\n查询历史（0）\n执行\n导出 CSV\n导出 JSON\nCSV 带 UTF-8 BOM，Excel 打开中文不乱码\n\n执行 SQL 后在此查看结果\n\n表结构\nkore_e2e · 1 张表\ndemo\n\n点表名查看列结构（只读）。\n\n慢查询分析\n按总耗时排序\n\n基于 performance_schema 的 digest 聚合（只读）：需要 performance_schema=ON 且当前账号有读取权限；不读慢查询日志文件。\n\n库\n全部库\nkore_e2e\n阈值\n≥ 100 ms\n≥ 500 ms\n≥ 1000 ms\n条数\n10 条\n20 条\n50 条\n分析\n\n选好库与阈值后点「分析」；阈值越低、条数越多，聚合查询本身越慢（只读，不改服务端）。\n\nSQL 写入（INSERT / UP"
+        },
+        {
+          "action": "run SELECT * FROM demo",
+          "ok": true,
+          "text": "Kore\n控制台\n概览\n网站\n数据库\n文件管理\n软件商店\n监控\n计划任务\n安全\n终端\n设置\nSolidJS · ADR-0080\n数据库 / 数据库 / 数据库\n搜索\nCtrl K\n中\n你正在使用初始口令，建议尽快修改密码。\n去修改\n×\n数据库\nRedis\n数据库\n表数据\n慢查询分析\n数据库\n\nMySQL / MariaDB 与 PostgreSQL 的连接、库表浏览、只读 SQL 控制台、表结构与慢查询；本机数据库可自动检测并一键连接。\n\nMySQL\nPostgreSQL\n已连接\n\n已连接 MariaDB 10.11.14（127.0.0.1:3306）\n\n连接信息来自插件设置，保存后下一次调用立即生效；要改地址或密码点「连接设置」。\n\n已连接「默认连接」 · 10.11.14（127.0.0.1:3306）\n\n修改连接\n重新检测\nMySQL 连接\n1 个连接\n连接设置\n默认连接\n可达\n127.0.0.1:3306\n10.11.14\n连接状态\n默认连接\n连接线程\n1\n运行时长\n24 分\n查询总数\n209\n慢查询\n0\n最大连接\n151\n版本\n10.11.14-MariaDB-0ubuntu0.24.04.1\n数据库\n1 个库\n新建数据库\n导入\n显示系统库\n\n当前连接未提供库容量统计，这里只列库名。\n\nkore_e2e\n浏览表\n导出\n删除\nSQL 控制台\nCtrl+Enter 执行\n\n仅支持 SELECT / SHOW / DESCRIBE / EXPLAIN\n\n查询 1\n查询 2\n查询 3\n查询历史（1）\n执行\n导出 CSV\n导出 JSON\nCSV 带 UTF-8 BOM，Excel 打开中文不乱码\n2 行\nid\tname\tcreated_at\n1\talpha\t2026-12-22 19:45:50\n2\tbeta\t2026-12-22 19:45:50\n表结构\nkore_e2e · 1 张表\ndemo\n\n点表名查看列结构（只读）。\n\n慢查询分析\n按总耗时排序\n\n基于 performance_schema 的 digest 聚合（只读）：需要 performance_schema=ON 且当前账号有读取权限；不读慢查询日志文件。\n\n库\n全部库\nkore_e2e\n阈值\n≥ 100 ms\n≥ 500 ms\n≥ 1000 ms\n条数\n10 条\n20 条\n50 条\n分析\n\n选好库与阈值后点「分析」；阈值越低、条数越多，聚合查询本身越慢（只读，不改服务端）。\n\nSQL 写入（INSERT / UPDATE / 结构变更）\n两级确认 · 不可回滚\n▸\n用户与授权\n创建账号 · 授权 · 删除\n▸"
+        }
+      ],
+      "desktopShot": "/home/kore/e2e/shots/db-functional-desktop-20261223.png",
+      "mobileShot": "/home/kore/e2e/shots/db-functional-mobile-20261223.png"
+    },
+    "monitor": {
+      "status": "ok",
+      "steps": [
+        {
+          "action": "monitor overview real data",
+          "ok": true,
+          "cpu": "3.8",
+          "mem": "809.2 MiB",
+          "text": "Kore\n控制台\n概览\n网站\n数据库\n文件管理\n软件商店\n监控\n计划任务\n安全\n终端\n设置\nSolidJS · ADR-0080\n监控 / 监控 / 监控\n搜索\nCtrl K\n中\n你正在使用初始口令，建议尽快修改密码。\n去修改\n×\n监控\n日志\n进程\n服务管理\n告警\n监控\n系统体检\n运行报告\n服务拓扑\n磁盘分析\n监控 · 系统监控\n数据来源：monitor 插件 · Linux 系统文件\n最后更新 20:02:43\n刷新\n⚙ 阈值设置\nCPU 使用率\n正常\n3.8\n%\n\n4 核 · 采样 200 ms\n\n内存\n正常\n809.2 MiB\n/ 3.8 GiB\n20.7%\n\nSwap 未启用\n\n负载\n0.06\n\n5 分钟 0.06 · 15 分钟 0.09 · 运行 1 / 283\n\n运行时长\n33 分 55 秒\n\n空闲累计 2 小时 10 分\n\n阈值告警\n全部正常\nCPU / 内存 / 磁盘阈值：90% / 90% / 90%；超过阈值时这里会出现告警与处理建议\n历史曲线\n末值分桶 · Canvas 自绘 · 无动画\n今天\n昨天\n7 天\n自定义\n\n密集采样已按每桶末值合并显示。当前只保留 60 点（约 0.0 天），调大历史间隔可看更久。\n\nCPU\n阈值 90%\n16.5%\n内存\n阈值 90%\n20.6%\n负载\n阈值 4（4 核）\n0.1\n磁盘\n阈值 90%\n23.5%\nCPU\n内存\n负载\n磁盘\n范围 today：原始 19 点 → 显示 6 桶（末值）· 间隔 60s · 后端保留 60 点（重启接续）· 悬停/点按读数 · 无动画\n磁盘容量\n23%\n/\n6.6 GiB / 28.0 GiB\n8%\n/boot\n63.3 MiB / 880.4 MiB\n6%\n/boot/efi\n6.1 MiB / 104.3 MiB\n\n环心是占用比，下方是已用 / 总量；悬停、Tab 聚焦或手机点按看精确值（含单位）。\n\n网络累计收发\nens2 收\n1.9 GiB\nens2 发\n9.4 MiB\n\n网卡累计计数器（不是速率）：monitor.system 只返回累计收/发，速率需要两次采样求差；本页按次刷新，所以这里给累计对比而不是折线。\n\n温度\n\n本机不支持温度读取\n\n进程 Top10\n按 CPU\n按内存\nmonitor\n4.7%\nchrome-headless\n4.7%\nsystemd\n0.0%\nkthreadd\n0.0%\npool_workqueue_release\n0.0%\nkworker/R-rcu_g\n0.0%\nkworker/R-rcu_p\n0.0%\nkworker/R-slub_\n0.0%\nkworker/R-netns\n0.0%\nkworker/0:0H-kblockd\n0.0%\n\n按 CPU 排序；柱长按本次采样最大值归一，右侧是读数值。\n\n共 154 个进程 "
+        },
+        {
+          "action": "process list real rows",
+          "ok": true,
+          "rows": 20,
+          "text": "Kore\n控制台\n概览\n网站\n数据库\n文件管理\n软件商店\n监控\n计划任务\n安全\n终端\n设置\nSolidJS · ADR-0080\n监控 / 进程\n搜索\nCtrl K\n中\n你正在使用初始口令，建议尽快修改密码。\n去修改\n×\n监控\n日志\n进程\n服务管理\n告警\n进程\n\n来自 /proc 的真实进程：排序、过滤、详情、进程树与信号投递；危险操作二次确认。\n\n刷新\n已显示 20 / 共 154 个进程\n首次采样无历史基线，CPU 显示为 0\n系统资源趋势\nCPU % · 内存 MiB · 悬停/点按读数\nCPU 使用率\n2.1%\n内存占用\n819.7 MiB\n\n共 5 点 · 采样间隔 30s · 单图 ≤1000 点 · 悬停/点按读数\n\n进程列表\n点列头排序 · 点行看详情\nPID\t名称\t用户\t状态\tRSS\tCPU%↓\t命令\n14627\tprocess保护\tkore-process\tS\t6.4 MiB\t0.0%\t/tmp/kore-e2e/state/plugins/process/0.3.1/bin/process\n14616\tchrome-headless\tkore\tS\t176.0 MiB\t0.0%\t/home/kore/.cache/ms-playwright/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell --type=renderer --headless=old --no-sandbox --disable-dev-shm-usage --disable-ba"
+        },
+        {
+          "action": "process detail",
+          "ok": true,
+          "text": "Kore\n控制台\n概览\n网站\n数据库\n文件管理\n软件商店\n监控\n计划任务\n安全\n终端\n设置\nSolidJS · ADR-0080\n监控 / 进程\n搜索\nCtrl K\n中\n你正在使用初始口令，建议尽快修改密码。\n去修改\n×\n监控\n日志\n进程\n服务管理\n告警\n进程\n\n来自 /proc 的真实进程：排序、过滤、详情、进程树与信号投递；危险操作二次确认。\n\n刷新\n已显示 20 / 共 154 个进程\n首次采样无历史基线，CPU 显示为 0\n系统资源趋势\nCPU % · 内存 MiB · 悬停/点按读数\nCPU 使用率\n2.1%\n内存占用\n819.7 MiB\n\n共 5 点 · 采样间隔 30s · 单图 ≤1000 点 · 悬停/点按读数\n\n进程列表\n点列头排序 · 点行看详情\nPID\t名称\t用户\t状态\tRSS\tCPU%↓\t命令\n14627\tprocess保护\tkore-process\tS\t6.4 MiB\t0.0%\t/tmp/kore-e2e/state/plugins/process/0.3.1/bin/process\n14616\tchrome-headless\tkore\tS\t176.0 MiB\t0.0%\t/home/kore/.cache/ms-playwright/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell --type=renderer --headless=old --no-sandbox --disable-dev-shm-usage --disable-back-forward-cache --disable-background-timer-throttling --disable-breakpad --force-color-profile=srgb --remote-debugging-pipe --allow-pre-commit-input --blink-settings=primaryHoverType=2,availableHover"
+        }
+      ],
+      "desktopShot": "/home/kore/e2e/shots/monitor-functional-desktop-20261223.png",
+      "mobileShot": "/home/kore/e2e/shots/monitor-functional-mobile-20261223.png"
+    },
+    "logs": {
+      "status": "ok",
+      "steps": [
+        {
+          "action": "add log source app=/tmp/e2e-log/app.log",
+          "ok": true,
+          "text": "Kore\n控制台\n概览\n网站\n数据库\n文件管理\n软件商店\n监控\n计划任务\n安全\n终端\n设置\nSolidJS · ADR-0080\n监控 / 日志\n搜索\nCtrl K\n中\n你正在使用初始口令，建议尽快修改密码。\n去修改\n×\n监控\n日志\n进程\n服务管理\n告警\n日志\n\n按来源查看尾部日志、关键字搜索与级别筛选；支持跟随、导出与维护，只读不暴露宿主路径。\n\n设置\n维护\n日志来源\n1 个来源\napp\n可读\napp.log\n183 B · 2026-12-22 19:48:05\n日志内容\n只读 · 单行上限 8 KiB\n从左侧选择一个日志来源开始查看。"
+        },
+        {
+          "action": "open source app",
+          "ok": true,
+          "text": "Kore\n控制台\n概览\n网站\n数据库\n文件管理\n软件商店\n监控\n计划任务\n安全\n终端\n设置\nSolidJS · ADR-0080\n监控 / 日志\n搜索\nCtrl K\n中\n你正在使用初始口令，建议尽快修改密码。\n去修改\n×\n监控\n日志\n进程\n服务管理\n告警\n日志\n\n按来源查看尾部日志、关键字搜索与级别筛选；支持跟随、导出与维护，只读不暴露宿主路径。\n\n设置\n维护\n日志来源\n1 个来源\napp\n可读\napp.log\n183 B · 2026-12-22 19:48:05\n日志内容\n只读 · 单行上限 8 KiB\n行数\n100 行\n200 行\n500 行\n搜索\nALL\nERROR\nWARN\nINFO\n跟随\n下载\n切割\n刷新\n总大小\n183 B\n行数\n3\n修改时间\n2026-12-22T19:48:05Z\n2026-12-23T03:00:00 INFO kore e2e functional log line one\n2026-12-23T03:00:01 WARN kore e2e functional warning line two\n2026-12-23T03:00:02 ERROR kore e2e functional error line three\n显示 3 行 · 扫描 183 B\n最近命中分布\n按来源\n按级别\n\n暂无可统计的命中数据（读取日志后显示来源 / 级别占比）\n\n来源磁盘占用\n合计 183 B\n刷新占用\napp\n183 B\n活跃 183 B · 轮转 0 B · 轮转文件 0 个 · 上限 1,024 MB"
+        },
+        {
+          "action": "search keyword warning",
+          "ok": true,
+          "text": "Kore\n控制台\n概览\n网站\n数据库\n文件管理\n软件商店\n监控\n计划任务\n安全\n终端\n设置\nSolidJS · ADR-0080\n监控 / 日志\n搜索\nCtrl K\n中\n你正在使用初始口令，建议尽快修改密码。\n去修改\n×\n监控\n日志\n进程\n服务管理\n告警\n日志\n\n按来源查看尾部日志、关键字搜索与级别筛选；支持跟随、导出与维护，只读不暴露宿主路径。\n\n设置\n维护\n日志来源\n1 个来源\napp\n可读\napp.log\n183 B · 2026-12-22 19:48:05\n日志内容\n只读 · 单行上限 8 KiB\n行数\n100 行\n200 行\n500 行\n搜索\nALL\nERROR\nWARN\nINFO\n跟随\n下载\n切割\n刷新\n总大小\n183 B\n行数\n3\n修改时间\n2026-12-22T19:48:05Z\n22026-12-23T03:00:01 WARN kore e2e functional warning line two\n命中 1 行 / 共 3 行 · 扫描 183 B\n最近命中分布\n按来源\n按级别\n\n暂无可统计的命中数据（读取日志后显示来源 / 级别占比）\n\n来源磁盘占用\n合计 183 B\n刷新占用\napp\n183 B\n活跃 183 B · 轮转 0 B · 轮转文件 0 个 · 上限 1,024 MB"
+        }
+      ],
+      "inputCount": 1,
+      "desktopShot": "/home/kore/e2e/shots/logs-functional-desktop-20261223.png",
+      "mobileShot": "/home/kore/e2e/shots/logs-functional-mobile-20261223.png"
+    }
+  },
+  "errors": [
+    "console: Failed to load resource: the server responded with a status of 401 (Unauthorized) url=http://127.0.0.1:18893/api/v1/system/info",
+    "console: Failed to load resource: the server responded with a status of 401 (Unauthorized) url=http://127.0.0.1:18893/api/v1/system/info",
+    "console: Failed to load resource: the server responded with a status of 401 (Unauthorized) url=http://127.0.0.1:18893/api/v1/system/info",
+    "console: Failed to load resource: the server responded with a status of 401 (Unauthorized) url=http://127.0.0.1:18893/api/v1/system/info",
+    "console: Failed to load resource: the server responded with a status of 401 (Unauthorized) url=http://127.0.0.1:18893/api/v1/system/info",
+    "console: Failed to load resource: the server responded with a status of 401 (Unauthorized) url=http://127.0.0.1:18893/api/v1/system/info",
+    "console: Failed to load resource: the server responded with a status of 401 (Unauthorized) url=http://127.0.0.1:18893/api/v1/system/info",
+    "console: Failed to load resource: the server responded with a status of 404 (Not Found) url=http://127.0.0.1:18893/api/v1/invoke/discover/discover.services",
+    "console: Failed to load resource: the server responded with a status of 401 (Unauthorized) url=http://127.0.0.1:18893/api/v1/system/info",
+    "console: Failed to load resource: the server responded with a status of 404 (Not Found) url=http://127.0.0.1:18893/api/v1/invoke/discover/discover.services",
+    "console: Failed to load resource: the server responded with a status of 401 (Unauthorized) url=http://127.0.0.1:18893/api/v1/system/info",
+    "console: Failed to load resource: the server responded with a status of 401 (Unauthorized) url=http://127.0.0.1:18893/api/v1/system/info",
+    "console: Failed to load resource: the server responded with a status of 401 (Unauthorized) url=http://127.0.0.1:18893/api/v1/system/info",
+    "console: Failed to load resource: the server responded with a status of 401 (Unauthorized) url=http://127.0.0.1:18893/api/v1/system/info"
+  ],
+  "httpErrors": [
+    "401 GET http://127.0.0.1:18893/api/v1/system/info",
+    "401 GET http://127.0.0.1:18893/api/v1/system/info",
+    "401 GET http://127.0.0.1:18893/api/v1/system/info",
+    "401 GET http://127.0.0.1:18893/api/v1/system/info",
+    "401 GET http://127.0.0.1:18893/api/v1/system/info",
+    "401 GET http://127.0.0.1:18893/api/v1/system/info",
+    "401 GET http://127.0.0.1:18893/api/v1/system/info",
+    "404 POST http://127.0.0.1:18893/api/v1/invoke/discover/discover.services",
+    "401 GET http://127.0.0.1:18893/api/v1/system/info",
+    "404 POST http://127.0.0.1:18893/api/v1/invoke/discover/discover.services",
+    "401 GET http://127.0.0.1:18893/api/v1/system/info",
+    "401 GET http://127.0.0.1:18893/api/v1/system/info",
+    "401 GET http://127.0.0.1:18893/api/v1/system/info",
+    "401 GET http://127.0.0.1:18893/api/v1/system/info"
+  ]
+}

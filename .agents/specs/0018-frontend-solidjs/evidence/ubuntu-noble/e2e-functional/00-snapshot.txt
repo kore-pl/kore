@@ -1,0 +1,25 @@
+=== 工作树快照（e2e-functional）===
+快照时间: 2026-12-23T03:32:08+08:00 (Asia/Shanghai)
+来源: 宿主共享工作树 /home/pt/Work/GolandProjects/kore-pl（非 git archive，含未提交改动）
+包: kore-pl-snapshot.tar  (534,835,200 B, 6342 成员)
+sha256: 3fd6965f1fb07901ae64edb875ae2c56eb89d7815214320eacf40835d5f98387
+VM 内 sha256 逐字一致（见 02-transfer.log），tar 解压 EXTRACT_EXIT=0
+
+包含的仓库（工作树布局保持 kore/ 与兄弟仓同级）:
+  kore                      HEAD 40582a5
+  kore-plugins              HEAD a59e76c
+  kore-plugin-site          HEAD 489aa79
+  kore-plugin-file          HEAD c55e491
+  kore-plugin-backup        HEAD e7755a8
+  kore-plugin-db-mysql      HEAD c7818fd
+  kore-plugin-db-postgres   HEAD 12edbc5
+  kore-plugin-logs          HEAD e2cc3d4
+  kore-plugin-process       HEAD 1907e91
+  kore-plugin-service       HEAD 24a3009
+  kore-plugin-monitor       HEAD db44dce
+  (kore 工作树当时 108 项脏改动，未提交)
+
+排除: .git、node_modules、.pnpm-store、web/dist、.verify-gocache*、.tmp*、.kore-local*、
+      .screenshots、kore/data、kore/logs、kore/run、kore/bin、kore/dist-legacy
+说明: 快照是共享工作树的瞬时状态；之后其它并行 agent 的改动不在本次结论内。
+      VM 内 make build 重新生成 web/dist，未使用宿主产物。

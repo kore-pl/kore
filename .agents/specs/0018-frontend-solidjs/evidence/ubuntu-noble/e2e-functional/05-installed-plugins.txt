@@ -1,0 +1,8 @@
+backup 0.7.1 production lazy stopped enabled
+db-mysql 0.10.0 production lazy stopped enabled
+file 0.3.7 production lazy stopped enabled
+logs 0.5.5 production lazy ready enabled
+monitor 0.7.0 production lazy ready enabled
+process 0.3.1 production lazy stopped enabled
+service 0.2.2 production lazy stopped enabled
+site 0.12.1 production resident ready enabled

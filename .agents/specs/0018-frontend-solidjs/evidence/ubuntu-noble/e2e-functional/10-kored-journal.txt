@@ -1,0 +1,189 @@
+Started kore-e2e.service - /home/kore/kore-pl/kore/bin/kored serve --config /tmp/kore-e2e/config.yaml.
+{"time":"2026-12-22T19:36:57.041532826Z","level":"INFO","msg":"资源锚点","gogc_percent":50,"gomemlimit_bytes":536870912,"gomaxprocs":4}
+{"time":"2026-12-22T19:36:57.042076524Z","level":"INFO","msg":"环境探测完成","summary":"os=linux arch=amd64 kernel=6.8.0-147-generic cgroup=v2 delegation=false systemd=true fs=ext4"}
+{"time":"2026-12-22T19:36:57.042087822Z","level":"WARN","msg":"环境降级","detail":"cgroup 委派不可写，限额不生效"}
+{"time":"2026-12-22T19:36:57.04208988Z","level":"WARN","msg":"环境降级","detail":"SELinux 未强制（disabled），策略拦截不可依赖"}
+{"time":"2026-12-22T19:36:57.04703178Z","level":"INFO","msg":"状态库已打开","path":"/tmp/kore-e2e/state/state.db","schema_version":1}
+{"time":"2026-12-22T19:36:57.047038693Z","level":"WARN","msg":"已开启 TCP 监听但内核不终结 TLS：纯 HTTP 请求的会话 cookie 不带 Secure（浏览器才不会丢 cookie）","addr":"127.0.0.1:18893","hint":"在反向代理终结 TLS 并透传 X-Forwarded-Proto: https，auto 会据此加 Secure；直接暴露到网络请勿使用明文 HTTP"}
+{"time":"2026-12-22T19:36:57.055178957Z","level":"INFO","msg":"插件进程降权已启用：插件将以 kore-<id> 运行","kernel_uid":0}
+{"time":"2026-12-22T19:36:57.058342835Z","level":"INFO","msg":"invoke 在途字节预算","budget_bytes":16777216,"budget_source":"default(无 cgroup 限额，16 MiB)","charge_factor":2,"memory_limit_bytes":0,"memory_hint":"未检测到 cgroup memory.max（无限额或不可读）：按默认/环境变量预算 16 MiB 运行，无额外内存限制建议"}
+{"time":"2026-12-22T19:36:57.058726742Z","level":"INFO","msg":"kore ready","pid":5553,"version":"0.1.20","socket":"/tmp/kore-e2e/run/kore.sock","addr":"127.0.0.1:18893"}
+new group: name=kore-site, GID=988
+new user: name=kore-site, UID=999, GID=988, home=/nonexistent, shell=/usr/sbin/nologin, from=none
+add 'kore-site' to group 'kore'
+add 'kore-site' to shadow group 'kore'
+{"time":"2026-12-22T19:37:21.765803066Z","level":"INFO","msg":"已创建插件系统用户","plugin_id":"site","user":"kore-site","uid":999,"gid":988}
+{"time":"2026-12-22T19:37:21.766227123Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"site","pid":6826,"user":"kore-site(uid=999,gid=988)"}
+{"time":"2026-12-22T19:37:21.772643352Z","level":"INFO","msg":"插件就绪","plugin_id":"site","socket":"/tmp/kore-e2e/run/plugins/site.sock"}
+{"time":"2026-12-22T19:38:39.990413109Z","level":"WARN","msg":"capability 检查降级为 admin 模式","reason":"session 未携带 capability 字段","mode":"single-admin","impact":"当前全部有效会话视为 admin；多用户接入须注入 CapabilityResolver"}
+new group: name=kore-monitor, GID=987
+new user: name=kore-monitor, UID=997, GID=987, home=/nonexistent, shell=/usr/sbin/nologin, from=none
+add 'kore-monitor' to group 'kore'
+add 'kore-monitor' to shadow group 'kore'
+{"time":"2026-12-22T19:38:40.049137859Z","level":"INFO","msg":"已创建插件系统用户","plugin_id":"monitor","user":"kore-monitor","uid":997,"gid":987}
+{"time":"2026-12-22T19:38:40.050476824Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"monitor","pid":8410,"user":"kore-monitor(uid=997,gid=987)"}
+{"time":"2026-12-22T19:38:40.053646899Z","level":"INFO","msg":"插件就绪","plugin_id":"monitor","socket":"/tmp/kore-e2e/run/plugins/monitor.sock"}
+new group: name=kore-file, GID=986
+new user: name=kore-file, UID=995, GID=986, home=/nonexistent, shell=/usr/sbin/nologin, from=none
+add 'kore-file' to group 'kore'
+add 'kore-file' to shadow group 'kore'
+{"time":"2026-12-22T19:38:44.702959022Z","level":"INFO","msg":"已创建插件系统用户","plugin_id":"file","user":"kore-file","uid":995,"gid":986}
+{"time":"2026-12-22T19:38:44.705092639Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"file","pid":8430,"user":"kore-file(uid=995,gid=986)"}
+{"time":"2026-12-22T19:38:44.721867425Z","level":"INFO","msg":"插件就绪","plugin_id":"file","socket":"/tmp/kore-e2e/run/plugins/file.sock"}
+{"time":"2026-12-22T19:38:46.13530963Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"monitor","wakeup":"backup"}
+{"time":"2026-12-22T19:38:46.13881724Z","level":"INFO","msg":"插件已停止","plugin_id":"monitor"}
+new group: name=kore-backup, GID=985
+new user: name=kore-backup, UID=994, GID=985, home=/nonexistent, shell=/usr/sbin/nologin, from=none
+add 'kore-backup' to group 'kore'
+add 'kore-backup' to shadow group 'kore'
+{"time":"2026-12-22T19:38:46.269735329Z","level":"INFO","msg":"已创建插件系统用户","plugin_id":"backup","user":"kore-backup","uid":994,"gid":985}
+{"time":"2026-12-22T19:38:46.271574448Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"backup","pid":8450,"user":"kore-backup(uid=994,gid=985)"}
+{"time":"2026-12-22T19:38:46.279905292Z","level":"INFO","msg":"插件就绪","plugin_id":"backup","socket":"/tmp/kore-e2e/run/plugins/backup.sock"}
+{"time":"2026-12-22T19:38:48.643371889Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"file","wakeup":"monitor"}
+{"time":"2026-12-22T19:38:48.646226178Z","level":"INFO","msg":"插件已停止","plugin_id":"file"}
+{"time":"2026-12-22T19:38:48.646592366Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"monitor","pid":8455,"user":"kore-monitor(uid=997,gid=987)"}
+{"time":"2026-12-22T19:38:48.649554215Z","level":"INFO","msg":"插件就绪","plugin_id":"monitor","socket":"/tmp/kore-e2e/run/plugins/monitor.sock"}
+{"time":"2026-12-22T19:38:51.165781237Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"backup","wakeup":"logs"}
+{"time":"2026-12-22T19:38:51.16894051Z","level":"INFO","msg":"插件已停止","plugin_id":"backup"}
+new group: name=kore-logs, GID=984
+new user: name=kore-logs, UID=993, GID=984, home=/nonexistent, shell=/usr/sbin/nologin, from=none
+add 'kore-logs' to group 'kore'
+add 'kore-logs' to shadow group 'kore'
+{"time":"2026-12-22T19:38:51.294733869Z","level":"INFO","msg":"已创建插件系统用户","plugin_id":"logs","user":"kore-logs","uid":993,"gid":984}
+{"time":"2026-12-22T19:38:51.297561583Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"logs","pid":8474,"user":"kore-logs(uid=993,gid=984)"}
+{"time":"2026-12-22T19:38:51.310484167Z","level":"INFO","msg":"插件就绪","plugin_id":"logs","socket":"/tmp/kore-e2e/run/plugins/logs.sock"}
+{"time":"2026-12-22T19:38:53.708420017Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"monitor","wakeup":"process"}
+{"time":"2026-12-22T19:38:53.712379176Z","level":"INFO","msg":"插件已停止","plugin_id":"monitor"}
+new group: name=kore-process, GID=983
+new user: name=kore-process, UID=992, GID=983, home=/nonexistent, shell=/usr/sbin/nologin, from=none
+add 'kore-process' to group 'kore'
+add 'kore-process' to shadow group 'kore'
+{"time":"2026-12-22T19:38:53.824694937Z","level":"INFO","msg":"已创建插件系统用户","plugin_id":"process","user":"kore-process","uid":992,"gid":983}
+{"time":"2026-12-22T19:38:53.82630268Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"process","pid":8493,"user":"kore-process(uid=992,gid=983)"}
+{"time":"2026-12-22T19:38:53.8389857Z","level":"INFO","msg":"插件就绪","plugin_id":"process","socket":"/tmp/kore-e2e/run/plugins/process.sock"}
+{"time":"2026-12-22T19:38:56.187857086Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"logs","wakeup":"service"}
+{"time":"2026-12-22T19:38:56.217893434Z","level":"INFO","msg":"插件已停止","plugin_id":"logs"}
+new group: name=kore-service, GID=982
+new user: name=kore-service, UID=988, GID=982, home=/nonexistent, shell=/usr/sbin/nologin, from=none
+add 'kore-service' to group 'kore'
+add 'kore-service' to shadow group 'kore'
+{"time":"2026-12-22T19:38:56.323797952Z","level":"INFO","msg":"已创建插件系统用户","plugin_id":"service","user":"kore-service","uid":988,"gid":982}
+{"time":"2026-12-22T19:38:56.32606978Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"service","pid":8512,"user":"kore-service(uid=988,gid=982)"}
+{"time":"2026-12-22T19:38:56.339402359Z","level":"INFO","msg":"插件就绪","plugin_id":"service","socket":"/tmp/kore-e2e/run/plugins/service.sock"}
+{"time":"2026-12-22T19:39:52.520703698Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"process","wakeup":"monitor"}
+{"time":"2026-12-22T19:39:52.555269714Z","level":"INFO","msg":"插件已停止","plugin_id":"process"}
+{"time":"2026-12-22T19:39:52.555537166Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"monitor","pid":8791,"user":"kore-monitor(uid=997,gid=987)"}
+{"time":"2026-12-22T19:39:52.557331775Z","level":"INFO","msg":"插件就绪","plugin_id":"monitor","socket":"/tmp/kore-e2e/run/plugins/monitor.sock"}
+{"time":"2026-12-22T19:39:54.89686877Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"service","wakeup":"file"}
+{"time":"2026-12-22T19:39:54.899368544Z","level":"INFO","msg":"插件已停止","plugin_id":"service"}
+{"time":"2026-12-22T19:39:54.89967345Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"file","pid":8796,"user":"kore-file(uid=995,gid=986)"}
+{"time":"2026-12-22T19:39:54.901604324Z","level":"INFO","msg":"插件就绪","plugin_id":"file","socket":"/tmp/kore-e2e/run/plugins/file.sock"}
+{"time":"2026-12-22T19:40:52.564916631Z","level":"INFO","msg":"插件已停止","plugin_id":"monitor"}
+{"time":"2026-12-22T19:40:52.564962943Z","level":"INFO","msg":"lazy 插件空闲退出","plugin_id":"monitor"}
+{"time":"2026-12-22T19:40:54.206408846Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"monitor","pid":9120,"user":"kore-monitor(uid=997,gid=987)"}
+{"time":"2026-12-22T19:40:54.208547342Z","level":"INFO","msg":"插件就绪","plugin_id":"monitor","socket":"/tmp/kore-e2e/run/plugins/monitor.sock"}
+{"time":"2026-12-22T19:40:54.906691587Z","level":"INFO","msg":"插件已停止","plugin_id":"file"}
+{"time":"2026-12-22T19:40:54.906730181Z","level":"INFO","msg":"lazy 插件空闲退出","plugin_id":"file"}
+{"time":"2026-12-22T19:40:56.939074188Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"file","pid":9126,"user":"kore-file(uid=995,gid=986)"}
+{"time":"2026-12-22T19:40:56.943535699Z","level":"INFO","msg":"插件就绪","plugin_id":"file","socket":"/tmp/kore-e2e/run/plugins/file.sock"}
+{"time":"2026-12-22T19:41:56.946110532Z","level":"INFO","msg":"插件已停止","plugin_id":"file"}
+{"time":"2026-12-22T19:41:56.946124258Z","level":"INFO","msg":"lazy 插件空闲退出","plugin_id":"file"}
+{"time":"2026-12-22T19:42:12.082285326Z","level":"INFO","msg":"插件已停止","plugin_id":"monitor"}
+{"time":"2026-12-22T19:42:12.082301965Z","level":"INFO","msg":"lazy 插件空闲退出","plugin_id":"monitor"}
+{"time":"2026-12-22T19:42:36.730436908Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"monitor","pid":9528,"user":"kore-monitor(uid=997,gid=987)"}
+{"time":"2026-12-22T19:42:36.732329444Z","level":"INFO","msg":"插件就绪","plugin_id":"monitor","socket":"/tmp/kore-e2e/run/plugins/monitor.sock"}
+{"time":"2026-12-22T19:42:37.608837085Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"file","pid":9534,"user":"kore-file(uid=995,gid=986)"}
+{"time":"2026-12-22T19:42:37.611302524Z","level":"INFO","msg":"插件就绪","plugin_id":"file","socket":"/tmp/kore-e2e/run/plugins/file.sock"}
+{"time":"2026-12-22T19:44:56.077425992Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"file","wakeup":"backup"}
+{"time":"2026-12-22T19:44:56.080435951Z","level":"INFO","msg":"插件已停止","plugin_id":"file"}
+{"time":"2026-12-22T19:44:56.080660293Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"backup","pid":10064,"user":"kore-backup(uid=994,gid=985)"}
+{"time":"2026-12-22T19:44:56.082513443Z","level":"INFO","msg":"插件就绪","plugin_id":"backup","socket":"/tmp/kore-e2e/run/plugins/backup.sock"}
+{"time":"2026-12-22T19:45:58.237675597Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"backup","wakeup":"db-mysql"}
+{"time":"2026-12-22T19:45:58.243471498Z","level":"INFO","msg":"插件已停止","plugin_id":"backup"}
+new group: name=kore-db-mysql, GID=981
+new user: name=kore-db-mysql, UID=987, GID=981, home=/nonexistent, shell=/usr/sbin/nologin, from=none
+add 'kore-db-mysql' to group 'kore'
+add 'kore-db-mysql' to shadow group 'kore'
+{"time":"2026-12-22T19:45:58.275770626Z","level":"INFO","msg":"已创建插件系统用户","plugin_id":"db-mysql","user":"kore-db-mysql","uid":987,"gid":981}
+{"time":"2026-12-22T19:45:58.276118815Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"db-mysql","pid":10677,"user":"kore-db-mysql(uid=987,gid=981)"}
+{"time":"2026-12-22T19:45:58.281353964Z","level":"INFO","msg":"插件就绪","plugin_id":"db-mysql","socket":"/tmp/kore-e2e/run/plugins/db-mysql.sock"}
+{"time":"2026-12-22T19:47:37.200841495Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"db-mysql","wakeup":"process"}
+{"time":"2026-12-22T19:47:37.20320392Z","level":"INFO","msg":"插件已停止","plugin_id":"db-mysql"}
+{"time":"2026-12-22T19:47:37.203425074Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"process","pid":11590,"user":"kore-process(uid=992,gid=983)"}
+{"time":"2026-12-22T19:47:37.205107246Z","level":"INFO","msg":"插件就绪","plugin_id":"process","socket":"/tmp/kore-e2e/run/plugins/process.sock"}
+{"time":"2026-12-22T19:47:51.980335861Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"process","wakeup":"logs"}
+{"time":"2026-12-22T19:47:51.983589431Z","level":"INFO","msg":"插件已停止","plugin_id":"process"}
+{"time":"2026-12-22T19:47:51.983820027Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"logs","pid":11740,"user":"kore-logs(uid=993,gid=984)"}
+{"time":"2026-12-22T19:47:51.985594796Z","level":"INFO","msg":"插件就绪","plugin_id":"logs","socket":"/tmp/kore-e2e/run/plugins/logs.sock"}
+{"time":"2026-12-22T19:48:55.601608324Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"logs","wakeup":"file"}
+{"time":"2026-12-22T19:48:55.606785125Z","level":"INFO","msg":"插件已停止","plugin_id":"logs"}
+{"time":"2026-12-22T19:48:55.607904063Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"file","pid":12247,"user":"kore-file(uid=995,gid=986)"}
+{"time":"2026-12-22T19:48:55.612900104Z","level":"INFO","msg":"插件就绪","plugin_id":"file","socket":"/tmp/kore-e2e/run/plugins/file.sock"}
+{"time":"2026-12-22T19:50:30.925504288Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"file","wakeup":"backup"}
+{"time":"2026-12-22T19:50:30.927927972Z","level":"INFO","msg":"插件已停止","plugin_id":"file"}
+{"time":"2026-12-22T19:50:30.928222087Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"backup","pid":12312,"user":"kore-backup(uid=994,gid=985)"}
+{"time":"2026-12-22T19:50:30.93002903Z","level":"INFO","msg":"插件就绪","plugin_id":"backup","socket":"/tmp/kore-e2e/run/plugins/backup.sock"}
+{"time":"2026-12-22T19:50:44.054018784Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"backup","wakeup":"db-mysql"}
+{"time":"2026-12-22T19:50:44.057068149Z","level":"INFO","msg":"插件已停止","plugin_id":"backup"}
+{"time":"2026-12-22T19:50:44.057433695Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"db-mysql","pid":12341,"user":"kore-db-mysql(uid=987,gid=981)"}
+{"time":"2026-12-22T19:50:44.061750866Z","level":"INFO","msg":"插件就绪","plugin_id":"db-mysql","socket":"/tmp/kore-e2e/run/plugins/db-mysql.sock"}
+{"time":"2026-12-22T19:51:01.316249705Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"db-mysql","wakeup":"process"}
+{"time":"2026-12-22T19:51:01.31851719Z","level":"INFO","msg":"插件已停止","plugin_id":"db-mysql"}
+{"time":"2026-12-22T19:51:01.319065015Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"process","pid":12385,"user":"kore-process(uid=992,gid=983)"}
+{"time":"2026-12-22T19:51:01.322752018Z","level":"INFO","msg":"插件就绪","plugin_id":"process","socket":"/tmp/kore-e2e/run/plugins/process.sock"}
+{"time":"2026-12-22T19:51:09.494988126Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"process","wakeup":"logs"}
+{"time":"2026-12-22T19:51:09.49682096Z","level":"INFO","msg":"插件已停止","plugin_id":"process"}
+{"time":"2026-12-22T19:51:09.497051289Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"logs","pid":12414,"user":"kore-logs(uid=993,gid=984)"}
+{"time":"2026-12-22T19:51:09.501737627Z","level":"INFO","msg":"插件就绪","plugin_id":"logs","socket":"/tmp/kore-e2e/run/plugins/logs.sock"}
+{"time":"2026-12-22T19:52:12.364766573Z","level":"INFO","msg":"插件已停止","plugin_id":"logs"}
+{"time":"2026-12-22T19:52:12.364807868Z","level":"INFO","msg":"lazy 插件空闲退出","plugin_id":"logs"}
+{"time":"2026-12-22T19:52:20.688343423Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"file","pid":12773,"user":"kore-file(uid=995,gid=986)"}
+{"time":"2026-12-22T19:52:20.690887016Z","level":"INFO","msg":"插件就绪","plugin_id":"file","socket":"/tmp/kore-e2e/run/plugins/file.sock"}
+{"time":"2026-12-22T19:53:16.48701395Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"file","wakeup":"backup"}
+{"time":"2026-12-22T19:53:16.48960604Z","level":"INFO","msg":"插件已停止","plugin_id":"file"}
+{"time":"2026-12-22T19:53:16.48994659Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"backup","pid":12802,"user":"kore-backup(uid=994,gid=985)"}
+{"time":"2026-12-22T19:53:16.491768603Z","level":"INFO","msg":"插件就绪","plugin_id":"backup","socket":"/tmp/kore-e2e/run/plugins/backup.sock"}
+{"time":"2026-12-22T19:53:29.559791569Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"backup","wakeup":"logs"}
+{"time":"2026-12-22T19:53:29.562371639Z","level":"INFO","msg":"插件已停止","plugin_id":"backup"}
+{"time":"2026-12-22T19:53:29.562797724Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"logs","pid":12832,"user":"kore-logs(uid=993,gid=984)"}
+{"time":"2026-12-22T19:53:29.565104257Z","level":"INFO","msg":"插件就绪","plugin_id":"logs","socket":"/tmp/kore-e2e/run/plugins/logs.sock"}
+{"time":"2026-12-22T19:54:04.369891641Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"logs","wakeup":"file"}
+{"time":"2026-12-22T19:54:04.37170634Z","level":"INFO","msg":"插件已停止","plugin_id":"logs"}
+{"time":"2026-12-22T19:54:04.372087301Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"file","pid":13071,"user":"kore-file(uid=995,gid=986)"}
+{"time":"2026-12-22T19:54:04.375023455Z","level":"INFO","msg":"插件就绪","plugin_id":"file","socket":"/tmp/kore-e2e/run/plugins/file.sock"}
+{"time":"2026-12-22T19:55:12.745284581Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"file","wakeup":"logs"}
+{"time":"2026-12-22T19:55:12.748007214Z","level":"INFO","msg":"插件已停止","plugin_id":"file"}
+{"time":"2026-12-22T19:55:12.748240177Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"logs","pid":13258,"user":"kore-logs(uid=993,gid=984)"}
+{"time":"2026-12-22T19:55:12.749994636Z","level":"INFO","msg":"插件就绪","plugin_id":"logs","socket":"/tmp/kore-e2e/run/plugins/logs.sock"}
+{"time":"2026-12-22T19:55:45.03478599Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"logs","wakeup":"file"}
+{"time":"2026-12-22T19:55:45.036884981Z","level":"INFO","msg":"插件已停止","plugin_id":"logs"}
+{"time":"2026-12-22T19:55:45.037602299Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"file","pid":13484,"user":"kore-file(uid=995,gid=986)"}
+{"time":"2026-12-22T19:55:45.038908368Z","level":"INFO","msg":"插件就绪","plugin_id":"file","socket":"/tmp/kore-e2e/run/plugins/file.sock"}
+{"time":"2026-12-22T19:56:40.864682637Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"file","wakeup":"logs"}
+{"time":"2026-12-22T19:56:40.866578979Z","level":"INFO","msg":"插件已停止","plugin_id":"file"}
+{"time":"2026-12-22T19:56:40.866797823Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"logs","pid":13514,"user":"kore-logs(uid=993,gid=984)"}
+{"time":"2026-12-22T19:56:40.86858778Z","level":"INFO","msg":"插件就绪","plugin_id":"logs","socket":"/tmp/kore-e2e/run/plugins/logs.sock"}
+{"time":"2026-12-22T19:57:31.745188808Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"logs","wakeup":"file"}
+{"time":"2026-12-22T19:57:31.750134863Z","level":"INFO","msg":"插件已停止","plugin_id":"logs"}
+{"time":"2026-12-22T19:57:31.750885129Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"file","pid":13745,"user":"kore-file(uid=995,gid=986)"}
+{"time":"2026-12-22T19:57:31.754504006Z","level":"INFO","msg":"插件就绪","plugin_id":"file","socket":"/tmp/kore-e2e/run/plugins/file.sock"}
+{"time":"2026-12-22T19:58:54.460169172Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"file","wakeup":"backup"}
+{"time":"2026-12-22T19:58:54.46347463Z","level":"INFO","msg":"插件已停止","plugin_id":"file"}
+{"time":"2026-12-22T19:58:54.4638077Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"backup","pid":13850,"user":"kore-backup(uid=994,gid=985)"}
+{"time":"2026-12-22T19:58:54.467289453Z","level":"INFO","msg":"插件就绪","plugin_id":"backup","socket":"/tmp/kore-e2e/run/plugins/backup.sock"}
+{"time":"2026-12-22T19:59:07.638306734Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"backup","wakeup":"db-mysql"}
+{"time":"2026-12-22T19:59:07.641121366Z","level":"INFO","msg":"插件已停止","plugin_id":"backup"}
+{"time":"2026-12-22T19:59:07.641584283Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"db-mysql","pid":13879,"user":"kore-db-mysql(uid=987,gid=981)"}
+{"time":"2026-12-22T19:59:07.645206046Z","level":"INFO","msg":"插件就绪","plugin_id":"db-mysql","socket":"/tmp/kore-e2e/run/plugins/db-mysql.sock"}
+{"time":"2026-12-22T19:59:24.949127425Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"db-mysql","wakeup":"process"}
+{"time":"2026-12-22T19:59:24.951631336Z","level":"INFO","msg":"插件已停止","plugin_id":"db-mysql"}
+{"time":"2026-12-22T19:59:24.951868146Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"process","pid":13923,"user":"kore-process(uid=992,gid=983)"}
+{"time":"2026-12-22T19:59:24.953518153Z","level":"INFO","msg":"插件就绪","plugin_id":"process","socket":"/tmp/kore-e2e/run/plugins/process.sock"}
+{"time":"2026-12-22T19:59:33.159639499Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"process","wakeup":"logs"}
+{"time":"2026-12-22T19:59:33.16153771Z","level":"INFO","msg":"插件已停止","plugin_id":"process"}
+{"time":"2026-12-22T19:59:33.161763348Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"logs","pid":13952,"user":"kore-logs(uid=993,gid=984)"}
+{"time":"2026-12-22T19:59:33.163534059Z","level":"INFO","msg":"插件就绪","plugin_id":"logs","socket":"/tmp/kore-e2e/run/plugins/logs.sock"}
+{"time":"2026-12-22T20:00:03.072078679Z","level":"INFO","msg":"驱逐最久未用的 lazy 插件","victim":"logs","wakeup":"db-mysql"}
+{"time":"2026-12-22T20:00:03.07433204Z","level":"INFO","msg":"插件已停止","plugin_id":"logs"}
+{"time":"2026-12-22T20:00:03.074574588Z","level":"INFO","msg":"以低权身份拉起插件进程","plugin_id":"db-mysql","pid":14195,"user":"kore-db-mysql(uid=987,gid=981)"}
+{"time":"2026-12-22T20:00:03.077024849Z","level":"INFO","msg":"插件就绪","plugin_id":"db-mysql","socket":"/tmp/kore-e2e/run/plugins/db-mysql.sock"}

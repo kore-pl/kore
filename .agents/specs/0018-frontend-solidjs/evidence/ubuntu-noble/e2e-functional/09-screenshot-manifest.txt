@@ -1,0 +1,14 @@
+=== screenshots (file -b) ===
+PNG image data, 1440 x 2487 backup-functional-desktop-20261223.png
+PNG image data, 390 x 844 backup-functional-mobile-20261223.png
+PNG image data, 1440 x 1599 db-functional-desktop-20261223.png
+PNG image data, 390 x 844 db-functional-mobile-20261223.png
+PNG image data, 1440 x 900 file-functional-desktop-20261223.png
+PNG image data, 390 x 844 file-functional-mobile-20261223.png
+PNG image data, 1440 x 986 logs-functional-desktop-20261223.png
+PNG image data, 390 x 844 logs-functional-mobile-20261223.png
+PNG image data, 1440 x 1656 monitor-functional-desktop-20261223.png
+PNG image data, 390 x 844 monitor-functional-mobile-20261223.png
+PNG image data, 1440 x 1611 site-created-desktop-20261223.png
+PNG image data, 1440 x 1508 site-functional-desktop-20261223.png
+PNG image data, 390 x 844 site-functional-mobile-20261223.png
