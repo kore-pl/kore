@@ -5,6 +5,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- **主壳前端迁移到 SolidJS + Vite + pnpm（ADR-0080 阶段 1）**：`web/` 由原生 JS（60+ 散文件、无构建链）重写为 SolidJS 2.0 + TypeScript + Vite 单入口项目（`web/src/**`），`vite build` 产出 `web/dist/{index.html,index.js,index.css,indexN.js}`；`web/embed.go` 改为 `//go:embed all:dist`，懒加载 chunk 随构建自动纳入、HTTP 层仍只暴露单段白名单后缀文件名。45 个旧视图全部迁移为 `web/src/views/<key>/index.tsx` 组件并由 `registry.tsx` 懒加载；Shell 按旧信息架构还原 10 项一级导航、hub tab/分区、旧 hash 书签重定向与 404 兜底；登录按真实契约重建（账号 + 口令 + 图形验证码 428 流程 + 2FA + 限速倒计时），统一 API 客户端处理 CSRF 双提交、错误体归一化与全局 401。`Makefile` 新增 `web-build`、`web-dist` 按需构建，`make frontend` 与 `scripts/frontend-check.sh` 切到 Vite 三件套口径（首屏 gzip ≤300 KiB）。G-33 可用性门禁换源到 `web/src/**`（A6 解析 `Shell.tsx` 一级菜单、A4 扫 TSX 字面量、A5 遍历 `VIEW_KEYS`），判据未放宽。旧 `web/*.js` 在迁移期保留，阶段 1 收尾后一次性删除。
+
+### Changed
+
+- 主壳静态资源由逐文件路由改为 Vite 产物托管：入口两件 + 按需 chunk，新增视图不再需要改 Go 路由或 embed 清单。
+
 ## [0.1.20] - 2026-12-12
 
 > 本次是 **ADR-0079 R5 四位 mode 绕过缺陷修复的一版**：`dir_provision` 原用 `os.FileMode.Perm()` 判定既有目录 / 内嵌文件权限，剥掉 setuid / setgid / sticky 位，导致 `4755` / `2755` / `1755` 被当成 `0755` 幂等 no-op 放行并谎报审计；本版改用完整四位 mode（只剥文件类型位）判定，特殊位一律 REJECT，审计 end 如实回显真实 mode。

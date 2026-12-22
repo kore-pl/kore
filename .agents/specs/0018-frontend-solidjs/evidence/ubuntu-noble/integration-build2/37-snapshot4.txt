@@ -1,0 +1,8 @@
+snapshot_source=/home/pt/Work/GolandProjects/kore-pl/kore
+snapshot_time=2026-12-23T00:21:25+08:00
+snapshot_file=.verify-int5/kore-snapshot.tar.gz
+size_bytes=541098953
+sha256=c3cc7c61b96ed2ff4f72bcfcd8c05f9c516512272894922c548c1c18d5a5b8bc
+head=5c8e3ae
+excluded=web/node_modules, .verify-gocache*, web/dist (build artifacts); .verify-int2..5, .tmp, data, logs, run, bin, .kore-local* (runtime/unreadable, G-29; anchored to repo root)
+included=.git（本轮 make check 的 docs/oss/case/secret/wt 等门禁脚本需要 git 元数据，故不排除）

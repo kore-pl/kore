@@ -1,0 +1,8 @@
+snapshot_time: 2026-12-22T20:01:50+08:00
+snapshot_sha256: 5c1923a5934a5b95fde7cd0ede5926b65020830951e33fba82aeab628f53f28d  /home/pt/Work/GolandProjects/kore-pl/.tmp-build-check/kore-snapshot-20261222T200150.tar.gz
+snapshot_file: kore-snapshot-20261222T200150.tar.gz (223M)
+snapshot_source: /home/pt/Work/GolandProjects/kore-pl/kore (工作树，非 git archive)
+snapshot_exclusions: .git node_modules .verify-gocache* web/dist .tmp data logs run bin .kore-local*
+  (后 7 项为运行态/不可读目录，按 G-29 不碰；前 4 项为任务指定)
+vm: kore-fe-bc1 (Ubuntu 24.04.5 LTS, kernel 6.8.0-147-generic, 4 vCPU / 4 GiB, 192.168.122.27)
+toolchain: node v24.21.0 (官方 tarball, SHASUMS256 校验 OK) / pnpm 12.26.0 / go 1.26.8 / make 4.3 / gcc 13.3.0 / git 2.43.0

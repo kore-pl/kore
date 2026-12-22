@@ -1,0 +1,6 @@
+snapshot_source=/home/pt/Work/GolandProjects/kore-pl/kore
+snapshot_time=2026-12-22T23:57:54+08:00
+snapshot_file=.verify-int3/kore-snapshot.tar.gz
+size_bytes=234147629
+sha256=bfae3acc86c89eb0ede9a8e9e78ba89d83db607dbcd49404a4146dfb4d2ddd8d
+excluded=.git, web/node_modules, .verify-gocache*, web/dist (task-specified); .verify-int2, .verify-int3, .tmp, data, logs, run, bin, .kore-local* (runtime/unreadable, G-29; anchored to repo root)

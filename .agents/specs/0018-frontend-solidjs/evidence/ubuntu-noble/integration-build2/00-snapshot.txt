@@ -1,0 +1,7 @@
+snapshot_source=/home/pt/Work/GolandProjects/kore-pl/kore
+snapshot_time=2026-12-22T23:44:47+08:00
+snapshot_file=.verify-int2/kore-snapshot.tar.gz
+size_bytes=234133430
+sha256=f0d5e9e3f1d7d53c36e82e978a8785f2140d4f35969739d7dec6ec165e9b30a2
+excluded=.git, web/node_modules, .verify-gocache*, web/dist (task-specified); .verify-int2, .tmp, data, logs, run, bin, .kore-local* (runtime/unreadable, G-29; anchored to repo root)
+note=第一次打包用未锚定的 --exclude=logs，误排了 web/src/views/logs，已作废重打（本次为最终快照）

@@ -1,0 +1,294 @@
+{
+  "base": "http://127.0.0.1:18890",
+  "startedAt": "2026-12-22T16:16:27.062Z",
+  "contexts": [
+    {
+      "kind": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36",
+      "views": [
+        {
+          "view": "login",
+          "hash": "",
+          "ready": true,
+          "shot": "login-desktop-20261223.png",
+          "console": [
+            "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+          ],
+          "pageerror": [],
+          "http": [
+            "401 GET http://127.0.0.1:18890/api/v1/system/info"
+          ],
+          "requestfailed": []
+        },
+        {
+          "view": "dashboard",
+          "hash": "#/dashboard",
+          "ready": true,
+          "shot": "dashboard-desktop-20261223.png",
+          "title": "概览 · Kore",
+          "text": "控制台 概览 一眼看清这台机器的健康、插件与告警；进入页面时拉取一次，不轮询。 检查于 16:16:29 重新检测 100 分 系统状态 正常 系统运行正常，指标不全 6 项检查 · 正常 4 · 注意 0 · 异常 0 · 未采集 2 · 检查于 16:16:29 重新检测 CPU 0.0% 内存 — 磁盘 状态目录分区 16.7% 负载 1.13 服务 正常 任务 正常 6 项检查明细 监控插件不可用，指标不全 内存占比、磁盘明细、网络收发与历史曲线由监控插件提供；当前是内核基础采样（监控插件不可用（插件 monitor 未安装））。 去软件商店 CPU 当前值 0.0 % 核数未知 · 安装监控插件后可见 内存 未采集 — 未",
+          "empty": 0,
+          "error": 0,
+          "loading": 0,
+          "panels": 0,
+          "navItems": 10,
+          "console": [
+            "Failed to load resource: the server responded with a status of 404 (Not Found)"
+          ],
+          "pageerror": [],
+          "http": [
+            "404 POST http://127.0.0.1:18890/api/v1/invoke/monitor/monitor.system"
+          ],
+          "requestfailed": []
+        },
+        {
+          "view": "store",
+          "hash": "#/store",
+          "ready": true,
+          "shot": "store-desktop-20261223.png",
+          "title": "软件商店 / 软件商店 · Kore",
+          "text": "软件商店 插件管理 软件商店 共 27 个插件 · 已安装 0 个 · 全部已是最新 · 匹配 27 个 · 第 1/3 页 重新读取索引 场景预设 预设未装配 当前没有可用的场景预设。 全部 已安装 可更新 全部分类 站点与运行时 数据库 运维 安全 应用一键部署插件 app-deploy v0.4.3 1.6 MiB 生产级 按需启动 运行时 / 站点场景 离线安装 安装 备份插件 backup v0.7.1 2.9 MiB 生产级 按需启动 运维 / 数据库场景 离线安装 安装 容器管理插件 container v0.6.7 2.9 MiB 生产级 按需启动 运维场景 离线安装 安装 计划任务插件 cron v0.9.1 1.",
+          "empty": 0,
+          "error": 0,
+          "loading": 0,
+          "panels": 0,
+          "navItems": 10,
+          "console": [],
+          "pageerror": [],
+          "http": [],
+          "requestfailed": []
+        },
+        {
+          "view": "plugins",
+          "hash": "#/store/plugins",
+          "ready": true,
+          "shot": "plugins-desktop-20261223.png",
+          "title": "软件商店 / 插件管理 · Kore",
+          "text": "软件商店 插件管理 插件管理 0 个已安装 · 0 个可升级 · 0 个运行中 刷新列表 还没有安装任何插件 装好插件后，在这里可以启用 / 停用、升级、设置、调用 ping 或卸载它。 去软件商店",
+          "empty": 1,
+          "error": 0,
+          "loading": 0,
+          "panels": 0,
+          "navItems": 10,
+          "console": [],
+          "pageerror": [],
+          "http": [],
+          "requestfailed": [
+            "GET http://127.0.0.1:18890/api/v1/events :: net::ERR_ABORTED"
+          ]
+        },
+        {
+          "view": "settings",
+          "hash": "#/settings",
+          "ready": true,
+          "shot": "settings-desktop-20261223.png",
+          "title": "设置 / 设置 / 设置 · Kore",
+          "text": "设置 系统设置 账户中心 配置治理 设置 通知通道 KORE 控制台 · 偏好 设置 账户、外观、系统与升级都在这里。插件自己的设置在各插件页右上角的「设置」里，保存后立即生效。 内核 0.1.20 主题 浅色 语言 中文 账户与安全 会话 · 口令 · 退出 外观与语言 主题 · 语言 系统与网络 版本 · 环境 · 目录 内核升级 升级 · 进度 · 回滚 操作审计 谁改了什么 相关入口 去别的页改 关于 版本 · 协议 · 许可 账户与安全 登录身份、管理员口令与退出登录；主题和语言在下一张卡片。 刷新 会话状态 「会话有效」表示当前浏览器已登录，可以改设置、执行需要管理员权限的操作。 会话有效 登录到期时刻 到期后需要重新输",
+          "empty": 0,
+          "error": 0,
+          "loading": 0,
+          "panels": 0,
+          "navItems": 10,
+          "console": [],
+          "pageerror": [],
+          "http": [],
+          "requestfailed": []
+        },
+        {
+          "view": "sites",
+          "hash": "#/sites",
+          "ready": true,
+          "shot": "sites-desktop-20261223.png",
+          "title": "网站 / 网站 / 网站 · Kore",
+          "text": "网站 运行环境 应用部署 网站 批量操作 网站 填域名一次提交即可建站：目录自动推断并可选自动创建；SSL 与伪静态收在高级选项，点域名继续管理。 连接配置 刷新 还差一步：装好「站点」插件就能建站 内核不自带 Web 服务，装完才有网站管理 Kore 内核本身不带 Web 服务。装好站点插件后，在上面填一个域名、点一次，就能建好第一个站点（用本机 nginx 直接生效）。 同时安装文件管理插件（用来自动创建站点目录和默认首页，建议保留） 一键安装站点插件 去软件商店自己挑 站点列表 站点插件装好后，这里会列出你已经建好的站点。",
+          "empty": 0,
+          "error": 0,
+          "loading": 0,
+          "panels": 2,
+          "navItems": 10,
+          "console": [],
+          "pageerror": [],
+          "http": [],
+          "requestfailed": []
+        },
+        {
+          "view": "files",
+          "hash": "#/files",
+          "ready": true,
+          "shot": "files-desktop-20261223.png",
+          "title": "文件管理 / 文件管理 · Kore",
+          "text": "文件管理 备份 KORE 控制台 · 文件 文件管理 浏览、上传、下载、压缩、解压、改权限与移动；路径始终以根目录相对形式显示。 0 当前条目 0 回收站可恢复 / 当前位置 文件管理插件未安装 文件管理插件还没有安装。装好「文件管理」插件后，这里就能浏览、上传和编辑文件。 去软件商店安装 重新检查",
+          "empty": 1,
+          "error": 0,
+          "loading": 0,
+          "panels": 0,
+          "navItems": 10,
+          "console": [
+            "Failed to load resource: the server responded with a status of 404 (Not Found)",
+            "Failed to load resource: the server responded with a status of 404 (Not Found)"
+          ],
+          "pageerror": [],
+          "http": [
+            "404 POST http://127.0.0.1:18890/api/v1/invoke/file/file.list",
+            "404 POST http://127.0.0.1:18890/api/v1/invoke/file/file.trash.list"
+          ],
+          "requestfailed": []
+        },
+        {
+          "view": "db",
+          "hash": "#/db",
+          "ready": true,
+          "shot": "db-desktop-20261223.png",
+          "title": "数据库 / 数据库 / 数据库 · Kore",
+          "text": "数据库 Redis 数据库 表数据 慢查询分析 数据库 MySQL / MariaDB 与 PostgreSQL 的连接、库表浏览、只读 SQL 控制台、表结构与慢查询；本机数据库可自动检测并一键连接。 MySQL PostgreSQL MySQL 连接插件尚未安装 到软件商店安装数据库连接插件；装好并启用后本页会自动出现连接管理。 去商店安装",
+          "empty": 1,
+          "error": 0,
+          "loading": 0,
+          "panels": 0,
+          "navItems": 10,
+          "console": [],
+          "pageerror": [],
+          "http": [],
+          "requestfailed": []
+        },
+        {
+          "view": "monitor",
+          "hash": "#/monitor",
+          "ready": true,
+          "shot": "monitor-desktop-20261223.png",
+          "title": "监控 / 监控 / 监控 · Kore",
+          "text": "监控 日志 进程 服务管理 告警 监控 系统体检 运行报告 服务拓扑 磁盘分析 监控 · 系统监控 数据来源：内核基础指标 最后更新 16:16:48 刷新 ⚙ 阈值设置 当前使用内核基础指标，安装监控插件可获得磁盘 / 网络 / 温度详情 降级原因：插件 monitor 未安装 CPU 使用率 正常 1.5 % 内核采样 · 仅总使用率 负载 0.88 5 / 15 分钟需监控插件 运行时长 2 分 3 秒 自内核启动 磁盘（根分区汇总） 4.7 / 28.0 GiB 16.7% 内核汇总值；逐挂载点 / inode 需监控插件 主壳内存 17.8 MiB goroutine 11 · fd 14 还没有安装监控插件 上面是内核自",
+          "empty": 1,
+          "error": 0,
+          "loading": 0,
+          "panels": 0,
+          "navItems": 10,
+          "console": [
+            "Failed to load resource: the server responded with a status of 404 (Not Found)",
+            "Failed to load resource: the server responded with a status of 404 (Not Found)"
+          ],
+          "pageerror": [],
+          "http": [
+            "404 POST http://127.0.0.1:18890/api/v1/invoke/monitor/monitor.config.get",
+            "404 POST http://127.0.0.1:18890/api/v1/invoke/monitor/monitor.system"
+          ],
+          "requestfailed": []
+        },
+        {
+          "view": "terminal",
+          "hash": "#/terminal",
+          "ready": true,
+          "shot": "terminal-desktop-20261223.png",
+          "title": "终端 · Kore",
+          "text": "终端插件未安装 Web 终端由「终端」插件提供，装好之后就能在这里打开服务器的命令行。 去软件商店",
+          "empty": 1,
+          "error": 0,
+          "loading": 0,
+          "panels": 0,
+          "navItems": 10,
+          "console": [],
+          "pageerror": [],
+          "http": [],
+          "requestfailed": []
+        },
+        {
+          "view": "security",
+          "hash": "#/security/network",
+          "ready": true,
+          "shot": "security-desktop-20261223.png",
+          "title": "安全 / 网络边界 / 防火墙 · Kore",
+          "text": "网络边界 SSL 完整性 防火墙 Web 防火墙 SSH 防护 DNS 解析 网络管理 安全 · 网络防护 防火墙 查看系统防火墙与规则；放行/拒绝端口、IP 名单与转发都先预览真实命令，确认后才执行。 刷新状态 还没有安装防火墙插件 防火墙、IP 名单与端口转发都由「防火墙」插件提供；安装后本页会自动就绪。 去软件商店安装",
+          "empty": 1,
+          "error": 0,
+          "loading": 0,
+          "panels": 0,
+          "navItems": 10,
+          "console": [
+            "Failed to load resource: the server responded with a status of 404 (Not Found)"
+          ],
+          "pageerror": [],
+          "http": [
+            "404 POST http://127.0.0.1:18890/api/v1/invoke/firewall/firewall.status"
+          ],
+          "requestfailed": []
+        }
+      ],
+      "logout": {
+        "login": true,
+        "hash": "#/settings/user-center",
+        "shot": "logout-desktop-20261223.png",
+        "console": [],
+        "pageerror": [],
+        "http": [],
+        "requestfailed": []
+      }
+    },
+    {
+      "kind": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36",
+      "views": [
+        {
+          "view": "login",
+          "hash": "",
+          "ready": true,
+          "shot": "login-mobile-20261223.png",
+          "console": [
+            "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+          ],
+          "pageerror": [],
+          "http": [
+            "401 GET http://127.0.0.1:18890/api/v1/system/info"
+          ],
+          "requestfailed": []
+        },
+        {
+          "view": "dashboard",
+          "hash": "#/dashboard",
+          "ready": true,
+          "shot": "dashboard-mobile-20261223.png",
+          "title": "概览 · Kore",
+          "text": "控制台 概览 一眼看清这台机器的健康、插件与告警；进入页面时拉取一次，不轮询。 检查于 16:16:56 重新检测 100 分 系统状态 正常 系统运行正常，指标不全 6 项检查 · 正常 4 · 注意 0 · 异常 0 · 未采集 2 · 检查于 16:16:56 重新检测 CPU 2.3% 内存 — 磁盘 状态目录分区 16.7% 负载 0.74 服务 正常 任务 正常 6 项检查明细 监控插件不可用，指标不全 内存占比、磁盘明细、网络收发与历史曲线由监控插件提供；当前是内核基础采样（监控插件不可用（插件 monitor 未安装））。 去软件商店 CPU 当前值 2.3 % 核数未知 · 安装监控插件后可见 内存 未采集 — 未",
+          "empty": 0,
+          "error": 0,
+          "loading": 0,
+          "panels": 0,
+          "navItems": 10,
+          "console": [
+            "Failed to load resource: the server responded with a status of 404 (Not Found)"
+          ],
+          "pageerror": [],
+          "http": [
+            "404 POST http://127.0.0.1:18890/api/v1/invoke/monitor/monitor.system"
+          ],
+          "requestfailed": []
+        },
+        {
+          "view": "store",
+          "hash": "#/store",
+          "ready": true,
+          "shot": "store-mobile-20261223.png",
+          "title": "软件商店 / 软件商店 · Kore",
+          "text": "软件商店 插件管理 软件商店 共 27 个插件 · 已安装 0 个 · 全部已是最新 · 匹配 27 个 · 第 1/3 页 重新读取索引 场景预设 预设未装配 当前没有可用的场景预设。 全部 已安装 可更新 全部分类 站点与运行时 数据库 运维 安全 应用一键部署插件 app-deploy v0.4.3 1.6 MiB 生产级 按需启动 运行时 / 站点场景 离线安装 安装 备份插件 backup v0.7.1 2.9 MiB 生产级 按需启动 运维 / 数据库场景 离线安装 安装 容器管理插件 container v0.6.7 2.9 MiB 生产级 按需启动 运维场景 离线安装 安装 计划任务插件 cron v0.9.1 1.",
+          "empty": 0,
+          "error": 0,
+          "loading": 0,
+          "panels": 0,
+          "navItems": 10,
+          "console": [],
+          "pageerror": [],
+          "http": [],
+          "requestfailed": []
+        }
+      ]
+    }
+  ],
+  "finishedAt": "2026-12-22T16:17:02.912Z"
+}
