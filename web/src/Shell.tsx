@@ -15,6 +15,8 @@ import { systemInfo } from './store/auth'
 import { EmptyState, Loading as LoadingState, Tabs } from './components'
 import type { TabItem } from './components'
 import { viewFor } from './views/registry'
+import { hashFor, normalizeRoute, parseHash } from './utils/route'
+import type { RouteState } from './utils/route'
 
 // ===== 导航信息架构（形状对齐旧 app.js HUB_DEFS） =====
 // 形状约定（G-33 A6 / A5 静态解析依赖它）：一级项用 `id:`，hub 内 tab 用 `sub:`，
@@ -292,67 +294,6 @@ const HUB_DEFS: HubDef[] = [
     ],
   },
 ]
-
-// 旧 hash 书签：inventory.md §1.3 的清单，key 是旧二级 sub，值是 [新 hub, 新 tab]。
-const LEGACY_SUB: Record<string, readonly [string, string]> = {
-  batch: ['sites', 'sites'],
-  container: ['sites', 'appdeploy'],
-  slowquery: ['db', 'db'],
-  'disk-analysis': ['monitor', 'monitor'],
-  health: ['monitor', 'monitor'],
-  report: ['monitor', 'monitor'],
-  topology: ['monitor', 'monitor'],
-  'fault-drill': ['monitor', 'alert'],
-  'log-alerts': ['monitor', 'alert'],
-  calendar: ['tasks', 'tasks'],
-  macros: ['tasks', 'tasks'],
-  waf: ['security', 'network'],
-  sshguard: ['security', 'network'],
-  dns: ['security', 'network'],
-  'cert-lifecycle': ['security', 'ssl'],
-  discover: ['security', 'integrity'],
-  snapshot: ['settings', 'governance'],
-  migrate: ['settings', 'governance'],
-  'config-drift': ['settings', 'governance'],
-  webhook: ['settings', 'settings'],
-}
-
-const DEFAULT_HUB = 'dashboard'
-
-interface RouteState {
-  hub: string
-  tab: string
-  section: string
-  /** 视图自定义查询参数（如 #/sites?domain=…），原样保留并透传，不参与路由解析。 */
-  extra: string
-}
-
-function parseHash(hash: string): RouteState {
-  const raw = String(hash || '').replace(/^#/, '')
-  const [path, query = ''] = raw.split('?')
-  const parts = path.replace(/^\/+/, '').split('/').filter(Boolean)
-  const params = new URLSearchParams(query)
-  const section = params.get('section') ?? ''
-  params.delete('section')
-  return { hub: parts[0] ?? '', tab: parts[1] ?? '', section, extra: params.toString() }
-}
-
-function hashFor(route: RouteState): string {
-  const hub = route.hub || DEFAULT_HUB
-  const tab = route.tab ? `/${route.tab}` : ''
-  const params = new URLSearchParams(route.extra)
-  if (route.section) params.set('section', route.section)
-  const query = params.toString()
-  return `#/${hub}${tab}${query ? `?${query}` : ''}`
-}
-
-/** 空 hash 归位概览；旧二级书签按 LEGACY_SUB 换到新 tab + 分区。 */
-function normalizeRoute(route: RouteState): RouteState {
-  if (!route.hub) return { hub: DEFAULT_HUB, tab: '', section: '', extra: route.extra }
-  const legacy = route.tab ? LEGACY_SUB[route.tab] : undefined
-  if (legacy) return { hub: legacy[0], tab: legacy[1], section: route.tab, extra: route.extra }
-  return route
-}
 
 /** 用当前位置覆盖 URL（不新增历史条目），避免旧书签重定向后「后退」再被弹回。 */
 function replaceHash(route: RouteState): void {
