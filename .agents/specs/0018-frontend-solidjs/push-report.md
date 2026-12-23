@@ -626,3 +626,47 @@ $ git status -sb | head -1
 
 - 未推 tag、未 force、未改配置、未 commit；github / gitee 未动。
 - 工作树未提交改动未进入推送。
+
+---
+
+## kore 主仓批量推送 · 2026-12-24 02:20
+
+推送前：
+
+```
+$ git rev-parse HEAD
+0c4f3733fd86a9144a004689357fd6d81203c5cf
+$ git ls-remote origin refs/heads/main
+3e390aabaf7f72187e51bf1de22412e334e81595	refs/heads/main
+$ git rev-list --count origin/main..HEAD
+4
+```
+
+推送（HTTPS + `/tmp` 临时凭证副本 + 环境变量覆盖 helper，不改配置、不打印凭据）：
+
+```
+$ cp ~/.git-credentials /tmp/kc-git-credentials && chmod 600 /tmp/kc-git-credentials
+$ GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=2 \
+    GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0= \
+    GIT_CONFIG_KEY_1=credential.helper GIT_CONFIG_VALUE_1='store --file=/tmp/kc-git-credentials' \
+    git push origin main
+EXIT=0
+To https://gitea.iouf.cn/kore-pl/kore.git
+   3e390aa..0c4f373  main -> main
+```
+
+推送后核对：
+
+```
+$ git rev-parse HEAD
+0c4f3733fd86a9144a004689357fd6d81203c5cf
+$ git ls-remote origin refs/heads/main
+0c4f3733fd86a9144a004689357fd6d81203c5cf	refs/heads/main
+$ git status -sb | head -1
+## main...origin/main
+```
+
+→ 远端 sha == 本地 HEAD，一致。
+
+- 未推 tag、未 force、未改配置、未 commit；github / gitee 未动。
+- 工作树未提交改动未进入推送。
