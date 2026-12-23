@@ -99,6 +99,7 @@
 ### 2.9 static（`internal/core/httpapi` 包内静态托管，含 embed）
 
 - **职责**：`//go:embed web/dist` 打进二进制；`GET /` 返回 `index.html`（SPA fallback：非 `/api/`、非 `/assets/` 的 404 回落到 index）；`/assets/*` 用构建期预压缩产物（`.gz`/`.br`），按 `Accept-Encoding` 直接发，`Cache-Control: public,max-age=31536000,immutable`；`/plugin-assets/<id>/*` 从 `/var/lib/kore/plugins/<id>/<version>/web/` 读，需会话，`Cache-Control: no-cache`（升级后必须刷新）。
+- **可关闭（`serve --no-web`）**：`httpapi.Options.NoWeb=true` 时 `staticRoutes()` 整组不注册——`GET /` 与 `GET /assets/*` 都回既有 404 `E_NOTFOUND`，不新增错误码；`GET /-/healthz`、全部 `/api/v1/*`、UDS 通道与 CLI 照常可用。embed 资源仍编在二进制里（单文件形态不变），只是不通过 HTTP 暴露，供纯 API / CLI 部署或由面板插件另行提供 UI 时使用。
 - **输入输出**：输入 URL 路径 + `Accept-Encoding`；输出字节流 + `Content-Type`（按扩展名白名单）+ `ETag`（文件 mtime+size 的 sha256 前 16 位）。
 - **失败模式与处理**：插件 web 目录不存在 → 404 `E_NOTFOUND`；路径穿越（`..`、编码后的 `%2e%2e`）→ 400 `E_INVALID`；embed 缺失（构建期未跑 `make frontend`）→ 500 `E_INTERNAL` 且日志提示构建命令；文件读失败 → 503 `E_UPSTREAM`。
 - **明确不做什么**：不做 CDN/反向代理；不做动态 gzip（预压缩是构建期职责）；不做目录列表；不托管插件之外的用户文件。
@@ -386,6 +387,8 @@ WantedBy=multi-user.target
 | `version` | 版本 / 协议版本（`cmd/kored/main.go:40-42`；**不打印 commit**，`kored --version` 不是有效写法） | 否 |
 
 退出码沿用 `DATA-MODEL.md` §7 码表（2 配置 / 3 状态目录或锁 / 4 存储或 schema / 5 监听绑定 / 6 环境硬要求不满足），子命令失败码与 `serve` 一致；`serve` 之外子命令执行完即退出，不留后台进程、不注册 systemd。
+
+`serve` 参数：`--config <path>`（配置路径，缺省取 `KORE_CONFIG`）、`--state-dir <dir>`（状态目录，缺省取 `KORE_STATE_DIR`）、`--no-web`（不托管内嵌 Web 主壳：只关闭 HTTP 静态路由，API / UDS / CLI 不受影响）。
 
 ## 11. 与其他文档的关系
 

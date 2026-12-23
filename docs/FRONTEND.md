@@ -306,6 +306,7 @@ var Dist embed.FS
   **为什么前缀化（G-01）**：内核不得维护业务域名词表。若逐文件注册 `/app.js`、`/monitor.js` 等，等于把前端视图名硬编码进内核——`monitor` 正是 thin-shell 门禁的业务域词，实测会让 `make check` 第 3 段直接失败。现在内核只认识 `assets` 一条前缀 + 后缀白名单，**不认识任何具体视图名**；Vite 构建下新增视图只多一个 `indexN.js` chunk，既不需要改静态路由 / httpapi Go 代码，也不需要改 `web/embed.go`（`all:dist` 自动覆盖）。
 
   `/assets/{file}` 只接受单段文件名（含 `/`、`\`、`.`、`..` 一律 404）且后缀必须在白名单内，其余按未知路由处理。`index.html` 以 `/assets/index.js`、`/assets/index.css` 绝对路径引用 Vite 产物，路径自洽。其它任何路径（含 `/nonexistent`）由 `routes()` 的 `"/"` 兜底返回 404 E_NOTFOUND——**无 SPA 兜底**，未知路径不回落 `index.html`。
+- **可关闭（`serve --no-web`）**：`httpapi.Options.NoWeb=true` 时 `staticRoutes()` 不注册上述两条路由，`GET /` 与 `GET /assets/{file}` 与其它未知路径一样回 404 `E_NOTFOUND`；`GET /-/healthz`、全部 `/api/v1/*` 与 UDS 通道不受影响。embed 产物仍在二进制内（二进制仍单文件），只是不通过 HTTP 暴露。
 - **鉴权边界**：`/` 与 `/assets/` 前缀在 `middleware.go` 的 `isPublicPath` 白名单内（面板壳无敏感数据，未登录也要能加载登录界面）。白名单**只认前缀一条**、不枚举文件名；所有 `/api/v1/*` 端点仍强制会话校验，鉴权与 CSRF 逻辑不因静态托管削弱；插件资产前缀 `/plugin-assets/*` 不在白名单内。视图模块自身的数据请求走 `/api/v1/*`，未登录照样 401——放行只覆盖静态文件本体。
 - **访问方式**：kored 默认只开 UDS（`server.addr` 为空），浏览器访问需在配置里显式写 `server.addr: 127.0.0.1:8787`（MVP 只允许回环地址），然后打开 `http://127.0.0.1:8787/`。完整步骤见根 [QUICKSTART.md](../QUICKSTART.md)。
 - 单二进制 ≤ 25 MiB（含 embed 前端）是门禁级预算，前端合计体积贡献上限按 300 KiB gzip 反推。

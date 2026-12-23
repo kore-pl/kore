@@ -70,6 +70,10 @@ type Options struct {
 	SocketPath string
 	// Addr 是可选的 TCP 监听地址（默认空 = 不监听 TCP）。
 	Addr string
+	// NoWeb 为 true 时不注册主壳静态路由（GET / 与 /assets/）：serve --no-web。
+	// 只影响 HTTP 静态托管，/-/healthz、/api/v1/*、UDS 通道与 CLI 照常可用；
+	// embed 资源仍在二进制内，只是不暴露 HTTP 路由。
+	NoWeb bool
 	// Backend 是插件管理后端；nil 表示未装配（仅健康检查与系统信息可用）。
 	Backend Backend
 	// Auth 是鉴权管理器；nil 表示不启用鉴权（测试与 M0 探活骨架用）。
@@ -463,7 +467,10 @@ func New(opts Options, transport platform.Transport) *Server {
 	server.registerSecurityCenterRoutes()
 	// 主壳静态三件套：精确路径注册，优先于 routes() 里的 "/" 404 兜底。
 	// 面板壳无敏感数据，走鉴权白名单（middleware.isPublicPath）；API 仍全量鉴权。
-	server.staticRoutes()
+	// --no-web 时整组跳过：API / UDS 不受影响，未知路径仍由 "/" 兜底回 404 E_NOTFOUND。
+	if !opts.NoWeb {
+		server.staticRoutes()
+	}
 	// 中间件链（外层先执行）：req_id → local CSRF 引导 → CSRF → auth → handler。
 	// CSRF 在 auth 之前：非法写请求一律先按 CSRF 失败收敛，不泄露会话状态。
 	// 仅装配鉴权时挂 CSRF/auth；M0 探活骨架（auth==nil）保持裸路由。

@@ -172,13 +172,15 @@ func bootstrap(cfg config) (*platform.Platform, envprobe.Report, int) {
 }
 
 // startHTTP 装配并启动 httpapi，返回退出码（绑定失败 = 5）。
-func startHTTP(app *platform.Platform, cfg config, report envprobe.Report, svc *service) (*httpapi.Server, int) {
+// noWeb 为 true 时不注册主壳静态路由（serve --no-web），API / UDS 照常可用。
+func startHTTP(app *platform.Platform, cfg config, report envprobe.Report, svc *service, noWeb bool) (*httpapi.Server, int) {
 	// 任务进度扇出中心：安装器写、SSE 端点读，纯内存（G-19：无后台 goroutine）。
 	events := httpapi.NewTaskEvents()
 	server := httpapi.New(httpapi.Options{
 		Version:                   version,
 		Report:                    report,
 		Paths:                     pathsInfo(cfg),
+		NoWeb:                     noWeb,
 		SocketPath:                socketPath(app),
 		Addr:                      cfg.Addr,
 		Backend:                   svc.backend,

@@ -48,7 +48,7 @@ func runServe(args []string, stderr io.Writer) int {
 		svc.StopAll()
 		return exitConfig
 	}
-	server, code := startHTTP(app, cfg, report, svc)
+	server, code := startHTTP(app, cfg, report, svc, opts.noWeb)
 	if code != exitOK {
 		svc.StopAll()
 		return code

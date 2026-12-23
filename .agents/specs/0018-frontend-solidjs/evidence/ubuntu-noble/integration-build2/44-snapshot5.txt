@@ -1,0 +1,8 @@
+snapshot_source=/home/pt/Work/GolandProjects/kore-pl
+snapshot_time=2026-12-23T10:19:10+08:00
+snapshot_file=.verify-int6/kore-pl-snapshot.tar.gz
+size_bytes=903633991
+sha256=4903a043dfe5a41a1e46af07520d82d4c08dff3306476eda56459c790c7fb98a
+head=105e493
+excluded=.git, node_modules, .verify-gocache*, .verify-gomodcache*, .verify-modcache*, .gomodcache*, .tmp*, kore/web/dist, kore/data, kore/logs, kore/run, kore/bin, kore/.kore-local*, .verify-int6
+included=兄弟仓 kore-plugins 与 kore-plugin-*（不含 .git/node_modules，含 dist 发布产物）
