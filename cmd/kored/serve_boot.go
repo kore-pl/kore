@@ -181,6 +181,7 @@ func startHTTP(app *platform.Platform, cfg config, report envprobe.Report, svc *
 		Report:                    report,
 		Paths:                     pathsInfo(cfg),
 		NoWeb:                     noWeb,
+		PanelWebPluginIDs:         panelWebPluginIDs(cfg),
 		SocketPath:                socketPath(app),
 		Addr:                      cfg.Addr,
 		Backend:                   svc.backend,

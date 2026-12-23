@@ -73,7 +73,7 @@
 
 ## 4. 插件前端契约
 
-**安全边界（ADR-0040 取代裁决40）**：v1.0 的**现行**边界是**主壳 realm + 主壳 API 鉴权**——插件 UI 就是主壳内的懒加载视图（`web/<id>.js`），与主壳同 realm，所有动作走主壳会话（`HttpOnly` cookie）+ CSRF 双提交 + `Origin` 校验（[SECURITY](./SECURITY.md) §4），不额外开第二条信任通道。**独立站点 origin 的 iframe + postMessage 桥是未来方案**（[ADR-0040](./DECISIONS/0040-plugin-ui-distribution.md) §2.1「v1.0 前不补」/ §2.4「保留为未来方案并标注未实现」），**v1.0 前不实现**：`/plugin-assets/` 路由不存在（`internal/core/httpapi/handlers.go` 的 `routes()` 无该前缀，实测 404）；24 个插件仓 `info.json` **无一声明 `web` 段**（`entry` 全部是顶层 `bin/<id>`，`web.entry` 零命中）；`kore_csrf` 仍为**非 `HttpOnly`**（双提交要求前端可读）。下面 4.1 / 4.2 的 iframe 分发链与 `web/` 段字段即属该未来方案，按 ADR-0040 §2 保留标注、**不得据此建链**；管理 API 永不对任何桥（现在或未来）开放。**服务端根因单列**：管理端点（如 `/api/v1/plugins/{id}/enable`，`middleware.go:24-25` 只查 session+CSRF）缺"按目标操作做 capability 校验"，列为 M4 待办独立修补，视图隔离只是兜底，不由本方案代替。
+**安全边界（ADR-0040 取代裁决40）**：v1.0 的**现行**边界是**主壳 realm + 主壳 API 鉴权**——插件 UI 就是主壳内的懒加载视图（`web/<id>.js`），与主壳同 realm，所有动作走主壳会话（`HttpOnly` cookie）+ CSRF 双提交 + `Origin` 校验（[SECURITY](./SECURITY.md) §4），不额外开第二条信任通道。**独立站点 origin 的 iframe + postMessage 桥是未来方案**（[ADR-0040](./DECISIONS/0040-plugin-ui-distribution.md) §2.1「v1.0 前不补」/ §2.4「保留为未来方案并标注未实现」），**v1.0 前不实现**：`kore_csrf` 仍为**非 `HttpOnly`**（双提交要求前端可读）。**ADR-0081 S1 起**，`/plugin-assets/` 只有一条窄口径的静态托管路由（`GET /plugin-assets/{id}@{version}/{file}`，仅对配置 `panel.web_plugin_ids` 显式允许的面板插件、需会话、单段文件名 + 后缀白名单、带版本 immutable；见 §4.7 与 §9），它**不是** iframe 分发链：桥、独立 origin、`web.menus` 注册都仍未实现。下面 4.1 / 4.2 的 iframe 分发链与 `web/` 段字段仍属该未来方案，按 ADR-0040 §2 保留标注、**不得据此建链**；管理 API 永不对任何桥（现在或未来）开放。**服务端根因单列**：管理端点（如 `/api/v1/plugins/{id}/enable`，`middleware.go:24-25` 只查 session+CSRF）缺"按目标操作做 capability 校验"，列为 M4 待办独立修补，视图隔离只是兜底，不由本方案代替。
 
 **首屏纪律**：首屏只加载主壳三件套，插件 UI 按需懒加载（未来方案下才是按需入 iframe），`d(首屏)/d(插件数)=0`——装 100 个插件首屏体积不变。`kore` 的 `go:embed` 只含主壳前端，不含任何插件资产；插件前端永不进主二进制。
 
@@ -100,14 +100,14 @@ web/
 └── chunks/*.js    entry 内部的相对 import，按 URL 解析，不需要清单声明
 ```
 
-**来源与托管链路**：插件前端在 `kore-plugin-<id>` 仓库内用任意栈（Vite 或其它）构建 → 产物以 `web/` 进包 → 安装时落到 `/var/lib/kore/plugins/<id>/<version>/web/` → 由 kore 以带版本的 `/plugin-assets/<id>@<ver>/` 路径托管（版本化是清缓存与隔离的基础）。**kore 的 `go:embed` 只含主壳前端，不含任何插件资产**：插件前端永不进主二进制，M2 不得以"省事"为由把插件前端打进 kore。
+**来源与托管链路**：插件前端在 `kore-plugin-<id>` 仓库内用任意栈（Vite 或其它）构建 → 产物以 `web/` 进包 → 安装时落到 `/var/lib/kore/plugins/<id>/<version>/web/` → 由 kore 以带版本的 `/plugin-assets/<id>@<ver>/` 路径托管（版本化是清缓存与隔离的基础）。**托管是显式可选项**（ADR-0081 Q2）：只有插件 id 写进 `panel.web_plugin_ids`（默认空）时才开放该路径，且需登录会话。**kore 的 `go:embed` 只含主壳前端，不含任何插件资产**：插件前端永不进主二进制，M2 不得以"省事"为由把插件前端打进 kore。
 
 ### 4.2.1 实施现状：插件 UI = 主壳视图（ADR-0040 增补，2026-11-23）
 
 上面 4.1/4.2 的 iframe + `/plugin-assets/` 是**未来方案，当前未实现**，不要按它去建链。2026-11-23 核实（证据 `.agents/verify/plugin-ui-delivery.md` @ `53694c2`）：
 
 - 24 个插件仓 dist 里 `web/` 命中 **0**（打包规则只列 `info.json` + `bin/<id>` + `SHA256SUMS`，见 `kore-plugin-backup/Makefile:19`）；
-- 内核**没有** `/plugin-assets/` 路由（`handlers.go:57-64`），`web/app.js:925` 的 `frame.src` 指向不存在的路径；`httpapi/types.go:15-17` 的 `Entry`/`Styles` 无人消费；
+- 内核**没有** iframe 分发链（`handlers.go:57-64` 的 `routes()` 无该前缀），`web/app.js:925` 的 `frame.src` 指向不存在的路径；`httpapi/types.go:15-17` 的 `Entry`/`Styles` 无人消费；**2026-12-23（ADR-0081 S1）起**只补了一条窄口径静态托管路由 `GET /plugin-assets/{id}@{version}/{file}`（显式允许列表 + 会话 + 后缀白名单，见 §4.7），桥与独立 origin 仍不存在；
 - 没有任何「插件 iframe 加载成功」的运行证据。
 
 **裁决**（ADR-0040）：v1.0 前不补这条链；**插件 UI = 主壳视图**——所有插件界面在 `kore/web/<id>.js` 实现，走主壳导航/权限/响应式；插件仓 `web/` 标记「未启用、勿新增」。复审条件见 [ADR-0040](DECISIONS/0040-plugin-ui-distribution.md) §3。
@@ -192,7 +192,7 @@ iframe 加载、桥握手、前缀校验、子帧渲染全部包在 `try/catch` 
 
 ### 4.7 静态资源路径
 
-插件前端资产由主壳托管在带版本的 `/plugin-assets/<id>@<ver>/*`（鉴权后，但**不把管理 API 挂在该前缀下**）；`Content-Type` 白名单仅 `js`/`css`/`svg`/`png`/`woff2`/`json`/`html`，其余返回 404。带版本的路径统一 `Cache-Control: public, max-age=31536000, immutable`；无版本路径返回 404，不再提供 `no-cache` 的无版本入口。iframe 目标 origin 必须与主站点不同站，子帧不继承主域 cookie。
+插件前端资产由主壳托管在带版本的 `/plugin-assets/<id>@<ver>/*`（鉴权后，但**不把管理 API 挂在该前缀下**）。**已实现的口径（ADR-0081 S1）**：`GET /plugin-assets/{id}@{version}/{file}` 只对 `panel.web_plugin_ids` 显式允许的面板插件开放，需登录会话（未登录 401）；`{id}`、`{version}`（MAJOR.MINOR.PATCH）与 `{file}` 各为单段净名，`{file}` 后缀沿用主壳 `/assets/` 白名单（`.js` / `.css` / `.html`），其余返回 404。带版本的路径统一 `Cache-Control: public, max-age=31536000, immutable`；无版本路径返回 404，不提供 `no-cache` 的无版本入口。**未来方案**（仍属 §4.2.1 的未实现链）：更宽的 `Content-Type` 集合（`svg`/`png`/`woff2`/`json` 等）与 iframe 目标 origin 必须与主站点不同站、子帧不继承主域 cookie。
 
 ## 5. 设计令牌
 
@@ -296,18 +296,19 @@ var Dist embed.FS
 ```
 
 - 该 `//go:embed` 只覆盖主壳三件产物；插件前端资产来自运行期目录 `/var/lib/kore/plugins/<id>/<version>/web/`，由 httpapi 只读托管，**不进二进制**（见 4.2 与 [SECURITY](./SECURITY.md) 第 10 节）。
-- **静态路由（已落地，前缀化）**：`httpapi`（`internal/core/httpapi/server.go` 的 `staticRoutes()`）只注册**两条**路由，从 `web.Dist` 按精确路径读文件，不遍历、不回落：
+- **静态路由（已落地，前缀化）**：`httpapi`（`internal/core/httpapi/server.go` 的 `staticRoutes()`）只注册**两条**主壳路由，从 `web.Dist` 按精确路径读文件，不遍历、不回落；另有 `pluginAssetRoutes()` 的 1 条插件资产路由（ADR-0081，见表格第三行）：
 
 | 路由 | 资源 | Content-Type |
 | --- | --- | --- |
 | `GET /` | `dist/index.html` | `text/html; charset=utf-8` |
 | `GET /assets/{file}` | `dist/{file}` | 按后缀：`.js` → `application/javascript; charset=utf-8`、`.css` → `text/css; charset=utf-8`、`.html` → `text/html; charset=utf-8` |
+| `GET /plugin-assets/{id}@{version}/{file}` | `<plugin_dir>/<id>/<version>/web/{file}`（仅 `panel.web_plugin_ids` 允许的已装插件、需会话） | 同 `/assets/` 后缀白名单；`Cache-Control: public, max-age=31536000, immutable` |
 
   **为什么前缀化（G-01）**：内核不得维护业务域名词表。若逐文件注册 `/app.js`、`/monitor.js` 等，等于把前端视图名硬编码进内核——`monitor` 正是 thin-shell 门禁的业务域词，实测会让 `make check` 第 3 段直接失败。现在内核只认识 `assets` 一条前缀 + 后缀白名单，**不认识任何具体视图名**；Vite 构建下新增视图只多一个 `indexN.js` chunk，既不需要改静态路由 / httpapi Go 代码，也不需要改 `web/embed.go`（`all:dist` 自动覆盖）。
 
   `/assets/{file}` 只接受单段文件名（含 `/`、`\`、`.`、`..` 一律 404）且后缀必须在白名单内，其余按未知路由处理。`index.html` 以 `/assets/index.js`、`/assets/index.css` 绝对路径引用 Vite 产物，路径自洽。其它任何路径（含 `/nonexistent`）由 `routes()` 的 `"/"` 兜底返回 404 E_NOTFOUND——**无 SPA 兜底**，未知路径不回落 `index.html`。
 - **可关闭（`serve --no-web`）**：`httpapi.Options.NoWeb=true` 时 `staticRoutes()` 不注册上述两条路由，`GET /` 与 `GET /assets/{file}` 与其它未知路径一样回 404 `E_NOTFOUND`；`GET /-/healthz`、全部 `/api/v1/*` 与 UDS 通道不受影响。embed 产物仍在二进制内（二进制仍单文件），只是不通过 HTTP 暴露。
-- **鉴权边界**：`/` 与 `/assets/` 前缀在 `middleware.go` 的 `isPublicPath` 白名单内（面板壳无敏感数据，未登录也要能加载登录界面）。白名单**只认前缀一条**、不枚举文件名；所有 `/api/v1/*` 端点仍强制会话校验，鉴权与 CSRF 逻辑不因静态托管削弱；插件资产前缀 `/plugin-assets/*` 不在白名单内。视图模块自身的数据请求走 `/api/v1/*`，未登录照样 401——放行只覆盖静态文件本体。
+- **鉴权边界**：`/` 与 `/assets/` 前缀在 `middleware.go` 的 `isPublicPath` 白名单内（面板壳无敏感数据，未登录也要能加载登录界面）。白名单**只认前缀一条**、不枚举文件名；所有 `/api/v1/*` 端点仍强制会话校验，鉴权与 CSRF 逻辑不因静态托管削弱。**插件资产前缀 `/plugin-assets/*` 不在白名单内**：`withAuth` 对该前缀显式要求有效会话（未登录 401，ADR-0081 S1 判据），因为它只在登录后由主壳入口打开、没有登录前可用的场景。视图模块自身的数据请求走 `/api/v1/*`，未登录照样 401——放行只覆盖主壳静态文件本体。
 - **访问方式**：kored 默认只开 UDS（`server.addr` 为空），浏览器访问需在配置里显式写 `server.addr: 127.0.0.1:8787`（MVP 只允许回环地址），然后打开 `http://127.0.0.1:8787/`。完整步骤见根 [QUICKSTART.md](../QUICKSTART.md)。
 - 单二进制 ≤ 25 MiB（含 embed 前端）是门禁级预算，前端合计体积贡献上限按 300 KiB gzip 反推。
 - **图表构建（首选默认方案）**：ECharts 方案在旧原生 JS 架构下由 `make charts`（`scripts/build-charts.sh`）产出 `web/dist/charts.js` 与 `web/dist/charts-echarts.js`，必须平铺、禁 `*.map`；Vite 架构下图表产物是独立的按需 chunk（同样平铺进 `web/dist`，由 `all:dist` 自动纳入 embed，无需改 `web/embed.go`）。首屏口径不变——`scripts/frontend-check.sh` 的 `FILES` 仍只列 Vite 三件套，图表文件**不进首屏预算**。体积复核：`gzip -9 -c web/dist/charts*.js | wc -c`，纳入 embed 后 `make build` 再按 `ls -l bin/kored` 与 `make budget-check` 复核单二进制 ≤ 25 MiB；体积累计见 `make frontend` 输出。替代实现（自研 Canvas/SVG、其它轻量库）没有本步骤，但必须同样满足 §13 判据并计入二进制预算。

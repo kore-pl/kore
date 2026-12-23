@@ -94,6 +94,14 @@ type Plugins struct {
 	Autostart []string
 }
 
+// Panel 是面板插件托管配置（ADR-0081）。
+type Panel struct {
+	// WebPluginIDs 是允许内核托管 web/ 前端资产的面板插件 id 显式允许列表。
+	// 默认空 = /plugin-assets/ 对任何插件都不开放；只对显式列出的面板插件开放，
+	// 不对所有声明 web 段的插件开放（ADR-0081 Q2）。
+	WebPluginIDs []string
+}
+
 // Store 是软件商店（market）配置。
 //
 // 与已退役的 `plugins.allow_unsigned`（插件包签名，ADR-0063）语义不同：本字段管索引级
@@ -187,6 +195,8 @@ type Snapshot struct {
 	Resources Resources
 	// Plugins 是插件配置。
 	Plugins Plugins
+	// Panel 是面板插件托管配置（ADR-0081）。
+	Panel Panel
 	// Store 是软件商店配置。
 	Store Store
 	// Backup 是旧版本备份份数与磁盘上限（ADR-0059 §3.5）。
@@ -217,6 +227,7 @@ func defaultsFor(profile string) *Snapshot {
 		Log:       Log{Level: "info", Rotate: Rotate{MaxSizeMB: 10, MaxBackups: 5}},
 		Resources: Resources{Defaults: Defaults{MemoryMB: 12, CPUQuota: "50%", PidsMax: 128}, Enforce: true, ResidentMax: 2},
 		Plugins:   Plugins{Autostart: []string{}},
+		Panel:     Panel{WebPluginIDs: []string{}},
 		Backup:    Backup{KeepCount: defaultBackupKeepCount, MaxDiskBytes: defaultBackupMaxDiskBytes},
 		Security:  Security{LoginRateLimit: RateLimit{Attempts: 1, Window: 60 * time.Second, Lock: 300 * time.Second}},
 		Audit: Audit{

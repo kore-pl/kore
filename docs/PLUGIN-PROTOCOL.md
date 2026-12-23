@@ -73,7 +73,7 @@
 | store_visibility | string | 否 | `public` | `public` \| `hidden`（内部依赖插件不出现在商店列表） |
 | protocol_minor | int | 否 | 0 | 见 §13 |
 | post_upgrade | string | 否 | 无 | **升级后置动作**：完整方法名 `<id>.<action>`，域必须等于本插件 id；内核在安装/升级重载成功后调用一次。`desired=enabled` 立即执行；`desired=disabled` 的升级只登记新版本、不拉起进程，但记「待补跑」标记（`plugin_state.post_upgrade_pending`），用户随后 `Enable` 成功时补跑一次并清空（见 §12 第 6 步）。内核只校验形态与归属，不校验动作是否实现、不维护动词表（G-01）；失败不阻断安装但必须可见（WARN + 告警）。离线 CLI 升级（不经热重载）由安装器写同一「待补跑」标记，下次 serve 启动或启用时补跑 |
-| web | `{entry: string}` | 否 | 无 | `entry` 固定 `web/index.js`；无前端时省略 |
+| web | `{entry: string}` | 否 | 无 | `entry` 固定 `web/index.js`；无前端时省略。**内核托管是显式可选项**（ADR-0081）：只有插件 id 被管理员写进配置 `panel.web_plugin_ids`（默认空）且已安装时，`web/` 资产才在 `GET /plugin-assets/<id>@<version>/<file>` 下可读（需会话；单段文件名 + 后缀白名单；带版本路径 `Cache-Control: immutable`）；否则一律 404。该路由不把管理 API 挂到插件前缀下，通用插件 UI 仍走主壳懒加载视图（ADR-0040） |
 
 > 口径说明：`idle_timeout_s` 默认 60s 为 M2 实现口径（更早释放空闲 lazy 进程，贴合资源零侵占锚点）；配置可设 60–1800，需 300s 语义时显式配置。**不做 300s 下限**：该字段是 lazy 进程的**资源释放旋钮**，取小更贴合「资源零侵占」，加下限会让文档化的 60s 默认值变成非法配置，并让空闲 lazy 进程多占 5 倍内存；1Panel 的「min 300s」是**会话空闲**超时语义（对应 `auth.session_ttl`），不属于本字段（裁决见 `.agents/LOG/DECISIONS.md` 2026-11-23 条）。
 

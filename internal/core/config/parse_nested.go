@@ -116,6 +116,23 @@ func (p *parser) decodePlugins(n *yaml.Node, out *Plugins) error {
 	return nil
 }
 
+// decodePanel 解析 panel.*。
+//
+// panel.web_plugin_ids 是面板插件前端资产的显式允许列表（ADR-0081 Q2）：
+// 只有列出的插件 id 才由内核在 /plugin-assets/<id>@<version>/ 下托管 web/ 资产。
+func (p *parser) decodePanel(n *yaml.Node, out *Panel) error {
+	m, err := p.mapping(n, "panel", panelKeys)
+	if err != nil {
+		return err
+	}
+	if v := m["web_plugin_ids"]; v != nil {
+		if out.WebPluginIDs, err = p.strings(v, "panel.web_plugin_ids"); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // decodeStore 解析 store.*。
 //
 // store.allow_unsigned 是索引级签名的显式审计开关（M2，pre-mortem S-01）：

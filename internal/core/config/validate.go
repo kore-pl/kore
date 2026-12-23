@@ -18,6 +18,7 @@ func (p *parser) validate(s *Snapshot) error {
 	validateLog(s, add)
 	validateResources(s, add)
 	validatePlugins(s, add)
+	validatePanel(s, add)
 	validateBackup(s, add)
 	validateSecurity(s, add)
 	validateCertRenew(s, add)
@@ -158,6 +159,33 @@ func validatePlugins(s *Snapshot, add func(string, string)) {
 		if strings.TrimSpace(id) == "" {
 			add("plugins.autostart", fmt.Sprintf("第 %d 个元素不能为空", i+1))
 		}
+	}
+}
+
+// validatePanel 校验面板插件允许列表（ADR-0081 Q2）：元素非空、无路径分隔符、
+// 不重复。id 的语义合法性（是否真的安装）由请求期对照插件注册表判定，配置层只
+// 守住"不能拼出越界路径"这一条硬边界。
+func validatePanel(s *Snapshot, add func(string, string)) {
+	seen := make(map[string]struct{}, len(s.Panel.WebPluginIDs))
+	for i, id := range s.Panel.WebPluginIDs {
+		pos := fmt.Sprintf("第 %d 个元素", i+1)
+		trimmed := strings.TrimSpace(id)
+		switch {
+		case trimmed == "":
+			add("panel.web_plugin_ids", pos+"不能为空")
+			continue
+		case trimmed != id:
+			add("panel.web_plugin_ids", pos+"不能带首尾空白")
+		case strings.ContainsAny(id, `/\`):
+			add("panel.web_plugin_ids", pos+"不能含路径分隔符（/ 或 \\）")
+		case id == "." || id == ".." || strings.Contains(id, ".."):
+			add("panel.web_plugin_ids", pos+"不能是 . / .. 或含 ..")
+		}
+		if _, ok := seen[id]; ok {
+			add("panel.web_plugin_ids", pos+"重复（"+id+"）")
+			continue
+		}
+		seen[id] = struct{}{}
 	}
 }
 

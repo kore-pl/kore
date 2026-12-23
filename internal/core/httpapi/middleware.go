@@ -38,6 +38,19 @@ func (s *Server) withAuth(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		if strings.HasPrefix(r.URL.Path, pluginAssetsURLPrefix) {
+			// 面板插件资产要求有效会话（ADR-0081 S1 判据「未登录 401」；
+			// FRONTEND §4.7 与 CORE §2.9 的「需会话」口径）。与主壳 /assets/ 的
+			// 区别在于用途：主壳公开是因为未登录也要加载登录页，而 /plugin-assets/
+			// 只在登录后由主壳入口打开，没有登录前可用的场景，故不放宽。
+			// 只认浏览器会话 cookie，不接受 API token（token 是自动化身份，不是 UI 载体）。
+			if _, err := s.authenticate(w, r); err != nil {
+				writeError(w, http.StatusUnauthorized, pluginapi.E_UNAUTHORIZED, "未授权", "")
+				return
+			}
+			next.ServeHTTP(w, r)
+			return
+		}
 		if len(r.URL.Path) >= 7 && r.URL.Path[:7] == "/api/v1" {
 			// API token（用户主动生成，与会话鉴权并存）：只读 token 只能调 GET/HEAD；
 			// 管理 token 走与会话一致的能力集。token 无效时不回退会话，fail-closed。

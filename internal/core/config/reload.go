@@ -191,6 +191,11 @@ func coldChanged(dst, src *Snapshot) []string {
 	if stringsDiffer(dst.Plugins.Autostart, src.Plugins.Autostart) {
 		keys = append(keys, "plugins.autostart")
 	}
+	// 面板资产允许列表是信任边界开关：httpapi 在构造时固化，热更会造成
+	// 「配置显示已收紧、实际仍在托管」的假象，必须重启生效（ADR-0081 Q2）。
+	if stringsDiffer(dst.Panel.WebPluginIDs, src.Panel.WebPluginIDs) {
+		keys = append(keys, "panel.web_plugin_ids")
+	}
 	if dst.Resources.ResidentMax != src.Resources.ResidentMax {
 		// 槽位配额在 supervisor.New 时固化，运行中改值无法热更；
 		// 保留旧值并提示重启，避免「配置显示 1、实际仍按 2 跑」。

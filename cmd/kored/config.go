@@ -89,6 +89,15 @@ func openStore(cfg config, stderr io.Writer) (*store.Store, int) {
 	return nil, exitStore
 }
 
+// panelWebPluginIDs 返回面板插件前端资产的显式允许列表（ADR-0081 Q2）。
+// 未装配配置快照时返回 nil（等于空列表：/plugin-assets/ 全部 404）。
+func panelWebPluginIDs(cfg config) []string {
+	if cfg.snapshot == nil {
+		return nil
+	}
+	return cfg.snapshot.Panel.WebPluginIDs
+}
+
 // pathsInfo 把配置加载后归一化的绝对路径映射为 /api/v1/system/info 视图。
 func pathsInfo(cfg config) httpapi.PathsInfo {
 	if cfg.snapshot == nil {

@@ -8,7 +8,7 @@ import (
 
 // 各层级的合法键名；未知键按"WARN + 建议最近键名"处理，不因拼写打死服务。
 var (
-	topKeys       = []string{"profile", "server", "auth", "paths", "log", "resources", "plugins", "store", "backup", "security", "audit", "cert_renew"}
+	topKeys       = []string{"profile", "server", "auth", "paths", "log", "resources", "plugins", "panel", "store", "backup", "security", "audit", "cert_renew"}
 	serverKeys    = []string{"addr", "socket", "tls"}
 	authKeys      = []string{"admin_username", "admin_password_hash", "must_change_password", "session_ttl", "cookie_secure", "initialized"}
 	pathsKeys     = []string{"state_dir", "log_dir", "run_dir", "plugin_dir", "index_dir"}
@@ -19,6 +19,7 @@ var (
 	resourcesKeys = []string{"defaults", "enforce", "resident_max"}
 	defaultsKeys  = []string{"memory_mb", "cpu_quota", "pids_max"}
 	pluginsKeys   = []string{"allow_unsigned", "autostart"}
+	panelKeys     = []string{"web_plugin_ids"}
 	securityKeys  = []string{"login_rate_limit"}
 	auditKeys     = []string{"invoke_all", "retention", "clean_enabled", "clean_interval", "clean_batch", "max_records"}
 	rateKeys      = []string{"attempts", "window", "lock"}
@@ -79,6 +80,7 @@ func (p *parser) decode(root *yaml.Node, snap *Snapshot) error {
 		{"log", func(n *yaml.Node) error { return p.decodeLog(n, &snap.Log) }},
 		{"resources", func(n *yaml.Node) error { return p.decodeResources(n, &snap.Resources) }},
 		{"plugins", func(n *yaml.Node) error { return p.decodePlugins(n, &snap.Plugins) }},
+		{"panel", func(n *yaml.Node) error { return p.decodePanel(n, &snap.Panel) }},
 		{"store", func(n *yaml.Node) error { return p.decodeStore(n, &snap.Store) }},
 		{"backup", func(n *yaml.Node) error { return p.decodeBackup(n, &snap.Backup) }},
 		{"security", func(n *yaml.Node) error { return p.decodeSecurity(n, &snap.Security) }},

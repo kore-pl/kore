@@ -72,8 +72,13 @@ type Options struct {
 	Addr string
 	// NoWeb 为 true 时不注册主壳静态路由（GET / 与 /assets/）：serve --no-web。
 	// 只影响 HTTP 静态托管，/-/healthz、/api/v1/*、UDS 通道与 CLI 照常可用；
-	// embed 资源仍在二进制内，只是不暴露 HTTP 路由。
+	// embed 资源仍在二进制内，只是不暴露 HTTP 路由。按 ADR-0081 Q3 同时不注册
+	// /plugin-assets/ 静态路由（面板资产也属 Web 静态托管面）。
 	NoWeb bool
+	// PanelWebPluginIDs 是允许内核托管 web/ 资产的面板插件 id 显式允许列表
+	// （配置 panel.web_plugin_ids，ADR-0081 Q2）。默认空 = /plugin-assets/ 对任何
+	// 插件都不开放；只对显式列出的面板插件开放，不对所有声明 web 段的插件开放。
+	PanelWebPluginIDs []string
 	// Backend 是插件管理后端；nil 表示未装配（仅健康检查与系统信息可用）。
 	Backend Backend
 	// Auth 是鉴权管理器；nil 表示不启用鉴权（测试与 M0 探活骨架用）。
@@ -410,6 +415,8 @@ type Server struct {
 	localCSRFTokenValue string
 	// cookieWarnOnce 让"明文 HTTP 暴露在非回环地址"的告警每个进程只打一次。
 	cookieWarnOnce sync.Once
+	// pluginAssetIDs 是 panel.web_plugin_ids 的集合视图（构造时固化，重启生效）。
+	pluginAssetIDs map[string]struct{}
 	mu             sync.Mutex
 	listeners      []net.Listener
 }
@@ -450,6 +457,10 @@ func New(opts Options, transport platform.Transport) *Server {
 	if server.logAlerts == nil {
 		server.logAlerts = newLogAlertRegistry()
 	}
+	server.pluginAssetIDs = make(map[string]struct{}, len(opts.PanelWebPluginIDs))
+	for _, id := range opts.PanelWebPluginIDs {
+		server.pluginAssetIDs[id] = struct{}{}
+	}
 	server.auditInvokeAll.Store(opts.AuditInvokeAll)
 	if server.capResolver == nil {
 		server.capResolver = defaultCapabilityResolver
@@ -468,8 +479,10 @@ func New(opts Options, transport platform.Transport) *Server {
 	// 主壳静态三件套：精确路径注册，优先于 routes() 里的 "/" 404 兜底。
 	// 面板壳无敏感数据，走鉴权白名单（middleware.isPublicPath）；API 仍全量鉴权。
 	// --no-web 时整组跳过：API / UDS 不受影响，未知路径仍由 "/" 兜底回 404 E_NOTFOUND。
+	// ADR-0081 Q3 裁决 --no-web 同时关闭 /plugin-assets/ 静态路由（面板资产属 Web 面）。
 	if !opts.NoWeb {
 		server.staticRoutes()
+		server.pluginAssetRoutes()
 	}
 	// 中间件链（外层先执行）：req_id → local CSRF 引导 → CSRF → auth → handler。
 	// CSRF 在 auth 之前：非法写请求一律先按 CSRF 失败收敛，不泄露会话状态。
