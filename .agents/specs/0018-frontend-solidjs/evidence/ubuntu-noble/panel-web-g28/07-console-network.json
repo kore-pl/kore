@@ -1,0 +1,403 @@
+{
+  "base": "http://127.0.0.1:18893",
+  "entry": "http://127.0.0.1:18893/plugin-assets/panel-web@0.1.0/index.html",
+  "time": "2026-12-23T09:42:53.590Z",
+  "desktop": {
+    "preLoginEntry": {
+      "status": 401
+    },
+    "login": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18893/api/v1/system/info",
+          "status": 401
+        },
+        {
+          "url": "http://127.0.0.1:18893/api/v1/invoke/monitor/monitor.system",
+          "status": 404
+        }
+      ],
+      "httpStatus": 200,
+      "title": "Kore",
+      "authed": true
+    },
+    "dashboard": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18893/api/v1/invoke/monitor/monitor.system",
+          "status": 404
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 1542
+      },
+      "hash": "#/dashboard/dashboard",
+      "title": "概览 · Kore"
+    },
+    "store": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 1313
+      },
+      "hash": "#/store/store",
+      "title": "软件商店 / 软件商店 · Kore"
+    },
+    "plugins": {
+      "console": [],
+      "pageerror": [],
+      "failed": [
+        {
+          "url": "http://127.0.0.1:18893/api/v1/events",
+          "error": "net::ERR_ABORTED"
+        }
+      ],
+      "httpErrors": [],
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 1148
+      },
+      "hash": "#/store/plugins",
+      "title": "软件商店 / 插件管理 · Kore"
+    },
+    "settings": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 5712
+      },
+      "hash": "#/settings/settings?section=settings",
+      "title": "设置 / 设置 / 设置 · Kore"
+    },
+    "sites": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 900
+      },
+      "hash": "#/sites/sites?section=sites",
+      "title": "网站 / 网站 / 网站 · Kore"
+    },
+    "files": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18893/api/v1/invoke/file/file.list",
+          "status": 404
+        },
+        {
+          "url": "http://127.0.0.1:18893/api/v1/invoke/file/file.trash.list",
+          "status": 404
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 900
+      },
+      "hash": "#/files/files",
+      "title": "文件管理 / 文件管理 · Kore"
+    },
+    "db": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 900
+      },
+      "hash": "#/db/db?section=db",
+      "title": "数据库 / 数据库 / 数据库 · Kore"
+    },
+    "monitor": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18893/api/v1/invoke/monitor/monitor.config.get",
+          "status": 404
+        },
+        {
+          "url": "http://127.0.0.1:18893/api/v1/invoke/monitor/monitor.system",
+          "status": 404
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 900
+      },
+      "hash": "#/monitor/monitor?section=monitor",
+      "title": "监控 / 监控 / 监控 · Kore"
+    },
+    "terminal": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 900
+      },
+      "hash": "#/terminal/terminal",
+      "title": "终端 · Kore"
+    },
+    "security": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18893/api/v1/invoke/firewall/firewall.status",
+          "status": 404
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 900
+      },
+      "hash": "#/security/network?section=firewall",
+      "title": "安全 / 网络边界 / 防火墙 · Kore"
+    }
+  },
+  "mobile": {
+    "preLoginEntry": {
+      "status": 401
+    },
+    "login": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18893/api/v1/system/info",
+          "status": 401
+        },
+        {
+          "url": "http://127.0.0.1:18893/api/v1/invoke/monitor/monitor.system",
+          "status": 404
+        }
+      ],
+      "httpStatus": 200,
+      "title": "Kore",
+      "authed": true
+    },
+    "dashboard": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18893/api/v1/invoke/monitor/monitor.system",
+          "status": 404
+        }
+      ],
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 2407
+      },
+      "hash": "#/dashboard/dashboard",
+      "title": "概览 · Kore"
+    },
+    "store": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 3483
+      },
+      "hash": "#/store/store",
+      "title": "软件商店 / 软件商店 · Kore"
+    },
+    "plugins": {
+      "console": [],
+      "pageerror": [],
+      "failed": [
+        {
+          "url": "http://127.0.0.1:18893/api/v1/events",
+          "error": "net::ERR_ABORTED"
+        }
+      ],
+      "httpErrors": [],
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 1211
+      },
+      "hash": "#/store/plugins",
+      "title": "软件商店 / 插件管理 · Kore"
+    },
+    "settings": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 13611
+      },
+      "hash": "#/settings/settings?section=settings",
+      "title": "设置 / 设置 / 设置 · Kore"
+    },
+    "sites": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 844
+      },
+      "hash": "#/sites/sites?section=sites",
+      "title": "网站 / 网站 / 网站 · Kore"
+    },
+    "files": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18893/api/v1/invoke/file/file.list",
+          "status": 404
+        },
+        {
+          "url": "http://127.0.0.1:18893/api/v1/invoke/file/file.trash.list",
+          "status": 404
+        }
+      ],
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 844
+      },
+      "hash": "#/files/files",
+      "title": "文件管理 / 文件管理 · Kore"
+    },
+    "db": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 844
+      },
+      "hash": "#/db/db?section=db",
+      "title": "数据库 / 数据库 / 数据库 · Kore"
+    },
+    "monitor": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18893/api/v1/invoke/monitor/monitor.config.get",
+          "status": 404
+        },
+        {
+          "url": "http://127.0.0.1:18893/api/v1/invoke/monitor/monitor.system",
+          "status": 404
+        }
+      ],
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 1364
+      },
+      "hash": "#/monitor/monitor?section=monitor",
+      "title": "监控 / 监控 / 监控 · Kore"
+    },
+    "terminal": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 844
+      },
+      "hash": "#/terminal/terminal",
+      "title": "终端 · Kore"
+    },
+    "security": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18893/api/v1/invoke/firewall/firewall.status",
+          "status": 404
+        }
+      ],
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 844
+      },
+      "hash": "#/security/network?section=firewall",
+      "title": "安全 / 网络边界 / 防火墙 · Kore"
+    }
+  }
+}
