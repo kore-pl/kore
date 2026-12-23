@@ -1,0 +1,140 @@
+# Slint spike 实测指标记录
+
+日期：2026-12-23（Asia/Shanghai）
+宿主：/home/pt/Work/GolandProjects/kore-pl，kore 主仓 HEAD 未改动
+VM：kore-slint，Ubuntu 24.04.5 LTS（noble），kernel 6.8.0-147-generic，4 vCPU / 3915 MiB RAM / 20 GiB overlay（base: /mnt/data/vm/kore-evidence/noble.img）
+
+## 1. VM 建立（宿主 root 通道 dsh-root）
+
+命令（节选）：
+
+```bash
+cloud-localds /mnt/data/vm/kore-evidence/kore-slint-seed.iso user-data meta-data
+qemu-img create -f qcow2 -F qcow2 -b /mnt/data/vm/kore-evidence/noble.img /mnt/data/vm/kore-evidence/kore-slint.qcow2 20G
+virt-install --name kore-slint --memory 4096 --vcpus 4 \
+  --disk /mnt/data/vm/kore-evidence/kore-slint.qcow2,format=qcow2 \
+  --disk /mnt/data/vm/kore-evidence/kore-slint-seed.iso,device=cdrom \
+  --import --osinfo detect=on,require=off --network network=default --noautoconsole
+```
+
+结果：`EXIT[seed]=0`、`EXIT[qemu-img-create]=0`、`EXIT[virt-install]=0`
+VM 启动后约 20s 获得 DHCP 地址 192.168.122.155（`virsh domifaddr kore-slint --source lease`）。
+cloud-init：`sudo cloud-init status --wait` → `status: done`。
+
+## 2. VM 内工具链
+
+| 项 | 值 |
+| --- | --- |
+| rustc | 1.100.1 (20ddd0171 2026-11-25)，rustup stable-x86_64-unknown-linux-gnu |
+| cargo | 1.100.1 (3acc79c0c 2026-11-05) |
+| gcc | build-essential 12.10ubuntu1 |
+| Slint 系统库 | libfontconfig1-dev 2.15.0、libxkbcommon-dev 1.6.0、libwayland-dev 1.22.0、wayland-protocols 1.45、libgl1-mesa-dev / libegl1-mesa-dev 25.2.8 |
+| 运行时/测试 | weston 13.0.0（headless Wayland 合成器）、fonts-noto-cjk 1:20230817 |
+
+```bash
+curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-init.sh
+sh /tmp/rustup-init.sh -y --profile minimal --default-toolchain stable
+# EXIT[rustup]=0
+```
+
+## 3. 依赖版本
+
+| crate / 组件 | 版本 | 来源 |
+| --- | --- | --- |
+| slint | 1.19.1 | crates.io |
+| slint-build | 1.19.1 | crates.io |
+| Material Components | 1.1.0 | https://material.slint.dev/zip/material-1.1.0.zip |
+
+Material ZIP：76,014 字节，sha256 `83c57b6f1b8799ddacd94b7e8b140f3f2112c36407b6df31883da0ba4e2dd425`，解压后 62 个 `.slint` 文件。
+
+构建特性（只启用 Wayland 后端 + 软件渲染，不启用 X11 后端）：
+
+```toml
+slint = { version = "1.19.1", default-features = false,
+          features = ["std", "backend-winit-wayland", "renderer-software", "compat-1-18", "accessibility"] }
+```
+
+> 注：`compat-1-18` 是 Slint 1.19.1 的编译期强制要求（缺它会 `compile_error!`），首次构建因此失败一次（exit 101），补上后通过。
+
+## 4. 构建
+
+### 4.1 默认 release profile（未加体积优化，含 accessibility）
+
+```bash
+cargo clean && cargo build --release
+```
+
+- 退出码：`EXIT[cold-build]=0`
+- 墙钟：`COLD_WALL_S=127`（cargo 自报 `Finished ... in 2m 07s`）
+- CPU：`TIME user=424.48 sys=24.01 maxrss_kb=1141732`（rustc 峰值约 1.14 GB）
+- 产物：`slint-spike` 24,538,208 B（23.4 MiB）、`render_frame` 25,215,280 B
+- `strip` 后：18,497,920 B（17.6 MiB）
+
+### 4.2 体积优化 profile
+
+```toml
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+```
+
+- 退出码：`EXIT[size-build]=0`，墙钟 `WALL_S=103`（cargo 自报 1m 42s）
+- 产物：`slint-spike` **10,469,784 B（约 10.0 MiB）**，ELF 64-bit PIE，stripped，动态链接
+
+## 5. 运行与渲染
+
+### 5.1 真实 Wayland 窗口（winit 后端 + 软件渲染器）
+
+```bash
+export XDG_RUNTIME_DIR=/tmp/xdg
+weston --backend=headless-backend.so --use-pixman --socket=wayland-spike --width=1100 --height=700 --idle-time=0 &
+export WAYLAND_DISPLAY=wayland-spike SLINT_BACKEND=winit-software
+./target/release/slint-spike
+```
+
+3 次运行（默认 profile，Material UI，含 CJK 字体，accessibility 开启）：
+
+| run | 存活 | VmRSS | 线程 | fd | 启动日志 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | yes | 27,360 KiB | 6 | 22 | `SHOW_MS=0` |
+| 2 | yes | 27,632 KiB | 6 | 22 | `SHOW_MS=0` |
+| 3 | yes | 27,388 KiB | 6 | 22 | `SHOW_MS=0` |
+
+体积优化 profile 运行一次：`ALIVE=yes RSS_KiB=22988 THREADS=6 FDS=22 SHOW_MS=0`。
+
+`SHOW_MS` = `AppWindow::new()` 之后 `ui.show()` 的耗时（毫秒取整，实测为 0，即 <1 ms）。
+
+### 5.2 无显示环境的逐像素渲染证据
+
+`weston-screenshooter` 在 headless weston 上返回 `Output capture error: unauthorized`，因此改用 Slint 官方
+`software_renderer`（`MinimalSoftwareWindow` + `Platform` 适配器）把同一个 `AppWindow` 渲染到内存缓冲，
+输出 PPM 后在宿主转 PNG。命令与退出码：
+
+```bash
+cargo build --release --bin render_frame   # EXIT[build]=0
+./target/release/render_frame             # EXIT[render]=0
+# stderr: WINDOW_SIZE=PhysicalSize { width: 1100, height: 700 }
+#         NONZERO_PIXELS=770000/770000
+#         FRAME_WRITTEN=1100x700
+```
+
+- 纯 Slint 标准控件版：`frame-pure-slint.png`（1100x700，226 色）
+- Material 3 组件版：`frame-material.png`（1100x700，233 色）
+- 首次渲染全黑（窗口适配器未设尺寸），`window.set_size(1100x700)` 后 770,000/770,000 像素非零。
+- 首次 Material 渲染时 CJK 文本全部缺失（DejaVu 无中文字形）；安装 `fonts-noto-cjk` 后中文正常显示。
+
+## 6. 动态依赖（ldd，体积优化产物）
+
+直接动态依赖：libfontconfig、libfreetype、libexpat、libpng、libz、libbz2、libbrotli*、libgcc_s、libm、libc。
+Wayland / xkbcommon 由 winit 在运行时加载（未出现在 ldd 中）。
+
+## 7. 未验证项（如实登记）
+
+- 输入法（IME，中文输入）运行时行为：headless VM 无真实输入法会话，未测。
+- 无障碍（a11y）运行时：`accessibility` 特性编译通过，但未接 AT-SPI / Orca 实测。
+- Windows / macOS 构建链与渲染：只在 Ubuntu 24.04 验证。
+- 嵌入 web 内容 / 富文本编辑器：spike 未包含，属 ADR-0078 证伪条件①，未判定。
+- GPU 渲染路径（femtovg/skia）：本 spike 只用软件渲染器。

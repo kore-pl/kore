@@ -1,0 +1,134 @@
+// 最小桌面管理面板骨架：侧边导航 + 表单 + 表格（M3 风格令牌，纯 Slint 标准控件）
+import { Button, CheckBox, ComboBox, LineEdit, StandardTableView } from "std-widgets.slint";
+
+component NavItem inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    height: 38px;
+    border-radius: 8px;
+    background: active ? #dbe4ff : transparent;
+
+    Text {
+        x: 14px;
+        width: parent.width - 28px;
+        height: parent.height;
+        vertical-alignment: center;
+        text: label;
+        color: active ? #1d4ed8 : #3f4652;
+        font-size: 14px;
+        font-weight: active ? 700 : 400;
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "kore · 桌面管理面板 Slint Spike";
+    width: 1100px;
+    height: 700px;
+    background: #f6f7f9;
+
+    HorizontalLayout {
+        // 侧边导航
+        Rectangle {
+            width: 220px;
+            background: #ffffff;
+
+            VerticalLayout {
+                padding: 16px;
+                spacing: 6px;
+
+                Text {
+                    text: "kore";
+                    font-size: 20px;
+                    font-weight: 700;
+                    color: #111827;
+                    height: 44px;
+                    vertical-alignment: center;
+                }
+
+                NavItem { label: "概览"; active: true; }
+                NavItem { label: "服务"; }
+                NavItem { label: "软件包"; }
+                NavItem { label: "数据库"; }
+                NavItem { label: "站点"; }
+                NavItem { label: "文件"; }
+                NavItem { label: "日志"; }
+                NavItem { label: "设置"; }
+            }
+        }
+
+        Rectangle { width: 1px; background: #e6e8ec; }
+
+        // 主内容
+        VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+
+            HorizontalLayout {
+                Text {
+                    text: "服务管理";
+                    font-size: 22px;
+                    font-weight: 700;
+                    color: #111827;
+                    vertical-alignment: center;
+                }
+                Rectangle { }
+                Button { text: "刷新"; }
+                Button { text: "安装服务"; }
+            }
+
+            // 表单卡片
+            Rectangle {
+                border-radius: 12px;
+                background: #ffffff;
+
+                VerticalLayout {
+                    padding: 18px;
+                    spacing: 12px;
+
+                    Text { text: "筛选"; font-size: 15px; font-weight: 600; color: #111827; }
+
+                    GridLayout {
+                        spacing: 10px;
+
+                        Text { text: "名称"; color: #4b5563; vertical-alignment: center; }
+                        LineEdit { placeholder-text: "输入服务名"; }
+
+                        Text { text: "状态"; color: #4b5563; vertical-alignment: center; }
+                        ComboBox { model: ["全部", "运行中", "已停止"]; current-index: 0; }
+
+                        Text { text: "过滤"; color: #4b5563; vertical-alignment: center; }
+                        CheckBox { text: "只看异常"; checked: false; }
+                    }
+                }
+            }
+
+            // 表格卡片
+            Rectangle {
+                border-radius: 12px;
+                background: #ffffff;
+
+                VerticalLayout {
+                    padding: 18px;
+                    spacing: 12px;
+
+                    Text { text: "服务列表"; font-size: 15px; font-weight: 600; color: #111827; }
+
+                    StandardTableView {
+                        columns: [
+                            { title: "服务", min-width: 180px },
+                            { title: "状态", min-width: 120px },
+                            { title: "CPU", min-width: 100px },
+                            { title: "内存", min-width: 120px },
+                        ];
+                        rows: [
+                            [{ text: "nginx" }, { text: "运行中" }, { text: "0.3%" }, { text: "18 MiB" }],
+                            [{ text: "mysql" }, { text: "运行中" }, { text: "1.2%" }, { text: "96 MiB" }],
+                            [{ text: "redis" }, { text: "已停止" }, { text: "0.0%" }, { text: "0 MiB" }],
+                            [{ text: "kore" }, { text: "运行中" }, { text: "0.1%" }, { text: "9 MiB" }],
+                        ];
+                    }
+                }
+            }
+        }
+    }
+}

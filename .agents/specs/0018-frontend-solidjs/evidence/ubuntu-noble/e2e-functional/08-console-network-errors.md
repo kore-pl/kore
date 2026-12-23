@@ -1,3 +1,4 @@
+> 状态: 已完成 · 里程碑: M5 · 依据 ADR-0080 · 证据文件，结论以正文为准
 # console / 网络错误明细（最终整轮，6 个场景 × 桌面+手机 context）
 
 原始数据：07-e2e-results.json 的 `errors` / `httpErrors` 字段。

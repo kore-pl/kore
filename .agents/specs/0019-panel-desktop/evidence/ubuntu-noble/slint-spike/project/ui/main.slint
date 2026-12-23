@@ -1,0 +1,115 @@
+// Material 3 版本：使用 Slint 官方 Material Components 1.1.0（vendor ZIP，非 crate）
+import {
+    ElevatedCard,
+    FilledButton,
+    HorizontalDivider,
+    MaterialWindow,
+    NavigationDrawer,
+    TextField,
+} from "@material";
+
+export component AppWindow inherits MaterialWindow {
+    title: "kore · 桌面管理面板 Material 3 Spike";
+    width: 1100px;
+    height: 700px;
+
+    HorizontalLayout {
+        NavigationDrawer {
+            width: 280px;
+            title: "kore";
+            groups: [
+                {
+                    title: "管理",
+                    items: [
+                        { text: "概览" },
+                        { text: "服务" },
+                        { text: "数据库", show_badge: true, badge: "3" },
+                        { text: "站点" },
+                        { text: "文件" },
+                        { text: "日志" },
+                        { text: "设置" },
+                    ],
+                },
+            ];
+            selected(group-index, item-index) => {
+                debug(group-index, item-index);
+            }
+        }
+
+        VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+
+            Text {
+                text: "服务管理";
+                font-size: 24px;
+                font-weight: 700;
+                color: #1d1b20;
+            }
+
+            ElevatedCard {
+                VerticalLayout {
+                    padding: 18px;
+                    spacing: 14px;
+
+                    Text { text: "筛选"; font-size: 16px; font-weight: 600; }
+
+                    HorizontalLayout {
+                        spacing: 12px;
+                        TextField { height: 56px; label: "服务名称"; placeholder-text: "例如 nginx"; }
+                        TextField { height: 56px; label: "状态"; placeholder-text: "全部"; }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Rectangle { }
+                        FilledButton { height: 40px; text: "查询"; }
+                        FilledButton { height: 40px; text: "安装服务"; }
+                    }
+                }
+            }
+
+            ElevatedCard {
+                VerticalLayout {
+                    padding: 18px;
+                    spacing: 8px;
+
+                    Text { text: "服务列表"; font-size: 16px; font-weight: 600; }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text { text: "服务"; width: 240px; font-weight: 600; }
+                        Text { text: "状态"; width: 180px; font-weight: 600; }
+                        Text { text: "CPU"; width: 120px; font-weight: 600; }
+                        Text { text: "内存"; width: 120px; font-weight: 600; }
+                    }
+                    HorizontalDivider { }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text { text: "nginx"; width: 240px; }
+                        Text { text: "运行中"; width: 180px; }
+                        Text { text: "0.3%"; width: 120px; }
+                        Text { text: "18 MiB"; width: 120px; }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text { text: "mysql"; width: 240px; }
+                        Text { text: "运行中"; width: 180px; }
+                        Text { text: "1.2%"; width: 120px; }
+                        Text { text: "96 MiB"; width: 120px; }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text { text: "redis"; width: 240px; }
+                        Text { text: "已停止"; width: 180px; }
+                        Text { text: "0.0%"; width: 120px; }
+                        Text { text: "0 MiB"; width: 120px; }
+                    }
+                }
+            }
+
+            Rectangle { }
+        }
+    }
+}

@@ -1,3 +1,4 @@
+> 状态: 已完成 · 里程碑: M5 · 依据 ADR-0080 · 证据文件，结论以正文为准
 # 插件安装摘要（隔离实例，VM 内 /tmp/kore-e2e）
 
 安装方式：`kored install --package <dist/*.tar.gz> --sha256 <sha256sum> --config /tmp/kore-e2e/config.yaml --index-dir <snapshot>/kore-plugins/index`

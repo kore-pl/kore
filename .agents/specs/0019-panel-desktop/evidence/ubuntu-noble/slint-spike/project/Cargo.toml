@@ -1,0 +1,19 @@
+[package]
+name = "slint-spike"
+version = "0.1.0"
+edition = "2021"
+
+# 只启用 Wayland 后端 + 软件渲染器：不引入 X11 后端（项目硬约束：Wayland 优先）。
+# 默认特性里的 backend-default/femtovg/accessibility/system-tray 在本 spike 中不需要。
+[dependencies]
+slint = { version = "1.19.1", default-features = false, features = ["std", "backend-winit-wayland", "renderer-software", "compat-1-18", "accessibility"] }
+
+[build-dependencies]
+slint-build = "1.19.1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,7 +1,7 @@
 > 状态: 已完成 · 里程碑: M5 · 依据 ADR-0080 · 结论以正文为准
 > title: ADR-0080 阶段1 集成构建验证（第二轮）：tsc 272→0 全绿，Vite 卡在 integrity.css 缺失（1 条），5 条命令仅 install 绿
 > date: 2026-12-22 · owner: integration-build2（独立 verifier，G-09；未参与实现） · gate: G-03 / G-07 / G-09
-> status: REVISE（首轮）→ 复验 PASS（§8）→ 复验 2 PASS（§9；懒加载 chunk 已可访问）→ 全量门禁 make check 未全绿（§10：2 项既有问题 + 1 项兄弟仓环境）
+> status: REVISE（首轮）→ 复验 PASS（§8）→ 复验 2 PASS（§9）→ 全量门禁未全绿（§10）→ 删除后复验：8 条命令 7 绿 + 自测断言过时，make check 仍未全绿（§11）
 
 # 0018 主壳 SolidJS 重构 · 集成构建验证（integration-build2）
 
@@ -280,3 +280,159 @@ copy-consistency-check: 0 pass, 0 warn, 0 skip, 2 fail
 **`make check` 未全绿（exit 2），但没有任何一项失败可归因于本轮 SolidJS 改动。** 3 个阻断失败分别是：2 个既有问题（docs 元信息、Go 测试里的 `kore-plugin-` 字符串）+ 1 个兄弟仓缺失导致的环境失败；13–16、18 段与 20 段也因同一环境原因 SKIP / WARN。与本轮直接相关的门禁（第 10 段 frontend、第 17 段交叉编译、第 19 段全仓 race、第 21 段 pluginapi race）全部通过。要拿到真正 21/21 的结论，需在带全部兄弟仓的完整工作区重跑。
 
 VM `kore-int5` 已 `virsh destroy` + `undefine --remove-all-storage`，`/mnt/data/vm/kore-int5` 与本地 scratch 均已删除（`43-vm-cleanup4.log`）。
+
+## 11. 删除后复验（68 个旧前端文件删除后）
+
+> 触发：旧前端已删除（`web/*.js`、`web/i18n/*.js`、旧 `web/*.css` 共 68 个），并同步 `frontend-check.sh` / `copy-consistency-check.sh` / 29 条 Markdown 链接 / Makefile 注释 / `docs/FRONTEND.md` / ADR-0080 §9 / CHANGELOG。
+> 纪律：只读源码，未改任何代码（本报告与证据目录除外）；未 commit / push；未碰运行态。
+
+### 11.1 快照与 VM
+
+| 项 | 值 |
+| --- | --- |
+| 快照时间 | `2026-12-23T10:19:10+08:00`（Asia/Shanghai），宿主工作树，HEAD `105e493` + 未提交改动 |
+| 快照包 | 903,633,991 字节；sha256 `4903a043dfe5a41a1e46af07520d82d4c08dff3306476eda56459c790c7fb98a`；VM 内校验一致 |
+| 范围 | 整个 `/home/pt/Work/GolandProjects/kore-pl`（`kore` + `kore-plugins` + 27 个 `kore-plugin-*` 兄弟仓，按 lead 允许带上以让相关门禁可判） |
+| 排除 | `.git`、`node_modules`、`.verify-gocache*`、`.verify-gomodcache*`、`.verify-modcache*`、`.gomodcache*`、`.tmp*`、`kore/web/dist`、`kore/data`、`kore/logs`、`kore/run`、`kore/bin`、`kore/.kore-local*` |
+| VM | `kore-int6`，Ubuntu 24.04.5 LTS，kernel 6.8.0-147-generic，4 vCPU / 4 GiB，IP `192.168.122.58`；同 base `noble.img` + 30G overlay、cloud-init NoCloud seed、`virt-install --import` |
+| 工具链 | Node v24.21.0 · pnpm 12.26.0 · Go 1.26.8 · make 4.3 · gcc 13.3.0 · git 2.43.0 |
+| 注意 | 按 lead 指令未带 `.git`：`docs-check` 因此回退全量 find，未跟踪草稿也进入校验面（见 §11.5①）。 |
+
+### 11.2 逐命令结果（VM 内，工作目录 `/home/kore/kore-pl/kore`）
+
+| # | 命令 | 退出码 | 关键输出 | 证据 |
+| --- | --- | --- | --- | --- |
+| 1 | `pnpm -C web install --frozen-lockfile` | **0** | 45 包，lockfile 未变 | `48-transfer5.log` |
+| 2 | `pnpm -C web run build` | **0** | `tsc -b` 0 错误；`✓ built in 462ms`；`dist/index.js` 148.91 kB（gzip 53.13 kB，删除旧文件前为 233.20 kB） | `49-pnpm-build5.log` |
+| 3 | `bash scripts/frontend-check.sh` | **0** | 首屏 gzip 69,540 B ≤ 307,200 B；**无漂移告警**（≤ 基线+5%）；dist 无 map/.vite/字体；index.html 引用自洽 | `50-frontend-check5.log` |
+| 4 | `bash scripts/copy-consistency-check.sh --self-test` | **1** | 20 pass / 1 fail ×4：`drift-repo-range`、`drift-agents-repos`、`drift-detail-lang`、`drift-resource-model` 均「exit=1（期望非 0）；未命中断言 ['24']」 | `51-copy-consistency-selftest.log` |
+| 5 | `bash scripts/usability-check.sh --no-run-tests` | **0** | 0 pass / 280 warn / **0 fail** / 274 unverified；10 一级菜单、24 tab | `52-usability-norun.log` |
+| 6 | `go vet ./web/...` | **0** | 无输出 | `53-go-vet-web5.log` |
+| 7 | `make build` | **0** | `[OK] Vite 构建完成…`；`[OK] 构建完成: ./bin/kored` | `54-make-build5.log` |
+| 8 | 隔离实例 + curl（`/tmp/kore-int7`，端口 18891） | **0** | 见下表 | `55-isolation-instance5.log`、`56-curl-verify5.log` |
+
+隔离实例：独立 `--config /tmp/kore-int7/config.yaml`，state/run/log 全落 `/tmp/kore-int7/`，未碰主实例。`kore ready`（PID 5788，socket `/tmp/kore-int7/run/kore.sock`）。
+
+| URL | HTTP | Content-Type |
+| --- | ---: | --- |
+| `/` | 200 | `text/html; charset=utf-8` |
+| `/assets/index.js` | 200 | `application/javascript; charset=utf-8`（148,918 B） |
+| `/assets/index.css` | 200 | `text/css; charset=utf-8`（121,668 B） |
+| `/-/healthz` | 200 | `application/json; charset=utf-8` |
+| `/api/v1/system/info`（未登录） | 401 | `application/json; charset=utf-8` |
+
+### 11.3 重点判据：旧文件残留
+
+| 判据 | 结果 |
+| --- | --- |
+| `web/*.js` 旧原生文件 | **0**（VM 内实测；`web/i18n/` 已不存在；`web/*.css` 0；`web/src/**/*.js` 0） |
+| docs-check 相对链接可达性 | **PASS**：2,119 条链接全部可达，0 条因旧文件删除而 FAIL（§11.5① 的失败仅为元信息） |
+| copy-consistency 对真实文档的检查（`make check` 第 5 段内） | **PASS**：`copy-consistency-check: 20 pass, 0 warn, 0 skip, 0 fail`；`[OK] 规则6 三处文案口径一致` |
+| `make check` 全日志出现旧前端文件名（`web/app.js` / `shell.js` / `store.js` / `i18n.js` / `style.css` 等） | **0 次命中** |
+
+### 11.4 `make check` 21 段逐段归因
+
+`make check` **退出码 2**（`make: *** [Makefile:538: check] Error 1`）。完整输出 1,360 行：`57-make-check5.log`。
+
+| 段 | 门禁 | 结果 | 归因 |
+| ---: | --- | --- | --- |
+| 1 | docs-check | **FAIL**（6 处元信息） | 既有草稿（与本轮无关） |
+| 2 | 依赖白名单 + 兼容基线 | PASS | — |
+| 3 | 薄壳边界 | PASS | — |
+| 4 | repo-check | **FAIL**（6 处旧 `kore-plugin-` 字符串） | 既有问题 |
+| 5 | canonical-check | PASS（15 pass，含 copy-consistency 0 fail） | — |
+| 6 | log-check | PASS（8 pass） | — |
+| 7 | wt-check | PASS（4 pass） | — |
+| 8 | oss-check | PASS | — |
+| 9 | case-check | PASS（3 个 URL owner 大写 WARN） | 既有文档 |
+| 10 | frontend 首屏体积 | PASS（69,540 B ≤ 307,200 B，无漂移） | — |
+| 11 | 零侵入门禁 | PASS（17 pass / 0 fail） | — |
+| 12 | secret-check | PASS（0 FAIL，5 WARN 正则片段） | — |
+| 13 | 插件仓开源资产 | PASS（28 pass / 0 fail） | — |
+| 14 | store-check | PASS-WARN（27 pass / 0 fail / 32 warn，DOC_VERSION_DRIFT） | 兄弟仓文档版本滞后 |
+| 15 | presets-check | **FAIL**（3 pass / 21 warn / 8 fail） | 兄弟仓状态 |
+| 16 | 公钥单一真源 + market | PASS（公钥一致；market 27 插件逐字节一致） | — |
+| 17 | 交叉编译五目标 | PASS（39,595ms） | — |
+| 18 | race 门禁（跨仓） | **FAIL**（firewall / site / ssh-guard `make race`） | 兄弟仓状态 |
+| 19 | 全仓 `-race` | **FAIL**（103s；`internal/core/supervisor` `TestOneShotTimeoutReclaimsProcess`） | 时序抖动（单测复跑 PASS） |
+| 20 | usability-check | WARN（2 fail：A1 site / waf） | 兄弟仓依赖（WARN 不阻断） |
+| 21 | `pkg/pluginapi` `-race` | PASS（2 包 / 2s / 零 DATA RACE） | — |
+
+### 11.5 阻断失败原文与归因
+
+**① 1/21 docs-check（既有草稿）**
+
+```text
+[FAIL] 元信息不合规 6 处（文件见上方明细）
+       元信息缺失(状态): .agents/specs/0016-r5-siteroot-e2e/spec.md
+       元信息缺失(里程碑): .agents/specs/0016-r5-siteroot-e2e/spec.md
+       元信息缺失(状态): .agents/specs/0017-r5-fix-reverify/spec.md
+       元信息缺失(里程碑): .agents/specs/0017-r5-fix-reverify/spec.md
+       元信息缺失(状态): docs/prototypes/README.md
+       元信息缺失(里程碑): docs/prototypes/README.md
+```
+
+- 涉及文件：上述 3 份；宿主 `git status` 均为 `??`（未跟踪草稿）。因本轮按指令未带 `.git`，docs-check 回退全量 find，它们才进入校验面。
+- 归类：**既有问题（与本轮无关）**；无一条与删除的旧前端文件有关。
+
+**② 4/21 repo-check（既有问题）**
+
+```text
+[FAIL] ./internal/core/filewrite/classsuffix_test.go: 1 处 kore-plugin- 引用，允许清单上限 0
+[FAIL] ./internal/core/httpapi/site_rewrite_inline_test.go: 2 处 kore-plugin- 引用，允许清单上限 0
+[FAIL] ./pkg/pluginapi/nginxwaf_test.go: 1 处 kore-plugin- 引用，允许清单上限 0
+[FAIL] ./pkg/pluginapi/nginxwafserver_test.go: 1 处 kore-plugin- 引用，允许清单上限 0
+[FAIL] ./pkg/pluginapi/nginxwafv2_test.go: 1 处 kore-plugin- 引用，允许清单上限 0
+[FAIL] 源码中出现清单外的 kore-plugin- 引用（内核不得 import 插件仓库）
+```
+
+- 均为 Go 测试里的字符串 / 注释，最后一次提交在 2026-11-30～12-03；与本轮前端删除无关。
+
+**③ 15/21 presets-check（兄弟仓状态）**
+
+```text
+[FAIL] db-only.json: id=backup 区间 '0.7.0' 不被索引实际版本 0.7.1 满足
+[FAIL] full.json: id=site 区间 '0.11.1' 不被索引实际版本 0.12.1 满足
+[FAIL] full.json: id=backup 区间 '0.7.0' 不被索引实际版本 0.7.1 满足
+[FAIL] gateway.json: id=site 区间 '0.11.1' 不被索引实际版本 0.12.1 满足
+[FAIL] web-lite.json: id=site 区间 '0.11.1' 不被索引实际版本 0.12.1 满足
+[FAIL] web-pro.json: id=site 区间 '0.11.1' 不被索引实际版本 0.12.1 满足
+[FAIL] production 判据①不满足（未登记待裁决清单，阻断）: firewall: go test ./tests/boundary/ 未通过：--- FAIL: TestResourceExhaustion
+[FAIL] production 判据②不满足（硬判据，清单不豁免）: site: go test ./tests/fault/... 未通过：reading github.com/pengtang1024/kore/pkg/pluginapi/go.mod at revision pkg/pluginapi/v0.6.3: unknown revision
+[FAIL] production 判据①不满足（未登记待裁决清单，阻断）: site: go test ./tests/boundary/ 未通过：同上 unknown revision
+[FAIL] production 判据①不满足（未登记待裁决清单，阻断）: ssh-guard: go test ./tests/boundary/ 未通过：--- FAIL: TestEnvironmentRealHostProcess
+```
+
+- 归类：**兄弟仓状态 / 环境**（预设版本区间落后于已发版插件；插件仓内部测试或依赖 tag 不可解析）。与 kore 前端删除无关。
+
+**④ 18/21 race 门禁（兄弟仓状态）**
+
+```text
+[FAIL] kore-plugin-firewall: make race 未通过（数据竞争 / 编译 / 超时，见上方原文）
+[FAIL] kore-plugin-site: make race 未通过（…）
+[FAIL] kore-plugin-ssh-guard: make race 未通过（…）
+[FAIL] race 门禁未通过
+```
+
+- firewall：`TestResourceExhaustion` 失败；site：`unknown revision pkg/pluginapi/v0.6.3`；ssh-guard：`TestEnvironmentRealHostProcess` 失败。均为兄弟仓自身状态。
+
+**⑤ 19/21 全仓 `-race`（时序抖动，与前端无关）**
+
+```text
+--- FAIL: TestOneShotTimeoutReclaimsProcess (6.82s)
+    oneshot_timeout_test.go:58: 第 2 轮超时后 4.0s 内未完成回收：state=failed view.pid=0
+FAIL	github.com/pengtang1024/kore/internal/core/supervisor	15.844s
+[FAIL] 全仓 -race 未通过（exit=1，103s）
+```
+
+- 单独复跑：`go test -race -count=1 -run TestOneShotTimeoutReclaimsProcess ./internal/core/supervisor` → **PASS**（2.644s，`58-supervisor-retest.log`）。归类：**4 vCPU VM 上全量 race 并发负载下的时序抖动**，非确定性回归，更不是前端改动。
+
+**⑥ 20/21 usability（WARN 不阻断）**：A1 `site` / `waf` 真跑失败，原因是 `pkg/pluginapi/v0.6.3` 不可解析与 waf e2e 失败，同属兄弟仓依赖状态。
+
+### 11.6 删除后复验结论
+
+**删除本身干净：没有任何 FAIL 由旧文件残留导致。** 8 条指定命令中 7 条全绿（install / build / frontend-check / usability --no-run-tests / go vet / make build / 隔离实例冒烟）；唯一红的是 `copy-consistency-check.sh --self-test`，其 4 个失败用例全部是自测里硬编码的旧仓库数 `24` 与当前真源 `27 个 kore-plugin-* 目录`不一致（`parse_repos` 返回 27，断言未同步），属既有自测断言过时，与本次删除的三份旧 web 目标无关（真实文档检查在同一 `make check` 里 0 fail）。
+
+`make check` 未全绿（exit 2），5 个阻断段分别归因：docs 元信息（既有草稿）、repo-check（既有 Go 测试字符串）、presets/race（兄弟仓状态）、全仓 race（时序抖动，单测复跑通过）。没有一段可归因于本轮 SolidJS 删除改动。
+
+VM `kore-int6` 已 `virsh destroy` + `undefine --remove-all-storage`，`/mnt/data/vm/kore-int6` 与本地 scratch 均已删除（`60-vm-cleanup5.log`）。
