@@ -1,398 +1,345 @@
 > 状态: proposed · 归属: architect（panel-adr）· 更新: 2026-12-23 · 里程碑: M5
-> ADR 状态: proposed（architect 起草，**待用户拍板**；未拍板前任何条款都不是既定决策）· 决策者: 用户 · 关联: [ADR-0078](./0078-server-management-panel-is-a-plugin.md)、[ADR-0040](./0040-plugin-ui-distribution.md)、[ADR-0080](./0080-main-web-framework-solidjs.md)、[ADR-0050](./0050-db-and-runtime-aggregation.md)、[ADR-0016](./0016-resource-budget-final.md)、[ADR-0023](./0023-zero-intrusion.md)、[ADR-0025](./0025-index-signing-redesign.md)、[ADR-0057](./0057-login-account-model.md)、[FRONTEND](../FRONTEND.md)、[PLUGIN-PROTOCOL](../PLUGIN-PROTOCOL.md)、[Slint Spike 报告](../../.agents/specs/0019-panel-desktop/slint-spike.md)
+> ADR 状态: proposed（architect 起草，**待用户逐条确认**；OQ-1/2/3 已由用户拍板，其余未定）· 决策者: 用户 · 关联: [ADR-0078](./0078-server-management-panel-is-a-plugin.md)、[ADR-0040](./0040-plugin-ui-distribution.md)、[ADR-0080](./0080-main-web-framework-solidjs.md)、[ADR-0050](./0050-db-and-runtime-aggregation.md)、[ADR-0016](./0016-resource-budget-final.md)、[ADR-0023](./0023-zero-intrusion.md)、[ADR-0025](./0025-index-signing-redesign.md)、[ADR-0057](./0057-login-account-model.md)、[FRONTEND](../FRONTEND.md)、[PLUGIN-PROTOCOL](../PLUGIN-PROTOCOL.md)、[Slint Spike 报告](../../.agents/specs/0019-panel-desktop/slint-spike.md)
 > 纪律: 本 ADR 只做形态、分发与 UI 契约的裁决草案，**不改**任何 `.go` / `web/**` / 索引 / 插件仓 / 运行态，不建仓、不提交、不 push。`file:line` 相对 `kore` 仓根；跨仓路径单独标注。
 
 # ADR-0081：面板 UI 契约与双端分发形态（T3 落地）
 
-## 0. 结论摘要（给赶时间的人）
+> **2026-12-23 修订**：用户已拍板 OQ-1「必须是 L3 协议插件」、OQ-2「两种东西并存不冲突」、OQ-3「桌面声明子集」，并补充「桌面也是一个插件啊」。上一版把「面板是插件」解读为分发层/宿主层（L1/L2），**已被否决**；本版按 L3 重新推导。L1/L2 只作为 L3 插件的分发与运行结果保留描述，不再作为「插件」成立与否的替代口径。
 
-| # | 问题 | 本文建议的裁决 |
+## 0. 结论摘要
+
+| # | 问题 | 本版结论 |
 | --- | --- | --- |
-| Q1 | 面板插件的身份 | **分发层插件 + 运行形态分离**：Web 面板 = 内核托管的服务端静态制品；桌面面板 = 用户桌面会话里的独立客户端。两者都不是 `kore.plugin.v1` 的受监管插件进程（§4 Q1） |
-| Q2 | 分发与安装 | **同一索引仓、同一签名信任根、独立的 `index/panels.json`**；Web 资产由 kore 装到 `<install>/data/panels/` 并由内核托管；桌面制品只登记、不由服务器安装（§4 Q2） |
-| Q3 | UI 契约 | **契约先行、源码分离**：共享信息架构（IA）、设计令牌、API 映射与文案键；不共享组件源码。`panel.ui.v1` 为独立契约（§4 Q3） |
-| Q4 | 认证 | **双端复用同一 Web 登录**（账号 + 口令 + 验证码挑战 + TOTP）；会话 cookie + CSRF 双提交；桌面端 cookie 存系统钥匙串；远程走 HTTPS 反代 / SSH 隧道，内核不终结 TLS（§4 Q4） |
-| Q5 | 安全面 | 面板持有管理员会话 = 与浏览器同等权限；以钥匙串、短会话、签名发布、显式安装确认、审计 UA 标识收敛（§4 Q5） |
-| Q6 | 资源预算 | **24 MiB 红线只约束服务器常驻进程**；Web 面板受首屏 300 KiB 约束；桌面客户端另立预算（包 ≤15 MiB / RSS 目标 ≤32 MiB）（§4 Q6） |
-| Q7 | 落地路线 | **先 Web 面板仓**（复用现有 SolidJS），再做内核托管入口，最后桌面面板；每步有验证判据（§5） |
-| Q8 | 未决问题 | 12 项产品问题单列，**由用户拍板**，本文不替选（§6） |
-
-> 本文是 `proposed`。上表是**建议**，不是已生效的裁决；§6 的任一问题翻盘都可能改写对应建议。
+| Q1 | 面板插件的身份 | **两端都是 L3 协议插件**（用户拍板）：`panel-web`、`panel-desktop` 各有 `info.json` / 方法表 / lifecycle，由 supervisor 监管。GUI 不是 L3 进程——桌面 GUI 的会话归属与启动方式单列为 OQ-13（§4 Q1） |
+| Q2 | 分发与安装 | 两个 L3 插件走现有 `plugins.json` / 商店 / 安装链；Web 资产随插件包进 `web/`，由内核托管。**内嵌主壳保留，面板是第二种 UI，不替换**（用户拍板，§4 Q2） |
+| Q3 | UI 契约 | 契约先行、源码分离：`panel.ui.v1` 由插件方法返回，两端各自实现。**桌面声明子集**（用户拍板，清单见 §4 Q3） |
+| Q4 | 认证 | 双端复用同一 Web 登录（账号+口令+验证码挑战+TOTP）；会话 cookie + CSRF 双提交；桌面 cookie 存钥匙串；远程走 HTTPS 反代/隧道。**待用户逐条确认**（OQ-4…OQ-7、OQ-10） |
+| Q5 | 安全面 | L3 插件只持自有能力、不做管理 API 代理；GUI 直接以用户会话调内核 API（§4 Q5） |
+| Q6 | 资源预算 | L3 面板插件属服务器常驻插件，**24 MiB 红线适用**；桌面 GUI 是客户端，另立预算（§4 Q6） |
+| Q7 | 落地路线 | 先内核托管入口与 `panel-web` 插件，再并存入口，最后 `panel-desktop` 插件 + GUI（§5） |
+| Q8 | 未决问题 | OQ-4…OQ-12 **保留推荐值、待逐条确认**；新增 OQ-13（桌面 GUI 会话归属）待拍板（§6） |
 
 ## 1. 背景
 
 ### 1.1 已生效的前提
 
-- **ADR-0078 §3.4.1**：Web 与桌面两种面板，`kore-plugin-panel-web` 与 `kore-plugin-panel-desktop` 两个独立仓，**两者都是插件，不是内核内置**，各自独立版本线、独立 CI（`0078:107-114`）。
-- **ADR-0078 §3.4.2**：桌面端暂定 Rust + Slint 1.19.1 + Material Components 1.1.0，明确标"暂定"，T3 落地 ADR 定稿（`0078:116-146`）。
-- **ADR-0078 §4 T3**：T3 是"把内嵌 `web/dist` 抽成可替换前端插件"，2026-12-18 扩为双端；须先解 ADR-0040 的 UI 契约张力，另起 ADR + 双评审（`0078:174`）。
-- **ADR-0080**：主壳前端已切 SolidJS + Vite + pnpm；阶段 2 原本叫 `kore-plugin-panel` 新仓（`0080:9-12`），阶段 1 已完成（`0080:341-346`）。
-- **ADR-0040**：v1.0 前不补插件 iframe 分发链；插件 UI = 主壳懒加载视图；独立 origin + postMessage 桥是未来方案（`0040:22-24`）。
+- **ADR-0078 §3.4.1**：两种面板、两个独立插件仓，**两者都是插件、不是内核内置**，各自版本线与 CI（`0078:107-114`）。
+- **ADR-0078 §3.4.2**：桌面端暂定 Rust + Slint + Material 3，T3 落地 ADR 定稿（`0078:116-146`）。
+- **ADR-0080**：主壳已 SolidJS 化，阶段 1 完成（`0080:341-346`）；阶段 2 原本是单个 `kore-plugin-panel` 仓（`0080:9-12`）。
+- **ADR-0040**：v1.0 前不补插件 iframe 分发链；插件 UI = 主壳懒加载视图（`0040:22-24`）。
 
-### 1.2 核心张力
+### 1.2 2026-12-23 用户拍板（原文口径）
 
-项目里"插件"一词同时指三件事，ADR-0078 没有把它们拆开：
+1. **OQ-1：不接受 L1/L2 解读，必须做 L3 协议插件**——面板必须是 `kore.plugin.v1` 受监管插件，有 `info.json` / methods。
+2. **OQ-2：「2种东西啊，不冲突啊」**——面板插件与现有内嵌主壳是两种东西，**并存**，不是替换。
+3. **OQ-3：桌面面板声明子集**——先做核心管理子集，明确列出不支持项。
+4. **补充：「桌面也是一个插件啊」**——`kore-plugin-panel-desktop` 与 `kore-plugin-panel-web` 同属插件体系（可安装、有版本、走商店/索引），不能把桌面当成「面板之外的独立客户端」特殊对待。
 
-1. **协议插件**：被 `kored` supervisor 拉起、有 `info.json` / 方法表 / UDS / capability / lifecycle 的服务器进程（`PLUGIN-PROTOCOL.md:29`、`:592`）；
-2. **分发制品**：出现在 `kore-plugins` 索引里、有 id / 版本 / `requires_kore` / sha256 / 签名链的可下载物；
-3. **产品形态**：用户嘴里"面板是个插件"指的是"面板不是内核本体，可装卸、可替换"。
+### 1.3 核心张力（不是措辞问题）
 
-桌面面板只可能是第 2/3 种：它运行在用户桌面会话里，而 supervisor 把插件降权到系统账号 `kore-<id>`（`supervisor/demote.go:13-14`、`:47`），没有用户的 Wayland 会话，也没有显示访问。把它硬塞进第 1 种模型，等于要求一个 GUI 进程以服务账号在无显示环境启动。本文的任务就是把这句话写成显式模型，而不是在"是插件 / 不是插件"上打转。
+L3 插件的进程由 supervisor 以系统账号 `kore-<id>` 启动，带 cgroup，无用户桌面会话（F1/F2）。桌面 GUI 窗口必须运行在用户自己的 Wayland 会话里（合成器、seat、输入法都在那里）。**这两个进程不能是同一个**。本文的处理原则是：
 
-### 1.3 范围
+- **插件身份按用户拍板落 L3**，不退回 L2；
+- **GUI 的进程归属如实写明**，并给出可行的分层方案（插件提供契约/资产/方法 + 用户会话侧 GUI）；
+- 任何无法在技术上成立的环节（例如「由插件直接拉起 GUI」）**列为开放问题**，不擅自改成客户端模型。
 
-本文只裁决**形态、分发、UI 契约、认证、安全面、资源预算与路线**；不实现、不建仓、不改代码。面板的具体页面、组件与视觉稿不在本文范围。
+### 1.4 范围
 
-## 2. 事实核查（全部只读核实）
+本文裁决形态、分发、UI 契约、认证、安全面、预算与路线；不实现、不建仓、不改代码。页面视觉稿与具体组件不在本文范围。
 
-| # | 事实 | 证据（file:line） | 对本文的含义 |
+## 2. 事实核查（只读核实）
+
+| # | 事实 | 证据（file:line） | 含义 |
 | --- | --- | --- | --- |
-| F1 | 协议插件 = 独立进程 + 独立 UDS + 降权到 `kore-<id>` + cgroup | `docs/PLUGIN-PROTOCOL.md:29`、`:592`；`internal/core/supervisor/demote.go:13-14`、`:47`；`internal/core/supervisor/start.go:151`、`:184-192` | 桌面 GUI 不可能由该模型启动 |
-| F2 | 插件进程以系统账号运行、清空补充组、写 `KORE_PLUGIN_*` 环境变量 | `supervisor/demote.go:47`；`supervisor/start.go:184-192` | 没有用户桌面会话，也没有显示连接 |
-| F3 | 面板当前焊死在内核：`//go:embed all:dist` + 两条静态路由；`serve` 只有 `--config` / `--state-dir` | `web/embed.go:32`；`internal/core/httpapi/server.go:659-660`；`cmd/kored/flags.go:10-30` | T2（可关闭）与 T3（可替换）都未实现 |
-| F4 | 插件 UI 当前 = 主壳懒加载视图；iframe / `/plugin-assets/` 未实现 | `docs/DECISIONS/0040-plugin-ui-distribution.md:22-24`；`docs/FRONTEND.md:76`、`:105-113` | 面板不能直接套用现有插件 UI 模型 |
-| F5 | 协议已预留 `info.json.web` 段，但当前无运行期消费者 | `docs/PLUGIN-PROTOCOL.md:29`、`:76`；`internal/core/installer/installer_test.go:38` | 是未来视图分发的字段，不是现成能力 |
-| F6 | 索引是单一已验签清单；每个 `id@version` 只允许一个 sha256 与一个 download_url | `../kore-plugins/index/plugins.json:1-16`；`../kore-plugins/scripts/validate-index.sh:70-80`；`../kore-plugins/scripts/sign-index.sh:5-14`；`internal/core/market/verify.go:16` | 多平台桌面制品放不进现有条目 |
-| F7 | `versions.lock.json` 是 `id@version → sha` 账本，版本单调、同版 sha 唯一 | `../kore-plugins/scripts/validate-index.sh:111` 起 | 多平台制品需要独立账本 |
-| F8 | 登录已支持账号 + 口令 + 验证码挑战 + TOTP | `internal/core/httpapi/handlers_auth.go:20-30`、`:43`、`:157-178`；`internal/core/auth/security.go:36-43` | 双端可复用同一登录流程 |
-| F9 | 会话 cookie `kore_session`：HttpOnly、SameSite=Strict、默认 7 天滑动、绝对上限 30 天 | `internal/core/auth/session.go:24`、`:27-29`、`:746-763`；`docs/SECURITY.md:89-95` | 桌面 HTTP 客户端需要持久 cookie jar |
-| F10 | CSRF = 双提交：`kore_csrf`（非 HttpOnly）+ `X-Kore-CSRF` 头 | `internal/core/httpapi/middleware.go:169-170`、`:210-240`；`docs/SECURITY.md:171-178` | 桌面端必须同时存 cookie 与 CSRF 值 |
-| F11 | API token 是可选 Bearer 凭据：read/admin 两档、默认 90 天上限 365 天、可绑来源 CIDR | `internal/core/auth/security.go:550-595`；`docs/SECURITY.md:153` | 适合自动化，不应作面板默认凭据 |
-| F12 | 内核不终结 TLS；MVP `server.addr` 只允许 `127.0.0.1:<port>` | `internal/core/config/checks.go:12-24`；`internal/core/config/validate.go:39-44`；`docs/SECURITY.md:100` | 远程桌面面板必须经反代 / 隧道，不能直连明文 |
-| F13 | 资源红线面向服务器常驻进程（主壳 / 插件），非桌面客户端 | `docs/DECISIONS/0016-resource-budget-final.md:18-23`；`AGENTS.md` G-03 | 桌面客户端既不能借用 24 MiB，也无需受它约束；必须另立预算 |
-| F14 | 零侵入豁免清单只有 5 项，清单外写入需先改 ADR-0023 | `docs/DECISIONS/0023-zero-intrusion.md:104-114` | 服务器侧面板安装必须落在安装目录内 |
-| F15 | Slint spike：10.0 MiB 包 / 22.4 MiB RSS / Material 无数据表格 / IME 与 a11y 未验证 | `.agents/specs/0019-panel-desktop/slint-spike.md:47-52`、`:56-61` | 桌面只能是轻客户端；不能承载插件 Web UI |
-| F16 | 主壳已 SolidJS 化：`web/src/**` 493 个源文件、46 个视图目录 | `web/src/**`；`docs/DECISIONS/0080-main-web-framework-solidjs.md:341-346` | Web 面板仓可直接复用，不必从零重写 |
+| F1 | 协议插件 = 独立进程 + 独立 UDS + 降权 `kore-<id>` + cgroup | `docs/PLUGIN-PROTOCOL.md:29`、`:592`；`supervisor/demote.go:13-14`、`:47`；`supervisor/start.go:151`、`:184-192` | L3 的进程模型是服务器侧服务，不是桌面 GUI |
+| F2 | 插件进程以系统账号运行、清空补充组、无显示会话 | `supervisor/demote.go:47`；`supervisor/start.go:184-192` | 插件进程不能直接开 GUI 窗口 |
+| F3 | 面板当前焊死在内核；`serve` 无 `--no-web` | `web/embed.go:32`；`httpapi/server.go:659-660`；`cmd/kored/flags.go:10-30` | T2/T3 未实现 |
+| F4 | 插件 UI 当前 = 主壳懒加载视图；`/plugin-assets/` 不存在 | `0040:22-24`；`docs/FRONTEND.md:76`、`:105-113` | 面板插件 UI 需要新的托管入口 |
+| F5 | 协议已预留 `info.json.web`，但无运行期消费者 | `docs/PLUGIN-PROTOCOL.md:29`、`:76`；`installer/installer_test.go:38` | 可作为面板 Web 资产的载体，需补内核侧 |
+| F6 | 索引每个 `id@version` 只允许一个 sha256 / download_url | `../kore-plugins/index/plugins.json:1-16`；`validate-index.sh:70-80`；`sign-index.sh:5-14`；`market/verify.go:16` | L3 插件可进，但多平台 GUI 产物不能进同一插件条目 |
+| F7 | `versions.lock.json` 是 `id@version → sha` 账本 | `../kore-plugins/scripts/validate-index.sh:111` | 同上 |
+| F8 | 登录已支持账号 + 口令 + 验证码挑战 + TOTP | `httpapi/handlers_auth.go:20-30`、`:43`、`:157-178`；`auth/security.go:36-43` | 双端复用同一登录 |
+| F9 | `kore_session`：HttpOnly、SameSite=Strict、默认 7 天滑动、绝对上限 30 天 | `auth/session.go:24`、`:27-29`、`:746-763`；`docs/SECURITY.md:89-95` | 桌面需要持久 cookie jar |
+| F10 | CSRF 双提交：`kore_csrf`（非 HttpOnly）+ `X-Kore-CSRF` | `httpapi/middleware.go:169-170`、`:210-240`；`docs/SECURITY.md:171-178` | 桌面必须同时存 cookie 与 header 值 |
+| F11 | API token：Bearer、read/admin、默认 90 天、可绑 CIDR | `auth/security.go:550-595`；`docs/SECURITY.md:153` | 适合自动化，不宜作面板默认 |
+| F12 | 内核不终结 TLS；MVP `server.addr` 只许 `127.0.0.1:<port>` | `config/checks.go:12-24`；`config/validate.go:39-44`；`docs/SECURITY.md:100` | 远程 GUI 必须经反代/隧道 |
+| F13 | 资源红线面向服务器常驻进程 | `0016-resource-budget-final.md:18-23`；`AGENTS.md` G-03 | L3 面板插件受 24 MiB 约束 |
+| F14 | 零侵入豁免清单只有 5 项 | `0023-zero-intrusion.md:104-114` | 插件安装只能落安装目录内 |
+| F15 | Slint spike：10.0 MiB / 22.4 MiB / 无数据表格 / IME·a11y 未验 | `slint-spike.md:47-52`、`:56-61` | 桌面 GUI 只能是轻量原生子集 |
+| F16 | 主壳已 SolidJS：`web/src/**` 493 源文件、46 视图目录 | `web/src/**`；`0080:341-346` | Web 面板 UI 可复用 |
+| F17 | 插件包结构固定为 `info.json` + `bin/<id>` + 可选 `web/` | `docs/PLUGIN-PROTOCOL.md:29` | 桌面 GUI 二进制不能作为插件包内的第二产物，须独立发布资产 |
 
-## 3. 术语：把"插件"拆成四层
+## 3. 术语与显式模型
 
-本 ADR 之后，"面板是插件"必须带层号，否则不算有效表述：
-
-| 层 | 名称 | 定义 | 双端是否具备 |
+| 层 | 名称 | 定义 | 与「插件」的关系 |
 | --- | --- | --- | --- |
-| L1 | **分发制品**（panel artifact） | 已验签目录中的一条 `kind: panel` 记录：id、version、`requires_kore`、`ui_contract`、平台产物。可被发现、比较版本、校验来源。 | **是（两端）** |
-| L2 | **面板宿主**（panel host） | 实际渲染 UI 的运行时：浏览器（Web）或用户桌面进程（桌面）。 | **是（两端）** |
-| L3 | **协议插件**（protocol plugin） | `kore.plugin.v1` 的受监管服务器进程（F1）。 | **否（两端 v1 都不做）** |
-| L4 | **UI 贡献**（view contribution） | 其它插件向面板宿主注册的视图 / 菜单。 | Web v1 延续 ADR-0040 的懒加载视图口径；桌面 v1 **不支持**（见 Q3） |
+| L1 | 分发制品 | 已验签目录中的一条记录（插件或 GUI 客户端） | L3 插件的分发结果 |
+| L2 | 面板宿主 | 渲染 UI 的运行时：浏览器 / 桌面 GUI | L3 插件的表现层 |
+| **L3** | **协议插件** | `kore.plugin.v1` 的受监管服务器进程（F1） | **用户要求的身份（OQ-1）** |
+| L4 | UI 贡献 | 其它插件向宿主注册视图 | v1 不做 `panel.view.v1`；插件视图仍由主壳承载 |
 
-**本文对 ADR-0078 §3.4.1 的解读**：那句话里的"插件"指 **L1 + L2**，不是 L3。因此：
+**一句话**：L3 是身份，L1/L2 是它的分发与表现，不是替代品。本文不再使用「面板只是 L1/L2」的表述。
 
-- "两者都是插件"仍然成立：两者都在同一份已验签目录里、都有独立版本线与 `requires_kore`、都可装卸/可禁用；
-- "不是内核内置"仍然成立：制品来自独立仓，内核只提供宿主与契约；
-- 但**桌面面板不由服务器 supervisor 拉起**，因为 L3 与 L2 是两种不同的运行形态，不是同一种东西的两种包装。
-
-这是对 0078 措辞的**显式解读**，不是无痕改写；用户若认为"插件"必须包含 L3，则本文 Q1 的裁决不成立（见 §8 复审条件 1、OQ-1）。
-
-## 4. 多选一决策
-
-### Q1 面板插件的身份模型
-
-| 方案 | 内容 | 判定 |
-| --- | --- | --- |
-| A | 双端都做成 L3 协议插件：有 `info.json` / 方法表，由 supervisor 拉起 | **否决**：桌面 GUI 无法在 `kore-<id>` 系统账号、无用户会话、无显示的进程里运行（F1/F2）；Web 面板也不需要常驻进程，为一个浏览器 UI 付 cgroup / 独立用户 / 生命周期成本没有收益。 |
-| B | 双端都只当纯客户端应用，不进任何插件目录 | **否决**：丢失 `requires_kore`、版本一致性、可发现性与"可禁用"的语义；与 ADR-0078 §3.4.1 的"两者都是插件"直接冲突；等于回到"面板是另一个随意下载的网页"。 |
-| **C** | **分发身份统一（L1），运行形态分离（L2）：Web = 内核托管的静态制品；桌面 = 用户会话客户端。v1 两端都不做 L3。** | **采纳（建议）**：这是唯一同时满足"面板是插件"与"桌面不能在服务器上运行"两项事实的模型；内核改动集中在托管与面板注册，不碰 supervisor / 插件协议。 |
-| D | 维持 ADR-0040 现状：Web 面板仍是主壳内嵌视图，桌面另做客户端 | **否决**：Web 面板仍焊死在 `kore` 二进制里（F3），无法独立发版、无法真正禁用/替换，T3 没有落地；G-13 的方向也要求插件前端离开内核仓。 |
-
-**C 的显式形态**：
+### 3.1 双端模型
 
 ```text
-              kore-plugins（同一信任根、同一签名密钥）
-              index/plugins.json          index/panels.json
-                     │                         │
-        服务器协议插件（L3）        ┌──────────┴──────────┐
-                                    │                     │
-                              panel-web               panel-desktop
-                           hosting=server-static     hosting=client
-                           kore 安装/托管/禁用       用户 OS 安装/运行
-                           host=浏览器               host=桌面进程（Slint）
-                                    └──────────┬──────────┘
-                                       同一 panel.ui.v1 契约
-                                       （IA / 令牌 / API 映射 / 文案）
+服务器（kored + supervisor）
+  ├─ panel-web 插件进程（L3, lazy）── web/ 资产 ──► 内核 /plugin-assets/panel-web@<ver>/
+  │                                                   └─► 浏览器（Web GUI，同一用户会话）
+  └─ panel-desktop 插件进程（L3, lazy）── manifest/tokens/messages/config/client.info
+                                                      ▲
+用户桌面                                               │ HTTP(S) + 会话/CSRF
+  └─ panel-desktop GUI（Slint 进程，非插件）───────────┘
+       └─► 直接调用 /api/v1/*（管理操作不经插件代理）
 ```
 
-- 若将来某个面板确实需要服务器端能力（例如代理、缓存、后台任务），它**可以**声明一个 `server_plugin_id` 依赖，该依赖是普通 L3 插件，照常受 G-03 / G-13 / supervisor 约束。v1 不需要。
-- 面板的"卸载"：Web = 删除面板目录 + 清状态记录；桌面 = 用户运行 OS 卸载程序。
+- **Web 面板**：L3 插件提供 Web 资产与契约方法；浏览器是 GUI。插件与 GUI 都在服务器/浏览器两侧，容易成立。
+- **桌面面板**：L3 插件在服务器侧提供契约、资产元数据、配置与兼容检查；Slint GUI 在用户会话侧渲染并调用内核 API。**GUI 不是 L3 进程**，这是 F1/F2 的物理结果。
+- **产品口径**：桌面面板 = L3 插件 + 其 GUI 客户端（同一仓库、同一版本线）；GUI 是插件的表现层，类似浏览器之于 Web 面板。插件是可安装/出现在商店的单位。
+- **它不是「面板之外的独立客户端」**：GUI 启动必须先调 `panel-desktop.manifest`；插件未安装/未启用时 GUI 拒绝渲染（显示「面板插件未启用」），不降级成裸 API 客户端。管理调用仍由 GUI 直接发往内核，不经插件代理（Q5）。
 
-### Q2 分发与安装
+## 4. 决策
 
-| 方案 | 内容 | 判定 |
-| --- | --- | --- |
-| A | 双端都塞进 `index/plugins.json`，当普通插件包安装 | **否决**：桌面制品是分平台的客户端安装包，`kore` 会把它当服务器插件下载、解包、甚至尝试拉起进程；现有索引一个 `id@version` 只允许一个 sha 和一个 `download_url`（F6/F7），装不下 linux/windows/macos 多产物；`versions.lock.json` 也会被迫改语义。 |
-| B | 完全另立渠道：桌面只在官网/GitHub Releases，Web 也不进插件目录 | **否决**：没有 `requires_kore` 的统一真源，没有可被商店展示的版本，违背 0078"同一分发与版本体系"的意图；用户也无法在一个地方看到面板与内核的兼容关系。 |
-| C | 扩展 `plugins.json`：加 `kind` / `hosting` / `artifacts[]`，内核按 `kind` 过滤 | **否决（v1）**：一个字段的改动会牵动内核 store/install 过滤、索引校验、market 页派生、versions 账本，风险面大于收益；仍会把客户端产物放进服务器插件的安装路径，容易误装。 |
-| **D** | **同一索引仓、同一 ed25519 信任根，新增 `index/panels.json`；服务器侧只安装 `hosting=server-static` 的 Web 资产；桌面端只登记、不下载。** | **采纳（建议）**：不碰现有插件安装链；面板有自己的显式 schema 与账本；两端共用版本与兼容策略；零侵入边界保持。 |
+### Q1 身份模型：两端都是 L3 协议插件
 
-**`index/panels.json` 的显式 schema（字段全部定形，不用 `object` / `any`）**：
+**裁决（用户拍板 OQ-1，本文据此落地）**：`panel-web` 与 `panel-desktop` 都是普通 `kore.plugin.v1` 插件包，由 `kored` 安装、启用、监管、出现在插件列表与商店。
 
-```json
-{
-  "schema_version": 1,
-  "panels": [
-    {
-      "id": "panel-web",
-      "kind": "panel",
-      "hosting": "server-static",
-      "version": "0.1.0",
-      "requires_kore": ">=0.1.20 <0.2.0",
-      "ui_contract": "panel.ui.v1",
-      "api_contract": "kore.http.v1",
-      "entry": "web/index.html",
-      "artifacts": [
-        {
-          "platform": "any",
-          "download_url": "https://github.com/kore-pl/kore-plugin-panel-web/releases/download/v0.1.0/panel-web-0.1.0.tar.gz",
-          "sha256": "<64 位小写 hex>",
-          "size_bytes": 0
-        }
-      ]
-    },
-    {
-      "id": "panel-desktop",
-      "kind": "panel",
-      "hosting": "client",
-      "version": "0.1.0",
-      "requires_kore": ">=0.1.20 <0.2.0",
-      "ui_contract": "panel.ui.v1",
-      "api_contract": "kore.http.v1",
-      "artifacts": [
-        {
-          "platform": "linux-x86_64",
-          "download_url": "https://github.com/kore-pl/kore-plugin-panel-desktop/releases/download/v0.1.0/panel-desktop-0.1.0-linux-x86_64.tar.gz",
-          "sha256": "<64 位小写 hex>",
-          "size_bytes": 0
-        },
-        {
-          "platform": "windows-x86_64",
-          "download_url": "https://github.com/kore-pl/kore-plugin-panel-desktop/releases/download/v0.1.0/panel-desktop-0.1.0-windows-x86_64.zip",
-          "sha256": "<64 位小写 hex>",
-          "size_bytes": 0
-        },
-        {
-          "platform": "macos-aarch64",
-          "download_url": "https://github.com/kore-pl/kore-plugin-panel-desktop/releases/download/v0.1.0/panel-desktop-0.1.0-macos-aarch64.tar.gz",
-          "sha256": "<64 位小写 hex>",
-          "size_bytes": 0
-        }
-      ]
-    }
-  ]
-}
-```
+#### 4.1.1 `info.json` 形态
 
-> 占位口径：`sha256` 写 `<64 位小写 hex>`、`size_bytes` 写 `0`。与 `info.json.size_bytes` 同口径（`PLUGIN-PROTOCOL.md` §3.1）：仓库内可为 0，发版时回填实测值。真实值不得写进本文（G-30 只限制凭据，但假数值同样会造成误读）。
+`info.json` 必填 9 项内核最小集（`PLUGIN-PROTOCOL.md:48` §3.1）与 G-17 的 14 项商店口径全部具备；两端字段值如下（`<id>` 分别为 `panel-web` / `panel-desktop`）：
 
-**版本线与兼容关系**：
-
-1. `panel-web` 与 `panel-desktop` **各自 semver 独立**，互不依赖；任一端升级不要求另一端升级。
-2. 每条记录有 `requires_kore` 区间，语义与插件 `requires_kore` 相同（semver 区间、不支持 `^` / `~` / `||`、pre-release 不匹配）。
-   - Web：kore 在安装 / 启用时校验；不满足 → 拒绝并给人话。
-   - 桌面：客户端连接时读 `GET /api/v1/system/info` 的版本，自己校验；不满足 → 明确提示"此面板需要 kore X–Y，当前 Z"，并拒绝进入，不做"勉强能用"。
-3. `ui_contract` / `api_contract` 只带**主版本**；次版本用 `ui_contract_minor` / `api_contract_minor`（可选整数）表达，规则同插件协议 `protocol_minor`（`PLUGIN-PROTOCOL.md` §13）。
-4. `panels.lock.json` 与 `index/panels.json` 同目录，记录 `id@version@platform → sha256`；校验器禁止同键换 sha、版本回退、两版本同 sha。
-5. 索引签名：`panels.json.sig`，用与 `plugins.json` 同一把长期 ed25519 私钥签（`../kore-plugins/scripts/sign-index.sh:5-14`）；公钥仍只在 `internal/core/market/verify.go` 一处。**不新建第二把索引密钥**。
-
-**安装落点与零侵入**：
-
-| 端 | 谁安装 | 落点 | 零侵入判定 |
+| 字段 | `panel-web` | `panel-desktop` | 说明 |
 | --- | --- | --- | --- |
-| Web | kore（面板管理器） | `<install>/data/panels/<id>/<version>/`，保留当前 + 上一版 | 在安装目录内，天然满足 ADR-0023；**不新建** `/etc` 路径、系统用户或 systemd unit（F14） |
-| 桌面 | 用户的 OS 安装器（deb/rpm/AppImage、MSI/MSIX、dmg） | 用户选择的应用目录 | 不属于 kore 的零侵入范围；必须是用户可正常卸载的常规应用，不得写 kore 的安装目录 |
+| `id` / `name` / `version` | `panel-web` / Web 管理面板 / `0.1.0` | `panel-desktop` / 桌面管理面板 / `0.1.0` | 版本各自独立 |
+| `protocol` | `kore.plugin.v1` | 同左 | 主版本唯一 |
+| `requires_kore` | `>=0.1.20 <0.2.0` | 同左 | 与内核版本区间 |
+| `lifecycle` | `lazy` | `lazy` | 见 4.1.3 |
+| `idle_timeout_s` | `300` | `300` | 60–1800 合法 |
+| `entry` | `bin/panel-web` | `bin/panel-desktop` | 固定 `bin/<id>` |
+| `capabilities` | `["panel-web:ui"]` | `["panel-desktop:ui"]` | 仅自有能力，无 6 项特权能力 |
+| `method_capabilities` | 省略 | 省略 | 所有方法均为自有能力 |
+| `resources` | `memory_mb:12` / `cpu_quota:"10%"` / `pids_max:32` | 同左 | 4–12 MiB 合法 |
+| `triggers` | `invoke:manifest`、`invoke:tokens`、`invoke:messages`、`invoke:config.get`、`invoke:config.set`、`invoke:health` | 同上 + `invoke:client.info` | 空数组合法但这里不空 |
+| `depends_on` / `conflicts` | `[]` / `[]` | `[]` / `[]` | 两插件可共存 |
+| `scenario_tags` | `["ops"]` | `["ops"]` | 能力族标签 |
+| `size_bytes` | `0`（发版回填） | `0` | 仓库内占位 |
+| `depth_level` | `production` | `production` | 必须过故障注入与边界测试；面板失败不得影响主壳 |
+| `requires_root` | `false` | `false` | 无 root 动作 |
+| `store_visibility` | `public` | `public` | 商店可见 |
+| `web` | `{"entry":"web/index.js"}` | 省略 | 桌面 GUI 不走 web 段 |
 
-**内核托管口径**：Web 面板资产由内核静态路由 `/panel/`（入口）与 `/panel/assets/<version>/…`（带版本、immutable）提供；只接受白名单后缀、单段文件名；不遍历目录。`/panel/` 本身公开（登录页需要加载），所有 `/api/v1/*` 仍然强制会话（与现有主壳静态托管同一口径，`docs/FRONTEND.md:309`）。**管理 API 不挂在 `/panel/` 前缀下。**
+#### 4.1.2 方法表（最小面）
 
-**薄壳自检（G-01）**：面板管理器管的是展示层制品的安装 / 启用 / 版本 / 静态托管，不是业务域；它必须复用既有 store / installer / state / audit 链路，不复制第二套安装器、不维护业务域名词表。若实现时发现需要在内核里认识"数据库""站点"这类面板页面概念，即判 G-01 违规并停手。
+方法名一律带插件域前缀（`PLUGIN-PROTOCOL.md` §7.2.1；调用路径 `POST /api/v1/invoke/<id>/<id>.<action>`）：
 
-### Q3 UI 契约：共享什么、不共享什么
+| 方法 | 用途 | 读写 | 备注 |
+| --- | --- | --- | --- |
+| `<id>.manifest` | 返回 `ui_contract` / `api_contract` / `min_client_version` / `pages[]` / `unsupported[]` / 令牌与文案哈希 | 读 | 桌面 GUI 启动时先调它做兼容检查 |
+| `<id>.tokens` | 返回 `tokens.json`（设计令牌） | 读 | 可按版本缓存 |
+| `<id>.messages` | 返回 `{locale, entries:[{key,text}]}` 文案表 | 读 | 中文字段必须齐全 |
+| `<id>.config.get` | 读面板偏好（主题/密度/默认页） | 读 | 只读插件自己的数据目录 |
+| `<id>.config.set` | 写面板偏好 | 写 | 只写自己的数据目录 |
+| `<id>.health` | 返回插件版本、契约版本、资产哈希、就绪状态 | 读 | 不返回任何密钥 |
+| `panel-desktop.client.info` | 返回桌面 GUI 最新版本 + 各平台产物的 `{platform,download_url,sha256,size_bytes}` | 读 | 只给元数据，不下载 |
 
-| 方案 | 内容 | 判定 |
+**明确不做的方法**：任何跨插件聚合、代理、转发（`panel.*` 不得成为第二个 `/api/v1/invoke`）、任何宿主文件读写、任何 root 动作。聚合归 UI，见 ADR-0050（`0050:88-104`）。
+
+#### 4.1.3 lifecycle 三值裁决
+
+| 值 | 判定 | 理由 |
 | --- | --- | --- |
-| A | 共享组件源码：桌面用 Web 组件 | **否决**：Slint 是 `.slint` DSL，SolidJS 是 TSX；没有可共享的组件运行时（F15/§3.4.2）。 |
-| B | 完全独立，只共享截图 | **否决**：两套 UI 必然在导航、术语、状态色、错误文案上漂移；截图不是契约，无法在 CI 里判失败。 |
-| **C** | **契约先行：共享 IA、设计令牌、API 映射、文案键与验收清单；组件源码各自维护。** | **采纳（建议）**：这是"不共享源码也能不漂移"的唯一可执行形态；契约可版本化、可机器校验，且不强迫桌面端引入 Web 技术栈。 |
-| D | 单一生成式 UI：一份声明式 schema 同时渲染 Web 与 Slint | **否决**：两种渲染器的布局、控件、可访问性语义差异太大；生成器本身会变成第三套必须维护的产品。 |
+| `resident` | **否决（v1）** | 面板插件没有长期内存状态；常驻会占掉 ≤3 个常驻槽位之一，违背资源零侵占 |
+| **`lazy`** | **采纳** | 首次 invoke 冷启，空闲 `idle_timeout_s=300` 后退出；UI 会话期间多次调用不需要反复冷启 |
+| `oneshot` | **否决** | 一次 UI 会话会多次调用 manifest/tokens/messages/config；每次冷启浪费且增加延迟 |
 
-**`panel.ui.v1` 契约的组成**（建议放在 `kore/spec/panel-ui/v1/` + `docs/PANEL-UI-CONTRACT.md`，面板仓按版本 vendor 并校验哈希；契约是规范与数据，不是插件前端代码，不违反 G-13）：
+#### 4.1.4 GUI 进程模型：事实、分层方案、待确认项
 
-| 文件 | 内容 | 强制程度 |
+**事实（不可绕过）**：L3 插件进程以 `kore-<id>` 系统账号运行，没有用户的 Wayland 会话与显示（F1/F2）。Slint/GUI 窗口必须在用户会话内创建。**因此 GUI 进程不能是 L3 插件进程本身。**
+
+**分层方案（本文建议，OQ-13 待确认）**：
+
+1. **L3 层（服务器）**：插件提供 `manifest` / `tokens` / `messages` / `config` / `client.info`，并（Web 端）提供 `web/` 资产。它是可安装、可禁用、有版本、进商店的单位。
+2. **GUI 层（用户会话）**：Slint 进程由用户启动（应用菜单、托盘或 URL scheme），登录后拉取 `manifest`，渲染桌面子集，直接调用内核 API。它是插件的表现层，不是第二个插件。
+3. **启动器**：v1 由用户启动；可选注册 `kore-panel://` URL scheme，由浏览器/主壳链接触发 OS 拉起 GUI。**插件进程不直接拉起 GUI**。
+4. **远程场景**：L3 插件在服务器，GUI 在用户机器，经 HTTPS 反代/隧道连接；**本机场景同构**，只是回环地址。两种场景没有第二套模型。
+
+**为什么不能「由插件拉起本地壳」**：插件进程没有用户会话，`fork/exec` 出的 GUI 也拿不到 Wayland socket、seat 与输入法；即使同机也会显示失败。若一定要插件触发 GUI，需要用户会话侧的代理（systemd --user unit / D-Bus activation / 托盘守护），这些都是安装目录外的新文件与新进程，必须先改 ADR-0023 并单独评审。**列为 OQ-13，不擅自选。**
+
+**若用户要求 GUI 进程本身也是受监管插件**：那等于要求 supervisor 在用户会话里运行插件，牵动多用户、权限与会话模型，必须另开 ADR；本文不做，也不假装能做到。
+
+**被否决的具体选项**：面板插件以 `resident` 常驻只为等 GUI；插件直接 `exec` GUI；把桌面 GUI 定义为「非插件」（用户已明确否决）；用 webview 让 GUI 变成插件进程的一部分（0078 §3.4.3 已否，且仍需显示会话）。
+
+### Q2 分发、安装与并存
+
+**裁决（OQ-2 用户拍板 + 分发事实）**：
+
+1. **两个 L3 插件都走现有插件分发链**：`kore-plugins/index/plugins.json` → ed25519 验签 → `POST /api/v1/store/install` / `kored install --package` → `<pluginRoot>/<id>/<version>/`。不新建面板专用插件索引。
+2. **Web 资产随插件包 `web/` 分发**：内核补 `/plugin-assets/<id>@<ver>/` 托管（ADR-0040 §4.7 的未来方案，现在由面板插件触发）。v1 **只对显式允许的面板插件**开放该路由（配置 `panel.web_plugin_ids`，默认空，安装面板时由管理员确认写入），不对所有声明 `web` 的插件开放；通用插件 UI 仍按 ADR-0040 的主壳视图模型。
+3. **桌面 GUI 产物不进插件包**（F17）：它是同一仓库的独立发布资产。推荐用 `kore-plugins/index/panel-clients.json` 登记 `{plugin_id, platform, version, download_url, sha256, size_bytes, requires_kore, min_plugin_version}`；**OQ-8 待用户确认**是否采用同一目录还是独立官网。
+4. **版本线**：`panel-web` 与 `panel-desktop` 插件各自 semver 独立（0078 §3.4.1）。桌面 GUI 与其插件同一 tag/版本（v1），`manifest.min_client_version` 表达兼容下限；若将来 GUI 独立发版，再拆 `client_version`。
+5. **安装落点 / 零侵入**：插件走既有 `<pluginRoot>/<id>/<version>/`（安装目录内，满足 ADR-0023）；GUI 由用户 OS 安装，不写 kore 安装目录、不新增 `/etc` 路径 / 系统用户 / unit。
+
+**并存策略（两种东西，不冲突）**：
+
+| 产品 | 载体 | 用户入口 | 默认 |
+| --- | --- | --- | --- |
+| 主壳（现有） | `kore` embed `/` + `/assets/` | `http://127.0.0.1:8787/` | **保持默认**，所有现有插件视图继续在这里 |
+| Web 面板（新） | `panel-web` L3 插件 + 浏览器 | 主壳顶栏「面板」入口 → `/plugin-assets/panel-web@<ver>/web/index.html`（新标签） | 非默认；配置 `panel.default_entry: shell`（默认）可改 `panel` |
+| 桌面面板（新） | `panel-desktop` L3 插件 + Slint GUI | 用户桌面的应用菜单 / 托盘 | 独立应用，不进服务器入口 |
+
+- 不写「替换后删除旧壳」：主壳是长期并存的第二种 UI，不是迁移过渡物。
+- 面板禁用/未安装：主壳入口隐藏，`/plugin-assets/` 该插件 404，主壳不受影响。
+- 默认指向由配置 `panel.default_entry` 控制，默认 `shell`；改 `panel` 只影响 `/` 的跳转，不删除主壳。
+- **被否决**：面板替换主壳并删除旧壳（用户明确「不冲突」）；面板完全独立于插件体系（OQ-1/「桌面也是插件」否决）；双端面板各自另立索引（与插件体系重复）。
+
+### Q3 UI 契约与桌面声明子集
+
+**裁决：契约先行、源码分离。** 共享 IA、设计令牌、API 映射、文案键、页面状态与验收清单；不共享组件源码（SolidJS TSX 与 Slint DSL 无可共享运行时）。
+
+**`panel.ui.v1` 契约**（建议由 `kore/spec/panel-ui/v1/` 维护，插件仓按版本 vendor 并校验哈希；契约是规范与数据，不是插件前端代码，不违反 G-13）：
+
+| 文件 | 内容 | 强制 |
 | --- | --- | --- |
-| `ia.json` | 导航分组、页面 id、顺序、标题文案键、每页使用的 API 方法、最小能力 | 必须 |
-| `tokens.json` | 颜色、间距、字号、行高、圆角、层级、动效时长（语义名 + 值） | 必须 |
-| `api-map.json` | 面板用到的 HTTP 方法 / 路径 / 请求响应类型名 / 错误码 / 是否需要 CSRF | 必须 |
-| `messages/zh-CN.json` | 中文文案键（ADR-0021：中文为主） | 必须 |
-| `messages/en-US.json` | 英文文案键（可选语言包） | 建议 |
-| `page-states.json` | 每页 loading / empty / error / denied / success 的呈现规则 | 必须 |
-| `acceptance.md` | 每页验收清单（含 G-28 双端截图要求） | 必须 |
+| `ia.json` | 导航分组、页面 id、顺序、标题键、每页 API、最小能力 | 必须 |
+| `tokens.json` | 颜色/间距/字号/行高/圆角/层级/动效时长 | 必须 |
+| `api-map.json` | HTTP 方法/路径/类型名/错误码/是否需 CSRF | 必须 |
+| `messages/zh-CN.json`（+ `en-US.json`） | 文案键 | 中文必须，英文建议 |
+| `page-states.json` | loading/empty/error/denied/success 规则 | 必须 |
+| `acceptance.md` | 每页验收清单（含 G-28） | 必须 |
+| `unsupported.json` | 未实现页面 id + 原因 | 必须（桌面） |
 
-**生成与校验**：
+- 生成：`tokens.json` → Web `tokens.css`、桌面 `tokens.slint`；生成物禁手改，CI 比对哈希。
+- 运行时：`<id>.manifest` 返回契约版本与哈希；GUI 不匹配时拒绝渲染并给"此面板需要 kore X–Y / 契约 Z"的人话。
+- 文案：源码不得硬编码用户可见字符串；键集合必须是契约子集，中文全覆盖。
 
-- Web：`tokens.json` → `tokens.css`（`--kore-*` 自定义属性）；桌面：`tokens.json` → `tokens.slint`（全局常量）。两份生成物都**禁止手改**，CI 比对生成哈希。
-- IA 对等：每个面板必须在 `unsupported.json` 里声明未实现的页面 id + 原因；契约测试断言"每个页面要么实现、要么显式声明不支持"，不允许静默缺失。
-- 文案：面板源码中不得出现面向用户的硬编码字符串（lint 白名单只放调试日志）；键集合必须是契约键集的子集，且中文键全覆盖。
-- API 映射：每个页面列出的方法必须能在 mock 服务器上跑通；错误码必须走统一错误呈现。
-- 版本：`panel.ui.v1` 主版本破坏性变更需新 ADR；加页面 / 加令牌属次版本，两端可不同步升级，但必须显式声明。
+**桌面 v1 子集（按现有视图挑核心项）**：
 
-**与 ADR-0040 插件 UI 的边界**：
+| 支持 | 说明 |
+| --- | --- |
+| 登录 / 服务器连接 | 账号+口令+验证码挑战+TOTP；多服务器分区 |
+| `dashboard` | 概览：系统信息、插件计数、健康摘要（只读） |
+| `plugins` | 已装插件列表、启用/禁用、详情（只读字段 + 状态） |
+| `store` | 商店浏览、安装/升级（走现有 API，带确认） |
+| `monitor` | 监控指标（只读，简单折线/数值；不做复杂图表） |
+| `logs` | 日志与审计（只读、筛选、分页） |
+| `settings` | 账户与安全（改密/2FA/会话）、主题、关于 |
+| `health` | 健康检查与版本信息（只读） |
 
-- 面板是**宿主**，不是 ADR-0040 意义上的"插件 UI"。ADR-0040 的懒加载视图模型在 Web 面板里延续（`panel.view.v1`，另立契约）。
-- **聚合归面板，不归内核**：面板可以在一页里并发调用多个插件并合并渲染，但不得要求内核提供域级扇出端点或将聚合逻辑下沉——ADR-0050 已裁决聚合只在主壳前端、内核不新增聚合 API（`0050:88-104`）。面板是该裁决的新宿主，不是例外。
-- **桌面 v1 不承载其它插件贡献的 Web UI**：Slint 无 webview、Material 组件库无数据表格（F15），IME / a11y 未验证。桌面 v1 只渲染面板自有页面 +（可选）按插件方法名驱动的通用调用表单。
-- 若用户要求桌面端与 Web 端功能完全对等（含所有插件页面），则 ADR-0078 §3.4.2 证伪条件①成立，桌面选型必须改回 webview 系或只做 Web 面板（`0078:143-146`）。这是 §6 的 OQ-3。
+**桌面明确不做（v1）**：文件管理、终端、数据库/Redis、站点、SSL、DNS、防火墙、SSH Guard、WAF、容器、应用部署、运行环境、备份、计划任务（写）、日历、宏、迁移、注册表、报表、快照、系统配置、拓扑、发现、Webhook、用户中心、配置漂移、故障演练、磁盘分析、批量操作、慢查询、日志告警、证书生命周期、告警规则，以及**任何插件贡献的 UI**（`panel.view.v1`）。
 
-**面板可关闭（T2）**：
+**不做原因（分组）**：需要富文本/代码编辑器；需要终端模拟；需要大数据表格或复杂图表；需要多步破坏性操作确认链；依赖插件自带 Web UI；Slint Material 无数据表格（F15）且 IME/a11y 未验证。每个不支持项在 `unsupported.json` 写明 id + 原因，并在 GUI 里给「在 Web 面板中打开」链接，不静默隐藏。
 
-- `serve` 增加 `--no-web`（或 `panel.enabled: false`）：不注册 `/` 与 `/panel/*` 静态路由；API、UDS、CLI 不受影响。
-- 迁移期（Web 面板未成为默认 UI 前），`/` 仍服务内嵌主壳；切换后面板禁用即 `/` 与 `/panel/*` 均 404，给纯文本提示"面板已禁用；请用 CLI 或 API"。
-- **否决**"禁用后自动回退到旧内嵌壳"：那会让旧壳永远不能删，等于两套 UI 永久维护。是否保留一个最小登录页，见 OQ-7。
+**与 ADR-0040 的边界**：v1 不做 `panel.view.v1`；插件视图继续由主壳承载（ADR-0040 现状）。面板只渲染面板自有页面。若将来要让插件向面板贡献视图，另立 ADR。
 
-### Q4 认证：桌面面板登录、会话、CSRF、远程连接、token 存储
+**面板可关闭（T2）**：`serve --no-web`（或 `panel.enabled:false`）不注册 `/` 与 `/panel-assets/*` 静态路由；API/UDS/CLI 不受影响；主壳与面板的关系按 Q2 的并存口径处理。
 
-**总裁决：双端复用同一套 kore Web 登录与会话语义，不引入第二套身份。**
+### Q4 认证：桌面 GUI 登录、会话、CSRF、远程连接、token 存储
 
-| 子问题 | 方案 | 判定 |
+**总裁决：双端 GUI 复用同一套 kore Web 登录，不引入第二套身份。L3 插件不参与认证，也永远看不到用户口令。**
+
+| 子问题 | 采纳 | 否决与依据 |
 | --- | --- | --- |
-| 登录入口 | A. 复用 `POST /api/v1/auth/login`（账号 + 口令 + 验证码 + OTP） | **采纳**：已有实现（F8），双端行为一致，2FA / 限速 / 审计不需要重做。 |
-| 登录入口 | B. 桌面专用登录端点 / 设备码 | **否决（v1）**：新增协议面与审计分叉，收益只是省一个表单；设备码适合无浏览器输入场景，桌面端有完整键盘。 |
-| 凭据形态 | A. 会话 cookie + CSRF 双提交 | **采纳**：与浏览器同权同生命周期，可被服务端会话列表踢下线（`docs/SECURITY.md:89-95`）。 |
-| 凭据形态 | B. 长期 admin API token | **否决为默认**：admin token 默认 90 天、最长 365 天（F11），绕过验证码 / 2FA / 登录限速；泄漏即长期管理员。可作为自动化/只读监控的可选模式。 |
-| 凭据形态 | C. 桌面保存口令 | **否决**：口令落盘是长期秘密；会话可撤销、口令不能。 |
-| token 存储 | A. OS 钥匙串（Secret Service / macOS Keychain / Windows Credential Manager） | **采纳**：只存 `kore_session` 与 `kore_csrf`，按服务器 origin 分区；登出即删。 |
-| token 存储 | B. 0600 文件 | **仅作兜底**：钥匙串不可用时显式告警，文件 0600、属主为当前用户，不存口令。 |
-| token 存储 | C. 仅内存 | **否决为默认**：每次启动重新登录违反"预设优先、步骤少"（`AGENTS.md` 读前必知第 7 条）；可作为"不记住我"选项。 |
-| 远程连接 | A. HTTPS 反向代理 / SSH 隧道 | **采纳**：内核 MVP 只许回环、TLS 固定 off（F12）；反代可终结 TLS 并透传 `X-Forwarded-Proto: https`（`docs/SECURITY.md:100-116`）。 |
-| 远程连接 | B. 内核直接监听非回环并终结 TLS | **v1 不做**：要改 `server.addr` 校验与 TLS 配置，属独立内核 ADR；不是面板能单方面决定的。 |
-| 远程连接 | C. 明文 HTTP 远程 | **否决**：会话 cookie 可被同网段嗅探，7 天管理员会话等同长期口令。 |
-| 远程连接 | D. 桌面端自带 web server | **否决**：违反薄壳与"无中间件"取向，且把面板变成第二个服务端。 |
-| 证书信任 | A. 系统信任库 + 可选 SPKI pin（每服务器、需显式确认） | **采纳**：默认不降低 TLS 校验；pin 只用于自签/内网证书，显示指纹并允许撤销。 |
-| 证书信任 | B. "信任所有证书"开关 | **否决**：等于关闭 TLS。 |
-| 2FA / 验证码 | 与 Web 同等：`E_CAPTCHA_REQUIRED` 时取图、填 OTP | **必须**：桌面端不得绕过挑战态；否则它是最弱的一环。 |
+| 登录入口 | `POST /api/v1/auth/login`（账号+口令+验证码+OTP） | 否决桌面专用端点/设备码：新增协议面与审计分叉（F8） |
+| 凭据形态 | 会话 cookie + CSRF 双提交 | 否决长期 admin API token 作默认（90–365 天、绕过验证码/2FA/限速，F11）；否决桌面保存口令 |
+| token 存储 | OS 钥匙串：只存 `kore_session` + `kore_csrf`，按服务器 origin 分区，登出即删 | 否决仅内存为默认（每次重登）；0600 文件仅作钥匙串不可用时的显式兜底 |
+| 远程连接 | HTTPS 反代 / SSH 隧道 | 否决明文远程；否决 v1 内核直接监听非回环并终结 TLS（需独立内核 ADR，F12）；否决桌面自带 web server |
+| 证书信任 | 系统信任库 + 可选 SPKI pin（每服务器、显式确认、可撤销） | 否决「信任所有证书」 |
+| 2FA / 验证码 | 与 Web 同等：`E_CAPTCHA_REQUIRED` 时取图、填 OTP | 必须；否则桌面是最弱环 |
 
-**登录契约的关键细节（实现必须照此）**：
-
-- 登录体：`{username, password, otp, captcha_id, captcha_answer}`（`handlers_auth.go:20-30`）；校验顺序 账号 → 验证码（挑战态）→ 口令 → OTP → 签发（`:43`、`:157-178`）。
-- 验证码：`GET /api/v1/auth/captcha` 返回 `{id, image, text_question, expires_in}`，`image` 是 `data:image/png;base64,...`（`handlers_captcha.go:14`、`:35-62`；`auth/captcha.go:155`）。桌面端必须能解码 PNG 并显示；2 分钟 TTL、一次性。
-- 挑战响应：`428 E_CAPTCHA_REQUIRED` / `401 E_CAPTCHA_INVALID`（`handlers_captcha.go:18-19`、`:64-76`）→ 刷新验证码，不自动重试。
-- 会话：`kore_session` HttpOnly、SameSite=Strict、默认 7 天滑动、绝对上限 30 天（F9）。桌面端用持久 cookie jar 即可，不自行解析 token 内容。
-- CSRF：写请求必须带 `X-Kore-CSRF`，值与 `kore_csrf` cookie 相同（F10）；桌面端不得只在内存里存 header 而丢失 cookie。
-- 登出：`POST /api/v1/auth/logout` 后清钥匙串；401 时显示登录页，不静默重试或刷新 cookie。
-- 多服务器：按 `scheme://host:port` 分区存 cookie/CSRF，禁止跨服务器复用。
+**关键细节**：登录体 `{username,password,otp,captcha_id,captcha_answer}`（`handlers_auth.go:20-30`），顺序 账号→验证码→口令→OTP→签发（`:43`、`:157-178`）；验证码 `GET /api/v1/auth/captcha` 返回 `{id,image,text_question,expires_in}`，`image` 为 `data:image/png;base64,...`（`handlers_captcha.go:14`、`:35-62`；`auth/captcha.go:155`）；挑战响应 `428 E_CAPTCHA_REQUIRED` / `401 E_CAPTCHA_INVALID`（`handlers_captcha.go:18-19`、`:64-76`）；`kore_session` 与 `kore_csrf` 语义见 F9/F10；写请求带 `X-Kore-CSRF`；401 显示登录页不静默重试；多服务器不共享 cookie。
 
 ### Q5 安全面
 
-**威胁与收敛**：
+| 威胁 | 收敛 | 残余 |
+| --- | --- | --- |
+| 本地会话窃取 | 钥匙串、短 TTL、服务端可踢会话、2FA | 同 uid 恶意进程可读钥匙串 |
+| 面板插件变成提权代理 | **插件只持自有能力**；管理操作由 GUI 直接调 `/api/v1/*`，不经插件代理 | 若 GUI 有漏洞，等同浏览器会话失守 |
+| Web 面板同源 XSS | 仅对显式允许的面板插件开放 `/plugin-assets/`；CSP；无第三方脚本；版本化 immutable 资产；安装时明示"面板享有当前会话全部权限" | 面板即管理员 UI，XSS = 管理员失守 |
+| 供应链 | 插件索引签名 + sha256；GUI 独立发布签名密钥（不复用索引私钥） | 维护者密钥泄漏 |
+| 日志泄漏 | 禁止记录 `Authorization`/`Cookie`/`set-cookie`/OTP/口令；错误只记状态码与 request id | 用户自行截图 |
+| 中间人 | 默认系统信任库；首次连接显示 origin+指纹；可选 pin；无"跳过校验" | 用户 pin 错指纹 |
 
-| 威胁 | 场景 | 收敛措施 | 残余风险 |
-| --- | --- | --- | --- |
-| 本地会话窃取 | 同机恶意进程读钥匙串 / 内存 | 钥匙串加密、短 TTL、可远程踢会话、2FA 重新登录 | 同 uid 恶意进程仍可读钥匙串；需 OS 账户隔离 |
-| 面板供应链 | 下载到被替换的桌面包 | 索引签名 + `panels.json.sig` + sha256 + 客户端发布签名（独立密钥，不复用索引私钥） | 维护者私钥泄漏；需签名 SOP |
-| Web 面板同源 XSS | `/panel/` 与 API 同源，面板脚本可读 CSRF | CSP、无第三方脚本、资产不可变带版本、只服务已签名面板；安装时明示"面板享有你当前会话的全部权限" | 面板本身就是管理员 UI，XSS = 管理员失守；独立 origin 是更重的未来方案 |
-| 恶意插件 UI | 插件通过面板注入脚本 | v1 不开放插件自带 UI 模块；`panel.view.v1` 另立契约并按 ADR-0040 的隔离口径评审 | 主壳视图模型下插件 UI 与主壳同 realm（ADR-0040 已知） |
-| 明文/日志泄漏 | 桌面日志打印 cookie、口令、OTP | 日志脱敏白名单；禁止记录 `Authorization` / `Cookie` / `set-cookie` / OTP / 口令；错误只记状态码与请求 id | 用户自行截图/粘贴 |
-| 中间人 | 用户被诱导连到假服务器 | 首次连接显示 origin + 证书指纹；默认系统信任库；可选 pin；不接受"跳过校验" | 用户主动 pin 错指纹 |
-| 重放 / 共享会话 | 会话无 UA/IP 绑定（F9） | 服务端会话列表可见来源、可踢；桌面端登出清凭据 | 被窃 cookie 在有效期内可重放（内核已知设计） |
-
-**最小权限**：
-
-- kore 是单管理员产品（G-11 不做多用户 RBAC），面板无法比登录者更低权；真正的"最小权限"落在**调用面**：页面只调用当前视图需要的方法，不预取全量、不做后台轮询（G-19），破坏性操作必须显式确认并走既有 confirm-token / root-action 机制。
-- 可选"只读模式"：用 `read` scope 的 API token 连接，只显示 GET 页面；这不是 RBAC，只是客户端自限。是否作为 v1 功能见 OQ-10。
-- 桌面端不安装插件、不改服务器配置（除用户明确操作）；它是客户端，不是第二个内核。
-
-**审计**：
-
-- 服务端已有 `login.success` / `login.failed` / `invoke` / `root.action` 等审计（`docs/SECURITY.md:143`、`:153`、`:171-178`）。桌面端以固定 UA `kore-panel-desktop/<ver> (<os>)` 标识，复用现有 IP / UA 字段，**不新增身份字段**。
-- 面板不得把审计数据外发；不得内置遥测（G-10）。
-- Web 面板与桌面面板的每个写操作最终都落到同一批 API 与同一份审计，不存在"面板自己的旁路"。
+- **最小权限**：L3 插件的能力是自有能力（`panel-web:ui` / `panel-desktop:ui`），不含 6 项特权能力；`method_capabilities` 为空。GUI 以用户会话直接调 API，插件不代理。破坏性操作走既有 confirm-token / root-action。
+- **审计**：插件 invoke 与 GUI 的 API 调用都落既有审计；GUI 用固定 UA `kore-panel-desktop/<ver> (<os>)`，不新增身份字段；无遥测（G-10）。
 
 ### Q6 资源预算
 
-**裁决：G-03 的 24 MiB 是"服务器常驻插件"红线，不适用于桌面客户端；桌面另立预算。** 这不是放宽，而是把口径落回 ADR-0016 的定义（F13）。
-
-| 对象 | 适用预算 | 数值 | 依据 |
+| 对象 | 预算 | 数值 | 依据 |
 | --- | --- | --- | --- |
-| Web 面板静态资产 | 首屏 gzip（G-03 前端红线） | ≤300 KiB | `AGENTS.md` G-03；`docs/FRONTEND.md:247-263` |
-| Web 面板若引入服务器端 helper 进程 | 单常驻插件红线 | ≤24 MiB（目标 12 MiB） | ADR-0016；无例外 |
-| 桌面客户端包体 | 本文新立客户端预算 | ≤15 MiB / 平台（目标 10 MiB） | ADR-0078 §3.4.2 的面板包预算（`0078:132`）；Slint spike 10.0 MiB（F15） |
-| 桌面客户端常驻 RSS | 本文新立客户端预算 | 目标 ≤32 MiB，红线 ≤48 MiB | Slint spike 22.4 MiB（F15）；留出表格/字体/多窗口余量 |
-| 桌面冷启动到可交互 | 本文新立客户端预算 | ≤1 s（目标 300 ms） | spike `SHOW_MS=0`，但只测到窗口 show |
-| 桌面构建时间 | CI 预算 | ≤5 min / 平台（4 vCPU 参考 103 s） | spike §4 |
+| L3 面板插件进程 | 单常驻插件红线 | **≤24 MiB**（目标 12；声明 `memory_mb:12`） | ADR-0016；G-03 |
+| Web 面板首屏 | 前端首屏 gzip | ≤300 KiB | G-03；`docs/FRONTEND.md:247-263` |
+| 桌面 GUI 包体 | 客户端预算（新立） | ≤15 MiB / 平台（目标 10） | 0078 §3.4.2（`0078:132`）；spike 10.0 MiB |
+| 桌面 GUI RSS | 客户端预算（新立） | 目标 ≤32 MiB，红线 ≤48 MiB | spike 22.4 MiB；留表格/字体余量 |
+| 桌面冷启动 | 客户端预算 | ≤1 s（目标 300 ms） | spike 只测到窗口 show |
 
-- **否决"把 24 MiB 直接套到桌面"**：那会为了一个不占服务器资源的客户端做极限瘦身，收益是零，还会逼出不透明的调参（违反 G-22 的优化顺序）。
-- **否决"桌面不设预算"**：Electron 式的百 MB 膨胀正是 ADR-0016 要防的形态；客户端也必须可解释。
-- 桌面预算由 spike 实测值和后续 CI 实测守护；超红线记为未完成，红线与目标之间记 WARN（与 G-03 同口径）。
+- L3 插件是服务器进程，**24 MiB 照常适用，不因"面板"豁免**；桌面 GUI 不是服务器进程，不受 24 MiB 约束，但受新立的客户端预算。
+- 超红线判未完成；红线与目标之间记 WARN（与 G-03 同口径）。
 
-## 5. 落地路线（Q7）
+## 5. 落地路线
 
-**建议顺序：Web 先行，桌面后置。** 理由：Web 可复用 `web/src/**`（F16），而桌面受 IME / a11y / 数据表格 / 多平台构建四项未验证约束（F15），现在投入会返工。
-
-| 步 | 仓库 / 写域 | 交付 | 验证判据（完成前必须全绿） |
+| 步 | 写域 | 交付 | 验证判据 |
 | --- | --- | --- | --- |
-| S0 | `kore/docs/`、`.agents/specs/0019-panel-desktop/` | 本 ADR + 报告；`panel.ui.v1` 契约文本 | 用户确认 §6 的关键 OQ；ADR 复审通过；`make docs-check` 通过 |
-| S1 | `kore` 内核 | 面板注册表 + `panels.json` 读取/验签 + `<install>/data/panels/` 安装/卸载 + `/panel/` 静态托管 + `--no-web` | 隔离实例：装/启用/禁用/卸载面板；未知路径 404；未登录 API 仍 401；`make check` 相关段全绿；零侵入门禁无新增路径 |
-| S2 | `kore-plugin-panel-web`（新仓） | 从 `kore/web/src/**` 抽取的 SolidJS 面板：IA 页面、登录/验证码/2FA、插件视图 | `pnpm build` exit 0；首屏 gzip ≤300 KiB；VM 内真实浏览器 E2E（登录 → 每页 → 登出）；G-28 双端截图；契约校验（IA/令牌/文案/API）全绿 |
-| S3 | `kore` + 面板仓 | 切换：`/` 默认指向面板；内嵌壳降为登录/引导或删除 | 面板禁用时 API/CLI 正常；面板启用时旧壳可达性按 OQ-7；回滚 = 重新启用内嵌壳；无双重维护未决项 |
-| S4 | `kore-plugin-panel-desktop`（新仓） | Slint 桌面客户端：登录、服务器管理、契约页面子集 | 真实 Wayland 会话：中文 IME、Orca/a11y、表格/长列表；Linux 包与 RSS；钥匙串读写；契约校验；Windows/macOS 构建在 CI |
-| S5 | `kore-plugins` + 两个面板仓 | `panels.json` 收录、市场页展示、桌面下载入口 | `validate-panels` 全绿；签名验证；**每个平台产物的 sha256 与 `panels.json` 声明逐一一致**；商店页面版本/兼容区间正确 |
+| S0 | `kore/docs/`、`.agents/specs/0019-panel-desktop/` | 本 ADR + 报告 + `panel.ui.v1` 契约文本 | 用户确认 OQ-13 与关键 OQ；`make docs-check` |
+| S1 | `kore` 内核 | `/plugin-assets/`（显式允许列表）、`web` 段消费、`--no-web`、面板入口配置 | 隔离实例：装/启/停插件；资产 200/未知 404；未登录 401；`make check` 相关段 |
+| S2 | `kore-plugin-panel-web`（新仓） | Go L3 插件（info.json + 方法）+ 从 `web/src` 抽取的 SolidJS UI | 插件安装/启用/lazy 退出/RSS；build；首屏 ≤300 KiB；VM E2E；G-28 |
+| S3 | `kore` + panel-web | 并存入口：主壳「面板」链接、`panel.default_entry` 默认 shell | 面板禁用不影响主壳；默认不跳转；无旧壳删除 |
+| S4 | `kore-plugin-panel-desktop`（新仓） | Go L3 插件 + Slint GUI（桌面子集） | 真实 Wayland：IME、Orca/a11y、表格、RSS、钥匙串、远程 HTTPS；Windows/macOS CI |
+| S5 | `kore-plugins` + 两仓 | `plugins.json` 两条 L3 条目；GUI 产物目录（OQ-8）；市场页 | `validate-index` 全绿；签名验证；sha 逐一一致；兼容区间正确 |
 
-**与 ADR-0080 阶段 1 的关系**：
+**与 ADR-0080 的关系**：`web/src/**` 是 Web 面板 UI 的起跑线，复制/迁移到 `panel-web` 仓；`kore` 主壳**不删除**（OQ-2 并存）。0080 阶段 2 的 `kore-plugin-panel` 细化为 `panel-web` + `panel-desktop` 两个 L3 插件仓。
 
-- `web/src/**` 是 Web 面板的**起跑线**，不是要留在 `kore` 的成品；S2 把视图与组件移到面板仓（G-13 的方向），`kore` 侧只保留引导壳。
-- ADR-0080 §4.5 的"阶段 2 = `kore-plugin-panel`"由本文细化为 **`panel-web` + `panel-desktop` 两仓**（与 0078 §3.4.1 对齐）；这是命名细化，不是推翻 0080 的技术栈。
-- 在 S2 的 E2E 与 G-28 通过前，**不删除** `kore/web/src/**`；删除条件与回滚写在 S3。
+## 6. 未决问题
 
-## 6. 未决问题（Q8：需要用户拍板，本文不替选）
+**已拍板（记录，不再问）**：OQ-1 = 必须 L3；OQ-2 = 并存；OQ-3 = 桌面声明子集。
 
-| id | 问题 | 可选项 | 本文倾向（仅供参考） | 翻转的影响 |
+| id | 问题 | 选项 | 推荐（待确认） | 翻转影响 |
 | --- | --- | --- | --- | --- |
-| OQ-1 | "面板是插件"是否接受第 3 节的 L1/L2 解读（而不是必须做 L3 协议插件）？ | 接受 / 不接受 | 接受 | 不接受则 Q1 重开，桌面端要么放弃、要么改 webview、要么另造"客户端插件"协议 |
-| OQ-2 | Web 面板与现有主壳的关系：完全替换、并存默认面板、还是可选安装？ | 替换 / 并存 / 可选 | 先并存、切换后替换 | 决定 S3 是否删旧壳、是否双份维护 |
-| OQ-3 | 桌面面板是否必须与 Web 面板功能对等（含所有插件页面）？ | 全对等 / 声明子集 / 暂不做桌面 | 声明子集 | 全对等则 Slint 选型大概率不成立（证伪条件①），需改 webview 或只做 Web |
-| OQ-4 | v1 是否需要远程连接服务器（非本机）？ | 需要 / 本机优先 | 本机优先，远程走反代 | 需要则要接受 HTTPS 反代或另开内核 TLS ADR |
-| OQ-5 | Web 面板与 API 同源是否可接受？ | 同源 / 独立 origin | 同源（v1） | 独立 origin 需新的 token / CORS / 桥设计，工作量显著增加 |
-| OQ-6 | 桌面凭据存系统钥匙串还是文件？ | 钥匙串 / 文件 / 不记住 | 钥匙串，文件兜底 | 文件默认会降低本地安全性；不记住则每次登录 |
-| OQ-7 | 面板禁用后 `/` 如何表现？ | 404 + 提示 / 最小登录页 / 自动回退旧壳 | 404 + 提示 | 回退旧壳 = 永久双维护 |
-| OQ-8 | 桌面制品走 `panels.json` 还是独立官网下载？ | 同一目录 / 独立渠道 | 同一目录 | 独立渠道需另一套版本真源与兼容展示 |
-| OQ-9 | 桌面视觉：直接用 Material 3，还是按 kore 设计令牌重做组件？ | Material 3 / 令牌重做 | 令牌重做（用户偏好现代精致，非通用 Material） | 影响桌面工期与是否满足用户审美 |
-| OQ-10 | 是否提供"只读模式"（read scope token）？ | 提供 / 不提供 | 不提供（v1） | 提供则多一套连接与 UI 状态 |
-| OQ-11 | 是否允许第三方开发面板插件？ | 只允许官方 / 允许第三方 | 只允许官方（v1） | 第三方会引入信任与签名策略问题（同源面板 = 全权） |
-| OQ-12 | 离线 / 内网环境是否需要面板离线安装包？ | 需要 / 不需要 | 需要（与插件离线安装同口径） | 影响面板管理器的安装入口与文档 |
+| OQ-4 | v1 是否支持远程连接服务器？ | 需要 / 本机优先 | 本机优先，远程走反代 | 需要则接受 HTTPS 反代或另开内核 TLS ADR |
+| OQ-5 | Web 面板与 API 同源可接受？ | 同源 / 独立 origin | 同源（v1） | 独立 origin 需 CORS/token/桥 |
+| OQ-6 | 桌面凭据存哪里？ | 钥匙串 / 文件 / 不记住 | 钥匙串，文件兜底 | 文件降低本地安全性 |
+| OQ-7 | 面板禁用后 `/` 与入口如何表现？ | 404+提示 / 最小登录页 / 入口隐藏 | 入口隐藏 + 404 | 回退旧壳语义不同 |
+| OQ-8 | 桌面 GUI 产物走 `panel-clients.json` 还是独立官网？ | 同目录 / 独立渠道 | 同目录 | 独立渠道需另一套版本真源 |
+| OQ-9 | 桌面视觉：Material 3 还是 kore 令牌重做？ | Material 3 / 令牌重做 | 令牌重做 | 影响工期与审美 |
+| OQ-10 | 是否提供只读模式（read token）？ | 提供 / 不提供 | 不提供（v1） | 多一套连接与 UI 状态 |
+| OQ-11 | 是否允许第三方开发面板插件？ | 官方 / 第三方 | 官方（v1） | 第三方引入信任与签名策略 |
+| OQ-12 | 是否需要面板离线安装包？ | 需要 / 不需要 | 需要 | 影响安装入口与文档 |
+| **OQ-13** | **桌面 GUI 的会话归属与启动方式**：GUI 进程在用户会话、由用户启动（本文建议）；是否要插件触发启动（URL scheme / 用户会话代理 / D-Bus）？是否接受 GUI 不是 L3 进程这一事实？ | A 用户启动（推荐）；B URL scheme；C 用户会话代理；D 要求 GUI 本身受监管 | A | 选 C/D 需改 ADR-0023 或 supervisor 会话模型，必须另开 ADR |
 
 ## 7. 影响面
 
 | 范围 | 影响 | 状态 |
 | --- | --- | --- |
-| `kore` 内核 | 新增面板管理器（注册 / 安装 / 启用 / 禁用 / 卸载）、`/panel/` 静态托管、`--no-web` | **未实现**；由 S1 任务卡承载 |
-| `kore/web/**` | 从"产品主壳"降为"引导壳"，最终可能只留登录/跳转 | **未改**；S3 决定 |
-| `kore-plugins` | 新增 `index/panels.json`、`panels.lock.json`、校验脚本、市场页可选展示 | **未改**；S5 |
-| 两个面板仓 | `kore-plugin-panel-web`、`kore-plugin-panel-desktop` | **均未建**；计数口径为"规划未建"，不得计入已交付（G-06） |
-| `docs/FRONTEND.md` | §4 插件 UI 边界、§5 令牌来源、§9 构建链需加面板宿主说明 | **待同步**（见 §9） |
-| `docs/PLUGIN-PROTOCOL.md` | `web` 段与面板视图契约的关系需加注 | **待同步** |
-| 运行态 | 无改动；不碰 `.kore-local*` / `kored` 进程 / 插件目录 | 遵守 G-29 |
+| `kore` 内核 | `/plugin-assets/` 允许列表、`web` 段消费、`--no-web`、入口配置 | 未实现（S1） |
+| `kore/web/**` | 保留主壳；新增「面板」入口 | 未改（S3） |
+| `kore-plugins` | `plugins.json` 增两条 L3 条目；GUI 产物目录待 OQ-8 | 未改（S5） |
+| 两个面板仓 | `kore-plugin-panel-web`、`kore-plugin-panel-desktop` | 均未建；规划未建，不计已交付（G-06） |
+| 文档 | FRONTEND §4/§9、PLUGIN-PROTOCOL §3.1、0078/0080/0040 交叉引用 | 待同步（§9） |
+| 运行态 | 无改动 | 遵守 G-29 |
 
 ## 8. 复审条件
 
-以下任一成立即重开本 ADR（可能改判）：
-
-1. 用户不接受第 3 节的 L1/L2 解读（OQ-1），要求面板必须是 L3 协议插件；
-2. Slint spike 的证伪条件①（需内嵌 web 内容 / 富文本）、②（渲染 / IME / a11y）、③（包体或内存越预算 / 构建链断供）、④（停更 / 许可 / 维护不了）任一被确认（`0078:143-146`、`slint-spike.md:54-61`）；
-3. 用户要求 Web 面板与 API 不同源，或要求第三方面板插件；
-4. 远程连接成为 v1 硬需求，且用户不接受 HTTPS 反代 / SSH 隧道；
-5. 首屏 gzip 或桌面客户端预算被实测突破，且无法在不牺牲功能的前提下收敛；
-6. `panels.json` schema、`panel.ui.v1` 主版本或 `requires_kore` 语义发生变化；
-7. 出现"面板只能通过 UI 完成、CLI/API 做不到"的能力（违反 ADR-0078 §3 推论 1/2）；
-8. `--no-web` 无法真正关闭面板，或禁用后仍需旧壳兜底才能登录（T2 不成立）。
+1. 用户对 OQ-13 选择 C/D（插件触发 GUI 或 GUI 本身受监管）——需要改 ADR-0023 或 supervisor 会话模型；
+2. Slint spike 证伪条件①（需 web 内容/富文本）、②（渲染/IME/a11y）、③（包体/内存/构建链）、④（停更/许可/维护）任一确认（`0078:143-146`、`slint-spike.md:54-61`）；
+3. 桌面子集被用户判定不足，或要求全对等；
+4. 用户要求独立 origin 的 Web 面板，或第三方面板插件；
+5. 远程连接成为 v1 硬需求且不接受反代/隧道；
+6. 首屏或桌面预算被实测突破；
+7. `panel.ui.v1` 主版本或 `requires_kore` 语义变化；
+8. 出现"面板只能通过 UI 完成、CLI/API 做不到"的能力（违反 0078 §3 推论 1/2）；
+9. `/plugin-assets/` 无法在只对面板插件开放的前提下安全托管，或必须对所有插件开放。
 
 ## 9. 同步清单
 
-| 落点 | 本文的动作 |
+| 落点 | 动作 |
 | --- | --- |
-| `docs/DECISIONS/0081-panel-ui-contract.md` | 本轮新建（proposed） |
-| `.agents/specs/0019-panel-desktop/adr-draft.md` | 本轮新建：理由摘要 / 被否选项 / 问题清单 / 下一步 |
-| `docs/DECISIONS/0078-server-management-panel-is-a-plugin.md` | 待办（不在本轮）：在 §3.4.1 加一句指向本文的 L1/L2 解读，避免"插件"一词继续歧义 |
-| `docs/DECISIONS/0080-main-web-framework-solidjs.md` | 待办：§4.5 的 `kore-plugin-panel` 更名为 `panel-web` + `panel-desktop`，并指向本文 |
-| `docs/DECISIONS/0040-plugin-ui-distribution.md` | 待办：加注"面板宿主不是插件 UI；`panel.view.v1` 另立契约" |
-| `docs/FRONTEND.md` | 待办：§4 边界、§5 令牌（面板令牌来自 `panel.ui.v1`）、§9 构建链 |
-| `docs/PLUGIN-PROTOCOL.md` | 待办：§3.1 `web` 段加注"面板视图契约见 ADR-0081" |
-| `kore-plugins/docs/` 与校验脚本 | 待办：`panels.json` schema、签名、账本、市场页展示 |
-| `.agents/LOG/DECISIONS.md` | 待办（G-23）：用户拍板后追加 accepted 裁决与被否项 |
-| `docs/PLUGIN-CATALOG.md` §6 / `docs/ROADMAP.md` | 待办：计数分两层（已交付 vs 规划未建），本文不写第二套数字 |
-| `.go` / `web/**` / 索引 / 插件仓 / 运行态 | **本轮不动** |
+| `docs/DECISIONS/0081-panel-ui-contract.md` | 本轮修订（proposed；L3 口径） |
+| `.agents/specs/0019-panel-desktop/adr-draft.md` | 本轮修订：裁决摘要 / 被否项 / 问题清单 / 下一步 |
+| `0078-server-management-panel-is-a-plugin.md` | 待办：§3.4.1 指向本文的 L3 落地口径 |
+| `0080-main-web-framework-solidjs.md` | 待办：阶段 2 更名为 `panel-web` + `panel-desktop` 两个 L3 插件仓 |
+| `0040-plugin-ui-distribution.md` | 待办：`/plugin-assets/` 对面板插件的窄口径与 `panel.view.v1` 边界 |
+| `docs/FRONTEND.md` | 待办：§4 插件 UI、§9 构建与托管 |
+| `docs/PLUGIN-PROTOCOL.md` | 待办：§3.1 `web` 段与面板托管的关系 |
+| `kore-plugins/docs/` 与脚本 | 待办：GUI 产物目录（OQ-8 后） |
+| `.agents/LOG/DECISIONS.md` | 待办（G-23）：记录 OQ-1/2/3 拍板与 OQ-13 |
+| `docs/PLUGIN-CATALOG.md` §6 / `docs/ROADMAP.md` | 待办：计数分两层 |
+| `.go` / `web/**` / 索引 / 插件仓 / 运行态 | 本轮不动 |
