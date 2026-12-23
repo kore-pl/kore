@@ -1,4 +1,4 @@
-> 状态: draft · 归属: architect · 更新: 2026-11-23 · 里程碑: M5
+> 状态: draft · 归属: architect · 更新: 2026-12-23 · 里程碑: M5
 
 # REPOS — 多仓库拓扑与跨仓库规则
 
@@ -22,9 +22,13 @@
 | `kore-plugins` | 插件中心/索引（纯静态聚合） | `github.com/pengtang1024/kore-plugins` | `index/plugins.json`、`cmd/indexer/`、`scripts/validate.sh`、`site/`（M4） | 索引 JSON + 静态市场页（M4） | 九件套齐备（模板渲染） | GitHub 只手动触发；Gitea `push` tag `v*` + 手动 |
 | `kore-plugin-<id>` | 每个插件一个仓库（模板行） | `github.com/pengtang1024/kore-plugin-<id>` | `main.go`、`info.json`、`web/`（可选）、`Makefile`、`CHANGELOG.md` | `<id>-<version>.tar.gz` + `.sha256` | 九件套齐备（模板渲染） | GitHub 只手动触发；Gitea `push` tag `v*` + 手动 |
 | `kore-plugin-echo` | M1 验证件（Walking Skeleton） | `github.com/pengtang1024/kore-plugin-echo` | 同上，仅实现 hello/ping/echo 与 `kore.event` | 同上 | 同模板行（模板渲染） | 同上 |
+| `kore-plugin-panel-web` | 面板插件：Web 管理面板（L3 插件 + SolidJS UI） | `github.com/pengtang1024/kore-plugin-panel-web` | `main.go`、`info.json`、`contract/`、`web/`（SolidJS，复用主壳 `web/src` 的 UI）、`Makefile`、`CHANGELOG.md` | `<id>-<version>.tar.gz` + `.sha256`（本地已打 `dist/panel-web-0.1.0.tar.gz`，未发布） | 九件套齐备（本地仓） | 远端未建；建仓后同模板行（GitHub 只手动触发；Gitea `push` tag `v*` + 手动） |
+| `kore-plugin-panel-desktop` | 面板插件：桌面管理面板（L3 插件 + Slint GUI，桌面 v1 子集） | `github.com/pengtang1024/kore-plugin-panel-desktop` | `main.go`、`info.json`、`contract/`、`gui/`（Rust + Slint + Material 3 组件库）、`Makefile`、`CHANGELOG.md` | 插件包 `<id>-<version>.tar.gz` + `.sha256`；桌面 GUI 为同仓独立发布资产（未打包、未发布） | 九件套齐备（本地仓） | 同上 |
 | `kore-plugin-site` | 常驻插件（M2） | `github.com/pengtang1024/kore-plugin-site` | 同上 + 站点管理能力 + `web/` | 同上 | 同模板行（模板渲染） | 同上 |
 | `kore-plugin-backup` | 一次性插件（M2） | `github.com/pengtang1024/kore-plugin-backup` | 同上 + 触发式备份 | 同上 | 同模板行（模板渲染） | 同上 |
 | `kore-plugin-sdk-rust` / `-starlark` | 非 Go SDK（M4 可选） | 同名 | 帧编解码 + hello 示例 | crate/包 | 建仓即套用九件套 | tag |
+
+**面板两仓（2026-12-23）**：`kore-plugin-panel-web` / `kore-plugin-panel-desktop` 已在本地建仓并完成实现（本地路径 `../kore-plugin-panel-web` / `../kore-plugin-panel-desktop`，相对 `kore`；各 `main` 分支，**无 tag、无远端**）。两者都是 L3 协议插件：Web 面板的 UI 资产随插件包 `web/` 分发，桌面面板的 Slint GUI 在用户会话运行、是插件的表现层。两仓**未进 `kore-plugins` 索引、未发版**，因此不计入已交付的 27 个插件仓；契约与路线见 [ADR-0081](./DECISIONS/0081-panel-ui-contract.md) 与 [ADR-0078](./DECISIONS/0078-server-management-panel-is-a-plugin.md) §3.4。
 
 **仓库地址 vs module 路径**（[ADR-0024](./DECISIONS/0024-repo-topology-and-gitea.md) 决策 C）：**仓库地址**一律 `github.com/kore-pl/<repo>`（公开镜像）与 `gitee.com/pengtang1024/<repo>`（国内镜像，与 [GITEE-MIRROR.md](./GITEE-MIRROR.md) §1 及真实 `gitee` remote 一致），**权威源是自建 Gitea `gitea.iouf.cn/kore-pl/<repo>`**；**module 路径保持 `github.com/pengtang1024/...`**。两件事分开写，不混用。
 

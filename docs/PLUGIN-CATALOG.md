@@ -1,4 +1,4 @@
-> 状态: draft · 归属: architect · 更新: 2026-11-30 · 里程碑: M2
+> 状态: draft · 归属: architect · 更新: 2026-12-23 · 里程碑: M2
 
 # PLUGIN-CATALOG — 插件目录与生命周期配额
 
@@ -70,10 +70,10 @@
 
 | 层 | 插件仓 | 产品插件 | 生产级 / 基础级 | 依据与状态 |
 | --- | --- | --- | --- | --- |
-| **已交付** | **27** | **22** | 19 / 3 | 现场实数：`../kore-plugin-*` 27 个目录、`kore-plugins/index/plugins.json` 27 条。22 = 19 + 3（见 §6.1），**不含** 4 个支撑件（`echo` / `terminal` / `process` / `discover`）与 1 个网络能力插件 `network`；27 = 22 + 4 + 1 |
-| **规划（未建仓）** | 29 | 24 | 19 / 3 不变（新增两件是前端外壳，不改既有分级） | 新增 `kore-plugin-panel-web`（Web 管理面板）与 `kore-plugin-panel-desktop`（桌面管理面板：Rust + Slint + Slint 官方 Material 3 组件库，**暂定**），裁决见 [ADR-0078](./DECISIONS/0078-server-management-panel-is-a-plugin.md) §3.4。**两仓均未建**：无目录、无 tag、无索引条目，任何"已交付 / 已装 N 个插件"的表述都不得含它们 |
+| **已交付**（用户可经商店安装） | **27** | **22** | 19 / 3 | 发布物实数：`kore-plugins/index/plugins.json` **27 条**。工作区 `../kore-plugin-*` 现有 **29 个目录** = 27 已交付 + 2 个面板仓（未进索引，不计入本层）。22 = 19 + 3（见 §6.1），**不含** 4 个支撑件（`echo` / `terminal` / `process` / `discover`）与 1 个网络能力插件 `network`；27 = 22 + 4 + 1 |
+| **规划（未交付）** | 29（目标） | 24（目标） | 19 / 3 不变（两件为前端外壳，不改变既有能力域分级） | 目标 = 已交付 27 + `kore-plugin-panel-web`（Web 管理面板）与 `kore-plugin-panel-desktop`（桌面管理面板：Slint GUI，桌面 v1 子集），裁决见 [ADR-0078](./DECISIONS/0078-server-management-panel-is-a-plugin.md) §3.4 与 [ADR-0081](./DECISIONS/0081-panel-ui-contract.md)。**两仓现状（2026-12-23）**：仓库已在本地建立并完成实现（各 `main` 分支，无 tag、无远端；`panel-web` 本地已打 `dist/panel-web-0.1.0.tar.gz`），但**未进索引、未发版、未推远端** → 仍属未交付；任何"已交付 / 已装 N 个插件"的表述都不得含它们 |
 
-口径纪律：**已交付**只写现场实数（G-08 / canonical-check 可校验）；**规划**必须带"未建仓"字样，且不得进入 README / 商店首屏 / 安装器三处文案——那三处只说已交付。
+口径纪律：**已交付**只以索引与发布物实数为准（G-08 / canonical-check 可校验），不以工作区目录数代替；**规划**必须带"未进索引 / 未发版"字样，且不得进入 README / 商店首屏 / 安装器三处文案——那三处只说已交付。
 
 | 生命周期 | 数量 | 插件 |
 | --- | --- | --- |

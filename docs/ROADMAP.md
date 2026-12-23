@@ -1,17 +1,17 @@
-> 状态: draft · 归属: lead · 更新: 2026-11-21 · 里程碑: M0
+> 状态: draft · 归属: lead · 更新: 2026-12-23 · 里程碑: M0
 
 # kore 路线图（ROADMAP）
 
 kore 是极简内核驱动、插件定义能力、资源零侵占、完全归属使用者的服务器运维基础底座（定位原文见 [VISION](VISION.md)）。它不是"大而全面板"，而是薄壳调度内核：内核只定规则（插件生命周期 / 权限校验 / 消息路由 / 资源隔离），不内置任何运维功能。
 
-项目是**多 git 仓库**结构：内核仓库 `kore`、纯静态索引仓库 `kore-plugins`、每个插件一个独立仓库（`kore-plugin-<id>`）。v1 定位是**对标宝塔 / 1Panel 专业版的功能覆盖面**，能力由**已交付的 22 个产品插件仓库（19 生产级 + 3 基础级）**提供——现场实数 27 个插件仓 = 22 产品 + 4 个支撑件（`echo` / `terminal` / `process` / `discover`）+ `network` 网络能力插件；另规划 `kore-plugin-panel-web` / `kore-plugin-panel-desktop` 两仓（**均未建**，见 [ADR-0078](DECISIONS/0078-server-management-panel-is-a-plugin.md) §3.4），目标 24 产品 / 29 仓。内核只做调度与商店 / 预设机制，不吞业务。本路线图经 lead 2026-11-21 裁决重排为 M0–M5，**v1.0 gate 位于 M4**。计数两层与真源见 [PLUGIN-CATALOG](PLUGIN-CATALOG.md) §6.0。
+项目是**多 git 仓库**结构：内核仓库 `kore`、纯静态索引仓库 `kore-plugins`、每个插件一个独立仓库（`kore-plugin-<id>`）。v1 定位是**对标宝塔 / 1Panel 专业版的功能覆盖面**，能力由**已交付的 22 个产品插件仓库（19 生产级 + 3 基础级）**提供——现场实数 27 个插件仓 = 22 产品 + 4 个支撑件（`echo` / `terminal` / `process` / `discover`）+ `network` 网络能力插件；另有两仓 `kore-plugin-panel-web` / `kore-plugin-panel-desktop`（本地已建仓并完成实现，**未进索引 / 未发版**，见 [ADR-0078](DECISIONS/0078-server-management-panel-is-a-plugin.md) §3.4 与 [ADR-0081](DECISIONS/0081-panel-ui-contract.md)），目标 24 产品 / 29 仓。内核只做调度与商店 / 预设机制，不吞业务。本路线图经 lead 2026-11-21 裁决重排为 M0–M5，**v1.0 gate 位于 M4**。计数两层与真源见 [PLUGIN-CATALOG](PLUGIN-CATALOG.md) §6.0。
 
 ## 1. 版本策略
 
 - **0.x 语义（M0–M3）**：MVP 版本号 **0.1.0** 与 M1 对齐；0.x 内 minor（0.1.0 → 0.2.0 → 0.3.0）允许破坏性变更，但必须 ADR 归档、CHANGELOG 标注不兼容项、升级说明给出回滚步骤。patch 只修缺陷。
 - **1.x 起点**：**M4 完成即打 `v1.0.0`**，进入 1.x 语义：协议 `kore.plugin.v1` 内不做破坏性改动，插件按 `requires_kore` 区间适配。
 - **范围口径**：覆盖 **25 项能力域：22 项由生产级插件承载 / 3 项由基础级插件承载 / 6 项明确不做**（见 §14；逐行实数见 [FEATURE-PARITY](FEATURE-PARITY.md) §2，产品分级真源为 [PLUGIN-CATALOG](PLUGIN-CATALOG.md) §6.1，口径裁决见 [ADR-0064](DECISIONS/0064-product-grading-17-3.md) 与 [ADR-0070](DECISIONS/0070-waf-product-grade-18-2.md)）；禁用"完全·对标"式表述（两词紧邻即违规），文案三处（README / 商店首屏 / 安装器）必须一致。
-- **v1.0 gate 定义**：`已交付的 22 个产品插件仓库（19 生产级 + 3 基础级）+ 4 个支撑件 + network 共 27 仓全部可经商店安装/卸载` + `19 个生产级插件全部通过故障注入` + `Linux 全矩阵 smoke 通过（10 发行版 + arm64）` + `README / 商店首屏 / 安装器三处文案口径一致` + `资源合计达标（同时常驻 ≤3、常驻合计 ≤24 MiB、空闲 CPU ≤0.1%）`；**不含 macOS/Windows 全链路**（仅 preview：交叉编译 + 基础链路可跑）。全部满足才打 `v1.0.0`。面板两仓属规划（**未建**），不进 v1.0 gate。
+- **v1.0 gate 定义**：`已交付的 22 个产品插件仓库（19 生产级 + 3 基础级）+ 4 个支撑件 + network 共 27 仓全部可经商店安装/卸载` + `19 个生产级插件全部通过故障注入` + `Linux 全矩阵 smoke 通过（10 发行版 + arm64）` + `README / 商店首屏 / 安装器三处文案口径一致` + `资源合计达标（同时常驻 ≤3、常驻合计 ≤24 MiB、空闲 CPU ≤0.1%）`；**不含 macOS/Windows 全链路**（仅 preview：交叉编译 + 基础链路可跑）。全部满足才打 `v1.0.0`。面板两仓本地在建、**未发版**，不进 v1.0 gate。
 - **里程碑即发布点**：M0 → `v0.0.1`、M1 → `v0.1.0`、M2 → `v0.2.0`、M3 → `v0.3.0`、M4 → `v1.0.0`、M5 → `v1.1.0`。不做滚动发布；每个发布物只从对应 tag 构建并附 SHA256。
 - **每仓库独立 tag**：`kore`、`kore-plugins`、`kore-plugin-<id>` 各自打 `v<semver>`，发布互不牵连；插件用 `requires_kore` 声明兼容区间。
 
@@ -86,7 +86,7 @@ kore 仓库内部：cmd/kored → internal/core/* → internal/platform/*；core
 
 ## 5. 插件族与里程碑映射
 
-**已交付（2026-12-18 现场实数）**：产品插件 **22 个**（19 生产级 + 3 基础级）+ 4 个支撑件（`echo` / `terminal` / `process` / `discover`）+ `network` 网络能力插件 1 个 = **27 个插件仓库**；另规划 2 个面板插件仓（**均未建**）→ 目标 24 产品 / 29 仓。**下表是 M2–M4 的交付计划基线（按当时 20 个产品插件口径）**，不随现场实数回写；两层计数与真源见 [PLUGIN-CATALOG](PLUGIN-CATALOG.md) §6.0。
+**已交付（2026-12-18 现场实数）**：产品插件 **22 个**（19 生产级 + 3 基础级）+ 4 个支撑件（`echo` / `terminal` / `process` / `discover`）+ `network` 网络能力插件 1 个 = **27 个插件仓库**；另有 2 个面板插件仓本地已建并完成实现（**未进索引 / 未发版**）→ 目标 24 产品 / 29 仓。**下表是 M2–M4 的交付计划基线（按当时 20 个产品插件口径）**，不随现场实数回写；两层计数与真源见 [PLUGIN-CATALOG](PLUGIN-CATALOG.md) §6.0。
 
 | 插件族 | 插件 | 仓库数 | 里程碑 |
 | --- | --- | --- | --- |
@@ -183,6 +183,13 @@ M5 之后的工作不再按"仓库是否存在"推进，改按"能力域处于�
 - **本轮新缺口**：PLUGIN-MATURITY §3.5 的 7 条（`discover` 服务端版本、`db-mysql` 日常写动作、`backup` 定时/保留、`cron` 任务类型/日志、`ssl` ACME、站点容器目录、主壳搜索/告警/进度/审计），Round 3 按 §3.4 五批收口。
 - **使用纪律**：能力域升一级必须在 PLUGIN-MATURITY 的对应行更新级别并给 `file:line` 证据；级别只升不降（降级需 ADR）。新增能力域先在本表加行，再进 backlog。
 - **与对标矩阵的分工**：本文件管"做到哪一步"，[FEATURE-PARITY.md](./FEATURE-PARITY.md) 管"归谁做、做不做"，[PARITY-GAP.md](./PARITY-GAP.md) 管"差距账"。
+
+### 7.8 面板双端（`panel-web` / `panel-desktop`，ADR-0081）
+
+- **当前状态（2026-12-23）**：两仓已在本地建仓并完成实现（`main` 分支，无 tag、无远端）；`panel-web` 已产出本地 `dist/panel-web-0.1.0.tar.gz`，`panel-desktop` 尚未打包。两仓**均未进 `kore-plugins` 索引、未发版、未推远端**，因此不计入已交付的 27 仓 / 22 产品（计数见 [PLUGIN-CATALOG](PLUGIN-CATALOG.md) §6.0）。
+- **内核侧已就绪（ADR-0081 S1 / S3；S2 是 panel-web 仓）**：`serve --no-web`、`/plugin-assets/` 受限托管（端点 83→84）、`panel.web_plugin_ids` / `panel.default_entry` 配置、主壳「面板」并存入口。
+- **下一步**：① ADR-0081 仍为 proposed（OQ-1/2/3/13 已拍板，其余待确认）；② **S5 索引**——两仓条目进 `kore-plugins/index/plugins.json`，跑 `validate-index` / 签名 / 市场页派生；③ **打包发版**——tag、release、sha256 与索引账本一致；桌面 GUI 产物另走 `panel-clients.json`（OQ-8 待确认）；④ **G-28** 双端截图（PC 1440×900 / 手机 390×844）+ 产品定位自评。
+- **不进 v1.0 gate**：v1.0 gate 仍是 M4 的 27 仓口径；面板两仓按 M5 生态开放阶段收口。
 
 ## 8. 质量随里程碑升级表
 

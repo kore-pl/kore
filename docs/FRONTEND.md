@@ -1,4 +1,4 @@
-> 状态: draft · 归属: architect · 更新: 2026-11-23 · 里程碑: M0
+> 状态: draft · 归属: architect · 更新: 2026-12-23 · 里程碑: M0
 > 2026-12-23 注：旧原生 JS（`web/*.js`、`web/i18n/*.js`、旧 `web/*.css`）已在 ADR-0080 阶段1 收尾时删除；下文涉及它们的路径与行号是历史引用，当前实现见 `web/src/**`（SolidJS + Vite）。
 
 # kore 前端架构（FRONTEND）
@@ -195,6 +195,19 @@ iframe 加载、桥握手、前缀校验、子帧渲染全部包在 `try/catch` 
 插件前端资产由主壳托管在带版本的 `/plugin-assets/<id>@<ver>/*`（鉴权后，但**不把管理 API 挂在该前缀下**）。**已实现的口径（ADR-0081 S1）**：`GET /plugin-assets/{id}@{version}/{file}` 只对 `panel.web_plugin_ids` 显式允许的面板插件开放，需登录会话（未登录 401）；`{id}`、`{version}`（MAJOR.MINOR.PATCH）与 `{file}` 各为单段净名，`{file}` 后缀沿用主壳 `/assets/` 白名单（`.js` / `.css` / `.html`），其余返回 404。带版本的路径统一 `Cache-Control: public, max-age=31536000, immutable`；无版本路径返回 404，不提供 `no-cache` 的无版本入口。**未来方案**（仍属 §4.2.1 的未实现链）：更宽的 `Content-Type` 集合（`svg`/`png`/`woff2`/`json` 等）与 iframe 目标 origin 必须与主站点不同站、子帧不继承主域 cookie。
 
 **并存入口（ADR-0081 S3）**：主壳与面板是两种并存的 UI，不替换。主壳顶栏在 `GET /api/v1/system/info` 的 `panel.entry_url` 非空时显示「面板」入口（图标 + `aria-label` + tooltip，`target="_blank"` 打开该 URL）；为空时不渲染按钮（不是禁用占位）。入口按 `panel.web_plugin_ids` 顺序选择，前端不硬编码插件名。`panel.default_entry=panel` 时 `GET /` 在「入口可用 + 已登录」下 302 到面板，否则 200 回主壳并在页面显示回退提示；未安装 / 未启用 / 未允许都不 404、不白屏。该配置是冷字段（SIGHUP 不热更）。
+
+### 4.8 面板前端：主壳与双端面板并存（ADR-0081）
+
+**现状（2026-12-23）**：主壳（`web/src/**`，SolidJS + Vite + pnpm）继续是默认 UI，不因面板出现而删除。两个面板是独立的 L3 协议插件仓，前端形态不同：
+
+| 面板 | 仓库 | 前端形态 | 入口 / 运行 |
+| --- | --- | --- | --- |
+| Web 面板 | `kore-plugin-panel-web` | SolidJS + Vite（UI 从主壳 `web/src` 抽取，不是第二套框架） | 插件包 `web/` 资产 → 内核 `/plugin-assets/<id>@<ver>/` 受限托管 → 浏览器（同一用户会话）；主壳顶栏「面板」入口 |
+| 桌面面板 | `kore-plugin-panel-desktop` | Rust + Slint（Slint 官方 Material 3 组件库），桌面 v1 子集 | L3 插件提供契约 / 令牌 / 文案 / `client.info`；Slint GUI 在用户会话运行、由用户启动（OQ-13 拍板 A+B：应用菜单 / 托盘启动，并注册 `kore-panel://` URL scheme 供拉起），直接调用 `/api/v1/*` |
+
+- **并存不是替换**（ADR-0081 OQ-2）：`panel.default_entry` 默认 `shell`，改 `panel` 只影响 `GET /` 的 302 分支；`/plugin-assets/` 仅对 `panel.web_plugin_ids` 显式允许的插件开放；面板未安装 / 未启用时主壳入口隐藏，主壳照常可用。
+- **契约共享、源码分离**：两端共享 `panel.ui.v1`（信息架构 / 设计令牌 / API 映射 / 文案键 / 页面状态），不共享组件源码——SolidJS TSX 与 Slint DSL 没有可共享的运行时。
+- **交付状态**：两仓本地已建并完成实现，`panel-web` 已有本地打包产物，**均未进索引、未发版**；ADR-0081 为 proposed（OQ-1/2/3/13 已拍板，其余待确认）。索引（S5）、打包发版与 G-28 双端截图是后续步骤。
 
 ## 5. 设计令牌
 
