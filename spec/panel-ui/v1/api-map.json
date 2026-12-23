@@ -1,0 +1,1323 @@
+{
+  "contract": "panel.ui.v1",
+  "kind": "api-map",
+  "baseUrl": "同源相对路径（MVP: http://127.0.0.1:8787）",
+  "csrf": {
+    "cookie": "kore_csrf",
+    "header": "X-Kore-CSRF",
+    "requiredFor": "非 GET/HEAD/OPTIONS 请求（登录/登出/健康探针豁免）",
+    "exemptPaths": [
+      "/api/v1/auth/login",
+      "/api/v1/auth/logout",
+      "/-/healthz"
+    ],
+    "failureStatus": 401,
+    "failureCode": "E_UNAUTHORIZED",
+    "failureMessage": "CSRF 校验失败：请刷新页面重试；脚本调用请检查请求头为 X-Kore-CSRF 且与 kore_csrf cookie 一致。"
+  },
+  "auth": {
+    "sessionCookie": "kore_session",
+    "cookieAttributes": "HttpOnly; SameSite=Strict; 默认 7 天滑动，绝对上限 30 天",
+    "csrfCookie": "kore_csrf (非 HttpOnly，双提交需前端可读)"
+  },
+  "errorEnvelope": {
+    "type": "errorBody",
+    "fields": [
+      "code",
+      "message",
+      "detail",
+      "hint",
+      "requires_restart"
+    ],
+    "note": "成功体直接返回业务结果；错误体固定三字段 + 可选 hint / requires_restart。"
+  },
+  "invoke": {
+    "method": "POST",
+    "path": "/api/v1/invoke/{plugin}/{method}",
+    "methodFormat": "<plugin-id>.<action>（完整限定名，内核原样转发）",
+    "requestType": "插件方法参数对象（按插件 info.json 声明）",
+    "responseType": "插件方法结果 payload",
+    "csrf": true
+  },
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/captcha",
+      "handler": "handleCaptcha",
+      "requestType": null,
+      "responseType": "captchaBody",
+      "errorCodes": [
+        "E_RATELIMIT",
+        "E_UNSUPPORTED",
+        "E_INTERNAL"
+      ],
+      "csrf": false,
+      "auth": "public",
+      "usedBy": [
+        "shell/login"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "handler": "handleLogin",
+      "requestType": "loginRequest",
+      "responseType": "sessionBody",
+      "errorCodes": [
+        "E_INVALID",
+        "E_UNAUTHORIZED",
+        "E_CAPTCHA_REQUIRED",
+        "E_CAPTCHA_INVALID",
+        "E_2FA_REQUIRED",
+        "E_2FA_INVALID",
+        "E_RATELIMIT",
+        "E_INTERNAL"
+      ],
+      "csrf": false,
+      "auth": "public",
+      "usedBy": [
+        "shell/login"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/logout",
+      "handler": "handleLogout",
+      "requestType": null,
+      "responseType": "sessionBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "settings",
+        "shell/auth"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/session",
+      "handler": "handleSession",
+      "requestType": null,
+      "responseType": "sessionBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "settings",
+        "shell/auth",
+        "user-center"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/password",
+      "handler": "handleChangePassword",
+      "requestType": "changePasswordRequest",
+      "responseType": "sessionBody",
+      "errorCodes": [
+        "E_INVALID",
+        "E_UNAUTHORIZED",
+        "E_UNSUPPORTED",
+        "E_INTERNAL"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "settings"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/-/healthz",
+      "handler": "handleHealthz",
+      "requestType": null,
+      "responseType": "healthBody",
+      "errorCodes": [],
+      "csrf": false,
+      "auth": "public",
+      "usedBy": [
+        "shell/client"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/-/onboarding",
+      "handler": "handleInstallState",
+      "requestType": null,
+      "responseType": "onboardingBody",
+      "errorCodes": [
+        "E_UNSUPPORTED"
+      ],
+      "csrf": false,
+      "auth": "public",
+      "usedBy": [
+        "shell"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/onboarding/done",
+      "handler": "handleOnboardingDone",
+      "requestType": null,
+      "responseType": "onboardingBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_STORE",
+        "E_UNSUPPORTED"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "shell"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/system/info",
+      "handler": "handleSystemInfo",
+      "requestType": null,
+      "responseType": "systemInfo",
+      "errorCodes": [
+        "E_UNAUTHORIZED"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "dashboard",
+        "health",
+        "shell/auth"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/system/metrics",
+      "handler": "handleSystemMetrics",
+      "requestType": null,
+      "responseType": "metricsBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_2FA_REQUIRED",
+        "E_2FA_INVALID",
+        "E_IP_DENIED",
+        "E_UNSUPPORTED"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "dashboard",
+        "health",
+        "monitor"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/system/disk-usage",
+      "handler": "handleDiskUsage",
+      "requestType": null,
+      "responseType": "diskUsageBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "disk-analysis"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/system/upgrade",
+      "handler": "handleUpgradeStatus",
+      "requestType": null,
+      "responseType": "SelfUpdateStatus",
+      "errorCodes": [
+        "E_UNAUTHORIZED"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "health",
+        "settings"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/system/upgrade",
+      "handler": "handleUpgradeStart",
+      "requestType": "SelfUpdateRequest",
+      "responseType": "SelfUpdateJob",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "settings"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/system/upgrade/jobs/{id}",
+      "handler": "handleUpgradeJob",
+      "requestType": null,
+      "responseType": "SelfUpdateJob",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_NOTFOUND"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "settings"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/system/upgrade/rollback",
+      "handler": "handleUpgradeRollback",
+      "requestType": "SelfUpdateRollbackRequest",
+      "responseType": "SelfUpdateJob",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "settings"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/system/restart/confirm-token",
+      "handler": "handleRestartConfirmToken",
+      "requestType": null,
+      "responseType": "confirmTokenBodyWithReason",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "shell"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/system/restart",
+      "handler": "handleSystemRestart",
+      "requestType": "restartRequest",
+      "responseType": null,
+      "errorCodes": [
+        "E_INVALID",
+        "E_UNAUTHORIZED"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "shell"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/system/config",
+      "handler": "handleConfigWrite",
+      "requestType": "ConfigUpdates",
+      "responseType": "ConfigWriteResult",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID",
+        "E_UNSUPPORTED"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "shell"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/plugins",
+      "handler": "handlePlugins",
+      "requestType": null,
+      "responseType": "pluginList",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INTERNAL"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "appdeploy",
+        "backup",
+        "batch",
+        "cert-lifecycle",
+        "container",
+        "dashboard",
+        "db",
+        "db-tables",
+        "discover",
+        "fault-drill",
+        "files",
+        "health",
+        "logs",
+        "plugins",
+        "process",
+        "redis",
+        "report",
+        "runtimes",
+        "service",
+        "sites",
+        "ssl",
+        "store",
+        "tasks",
+        "terminal",
+        "topology"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/plugins/{id}/enable",
+      "handler": "handleEnable",
+      "requestType": null,
+      "responseType": "PluginStatus",
+      "errorCodes": [
+        "E_UNAUTHORIZED"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "plugins"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/plugins/{id}/disable",
+      "handler": "handleDisable",
+      "requestType": null,
+      "responseType": "PluginStatus",
+      "errorCodes": [
+        "E_UNAUTHORIZED"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "plugins"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/plugins/{id}",
+      "handler": "handlePluginUninstall",
+      "requestType": null,
+      "responseType": null,
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INTERNAL",
+        "E_INVALID",
+        "E_NOTFOUND",
+        "E_UNSUPPORTED"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "plugins"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/plugins/{id}/root-action/{action}/confirm-token",
+      "handler": "handleConfirmToken",
+      "requestType": null,
+      "responseType": "confirmTokenBody",
+      "errorCodes": [
+        "E_INVALID",
+        "E_UNAUTHORIZED",
+        "E_UNSUPPORTED"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "sshguard"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/invoke/{plugin}/{method}",
+      "handler": "handleInvoke",
+      "requestType": null,
+      "responseType": null,
+      "errorCodes": [
+        "E_INVALID",
+        "E_LIMIT",
+        "E_INTERNAL",
+        "E_NOTFOUND",
+        "E_CONFLICT",
+        "E_UPSTREAM",
+        "E_UNAUTHORIZED"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "appdeploy",
+        "backup",
+        "batch",
+        "calendar",
+        "cert-lifecycle",
+        "container",
+        "dashboard",
+        "db",
+        "db-tables",
+        "discover",
+        "dns",
+        "files",
+        "firewall",
+        "integrity",
+        "log-alerts",
+        "logs",
+        "monitor",
+        "network",
+        "plugins",
+        "process",
+        "redis",
+        "report",
+        "runtimes",
+        "service",
+        "sites",
+        "slowquery",
+        "sshguard",
+        "ssl",
+        "sysconfig",
+        "tasks",
+        "terminal",
+        "topology",
+        "waf"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events",
+      "handler": "handleEvents",
+      "requestType": null,
+      "responseType": null,
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_UNSUPPORTED"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "store"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/store/plugins",
+      "handler": "handleStorePlugins",
+      "requestType": null,
+      "responseType": "storeList",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_NOTFOUND"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "sites",
+        "store"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/store/refresh",
+      "handler": "handleStoreRefresh",
+      "requestType": null,
+      "responseType": null,
+      "errorCodes": [
+        "E_UNAUTHORIZED"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "plugins",
+        "store"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/store/presets",
+      "handler": "handleStorePresets",
+      "requestType": null,
+      "responseType": "storePresets",
+      "errorCodes": [
+        "E_UNAUTHORIZED"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "store"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/store/install",
+      "handler": "handleStoreInstall",
+      "requestType": "storeInstallRequest",
+      "responseType": "storeInstallResponse",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID",
+        "E_UNSUPPORTED"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "plugins",
+        "sites",
+        "store"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/audit",
+      "handler": "handleAudit",
+      "requestType": null,
+      "responseType": "auditListBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID",
+        "E_UNSUPPORTED"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "config-drift",
+        "report",
+        "settings"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/alerts",
+      "handler": "handleAlertsList",
+      "requestType": null,
+      "responseType": "alertsListBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "alert-rules",
+        "dashboard",
+        "health",
+        "monitor",
+        "report"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/alerts",
+      "handler": "handleAlertsWrite",
+      "requestType": null,
+      "responseType": "AlertRecord",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "alert-rules"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/webhook",
+      "handler": "handleWebhookList",
+      "requestType": null,
+      "responseType": null,
+      "errorCodes": [
+        "E_UNAUTHORIZED"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "webhook"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/webhook",
+      "handler": "handleWebhookCreate",
+      "requestType": null,
+      "responseType": "webhookCreateResp",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "webhook"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/webhook/{id}",
+      "handler": "handleWebhookUpdate",
+      "requestType": null,
+      "responseType": "webhookUpdateResp",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_NOTFOUND"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "webhook"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/webhook/{id}",
+      "handler": "handleWebhookDelete",
+      "requestType": null,
+      "responseType": "webhookDeleteResp",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_NOTFOUND"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "webhook"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/webhook/{id}/test",
+      "handler": "handleWebhookTest",
+      "requestType": null,
+      "responseType": "webhookTestResp",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID",
+        "E_NOTFOUND"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "webhook"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/snapshots",
+      "handler": "handleSnapshotsList",
+      "requestType": null,
+      "responseType": "snapshotListBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INTERNAL"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "config-drift",
+        "snapshot"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/snapshots",
+      "handler": "handleSnapshotsCreate",
+      "requestType": "snapshotCreateRequest",
+      "responseType": null,
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INTERNAL",
+        "E_INVALID"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "snapshot"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/snapshots/{id}/diff",
+      "handler": "handleSnapshotsDiff",
+      "requestType": null,
+      "responseType": "snapshotDiffBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INTERNAL",
+        "E_NOTFOUND"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "config-drift",
+        "snapshot"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/snapshots/{id}/rollback",
+      "handler": "handleSnapshotsRollback",
+      "requestType": "snapshotRollbackRequest",
+      "responseType": "snapshotRollbackBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INTERNAL",
+        "E_INVALID",
+        "E_NOTFOUND"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "config-drift",
+        "snapshot"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/snapshots/{id}",
+      "handler": "handleSnapshotsDelete",
+      "requestType": null,
+      "responseType": "snapshotDeleteBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INTERNAL",
+        "E_INVALID",
+        "E_NOTFOUND"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "snapshot"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/scheduler/tasks",
+      "handler": "handleSchedulerList",
+      "requestType": null,
+      "responseType": "schedulerListBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "backup",
+        "calendar",
+        "cert-lifecycle",
+        "dashboard",
+        "health",
+        "integrity",
+        "ssl",
+        "tasks"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/scheduler/tasks",
+      "handler": "handleSchedulerCreate",
+      "requestType": "scheduler.CreateInput",
+      "responseType": "scheduler.Task",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID",
+        "E_NOTFOUND",
+        "E_CONFLICT",
+        "E_INTERNAL"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "backup",
+        "tasks"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/scheduler/tasks/{id}",
+      "handler": "handleSchedulerUpdate",
+      "requestType": "scheduler.UpdateInput",
+      "responseType": "scheduler.Task",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID",
+        "E_NOTFOUND",
+        "E_CONFLICT",
+        "E_INTERNAL"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "tasks"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/scheduler/tasks/{id}/runs",
+      "handler": "handleSchedulerRuns",
+      "requestType": null,
+      "responseType": "schedulerRunsBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "tasks"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/scheduler/tasks/{id}/run",
+      "handler": "handleSchedulerRun",
+      "requestType": null,
+      "responseType": "scheduler.Run",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID",
+        "E_NOTFOUND",
+        "E_CONFLICT",
+        "E_INTERNAL"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "tasks"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/scheduler/tasks/{id}",
+      "handler": "handleSchedulerDelete",
+      "requestType": null,
+      "responseType": "schedulerDeletedBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID",
+        "E_NOTFOUND",
+        "E_CONFLICT",
+        "E_INTERNAL"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "backup",
+        "tasks"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/migrate/export",
+      "handler": "handleMigrateExport",
+      "requestType": null,
+      "responseType": null,
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INTERNAL"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "migrate"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/migrate/preview",
+      "handler": "handleMigratePreview",
+      "requestType": "migrateRequest",
+      "responseType": null,
+      "errorCodes": [
+        "E_UNAUTHORIZED"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "migrate"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/migrate/apply",
+      "handler": "handleMigrateApply",
+      "requestType": "migrateRequest",
+      "responseType": null,
+      "errorCodes": [
+        "E_INTERNAL",
+        "E_INVALID",
+        "E_NOTFOUND",
+        "E_UNAUTHORIZED"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "migrate"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/log-alerts",
+      "handler": "handleLogAlertsList",
+      "requestType": null,
+      "responseType": null,
+      "errorCodes": [
+        "E_UNAUTHORIZED"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "log-alerts"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/log-alerts",
+      "handler": "handleLogAlertsCreate",
+      "requestType": null,
+      "responseType": "logAlertResp",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "log-alerts"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/log-alerts/scan",
+      "handler": "handleLogAlertsScan",
+      "requestType": null,
+      "responseType": null,
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "log-alerts"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/log-alerts/{id}",
+      "handler": "handleLogAlertsUpdate",
+      "requestType": null,
+      "responseType": "logAlertResp",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID",
+        "E_NOTFOUND"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "log-alerts"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/log-alerts/{id}",
+      "handler": "handleLogAlertsDelete",
+      "requestType": null,
+      "responseType": "logAlertDeleteResp",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_NOTFOUND"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "log-alerts"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/security/status",
+      "handler": "handleSecurityStatus",
+      "requestType": null,
+      "responseType": "securityStatusBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "user-center"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/security/overview",
+      "handler": "handleSecurityOverview",
+      "requestType": null,
+      "responseType": "securityOverviewBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_UNSUPPORTED"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "user-center"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/security/sessions",
+      "handler": "handleSessionsList",
+      "requestType": null,
+      "responseType": "sessionListBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_UNSUPPORTED"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "user-center"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/security/sessions/{id}",
+      "handler": "handleSessionRevoke",
+      "requestType": null,
+      "responseType": "sessionRevokedBody",
+      "errorCodes": [
+        "E_INVALID",
+        "E_UNAUTHORIZED",
+        "E_UNSUPPORTED"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "user-center"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/security/sessions/revoke-others",
+      "handler": "handleSessionRevokeOthers",
+      "requestType": null,
+      "responseType": "sessionsRevokedBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_UNSUPPORTED"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "user-center"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/security/login-records",
+      "handler": "handleLoginRecords",
+      "requestType": null,
+      "responseType": "loginRecordsBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID",
+        "E_UNSUPPORTED"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "user-center"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/security/tokens",
+      "handler": "handleTokenList",
+      "requestType": null,
+      "responseType": "tokenListBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "user-center"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/security/tokens",
+      "handler": "handleTokenCreate",
+      "requestType": "tokenCreateRequest",
+      "responseType": "tokenCreatedBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "user-center"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/security/tokens/{id}",
+      "handler": "handleTokenRevoke",
+      "requestType": null,
+      "responseType": null,
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "user-center"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/security/totp/begin",
+      "handler": "handleTOTPBegin",
+      "requestType": "totpBeginRequest",
+      "responseType": "totpBeginBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "user-center"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/security/totp/enable",
+      "handler": "handleTOTPEnable",
+      "requestType": "totpEnableRequest",
+      "responseType": "securityStatusBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "user-center"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/security/totp/disable",
+      "handler": "handleTOTPDisable",
+      "requestType": "totpDisableRequest",
+      "responseType": "securityStatusBody",
+      "errorCodes": [
+        "E_UNAUTHORIZED"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "user-center"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/security/ipallow",
+      "handler": "handleIPAllowGet",
+      "requestType": null,
+      "responseType": null,
+      "errorCodes": [
+        "E_UNAUTHORIZED"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "user-center"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/security/ipallow",
+      "handler": "handleIPAllowSet",
+      "requestType": "ipAllowRequest",
+      "responseType": null,
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "user-center"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/plugin-assets/{id}@{version}/{file}",
+      "handler": "handlePluginAsset",
+      "requestType": null,
+      "responseType": null,
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_NOTFOUND"
+      ],
+      "csrf": false,
+      "auth": "session",
+      "usedBy": [
+        "panel-web"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/",
+      "handler": "handleIndex",
+      "requestType": null,
+      "responseType": null,
+      "errorCodes": [],
+      "csrf": false,
+      "auth": "public",
+      "usedBy": [
+        "shell"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/assets/{file}",
+      "handler": "handleAsset",
+      "requestType": null,
+      "responseType": null,
+      "errorCodes": [
+        "E_NOTFOUND"
+      ],
+      "csrf": false,
+      "auth": "public",
+      "usedBy": [
+        "shell"
+      ]
+    }
+  ]
+}

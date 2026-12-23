@@ -1,0 +1,217 @@
+{
+  "contract": "panel.ui.v1",
+  "kind": "page-states",
+  "stateNames": [
+    "loading",
+    "empty",
+    "error",
+    "denied",
+    "success"
+  ],
+  "appliesTo": [
+    "dashboard",
+    "sites",
+    "batch",
+    "runtimes",
+    "appdeploy",
+    "container",
+    "db",
+    "db-tables",
+    "slowquery",
+    "redis",
+    "files",
+    "backup",
+    "store",
+    "plugins",
+    "monitor",
+    "health",
+    "report",
+    "topology",
+    "disk-analysis",
+    "logs",
+    "process",
+    "service",
+    "alert-rules",
+    "fault-drill",
+    "log-alerts",
+    "tasks",
+    "calendar",
+    "macros",
+    "firewall",
+    "waf",
+    "sshguard",
+    "dns",
+    "network",
+    "ssl",
+    "cert-lifecycle",
+    "integrity",
+    "discover",
+    "terminal",
+    "settings",
+    "webhook",
+    "sysconfig",
+    "user-center",
+    "snapshot",
+    "migrate",
+    "config-drift"
+  ],
+  "defaults": {
+    "loading": {
+      "variant": "skeleton",
+      "showAfterMs": 300,
+      "skeletonLines": 4,
+      "textKey": "common.loading",
+      "ariaLive": "polite",
+      "cancelOnNavigate": true
+    },
+    "empty": {
+      "textKey": "common.empty",
+      "primaryAction": "required",
+      "actionKind": "inline",
+      "actionTarget": null,
+      "illustration": false
+    },
+    "error": {
+      "presentation": "inline",
+      "textKey": "common.error",
+      "hintKey": "common.errorHint",
+      "showCodeInDetails": true,
+      "retry": true,
+      "sessionExpiredAction": "redirect-login",
+      "networkTextKey": "common.networkError"
+    },
+    "denied": {
+      "httpStatuses": [
+        401,
+        403
+      ],
+      "unauthorizedAction": "redirect-login",
+      "forbiddenAction": "inline-message",
+      "textKey": "common.unavailable",
+      "hideNavigation": false,
+      "rootRequiredAction": "inline-message"
+    },
+    "success": {
+      "staleWhileRefresh": true,
+      "preserveScroll": true,
+      "announce": false
+    }
+  },
+  "specialCases": [
+    {
+      "pageId": "dashboard",
+      "state": "empty",
+      "override": {
+        "textKey": "common.empty",
+        "primaryAction": "required",
+        "actionKind": "navigate",
+        "actionTarget": "#/store/store",
+        "reason": "插件缺失时引导去商店，而不是只显示空。"
+      }
+    },
+    {
+      "pageId": "files",
+      "state": "empty",
+      "override": {
+        "textKey": "common.empty",
+        "primaryAction": "required",
+        "actionKind": "inline",
+        "actionTarget": "upload",
+        "reason": "空目录的主操作是上传。"
+      }
+    },
+    {
+      "pageId": "terminal",
+      "state": "empty",
+      "override": {
+        "textKey": "common.empty",
+        "primaryAction": "required",
+        "actionKind": "inline",
+        "actionTarget": "create-session",
+        "reason": "终端空态需要新建会话。"
+      }
+    },
+    {
+      "pageId": "db",
+      "state": "empty",
+      "override": {
+        "actionKind": "navigate",
+        "actionTarget": "#/store/store",
+        "reason": "没有可用数据库连接时去商店安装连接插件。"
+      }
+    },
+    {
+      "pageId": "db-tables",
+      "state": "empty",
+      "override": {
+        "actionKind": "inline",
+        "actionTarget": "select-instance",
+        "reason": "先选连接与库。"
+      }
+    },
+    {
+      "pageId": "redis",
+      "state": "empty",
+      "override": {
+        "actionKind": "navigate",
+        "actionTarget": "#/store/store",
+        "reason": "未检测到 Redis 服务时引导安装/启用插件。"
+      }
+    },
+    {
+      "pageId": "logs",
+      "state": "empty",
+      "override": {
+        "primaryAction": "optional",
+        "actionKind": "inline",
+        "actionTarget": "clear-filter",
+        "reason": "空结果多由筛选造成。"
+      }
+    },
+    {
+      "pageId": "macros",
+      "state": "empty",
+      "override": {
+        "actionKind": "inline",
+        "actionTarget": "start-recording",
+        "reason": "空态主操作是开始录制。"
+      }
+    },
+    {
+      "pageId": "calendar",
+      "state": "empty",
+      "override": {
+        "actionKind": "navigate",
+        "actionTarget": "#/tasks/tasks",
+        "reason": "没有计划任务时去任务页新建。"
+      }
+    },
+    {
+      "pageId": "settings",
+      "state": "loading",
+      "override": {
+        "variant": "spinner",
+        "skeletonLines": 0,
+        "reason": "设置页是少量表单，骨架反而闪。"
+      }
+    },
+    {
+      "pageId": "sshguard",
+      "state": "denied",
+      "override": {
+        "forbiddenAction": "inline-message",
+        "rootRequiredAction": "inline-message",
+        "reason": "root 授权缺失是可操作提示，不踢回登录。"
+      }
+    },
+    {
+      "pageId": "store",
+      "state": "loading",
+      "override": {
+        "variant": "skeleton",
+        "skeletonLines": 6,
+        "reason": "商店是卡片网格。"
+      }
+    }
+  ]
+}
