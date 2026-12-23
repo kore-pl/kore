@@ -573,3 +573,12 @@ $ git status -sb | head -1
 
 - 未推 tag、未 force、未改配置、未 commit；github / gitee 未动。
 - 工作树未提交改动未进入推送。
+
+## 第八批：GitHub main 分叉根因分析（2026-12-23，只读）
+
+`git fetch https://github.com/kore-pl/kore.git main:refs/remotes/github/main` 成功（EXIT=0）。
+- 计数：`git rev-list --left-right --count github/main...HEAD` = **25 25?** 实测 `25 120`（GitHub 独有 25，本地独有 120）；merge-base = `88f9c71`（2026-12-06 v0.1.16）。
+- GitHub 独有的 25 个提交是 2026-12-06～12-08 的真实工作（verify-package 子命令、conflicts 互斥检查、i18n 519 键、sysconfig 写入口、发版链校验）。
+- 用 patch-id 对照：这些提交在本地历史中**没有同 patch 的副本**（例外：一条 docs 登记），但**功能在本地已以其它实现存在**（`cmd/kored/verify_package.go`、`internal/core/installer/conflicts.go`、en-US 1502 键）。
+- 结论：两条线是同一时期、不同 clone 的并行实现，内容高度重叠但不逐字相同；直接 merge 会在已删除的旧前端文件上大量冲突，force-push 又会丢掉这 25 个提交。**按项目纪律（禁 force push main / 禁 rebase）推荐：GitHub 镜像保持现状不动，作为只读归档；** 已在本地建 `github-main-20261206` 分支指向 `github/main` 保留历史。
+- 若用户要对齐：唯一合规路径是 merge（需人工解决冲突，并复核不复活旧前端文件），或用户明确授权后 force-push 并用该分支保底。
