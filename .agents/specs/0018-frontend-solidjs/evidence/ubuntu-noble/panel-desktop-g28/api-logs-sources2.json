@@ -1,0 +1,1 @@
+{"sources":[{"name":"kore","file":"serve.out","type":"file","exists":true,"readable":true,"size_bytes":2966,"modified_at":"2026-12-23T09:26:19Z"},{"name":"denied","file":"denied.log","type":"file","exists":true,"readable":false,"size_bytes":21,"modified_at":"2026-12-23T09:26:18Z","note":"权限不足，无法读取来源"}],"count":2}
