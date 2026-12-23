@@ -582,3 +582,47 @@ $ git status -sb | head -1
 - 用 patch-id 对照：这些提交在本地历史中**没有同 patch 的副本**（例外：一条 docs 登记），但**功能在本地已以其它实现存在**（`cmd/kored/verify_package.go`、`internal/core/installer/conflicts.go`、en-US 1502 键）。
 - 结论：两条线是同一时期、不同 clone 的并行实现，内容高度重叠但不逐字相同；直接 merge 会在已删除的旧前端文件上大量冲突，force-push 又会丢掉这 25 个提交。**按项目纪律（禁 force push main / 禁 rebase）推荐：GitHub 镜像保持现状不动，作为只读归档；** 已在本地建 `github-main-20261206` 分支指向 `github/main` 保留历史。
 - 若用户要对齐：唯一合规路径是 merge（需人工解决冲突，并复核不复活旧前端文件），或用户明确授权后 force-push 并用该分支保底。
+
+---
+
+## kore 主仓批量推送 · 2026-12-23 23:39
+
+推送前：
+
+```
+$ git rev-parse HEAD
+3e390aabaf7f72187e51bf1de22412e334e81595
+$ git ls-remote origin refs/heads/main
+275b35864b1756d2ebfcfb56f1aa4f8aa82bbd85	refs/heads/main
+$ git rev-list --count origin/main..HEAD
+6
+```
+
+推送（HTTPS + `/tmp` 临时凭证副本 + 环境变量覆盖 helper，不改配置、不打印凭据）：
+
+```
+$ cp ~/.git-credentials /tmp/kc-git-credentials && chmod 600 /tmp/kc-git-credentials
+$ GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=2 \
+    GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0= \
+    GIT_CONFIG_KEY_1=credential.helper GIT_CONFIG_VALUE_1='store --file=/tmp/kc-git-credentials' \
+    git push origin main
+EXIT=0
+To https://gitea.iouf.cn/kore-pl/kore.git
+   275b358..3e390aa  main -> main
+```
+
+推送后核对：
+
+```
+$ git rev-parse HEAD
+3e390aabaf7f72187e51bf1de22412e334e81595
+$ git ls-remote origin refs/heads/main
+3e390aabaf7f72187e51bf1de22412e334e81595	refs/heads/main
+$ git status -sb | head -1
+## main...origin/main
+```
+
+→ 远端 sha == 本地 HEAD，一致。
+
+- 未推 tag、未 force、未改配置、未 commit；github / gitee 未动。
+- 工作树未提交改动未进入推送。
