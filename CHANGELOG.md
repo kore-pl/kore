@@ -13,6 +13,11 @@
 
 - 主壳静态资源由逐文件路由改为 Vite 产物托管：入口两件 + 按需 chunk，新增视图不再需要改 Go 路由或 embed 清单。
 
+
+### Removed
+
+- **旧原生前端资产**：SolidJS 主壳（ADR-0080 阶段1）取代的 68 个文件（`web/*.js`、`web/i18n/*.js`、旧 `web/*.css`）已删除；构建、embed 与静态托管只用 `web/src/**` + Vite 产物。配套同步 `frontend-check.sh`、`copy-consistency-check.sh` 与相关文档引用。
+
 ## [0.1.20] - 2026-12-12
 
 > 本次是 **ADR-0079 R5 四位 mode 绕过缺陷修复的一版**：`dir_provision` 原用 `os.FileMode.Perm()` 判定既有目录 / 内嵌文件权限，剥掉 setuid / setgid / sticky 位，导致 `4755` / `2755` / `1755` 被当成 `0755` 幂等 no-op 放行并谎报审计；本版改用完整四位 mode（只剥文件类型位）判定，特殊位一律 REJECT，审计 end 如实回显真实 mode。

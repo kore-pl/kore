@@ -19,12 +19,11 @@
 #         market / install*.sh 缺失记 SKIP 并计数，不 FAIL，但必须打印缺失路径（避免「扫了个寂寞」还全绿）。
 # 规则C4：--self-test —— 临时目录复制真源与目标：干净副本断言 exit 0；逐项注入漂移
 #         （12 项生产级 / 8 项基础级 / 18–22 个插件仓库 / 22 项能力域——12 / 23 个产品插件 /
-#         9 类场景预设 / store.js 内漂移 / AGENTS 区间 / DETAIL 译文 / RESOURCE-MODEL 个插件里 /
-#         settings.js 产品数）断言 exit 非 0；真源缺失断言非 0；目标缺失断言 SKIP 且 exit 0；
+#         9 类场景预设 / AGENTS 区间 / DETAIL 译文 / RESOURCE-MODEL 个插件里）断言 exit 非 0；真源缺失断言非 0；目标缺失断言 SKIP 且 exit 0；
 #         历史文档（MILESTONE-* / PLAN / ADR）注入旧口径断言仍 exit 0（显式排除回写）。
 #         自测通过=0，自测失败=1。
-# 范围：README.md / AGENTS.md / docs/DETAIL*.md / docs/RESOURCE-MODEL.md / web/store.js /
-#       web/plugins-view.js / web/settings.js / ../kore-plugins/market/index.html /
+# 范围：README.md / AGENTS.md / docs/DETAIL*.md / docs/RESOURCE-MODEL.md /
+#       ../kore-plugins/market/index.html /
 #       scripts/install*.sh。
 # 显式排除（历史文档不回写，G-06 口径）：docs/MILESTONE-*.md（里程碑时点验收快照）、
 #       docs/PLAN.md（历史规划快照）、docs/DECISIONS/*.md（ADR 只追加不重写，旧值/旧备选允许保留）；
@@ -293,9 +292,6 @@ def collect_targets(root):
         ("README.md", os.path.join(root, "README.md")),
         ("AGENTS.md", os.path.join(root, "AGENTS.md")),
         ("docs/RESOURCE-MODEL.md", os.path.join(root, "docs", "RESOURCE-MODEL.md")),
-        ("web/store.js", os.path.join(root, "web", "store.js")),
-        ("web/plugins-view.js", os.path.join(root, "web", "plugins-view.js")),
-        ("web/settings.js", os.path.join(root, "web", "settings.js")),
         (
             "../kore-plugins/market/index.html",
             os.path.join(root, "..", "kore-plugins", "market", "index.html"),
@@ -474,9 +470,6 @@ def _make_fixture(real_root, base):
         "README.md",
         "AGENTS.md",
         "docs/RESOURCE-MODEL.md",
-        "web/store.js",
-        "web/plugins-view.js",
-        "web/settings.js",
     ):
         src = os.path.join(real_root, rel)
         if not os.path.isfile(src):
@@ -545,6 +538,11 @@ def _write_history_drift(root):
 
 def selftest():
     real_root = DEFAULT_ROOT
+    # 期望里的「实际仓库数」跟随真源目录，不硬编码（插件仓增减时自测不误红）。
+    repo_count = str(len([
+        d for d in glob.glob(os.path.join(os.path.dirname(real_root), "kore-plugin-*"))
+        if os.path.isdir(d)
+    ]))
     tmp = tempfile.mkdtemp(prefix="kore-copy-selftest-")
     failed = 0
     cases = [
@@ -565,7 +563,7 @@ def selftest():
             "drift-repo-range",
             lambda root: _append(os.path.join(root, "README.md"), "\n自测漂移：18–22 个插件仓库。\n"),
             False,
-            ["18–22 个插件仓库", "24"],
+            ["18–22 个插件仓库", repo_count],
         ),
         (
             "drift-domains-legacy",
@@ -588,20 +586,12 @@ def selftest():
             ["9 类场景预设", "8"],
         ),
         (
-            "drift-store",
-            lambda root: _append(
-                os.path.join(root, "web", "store.js"), "\n// 自测漂移：22 项能力域——12 项生产级\n"
-            ),
-            False,
-            ["web/store.js", "12 项生产级"],
-        ),
-        (
             "drift-agents-repos",
             lambda root: _append(
                 os.path.join(root, "AGENTS.md"), "\n自测漂移：18–22 个插件仓库。\n"
             ),
             False,
-            ["AGENTS.md", "18–22 个插件仓库", "24"],
+            ["AGENTS.md", "18–22 个插件仓库", repo_count],
         ),
         (
             "drift-detail-lang",
@@ -610,7 +600,7 @@ def selftest():
                 "\n自测漂移：18–22 independent plugin repositories.\n",
             ),
             False,
-            ["DETAIL.en.md", "18–22 independent plugin repositories", "24"],
+            ["DETAIL.en.md", "18–22 independent plugin repositories", repo_count],
         ),
         (
             "drift-resource-model",
@@ -619,15 +609,7 @@ def selftest():
                 "\n自测漂移：22 个插件里大多数不应常驻。\n",
             ),
             False,
-            ["RESOURCE-MODEL.md", "22 个插件里", "24"],
-        ),
-        (
-            "drift-settings-product",
-            lambda root: _append(
-                os.path.join(root, "web", "settings.js"), "\n// 自测漂移：23 产品 + echo\n"
-            ),
-            False,
-            ["web/settings.js", "23 产品", "20"],
+            ["RESOURCE-MODEL.md", "22 个插件里", repo_count],
         ),
         (
             "excluded-history",
@@ -643,9 +625,9 @@ def selftest():
         ),
         (
             "missing-target",
-            lambda root: os.remove(os.path.join(root, "web", "store.js")),
+            lambda root: os.remove(os.path.join(root, "README.md")),
             True,
-            ["[SKIP]", "store.js"],
+            ["[SKIP]", "README.md"],
         ),
     ]
     try:

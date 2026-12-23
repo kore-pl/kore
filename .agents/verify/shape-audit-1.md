@@ -89,19 +89,19 @@
 
 - 元数据：[kore-plugin-waf/info.json:13-32](../../../kore-plugin-waf/info.json#L13-L32)，18 个业务方法：`status / rules / logs / bans / ban / unban / toggle / config.get/set / rule.add/remove/toggle / l7.status/enable/disable / l7.p1Status/p1Enable/p1Disable`。
 - 后端分发：[internal/wafop/call.go:73-131](../../../kore-plugin-waf/internal/wafop/call.go#L73-L131) 逐项实现；网络层数据面为 kore 自有 nft 表（封禁集合、SYN 扫描限速、单 IP 并发上限），[info.json:47-280](../../../kore-plugin-waf/info.json#L47-L280) 列 root actions。
-- 前端：[web/waf.js](../../web/waf.js) 2252 行，主要面板：模式与等级（209–565）、封禁名单（381–483）、CC 限流（557–905）、P1 流量规则（906–1486）、命中分析（1487–1624）、自定义规则与日志（1626–1820）。
+- 前端：`web/waf.js` 2252 行，主要面板：模式与等级（209–565）、封禁名单（381–483）、CC 限流（557–905）、P1 流量规则（906–1486）、命中分析（1487–1624）、自定义规则与日志（1626–1820）。
 
 | 竞品能力 | 我方判定 | 源码证据 | 缺口说明 |
 | --- | --- | --- | --- |
-| W1 概览 / 大屏 | 无 | [web/waf.js:1487-1624](../../web/waf.js#L1487-L1624) 只有命中分析 Top8 | 无攻击地图、无 QPS/流量趋势、无 KPI 大屏、无 7 天趋势、无实时事件流。 |
-| W2 网站级防护 | 部分 | [internal/wafop/p1.go:20-27](../../../kore-plugin-waf/internal/wafop/p1.go#L20-L27)、[web/waf.js:906-1486](../../web/waf.js#L906-L1486) | P1 覆盖 site 管理的 vhost，但无「按站点开关/阈值/规则」列表与单站表单；CC 是全站单片段。 |
-| W3 黑白名单 | 部分 | [internal/wafop/call.go:300-370](../../../kore-plugin-waf/internal/wafop/call.go#L300-L370)、[web/waf.js:381-483](../../web/waf.js#L381-L483) | 只有 IP/CIDR 封禁/解封；无 URL/UA 名单、无导入导出、无「加白 URL」误报处置。 |
+| W1 概览 / 大屏 | 无 | `web/waf.js:1487-1624` 只有命中分析 Top8 | 无攻击地图、无 QPS/流量趋势、无 KPI 大屏、无 7 天趋势、无实时事件流。 |
+| W2 网站级防护 | 部分 | [internal/wafop/p1.go:20-27](../../../kore-plugin-waf/internal/wafop/p1.go#L20-L27)、`web/waf.js:906-1486` | P1 覆盖 site 管理的 vhost，但无「按站点开关/阈值/规则」列表与单站表单；CC 是全站单片段。 |
+| W3 黑白名单 | 部分 | [internal/wafop/call.go:300-370](../../../kore-plugin-waf/internal/wafop/call.go#L300-L370)、`web/waf.js:381-483` | 只有 IP/CIDR 封禁/解封；无 URL/UA 名单、无导入导出、无「加白 URL」误报处置。 |
 | W4 地区限制 | 无 | `grep -rni "region\|地区" kore-plugin-waf/internal` 零命中 | 源码无国家/省市维度。 |
 | W5 流量限制 / CC | 部分 | [internal/wafop/l7.go:15-56](../../../kore-plugin-waf/internal/wafop/l7.go#L15-L56) | 仅全站单片段 rate/burst/status；无按 URL、按 IP+UA 维度，无 Attack/404 rate limit。 |
-| W6 自定义规则 | 部分 | [web/waf.js:1630-1644](../../web/waf.js#L1630-L1644) | nft 6 个匹配器（IP/端口/连接状态/SYN）；非 HTTP 16 维度 And/Or 编排。 |
-| W7 CMS 专属规则 | 部分 | [web/waf.js:906-1486](../../web/waf.js#L906-L1486) | P1 有 UA/目录扫描/防盗链，但不是 CMS CVE 虚拟补丁清单。 |
-| W8 防护事件 | 部分 | [web/waf.js:1793-1820](../../web/waf.js#L1793-L1820) | 日志列表与 Top 聚合；无多条件筛选、原始报文详情、临时拉黑记录视图、规则命中审计页。 |
-| W9 攻击报表 | 部分 | [web/waf.js:1499-1524](../../web/waf.js#L1499-L1524) | 仅有 Top8 IP / Top8 规则条形图；无 IP/URI 时间范围报表、无导出、无 AI 分析。 |
+| W6 自定义规则 | 部分 | `web/waf.js:1630-1644` | nft 6 个匹配器（IP/端口/连接状态/SYN）；非 HTTP 16 维度 And/Or 编排。 |
+| W7 CMS 专属规则 | 部分 | `web/waf.js:906-1486` | P1 有 UA/目录扫描/防盗链，但不是 CMS CVE 虚拟补丁清单。 |
+| W8 防护事件 | 部分 | `web/waf.js:1793-1820` | 日志列表与 Top 聚合；无多条件筛选、原始报文详情、临时拉黑记录视图、规则命中审计页。 |
+| W9 攻击报表 | 部分 | `web/waf.js:1499-1524` | 仅有 Top8 IP / Top8 规则条形图；无 IP/URI 时间范围报表、无导出、无 AI 分析。 |
 | W10 全局设置 | 部分 | [internal/wafop/call.go:278-298](../../../kore-plugin-waf/internal/wafop/call.go#L278-L298) | 有 observe/enforce/off 与等级；无模拟攻击、无配置导入导出/恢复默认。 |
 
 **结论**：风险假设「waf 只是规则开关」**不完全成立**——它有 nft 数据面、CC 限流、P1 UA/扫描/防盗链、命中分析；但按「用户能不能完成竞品那套 Web 防护运营」看，缺大屏、站点规则组、报表、白名单工作流，产品形态仍不对。
@@ -110,17 +110,17 @@
 
 - 元数据：[kore-plugin-monitor/info.json:13-21](../../../kore-plugin-monitor/info.json#L13-L21)，7 个方法：`system / sample / processes / disks / temperature / config.get/set`。
 - 后端：[internal/monitor/call.go:20-79](../../../kore-plugin-monitor/internal/monitor/call.go#L20-L79)；历史：[internal/monitor/history.go:12-25](../../../kore-plugin-monitor/internal/monitor/history.go#L12-L25) 默认 60 点 / 60 秒、上限 720 点、落盘 `<KORE_STATE_DIR>/history.json`，**只在 system/sample 被调用时追加点**，无后台定时器（G-19）。
-- 告警：[internal/monitor/alerts.go:5-70](../../../kore-plugin-monitor/internal/monitor/alerts.go#L5-L70) CPU/内存/磁盘三指标阈值，warning/critical 两级；前端 [web/monitor.js:194-223](../../web/monitor.js#L194-L223) 把告警 POST 到内核 `/api/v1/alerts` 站内告警中心。
-- 前端：[web/monitor.js](../../web/monitor.js) 1219 行，含历史时间范围（395–449）、Canvas 曲线（464–985）、阈值告警面板（995–1023）、阈值设置齿轮（1186–1190）。
+- 告警：[internal/monitor/alerts.go:5-70](../../../kore-plugin-monitor/internal/monitor/alerts.go#L5-L70) CPU/内存/磁盘三指标阈值，warning/critical 两级；前端 `web/monitor.js:194-223` 把告警 POST 到内核 `/api/v1/alerts` 站内告警中心。
+- 前端：`web/monitor.js` 1219 行，含历史时间范围（395–449）、Canvas 曲线（464–985）、阈值告警面板（995–1023）、阈值设置齿轮（1186–1190）。
 
 | 竞品能力 | 我方判定 | 源码证据 | 缺口说明 |
 | --- | --- | --- | --- |
-| M1 开关/保存天数/清空 | 部分 | [kore-plugin-monitor/config.go:240-265](../../../kore-plugin-monitor/config.go#L240-L265)、[web/monitor.js:1183-1190](../../web/monitor.js#L1183-L1190) | 有 history_points / history_interval_s 配置与齿轮；无「开启监控」总开关、无按天保存期、无清空历史按钮。 |
-| M2 五类历史曲线 | 部分 | [internal/monitor/history.go:30-60](../../../kore-plugin-monitor/internal/monitor/history.go#L30-L60)、[web/monitor.js:410-447](../../web/monitor.js#L410-L447) | 历史只有 cpu/memory/load1/disk_percent 四列；无网络 IO、磁盘 IO 历史曲线；磁盘只有百分比。 |
-| M3 时间范围 | 有 | [web/monitor.js:395-407](../../web/monitor.js#L395-L407)、[web/monitor.js:905-963](../../web/monitor.js#L905-L963) | 昨天/今天/最近七天/自定义 + LTTB + hover/tap 读数已实现；但默认 60 点可使「最近七天」多数时间无数据。 |
+| M1 开关/保存天数/清空 | 部分 | [kore-plugin-monitor/config.go:240-265](../../../kore-plugin-monitor/config.go#L240-L265)、`web/monitor.js:1183-1190` | 有 history_points / history_interval_s 配置与齿轮；无「开启监控」总开关、无按天保存期、无清空历史按钮。 |
+| M2 五类历史曲线 | 部分 | [internal/monitor/history.go:30-60](../../../kore-plugin-monitor/internal/monitor/history.go#L30-L60)、`web/monitor.js:410-447` | 历史只有 cpu/memory/load1/disk_percent 四列；无网络 IO、磁盘 IO 历史曲线；磁盘只有百分比。 |
+| M3 时间范围 | 有 | `web/monitor.js:395-407`、`web/monitor.js:905-963` | 昨天/今天/最近七天/自定义 + LTTB + hover/tap 读数已实现；但默认 60 点可使「最近七天」多数时间无数据。 |
 | M4 面板日报 | 无 | `grep -rni "日报\|daily\|report" kore-plugin-monitor/internal web/monitor.js` 零命中 | 无每日汇总、无历史日报回溯。 |
-| M5 告警通道 | 部分 | [internal/monitor/alerts.go:5-6](../../../kore-plugin-monitor/internal/monitor/alerts.go#L5-L6)、[web/monitor.js:202-223](../../web/monitor.js#L202-L223) | 插件不直接发邮件/Webhook；只写站内告警中心，通道由内核通知配置决定，monitor 页无通道测试/选择。 |
-| M6 告警规则配置 | 部分 | [kore-plugin-monitor/config.go:199-207](../../../kore-plugin-monitor/config.go#L199-L207)、[web/monitor.js:305-333](../../web/monitor.js#L305-L333) | 仅 CPU/内存/磁盘三个全局百分比阈值；无多规则、无按站点/进程/磁盘挂载点阈值、无严重级别映射配置。 |
+| M5 告警通道 | 部分 | [internal/monitor/alerts.go:5-6](../../../kore-plugin-monitor/internal/monitor/alerts.go#L5-L6)、`web/monitor.js:202-223` | 插件不直接发邮件/Webhook；只写站内告警中心，通道由内核通知配置决定，monitor 页无通道测试/选择。 |
+| M6 告警规则配置 | 部分 | [kore-plugin-monitor/config.go:199-207](../../../kore-plugin-monitor/config.go#L199-L207)、`web/monitor.js:305-333` | 仅 CPU/内存/磁盘三个全局百分比阈值；无多规则、无按站点/进程/磁盘挂载点阈值、无严重级别映射配置。 |
 
 **结论**：风险假设「monitor 只有即时采样、缺阈值告警/历史留存」**被源码证伪**；但「缺告警通道闭环 / 报表 / 长期留存管理」**属实**，形态仍是「短期环形曲线 + 三阈值标注」，不是竞品的监控产品。
 
@@ -128,19 +128,19 @@
 
 - 元数据：[kore-plugin-firewall/info.json](../../../kore-plugin-firewall/info.json)，15 个方法：`status / rules / allowPort / denyPort / deleteRule / enable / disable / ipList / recordFail / bruteSet / ipAllow / ipDeny / ipRemove / config.get/set`。
 - 后端：[internal/fwop/call.go:13-57](../../../kore-plugin-firewall/internal/fwop/call.go#L13-L57) 逐项实现；默认后端 auto（ufw > iptables > none），写操作带 SSH 护栏与 dry_run。
-- 前端：[web/firewall.js](../../web/firewall.js) 825 行：状态与规则（129–443）、IP 名单与防爆破（445–725）、表单（726–825）。
+- 前端：`web/firewall.js` 825 行：状态与规则（129–443）、IP 名单与防爆破（445–725）、表单（726–825）。
 - 明确边界：[internal/fwop/switch.go:6](../../../kore-plugin-firewall/internal/fwop/switch.go#L6) 注释「fail2ban/sshguard 归 kore-plugin-ssh-guard」，本插件不做入侵防御联动。
 
 | 竞品能力 | 我方判定 | 源码证据 | 缺口说明 |
 | --- | --- | --- | --- |
-| F1 总开关 / 禁 Ping | 部分 | [web/firewall.js:150-170](../../web/firewall.js#L150-L170)、[internal/fwop/call.go:262-285](../../../kore-plugin-firewall/internal/fwop/call.go#L262-L285) | enable/disable 有；无禁 Ping、无首次启用自动保留常用端口。 |
-| F2 端口规则 | 部分 | [web/firewall.js:280-329](../../web/firewall.js#L280-L329)、[internal/fwop/call.go:90-148](../../../kore-plugin-firewall/internal/fwop/call.go#L90-L148) | 单端口 + TCP/UDP + 来源 + 备注，dry_run 预览命令；无多端口/端口范围、无方向字段、无导入导出、无行尾连通性检测。 |
-| F3 IP 规则 | 有 | [internal/fwop/call.go:287-338](../../../kore-plugin-firewall/internal/fwop/call.go#L287-L338)、[web/firewall.js:445-725](../../web/firewall.js#L445-L725) | IPv4/IPv6、CIDR、白/黑/临时封禁、过期、备注、预设与预览齐全。 |
+| F1 总开关 / 禁 Ping | 部分 | `web/firewall.js:150-170`、[internal/fwop/call.go:262-285](../../../kore-plugin-firewall/internal/fwop/call.go#L262-L285) | enable/disable 有；无禁 Ping、无首次启用自动保留常用端口。 |
+| F2 端口规则 | 部分 | `web/firewall.js:280-329`、[internal/fwop/call.go:90-148](../../../kore-plugin-firewall/internal/fwop/call.go#L90-L148) | 单端口 + TCP/UDP + 来源 + 备注，dry_run 预览命令；无多端口/端口范围、无方向字段、无导入导出、无行尾连通性检测。 |
+| F3 IP 规则 | 有 | [internal/fwop/call.go:287-338](../../../kore-plugin-firewall/internal/fwop/call.go#L287-L338)、`web/firewall.js:445-725` | IPv4/IPv6、CIDR、白/黑/临时封禁、过期、备注、预设与预览齐全。 |
 | F4 端口转发 | 无 | `grep -rni "forward\|portforward" kore-plugin-firewall/internal` 无业务方法命中 | 无转发方法、无前端面板。 |
 | F5 地区规则 | 无 | `grep -rni "region\|地区" kore-plugin-firewall/internal web/firewall.js` 零命中 | 无国家/地区维度。 |
 | F6 导入导出 / 同步 / 防扫描联动 | 无 | [internal/fwop/call.go:49-58](../../../kore-plugin-firewall/internal/fwop/call.go#L49-L58) | 方法面未列；dry_run 是命令预览，不等于竞品「检测连通 / 同步底层规则 / Fail2ban 联动」。 |
 | F7 Docker 端口防护 | 无 | 仓库内无相关方法 | 1Panel v2.3.0 有；我方无。 |
-| F8 服务模板 / 常用端口预设 | 无 | [web/firewall.js:693-706](../../web/firewall.js#L693-L706) 只有 IP 预设，端口无预设 | 官方未共同核心，但用户侧高频。 |
+| F8 服务模板 / 常用端口预设 | 无 | `web/firewall.js:693-706` 只有 IP 预设，端口无预设 | 官方未共同核心，但用户侧高频。 |
 
 **结论**：风险假设「firewall 缺区域 / 服务模板 / 规则测试 / 入侵防御事件联动」**属实**：区域无、服务模板无、规则测试只有 dry_run 预览而非连通性检测、事件联动明确划给 ssh-guard 且无事件源接线。
 
@@ -197,9 +197,9 @@
 
 | # | 原假设 | 判定 | 证据 |
 | --- | --- | --- | --- |
-| W-RISK | waf 是否只是规则开关（缺防护大屏/规则组/报表/误报处置/白名单工作流） | **部分属实**：「只是规则开关」被证伪（有 nft 数据面 + CC + P1 + 命中分析）；「缺防护大屏/站点规则组/报表/白名单/误报处置工作流」全部属实。 | [web/waf.js:1487-1624](../../web/waf.js#L1487-L1624)、[internal/wafop/l7.go:15-56](../../../kore-plugin-waf/internal/wafop/l7.go#L15-L56)、[internal/wafop/p1.go:20-27](../../../kore-plugin-waf/internal/wafop/p1.go#L20-L27)、[web/waf.js:1630-1644](../../web/waf.js#L1630-L1644) |
-| M-RISK | monitor 是否只有即时采样（缺阈值告警/历史留存/告警通道/报表） | **部分属实**：「只有即时采样 / 缺阈值告警 / 缺历史留存」被源码证伪（三指标阈值 + history.json 环形落盘 + 历史曲线）；「缺完整告警通道配置 / 报表 / 长期留存管理」属实。 | [internal/monitor/alerts.go:5-70](../../../kore-plugin-monitor/internal/monitor/alerts.go#L5-L70)、[internal/monitor/history.go:12-25](../../../kore-plugin-monitor/internal/monitor/history.go#L12-L25)、[web/monitor.js:194-223](../../web/monitor.js#L194-L223) |
-| F-RISK | firewall 是否缺区域/服务模板/规则测试/入侵防御事件联动 | **属实**：区域无、服务模板无；dry_run 只是命令预览不是连通性测试；入侵防御明确归 ssh-guard 且未接线。 | [internal/fwop/call.go:49-58](../../../kore-plugin-firewall/internal/fwop/call.go#L49-L58)、[internal/fwop/switch.go:6](../../../kore-plugin-firewall/internal/fwop/switch.go#L6)、[web/firewall.js:280-329](../../web/firewall.js#L280-L329)、[web/firewall.js:693-706](../../web/firewall.js#L693-L706) |
+| W-RISK | waf 是否只是规则开关（缺防护大屏/规则组/报表/误报处置/白名单工作流） | **部分属实**：「只是规则开关」被证伪（有 nft 数据面 + CC + P1 + 命中分析）；「缺防护大屏/站点规则组/报表/白名单/误报处置工作流」全部属实。 | `web/waf.js:1487-1624`、[internal/wafop/l7.go:15-56](../../../kore-plugin-waf/internal/wafop/l7.go#L15-L56)、[internal/wafop/p1.go:20-27](../../../kore-plugin-waf/internal/wafop/p1.go#L20-L27)、`web/waf.js:1630-1644` |
+| M-RISK | monitor 是否只有即时采样（缺阈值告警/历史留存/告警通道/报表） | **部分属实**：「只有即时采样 / 缺阈值告警 / 缺历史留存」被源码证伪（三指标阈值 + history.json 环形落盘 + 历史曲线）；「缺完整告警通道配置 / 报表 / 长期留存管理」属实。 | [internal/monitor/alerts.go:5-70](../../../kore-plugin-monitor/internal/monitor/alerts.go#L5-L70)、[internal/monitor/history.go:12-25](../../../kore-plugin-monitor/internal/monitor/history.go#L12-L25)、`web/monitor.js:194-223` |
+| F-RISK | firewall 是否缺区域/服务模板/规则测试/入侵防御事件联动 | **属实**：区域无、服务模板无；dry_run 只是命令预览不是连通性测试；入侵防御明确归 ssh-guard 且未接线。 | [internal/fwop/call.go:49-58](../../../kore-plugin-firewall/internal/fwop/call.go#L49-L58)、[internal/fwop/switch.go:6](../../../kore-plugin-firewall/internal/fwop/switch.go#L6)、`web/firewall.js:280-329`、`web/firewall.js:693-706` |
 
 ---
 

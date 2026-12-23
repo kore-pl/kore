@@ -77,7 +77,7 @@ help: ## 显示本帮助（默认目标）
 # ── 主壳前端构建链（ADR-0080 阶段1：SolidJS + Vite + pnpm）──
 # 产物固定三件：web/dist/index.html + index.js + index.css（vite.config.ts 关闭 hash 命名），
 # 与 web/embed.go 的 //go:embed 精确路径一一对应；web/dist 被 .gitignore 忽略。
-# 旧原生 JS（web/*.js / web/i18n/*.js）在阶段1迁移期保留，但不再进 dist、不再被 embed。
+# 旧原生 JS（web/*.js / web/i18n/*.js）已于 2026-12-23 删除（ADR-0080 §4.6 收尾）。
 #
 # pnpm 定位：非交互 shell 不加载 nvm，pnpm 常常不在 PATH。顺序 = PATH > 固定候选（nvm 当前 node 24 的 bin）；
 # 都找不到时由 web-build 报 FAIL（可用 `make web-build PNPM=/path/to/pnpm` 覆盖）。

@@ -1,4 +1,5 @@
 > 状态: draft · 归属: architect · 更新: 2026-11-23 · 里程碑: M0
+> 2026-12-23 注：旧原生 JS（`web/*.js`、`web/i18n/*.js`、旧 `web/*.css`）已在 ADR-0080 阶段1 收尾时删除；下文涉及它们的路径与行号是历史引用，当前实现见 `web/src/**`（SolidJS + Vite）。
 
 # kore 前端架构（FRONTEND）
 

@@ -342,3 +342,5 @@ kore-plugin-panel/           ← 新仓
 - **验证（VM 内，独立 verifier）**：`pnpm -C web install/build`、`frontend-check`（首屏 94,646 B ≤ 307,200 B）、`go vet ./web/...`、`make build` 全 exit 0；全仓 `make check` 中与本轮相关的第 10/17/19/21 段通过（3 个阻断失败均为既有文档元信息、既有测试文件引用与 VM 快照缺兄弟仓，与本轮无关）；真实 Chromium E2E 12 视图零未捕获异常、G-28 双端截图 15 张（桌面 1440×900、手机 390×844）；隔离实例静态资源与懒加载 chunk 均 200、未知资源 404。
 - **仍未完成**：旧 `web/*.js` / `web/i18n/*.js` 的一次性删除（§4.6）尚未执行；手机端只覆盖 login/dashboard/store 三页；深色主题与英文态未做浏览器实测；阶段 2 面板插件仓 `kore-plugin-panel` 未建。
 - **证据**：`.agents/specs/0018-frontend-solidjs/`（inventory / conventions / integration-build2 / e2e-browser 等报告）与 `.agents/verify/screenshots/*-20261223.png`。
+
+- **旧文件删除（2026-12-23，§4.6 收尾）**：68 个旧原生前端文件（62 个视图/壳 JS + 2 个 i18n 表 + 4 个 CSS）一次性删除；同轮同步 `frontend-check.sh` 过渡语法段、`copy-consistency-check.sh` 三个旧目标与夹具、29 条 Markdown 链接（证据文件降级为行内代码，活文档改指 `web/src/**`）。删除前把 `web/app.js` / `web/shell.js` 的在途改动导出到 `.tmp/legacy-inflight-backup/`（含 sha256）后丢弃。VM 内验证：构建、门禁、隔离实例冒烟见本批报告。

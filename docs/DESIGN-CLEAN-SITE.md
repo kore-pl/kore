@@ -21,8 +21,8 @@
 | 站点根默认模板 `/var/www/%s` | `sites.go:159-160` | 仅在未注入 `KORE_PLUGIN_DATA` 时使用 |
 | nginx 模式默认 `auto` | [settings.go](../../kore-plugin-site/settings.go) `:30`（`defaultNginxMode = nginxModeAuto`） | 探测落空才退 `off` |
 | 零侵入后端默认根实际是 `<data>/sites/<domain>` | [roots.go](../../kore-plugin-site/roots.go) `:19-31`（`KORE_PLUGIN_DATA` → `<plugin-data>/sites/<domain>`），未注入才回退 `/var/www/%s` 并打 WARN | 后端已支持零侵入默认 |
-| **建站向导却写死 `/var/www`** | [site-edit.js](../web/site-edit.js) `:20`（`autoRoot = '/var/www/'+domain`）、`:73`（`rootBase:'/var/www'`）、`:211-220` 总是显式提交 `root` | 前端把后端零侵入默认**覆盖掉了** |
-| 无 nginx 时 UI 已有提示条 | [sites.js](../web/sites.js) `:415-432`（`paintNginxNotice`，commit `805bf31` 加入）；round51 报告 `:229` 已记录该提示 | 现状"部分已改善"，但只是建议文案 |
+| **建站向导却写死 `/var/www`** | [网站编辑视图](../web/src/views/sites/Editor.tsx) `:20`（`autoRoot = '/var/www/'+domain`）、`:73`（`rootBase:'/var/www'`）、`:211-220` 总是显式提交 `root` | 前端把后端零侵入默认**覆盖掉了** |
+| 无 nginx 时 UI 已有提示条 | [网站视图](../web/src/views/sites/index.tsx) `:415-432`（`paintNginxNotice`，commit `805bf31` 加入）；round51 报告 `:229` 已记录该提示 | 现状"部分已改善"，但只是建议文案 |
 
 > **2026-12-01 订正**：上表是 2026-11-29 的实证快照；默认根已由 [ADR-0069](./DECISIONS/0069-site-default-root-var-www.md) 裁决回归 `/var/www/<domain>`（site 0.10.1），「零侵入后端默认根」不再作默认值。
 

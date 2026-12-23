@@ -115,29 +115,6 @@ else
   printf '[OK] 首屏体积无漂移告警：%d 字节 ≤ 基线+5%%（%d）\n' "$TOTAL" "$BASE_LIMIT"
 fi
 
-# ---- 过渡期语法门禁（阶段1迁移中）----------------------------------------------
-# 旧原生 JS（web/*.js + web/i18n/*.js）在 ADR-0080 阶段1结束前仍保留在树里，但已不进
-# dist、不被 embed。保留 node --check 只防迁移期把旧源文件改坏；阶段1完成后旧文件删除，
-# 本段自然变成 0 个文件（届时可连同旧文件一起删除）。
-if command -v node >/dev/null 2>&1; then
-  SYNTAX_FAIL=""
-  for f in web/*.js web/i18n/*.js; do
-    [ -f "$f" ] || continue
-    if ! node --check "$f" >/dev/null 2>&1; then
-      SYNTAX_FAIL="${SYNTAX_FAIL}${f}"$'\n'
-    fi
-  done
-  if [ -n "$SYNTAX_FAIL" ]; then
-    printf '[FAIL] JavaScript 语法检查未通过（node --check）：\n'
-    printf '%s' "$SYNTAX_FAIL" | sed 's/^/       /'
-    exit 1
-  fi
-  N_JS=$(ls web/*.js web/i18n/*.js 2>/dev/null | wc -l)
-  printf '[OK] JavaScript 语法检查通过（%s 个旧文件，过渡期）\n' "$N_JS"
-else
-  printf '[WARN] 未找到 node，跳过旧 JavaScript 语法检查\n'
-fi
-
 # i18n 增量（ADR-0021 的 3 KiB 独立预算）不再单列：SolidJS 单文件 bundle 把语言包编进
 # index.js，没有独立的 i18n.js / i18n-zh-CN.js 可计量；语言骨架体积随首屏总预算一并受控。
 exit 0

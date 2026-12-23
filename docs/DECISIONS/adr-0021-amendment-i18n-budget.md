@@ -1,5 +1,5 @@
 > 状态: **proposed**（待用户裁决；未改 ADR-0021 本体，也未改 `scripts/frontend-check.sh` 的预算常量）· 归属: scribe · 更新: 2026-12-07 · 里程碑: M5 · 门禁关联: G-03 / G-06 / G-23
-> ADR 状态: ADR-0021 维持 accepted 不变 · 修订对象: [ADR-0021 §6](./0021-i18n.md) 第 6 条「i18n 增量 ≤ 3 KiB」· 关联: [frontend-check.sh](../../scripts/frontend-check.sh)、[en-US.js](../../web/i18n/en-US.js)
+> ADR 状态: ADR-0021 维持 accepted 不变 · 修订对象: [ADR-0021 §6](./0021-i18n.md) 第 6 条「i18n 增量 ≤ 3 KiB」· 关联: [frontend-check.sh](../../scripts/frontend-check.sh)、`en-US.js`
 > 纪律: 只写文档；不改预算常量、不改中文包、不 push 远端以外的事。
 
 # ADR-0021 §6 修订提案：i18n 首屏增量预算 3 KiB → 4 KiB
