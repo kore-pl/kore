@@ -913,3 +913,29 @@ ADR-0041 为 `superseded-in-part`（`9b5d4dc`）；`web/.cache/` 已进 `.gitign
 2. 安装 / 修改系统级 root 服务仍属需用户一次性授权的不可逆变更（ADR-0023 §3.5 豁免 #1、G-31）；开启远端同步仍需当次授权，GitHub 任何情况下只 workflow_dispatch 主动触发。
 3. 未验证项：真实 systemd 实例下验证码 challenge 的跨进程重启行为（按内存态设计，未碰主实例，G-29）；Gitea Actions 服务端启用 / act_runner 注册（服务端前置）。
 4. 单账号有名字不等于多用户系统（G-11）：出现「再加一个账号 / 按人分权 / 短信验证码 / 外部 CAPTCHA」需求一律退回提案阶段，不在 ADR-0057 打补丁。
+
+## SolidJS 主壳与桌面面板收口快照（2026-12-23）
+
+> 供下一位接手者：只读本节 + 链接即可回答四问。历史快照保留不动。
+
+**要做什么**：主壳前端已按 [ADR-0080](../docs/DECISIONS/0080-main-web-framework-solidjs.md) 从原生 JS 迁到 SolidJS 2.0 + Vite + pnpm；面板双端按 [ADR-0081](../docs/DECISIONS/0081-panel-ui-contract.md)（proposed）推进。
+
+**怎么干 / 真源**：
+- 主壳：`web/src/**`（45 个视图目录，`views/registry.tsx` 注册、`Shell.tsx` 路由、`api/client.ts` 统一请求、`i18n/`、`components/`）；构建 `make web-build` → `web/dist/{index.html,index.js,index.css,indexN.js}`，`web/embed.go` 为 `//go:embed all:dist`。
+- 面板：`kore-plugin-panel-web`（SolidJS UI）与 `kore-plugin-panel-desktop`（Slint GUI + Go L3 插件）两仓，本地已建、**无远端、未进索引**；共享契约 `spec/panel-ui/v1/`（`validate.sh` 全过）。
+- 内核：`serve --no-web`、`/plugin-assets/{id}@{ver}/{file}`（`panel.web_plugin_ids` 允许列表）、`panel.default_entry`（shell/panel 并存入口）。
+
+**干到哪了（已验证的事实）**：
+- 主壳：VM 内 `pnpm build` / `frontend-check` / `go vet web` / `make build` 全 exit 0；全视图浏览器 E2E 45/45 就绪、零 pageerror；G-28 双端截图在 `.agents/verify/screenshots/`。
+- 面板：Web 面板 22 张 G-28 浏览器截图、桌面 GUI 18 张双端帧（1280×800 / 390×844）；桌面 GUI 有 tar.gz / deb / AppImage 三种包（均 VM 验证，sha 可复现）；两仓 Go 门禁在 VM 内全绿。
+- 全量 `make check`：与前端/面板相关段（frontend、交叉编译、全仓 -race、pluginapi -race）全过；剩余红项为兄弟插件仓的测试环境与预设（已修本地预设版本漂移并推送 `d400fd8`）。
+- 最近提交：kore 主仓 `275b358` 已推 origin，之后又有文档/证据提交；`kore-plugins` `d400fd8` 已推 origin。
+
+**为什么这么定**：用户 2026-12-18 拍定 SolidJS + Vite；2026-12-23 拍定面板必须是 L3 协议插件、与内嵌主壳并存、桌面声明子集、GUI 由用户启动并注册 `kore-panel://`。
+
+**待决（下一任先问用户）**：
+1. 面板两仓建远端并发布 → 才能进索引（需签名索引）；
+2. GitHub `main` 已分叉（远端 25 个 Dec-06 并行提交，本地保留分支 `github-main-20261206`），需用户定对齐方式；
+3. Gitee `main` 镜像落后（推送多次超时，tag 已同步）；
+4. ADR-0081 的 OQ-4…OQ-12 推荐值待逐条确认；
+5. 旧 `web/*.js` 已删除（`aa62fc0`），ADR-0021 修订等文档仍含历史引用属正常。
