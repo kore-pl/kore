@@ -111,3 +111,61 @@ $ git status --porcelain | wc -l
    `git push github refs/tags/pkg/pluginapi/v0.6.3`；
    `git push gitee refs/tags/pkg/pluginapi/v0.6.3`。
 4. 旧前端删除改动仍待单独提交（本任务未处理，勿混入推送）。
+
+---
+
+## 第二批推送 · 2026-12-23 18:20（105e493 之后 19 个提交）
+
+推送前基线：
+
+```
+$ git rev-parse HEAD
+48166c74f96afecb502f31f755c645a5f2d3d07b
+$ git ls-remote origin refs/heads/main
+105e493f5e72a5eb6ea4aac98a9f6f530b94fa28	refs/heads/main
+$ git rev-list --count origin/main..HEAD
+19
+```
+
+推送命令（同上次成功方式：环境变量临时覆盖 credential helper + `/tmp` 临时凭证副本，
+不改配置；凭证副本同命令内创建、600 权限、结束后删除）：
+
+```
+$ cp ~/.git-credentials /tmp/kc-git-credentials && chmod 600 /tmp/kc-git-credentials
+$ GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=2 \
+    GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0= \
+    GIT_CONFIG_KEY_1=credential.helper GIT_CONFIG_VALUE_1='store --file=/tmp/kc-git-credentials' \
+    git push origin main
+EXIT=0
+To https://gitea.iouf.cn/kore-pl/kore.git
+   105e493..48166c7  main -> main
+```
+
+推送后核对：
+
+```
+$ git rev-parse HEAD
+48166c74f96afecb502f31f755c645a5f2d3d07b
+$ git ls-remote origin refs/heads/main
+48166c74f96afecb502f31f755c645a5f2d3d07b	refs/heads/main
+$ git status -sb | head -1
+## main...origin/main
+```
+
+→ 远端 sha == 本地 HEAD，一致。
+
+镜像探测（各一次，均失败跳过）：
+
+```
+$ GIT_SSH_COMMAND='ssh -o ControlMaster=no -o ControlPath=/tmp/ssh-cm-%r@%h:%p -o BatchMode=yes' \
+    git ls-remote github refs/heads/main   # EXIT=128
+$ GIT_SSH_COMMAND='...' git ls-remote gitee refs/heads/main   # EXIT=128
+stderr: Bad owner or permissions on /etc/ssh/ssh_config.d/20-systemd-ssh-proxy.conf
+        fatal: 无法读取远程仓库。
+```
+
+原因同前：沙箱内 `/etc/ssh` 配置显示为 `nobody:nogroup` 所有，ssh 拒绝读取；不是网络不可达。
+
+- 未推 tag、未 force、未 `--all` / `--tags`、未删除 tag、未改配置、未 commit。
+- 工作树仍有 108 项未提交改动，未进入本次推送。
+- 待办同前：github / gitee 的 `main` 镜像与所需 tag 仍需在 ssh 配置可读、家目录可写的环境执行。
