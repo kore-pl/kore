@@ -65,7 +65,7 @@ IDLE_CPU_MS_MAX ?= 60
 GOROUTINES_MAX  ?= 20
 FD_MAX          ?= 64
 
-.PHONY: help build cross cross-build cross-vet compat-info vet test test-real-faults race race-full pluginapi-race web-build web-dist frontend mem idle budget-check docs-check secret-check repo-check canonical-check log-check wt-check oss-check case-check store-check presets-check version-check check clean fmt
+.PHONY: help build cross cross-build cross-vet compat-info vet test test-real-faults race race-full pluginapi-race web-build web-dist frontend web-test mem idle budget-check docs-check secret-check repo-check canonical-check log-check wt-check oss-check case-check store-check presets-check version-check check clean fmt
 
 help: ## 显示本帮助（默认目标）
 	@echo "$(APP) $(VERSION) — 极简内核驱动 · 插件定义能力 · 资源零侵占"
@@ -112,6 +112,14 @@ web-dist:
 	[ -f $(WEB_BUILD_STAMP) ] || stale=1; \
 	if [ "$$stale" -eq 0 ] && [ -n "$$(find $(WEB_SRC_DEPS) -type f -newer $(WEB_BUILD_STAMP) 2>/dev/null | head -n1)" ]; then stale=1; fi; \
 	if [ "$$stale" -eq 0 ]; then echo "[SKIP] web/dist 已是最新（Vite 三件套不旧于源）"; else $(MAKE) --no-print-directory web-build; fi
+
+web-test: ## 主壳前端单元测试（Node 内置测试器 + 类型剥离，零新依赖；ADR-0080）
+	@if [ ! -f $(WEB_DIR)/package.json ]; then echo "[SKIP] $(WEB_DIR)/package.json 未就绪，前端测试跳过"; exit 0; fi; \
+	if [ -z "$(PNPM)" ] || [ ! -x "$(PNPM)" ]; then echo "[FAIL] 未找到 pnpm：前端测试需要 pnpm（ADR-0080）。可 PNPM=/path/to/pnpm 覆盖"; exit 1; fi; \
+	export PATH="$$(dirname "$(PNPM)"):$$PATH"; \
+	if [ ! -d $(WEB_DIR)/node_modules ]; then echo "[..] $(WEB_DIR)/node_modules 缺失 → pnpm install --frozen-lockfile"; pnpm -C $(WEB_DIR) install --frozen-lockfile; fi; \
+	echo "[RUN ] pnpm -C $(WEB_DIR) test（node --test）"; \
+	pnpm -C $(WEB_DIR) test
 
 build: web-dist ## 构建主壳二进制（本机 GOOS/GOARCH；cmd/kored 未就绪时 SKIP）
 	@if [ ! -d "$(CMD)" ]; then echo "[SKIP] cmd/kored 未就绪（M0 阶段正常），M1 实现"; exit 0; fi; \

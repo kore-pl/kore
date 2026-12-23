@@ -129,6 +129,7 @@ kore 是一个**多仓库项目**：内核 + 插件中心 + 每插件一仓。�
 | `make vet` / `make test` | `go vet ./...` / `go test -timeout 200s ./...` + 嵌套 module `pkg/pluginapi` 同一命令（根 `./...` 不遍历它；测试面非 `-race`，`-race` 判据在第 21 段） | 可用：真跑（`go.mod` + `cmd/` + `internal/` 已就绪，SKIP 条件不再成立；`make vet` 已验证 `[OK]`，exit 0；`make test` 末行 `[OK] go test 通过（根 module + 嵌套 module pkg/pluginapi）`） |
 | `make mem` | 采样 RSS + `smaps_rollup`/`status` 拆分，按新证据口径出中位数（G-03 入口） | 可用：M0 无进程时 SKIP；有 `kored` 时出实数 |
 | `make web-build` | 主壳前端 Vite 生产构建（`pnpm -C web run build`；`node_modules` 缺失时先 `pnpm install --frozen-lockfile`，pnpm 自动探测 PATH / nvm，ADR-0080） | 可用：产出 `web/dist/index.html` + `index.js` + `index.css` |
+| `make web-test` | 主壳前端单元测试（`pnpm -C web test`，Node 内置测试器 + 类型剥离，零新依赖；ADR-0080） | 可用：61 例（client / i18n / format）VM 内全绿 |
 | `make frontend` | Vite 构建 `web/dist` 三件套并用 gzip 核对首屏体积（G-03：≤300 KiB gzip；ADR-0080） | 可用：`bash scripts/frontend-check.sh` |
 | `make repo-check` | 跨仓库边界检查：无插件代码 / 无插件 import / 无旧 SDK 路径 / 无索引 / 无 submodule | 可用（G-13 入口）：**5 pass / 0 fail**，M0 真跑 |
 | `make compat-info` | 打印构建参数 + `file` + `go version -m`，并在 `go.mod` 就绪时复用 `make cross` 跑五目标**全仓**交叉编译（**信息入口，不阻断**；阻断判据在 `make cross-build`） | 可用：参数已钉死；无 `bin/kored` 时对二进制部分 SKIP；交叉编译**真跑**（不是 `[N/A]`） |
