@@ -2,7 +2,7 @@
 
 # Kore
 
-Kore é um núcleo fino que apenas agenda: define as regras de ciclo de vida de plugins, verificação de permissões, roteamento de mensagens e isolamento de recursos, enquanto 24 repositórios de plugins independentes fornecem as funções reais. Não há contas, verificação online nem telemetria; a configuração é texto simples. A primeira versão lançada é a 0.1.1 (a 0.1.0 nunca foi lançada).
+Kore é um núcleo fino que apenas agenda: define as regras de ciclo de vida de plugins, verificação de permissões, roteamento de mensagens e isolamento de recursos, enquanto o ecossistema de plugins tem 29 repositórios de plugins independentes (27 repositórios de plugins entregues e 2 repositórios locais de painéis, ainda não indexados nem publicados), com os plugins entregues fornecendo as funções reais. Não há contas, verificação online nem telemetria; a configuração é texto simples. A primeira versão lançada é a 0.1.1 (a 0.1.0 nunca foi lançada).
 
 Idioma: [简体中文](DETAIL.md) · [English](DETAIL.en.md) · [Español](DETAIL.es.md) · [Français](DETAIL.fr.md) · [Deutsch](DETAIL.de.md) · [Русский](DETAIL.ru.md) · [Português](DETAIL.pt.md)
 

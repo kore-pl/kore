@@ -6,7 +6,8 @@
 #           · docs/PLUGIN-CATALOG.md §6.1 两个名单表（生产级 19 / 基础级 3，合计产品插件 22）
 #           · docs/FEATURE-PARITY.md 口径行（覆盖 25 项能力域；分项 22+3 须自洽）
 #           · ../kore-plugins/presets/*.json（8 类场景预设，须为合法 JSON 且有 id）
-#           · ../kore-plugin-* 仓目录数（27 个插件仓库）
+#           · ../kore-plugin-* 仓目录数（29 个插件仓目录 = 27 个已交付插件仓 + 2 个本地面板仓，
+#             面板仓未进索引 / 未发版，不计入已交付；见 docs/PLUGIN-CATALOG.md §6.0）
 # 规则C2：表述断言 —— 扫描目标中「N 项能力域 / N 项生产级 / N 项基础级 / N 个产品插件 /
 #         N 类场景预设 / N 个插件仓库」必须等于真源；仓库名词覆盖 7 种形态：
 #         中文「N 个插件仓库 / N 个插件仓 / N 个独立插件仓 / N 个插件里」+ DETAIL 六语种
@@ -57,13 +58,15 @@ SCRIPT = os.environ.get("COPY_CHECK_SCRIPT") or os.path.join(
 )
 
 # 断言常量：只与真源解析结果交叉核对，解析失败绝不回退到这些值。
+# repos 口径 = 工作区 ../kore-plugin-* 目录数：29 = 27 个已交付插件仓 + 2 个本地面板仓
+# （面板仓未进索引 / 未发版，只算目录、不算已交付；两层口径见 docs/PLUGIN-CATALOG.md §6.0）。
 EXPECT = {
     "domains": 25,
     "prod": 19,
     "basic": 3,
     "product": 22,
     "presets": 8,
-    "repos": 27,
+    "repos": 29,
 }
 
 PASS = 0
@@ -259,7 +262,7 @@ REPO_NOUN = (
     r"|个\s*插件里"
     r"|independent\s+plugin\s+repositories"
     r"|eigenständige\s+Plugin-Repositories"
-    r"|repositorios\s+de\s+plugins\s+(?:independientes|independentes)"
+    r"|reposit[oó]rios\s+de\s+plugins\s+(?:independientes|independentes)"
     r"|dépôts\s+de\s+plugins\s+indépendants"
     r"|независимых\s+репозитори[а-яё]*\s+плагинов)"
 )

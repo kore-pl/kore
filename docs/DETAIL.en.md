@@ -2,7 +2,7 @@
 
 # Kore
 
-Kore is a thin kernel that only schedules: it defines the rules for plugin lifecycle, permission checks, message routing and resource isolation, while 27 independent plugin repositories provide the actual operations features. There is no account, online verification or telemetry by default, and configuration is plain text. The first released version is 0.1.1 (0.1.0 was never released).
+Kore is a thin kernel that only schedules: it defines the rules for plugin lifecycle, permission checks, message routing and resource isolation, while the plugin ecosystem has 29 independent plugin repositories (27 delivered plugin repositories plus 2 local panel repositories, not indexed or released); the delivered plugins provide the actual operations features. There is no account, online verification or telemetry by default, and configuration is plain text. The first released version is 0.1.1 (0.1.0 was never released).
 
 Language: [简体中文](DETAIL.md) · [English](DETAIL.en.md) · [Español](DETAIL.es.md) · [Français](DETAIL.fr.md) · [Deutsch](DETAIL.de.md) · [Русский](DETAIL.ru.md) · [Português](DETAIL.pt.md)
 
