@@ -194,6 +194,8 @@ iframe 加载、桥握手、前缀校验、子帧渲染全部包在 `try/catch` 
 
 插件前端资产由主壳托管在带版本的 `/plugin-assets/<id>@<ver>/*`（鉴权后，但**不把管理 API 挂在该前缀下**）。**已实现的口径（ADR-0081 S1）**：`GET /plugin-assets/{id}@{version}/{file}` 只对 `panel.web_plugin_ids` 显式允许的面板插件开放，需登录会话（未登录 401）；`{id}`、`{version}`（MAJOR.MINOR.PATCH）与 `{file}` 各为单段净名，`{file}` 后缀沿用主壳 `/assets/` 白名单（`.js` / `.css` / `.html`），其余返回 404。带版本的路径统一 `Cache-Control: public, max-age=31536000, immutable`；无版本路径返回 404，不提供 `no-cache` 的无版本入口。**未来方案**（仍属 §4.2.1 的未实现链）：更宽的 `Content-Type` 集合（`svg`/`png`/`woff2`/`json` 等）与 iframe 目标 origin 必须与主站点不同站、子帧不继承主域 cookie。
 
+**并存入口（ADR-0081 S3）**：主壳与面板是两种并存的 UI，不替换。主壳顶栏在 `GET /api/v1/system/info` 的 `panel.entry_url` 非空时显示「面板」入口（图标 + `aria-label` + tooltip，`target="_blank"` 打开该 URL）；为空时不渲染按钮（不是禁用占位）。入口按 `panel.web_plugin_ids` 顺序选择，前端不硬编码插件名。`panel.default_entry=panel` 时 `GET /` 在「入口可用 + 已登录」下 302 到面板，否则 200 回主壳并在页面显示回退提示；未安装 / 未启用 / 未允许都不 404、不白屏。该配置是冷字段（SIGHUP 不热更）。
+
 ## 5. 设计令牌
 
 | 令牌 | 值 | 用途 |
@@ -300,14 +302,14 @@ var Dist embed.FS
 
 | 路由 | 资源 | Content-Type |
 | --- | --- | --- |
-| `GET /` | `dist/index.html` | `text/html; charset=utf-8` |
+| `GET /` | `dist/index.html`（`panel.default_entry=panel` 且面板入口可用、已登录时先 302 到 `/plugin-assets/<id>@<version>/index.html`） | `text/html; charset=utf-8` |
 | `GET /assets/{file}` | `dist/{file}` | 按后缀：`.js` → `application/javascript; charset=utf-8`、`.css` → `text/css; charset=utf-8`、`.html` → `text/html; charset=utf-8` |
 | `GET /plugin-assets/{id}@{version}/{file}` | `<plugin_dir>/<id>/<version>/web/{file}`（仅 `panel.web_plugin_ids` 允许的已装插件、需会话） | 同 `/assets/` 后缀白名单；`Cache-Control: public, max-age=31536000, immutable` |
 
   **为什么前缀化（G-01）**：内核不得维护业务域名词表。若逐文件注册 `/app.js`、`/monitor.js` 等，等于把前端视图名硬编码进内核——`monitor` 正是 thin-shell 门禁的业务域词，实测会让 `make check` 第 3 段直接失败。现在内核只认识 `assets` 一条前缀 + 后缀白名单，**不认识任何具体视图名**；Vite 构建下新增视图只多一个 `indexN.js` chunk，既不需要改静态路由 / httpapi Go 代码，也不需要改 `web/embed.go`（`all:dist` 自动覆盖）。
 
   `/assets/{file}` 只接受单段文件名（含 `/`、`\`、`.`、`..` 一律 404）且后缀必须在白名单内，其余按未知路由处理。`index.html` 以 `/assets/index.js`、`/assets/index.css` 绝对路径引用 Vite 产物，路径自洽。其它任何路径（含 `/nonexistent`）由 `routes()` 的 `"/"` 兜底返回 404 E_NOTFOUND——**无 SPA 兜底**，未知路径不回落 `index.html`。
-- **可关闭（`serve --no-web`）**：`httpapi.Options.NoWeb=true` 时 `staticRoutes()` 不注册上述两条路由，`GET /` 与 `GET /assets/{file}` 与其它未知路径一样回 404 `E_NOTFOUND`；`GET /-/healthz`、全部 `/api/v1/*` 与 UDS 通道不受影响。embed 产物仍在二进制内（二进制仍单文件），只是不通过 HTTP 暴露。
+- **可关闭（`serve --no-web`）**：`httpapi.Options.NoWeb=true` 时 `staticRoutes()` 与 `pluginAssetRoutes()` 都不注册，`GET /`、`GET /assets/{file}` 与 `GET /plugin-assets/*` 与其它未知路径一样回 404 `E_NOTFOUND`；`GET /-/healthz`、全部 `/api/v1/*` 与 UDS 通道不受影响。embed 产物仍在二进制内（二进制仍单文件），只是不通过 HTTP 暴露。
 - **鉴权边界**：`/` 与 `/assets/` 前缀在 `middleware.go` 的 `isPublicPath` 白名单内（面板壳无敏感数据，未登录也要能加载登录界面）。白名单**只认前缀一条**、不枚举文件名；所有 `/api/v1/*` 端点仍强制会话校验，鉴权与 CSRF 逻辑不因静态托管削弱。**插件资产前缀 `/plugin-assets/*` 不在白名单内**：`withAuth` 对该前缀显式要求有效会话（未登录 401，ADR-0081 S1 判据），因为它只在登录后由主壳入口打开、没有登录前可用的场景。视图模块自身的数据请求走 `/api/v1/*`，未登录照样 401——放行只覆盖主壳静态文件本体。
 - **访问方式**：kored 默认只开 UDS（`server.addr` 为空），浏览器访问需在配置里显式写 `server.addr: 127.0.0.1:8787`（MVP 只允许回环地址），然后打开 `http://127.0.0.1:8787/`。完整步骤见根 [QUICKSTART.md](../QUICKSTART.md)。
 - 单二进制 ≤ 25 MiB（含 embed 前端）是门禁级预算，前端合计体积贡献上限按 300 KiB gzip 反推。

@@ -110,6 +110,17 @@ type DemotionReporter interface {
 	Demotion() DemotionInfo
 }
 
+// PanelInfo 是 /api/v1/system/info 的面板入口投影（ADR-0081 S3）。
+//
+// 主壳据此决定是否显示顶栏「面板」入口、以及是否提示「默认入口是面板但不可用」。
+// 纯读投影：不暴露插件目录、文件清单或允许列表本身。
+type PanelInfo struct {
+	// DefaultEntry 是配置 panel.default_entry 的生效值（shell / panel）。
+	DefaultEntry string `json:"default_entry"`
+	// EntryURL 是当前可用的面板入口；空串 = 未安装 / 未启用 / 未允许 / 无入口文件。
+	EntryURL string `json:"entry_url"`
+}
+
 // metricsBody 是 GET /api/v1/system/metrics 的成功响应体。
 //
 // 字段名即前端契约（web/monitor.js），全部为显式标量（G-24，无 any/object）。

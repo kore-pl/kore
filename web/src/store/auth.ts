@@ -48,6 +48,13 @@ export interface SystemInfo {
     lazy_slots_cap: number
   }
   demotion?: { enabled: boolean; reason: string }
+  /** 面板入口投影（ADR-0081 S3）；旧内核没有该字段时按无入口处理。 */
+  panel?: {
+    /** panel.default_entry 的生效值：shell / panel。 */
+    default_entry?: string
+    /** 当前可用的面板入口 URL；空串 = 未安装 / 未启用 / 未允许。 */
+    entry_url?: string
+  }
   timestamp?: number
 }
 

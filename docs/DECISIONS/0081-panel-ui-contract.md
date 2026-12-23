@@ -343,3 +343,5 @@ L3 插件的进程由 supervisor 以系统账号 `kore-<id>` 启动，带 cgroup
 | `.agents/LOG/DECISIONS.md` | 待办（G-23）：记录 OQ-1/2/3 拍板与 OQ-13 |
 | `docs/PLUGIN-CATALOG.md` §6 / `docs/ROADMAP.md` | 待办：计数分两层 |
 | `.go` / `web/**` / 索引 / 插件仓 / 运行态 | 本轮不动 |
+
+> **实施记录（S3 并存入口，2026-12-23，implementer `s3-entry`）**：内核侧新增配置 `panel.default_entry`（`shell` 默认 / `panel`，非法值退出码 2，冷字段）与 `GET /` 的 302 分支——面板入口可用且请求已登录时跳转，否则回退 200 主壳；主壳路由未删除。`GET /api/v1/system/info` 增 `panel{default_entry,entry_url}` 只读投影，主壳顶栏按 `entry_url` 渲染「面板」入口（新标签打开 `/plugin-assets/<id>@<version>/index.html`，无入口时完全不渲染），`default_entry=panel` 但入口不可用时页面显示回退提示。入口按 `panel.web_plugin_ids` 顺序选择，内核与前端都不硬编码插件名。`panel.web_plugin_ids` 语义未变。验证证据见 `.agents/specs/0018-frontend-solidjs/s3-entry.md` 与同目录 `evidence/ubuntu-noble/s3-entry/`。

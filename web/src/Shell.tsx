@@ -11,6 +11,7 @@ import type { JSX } from '@solidjs/web'
 import { Dynamic } from '@solidjs/web'
 import { locale, setLocale, t } from './i18n'
 import { effectiveTheme, toggleTheme } from './store/theme'
+import { systemInfo } from './store/auth'
 import { EmptyState, Loading as LoadingState, Tabs } from './components'
 import type { TabItem } from './components'
 import { viewFor } from './views/registry'
@@ -67,6 +68,8 @@ const ICONS: Record<string, string[]> = {
   terminal: ['M3 4h14v12H3z', 'M6 8.5l2.5 1.75L6 12', 'M11 12h3'],
   settings: ['M3 6h14', 'M3 10h14', 'M3 14h14', 'M7 4v4', 'M13 8v4', 'M9 12v4'],
   search: ['M8.5 3.5a5 5 0 1 0 0 10 5 5 0 0 0 0-10', 'M12.5 12.5 17 17'],
+  // 面板入口：浏览器窗口 + 标题栏（与搜索 / 铃铛同为线性图标，不引图标库）。
+  panel: ['M3 4.5h14v11H3z', 'M3 8h14'],
   bell: ['M10 3a4 4 0 0 0-4 4v3l-1.5 2.5h11L14 10V7a4 4 0 0 0-4-4', 'M8.5 15a1.5 1.5 0 0 0 3 0'],
   sun: [
     'M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7',
@@ -635,6 +638,12 @@ export default function Shell(props: { children?: JSX.Element }) {
     return current.sections.find((item) => item.view === route().section) ?? current.sections[0]
   })
 
+  // 面板入口（ADR-0081 S3）：URL 来自 /api/v1/system/info 的 panel 投影，只在
+  // 面板插件已安装并启用（且已被允许托管资产）时非空。default_entry=panel 但
+  // 入口缺失 = 后端已回退主壳，这里给一句提示，不假装面板可用。
+  const panelEntryURL = () => systemInfo()?.panel?.entry_url ?? ''
+  const panelFallback = () => systemInfo()?.panel?.default_entry === 'panel' && !panelEntryURL()
+
   const pageTitle = createMemo(() => {
     const current = hub()
     if (!current) return tr('common.notFoundTitle', '页面不存在')
@@ -782,6 +791,20 @@ export default function Shell(props: { children?: JSX.Element }) {
             {pageTitle()}
           </div>
           <div class="app-topbar-actions">
+            <Show when={panelEntryURL()}>
+              {(url) => (
+                <a
+                  class="app-icon-btn"
+                  href={url()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={tr('nav.panel', '面板')}
+                  title={tr('nav.panelHint', '在新标签页打开 Web 面板')}
+                >
+                  <SvgIcon paths={ICONS.panel} />
+                </a>
+              )}
+            </Show>
             <button
               type="button"
               class="app-icon-btn app-search-btn"
@@ -832,6 +855,15 @@ export default function Shell(props: { children?: JSX.Element }) {
             </a>
           </div>
         </header>
+
+        <Show when={panelFallback()}>
+          <div class="app-panel-fallback" role="status">
+            <SvgIcon paths={ICONS.panel} />
+            <span>
+              {tr('nav.panelFallback', '已配置默认进入面板，但面板插件未安装或未启用，已回退到主壳。')}
+            </span>
+          </div>
+        </Show>
 
         {props.children}
 

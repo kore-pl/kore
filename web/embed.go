@@ -10,8 +10,10 @@
 // 而不是逐个列文件名——新增 chunk 不需要改本文件（ADR-0080 §4.4 的最后一步）。
 //
 // 静态托管路由（internal/core/httpapi/server.go）：
-//   GET /           → handleIndex → read dist/index.html（缓存 no-store）
-//   GET /assets/*   → handleAsset → trimPrefix "/assets/" → read "dist/" + name（缓存 immutable）
+//
+//	GET /           → handleIndex → read dist/index.html（缓存 no-store）
+//	GET /assets/*   → handleAsset → trimPrefix "/assets/" → read "dist/" + name（缓存 immutable）
+//
 // handleAsset 只接受单段文件名（不含 / 与 ..）且后缀在白名单内，所以 embed 整个目录
 // 不会把子目录遍历面暴露给 HTTP。
 // Vite 的 base: '/assets/' 确保 index.html 里的 <script src="/assets/index.js"> 与

@@ -94,12 +94,24 @@ type Plugins struct {
 	Autostart []string
 }
 
+// 面板默认入口取值（panel.default_entry，ADR-0081 S3）。
+const (
+	// PanelEntryShell 是默认值：GET / 始终返回内嵌主壳。
+	PanelEntryShell = "shell"
+	// PanelEntryPanel 让 GET / 在面板入口可用时 302 到面板；主壳路由不删除。
+	PanelEntryPanel = "panel"
+)
+
 // Panel 是面板插件托管配置（ADR-0081）。
 type Panel struct {
 	// WebPluginIDs 是允许内核托管 web/ 前端资产的面板插件 id 显式允许列表。
 	// 默认空 = /plugin-assets/ 对任何插件都不开放；只对显式列出的面板插件开放，
 	// 不对所有声明 web 段的插件开放（ADR-0081 Q2）。
 	WebPluginIDs []string
+	// DefaultEntry 是 Web 根入口的默认指向（ADR-0081 S3）：shell（默认）= 主壳；
+	// panel = 面板入口可用时 GET / 302 到面板，不可用时回退主壳并在页面提示。
+	// 只影响 GET / 的跳转，不删除主壳路由。冷字段：需重启生效。
+	DefaultEntry string
 }
 
 // Store 是软件商店（market）配置。
@@ -227,7 +239,7 @@ func defaultsFor(profile string) *Snapshot {
 		Log:       Log{Level: "info", Rotate: Rotate{MaxSizeMB: 10, MaxBackups: 5}},
 		Resources: Resources{Defaults: Defaults{MemoryMB: 12, CPUQuota: "50%", PidsMax: 128}, Enforce: true, ResidentMax: 2},
 		Plugins:   Plugins{Autostart: []string{}},
-		Panel:     Panel{WebPluginIDs: []string{}},
+		Panel:     Panel{WebPluginIDs: []string{}, DefaultEntry: PanelEntryShell},
 		Backup:    Backup{KeepCount: defaultBackupKeepCount, MaxDiskBytes: defaultBackupMaxDiskBytes},
 		Security:  Security{LoginRateLimit: RateLimit{Attempts: 1, Window: 60 * time.Second, Lock: 300 * time.Second}},
 		Audit: Audit{

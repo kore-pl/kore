@@ -58,6 +58,63 @@ func TestPanelWebPluginIDsInvalid(t *testing.T) {
 	}
 }
 
+// TestPanelDefaultEntry 验证 panel.default_entry 的默认值与显式解析
+// （ADR-0081 S3：只影响 GET / 的跳转，不删除主壳）。
+func TestPanelDefaultEntry(t *testing.T) {
+	if got := Default().Panel.DefaultEntry; got != PanelEntryShell {
+		t.Fatalf("默认 panel.default_entry = %q，期望 %q", got, PanelEntryShell)
+	}
+	snap, _, err := loadFile(t, writeConfig(t, t.TempDir(), "panel:\n  default_entry: panel\n"))
+	if err != nil {
+		t.Fatalf("加载失败: %v", err)
+	}
+	if snap.Panel.DefaultEntry != PanelEntryPanel {
+		t.Fatalf("panel.default_entry = %q，期望 %q", snap.Panel.DefaultEntry, PanelEntryPanel)
+	}
+}
+
+// TestPanelDefaultEntryInvalid 验证非法枚举值被拒绝（serve 退出码 2 的来源），
+// 而不是静默回退 shell。
+func TestPanelDefaultEntryInvalid(t *testing.T) {
+	_, _, err := loadFile(t, writeConfig(t, t.TempDir(), "panel:\n  default_entry: desktop\n"))
+	if err == nil {
+		t.Fatal("期望校验失败，实际通过")
+	}
+	if !strings.Contains(err.Error(), "panel.default_entry") || !strings.Contains(err.Error(), "shell / panel") {
+		t.Fatalf("错误信息 %q 未指明 panel.default_entry 的合法值", err.Error())
+	}
+}
+
+// TestReloadPanelDefaultEntryIsCold 验证默认入口是冷字段：SIGHUP 不热更、
+// 保留旧值并 WARN 需重启（httpapi 构造时固化）。
+func TestReloadPanelDefaultEntryIsCold(t *testing.T) {
+	dir := t.TempDir()
+	path := writeConfig(t, dir, "panel:\n  default_entry: shell\n")
+	old, _, err := loadFile(t, path)
+	if err != nil {
+		t.Fatalf("初始加载失败: %v", err)
+	}
+	if err := os.WriteFile(path, []byte("panel:\n  default_entry: panel\n"), 0o600); err != nil {
+		t.Fatalf("改写配置失败: %v", err)
+	}
+	next, warnings, err := old.Reload(Options{FlagPath: path, Logger: testLogger()})
+	if err != nil {
+		t.Fatalf("重载失败: %v", err)
+	}
+	if next.Panel.DefaultEntry != PanelEntryShell {
+		t.Fatalf("冷字段应保留旧值 shell，实际 %q", next.Panel.DefaultEntry)
+	}
+	found := false
+	for _, w := range warnings {
+		if w.Key == "panel.default_entry" && strings.Contains(w.Message, "不可热更") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("缺少 panel.default_entry 的不可热更 WARN: %v", warnings)
+	}
+}
+
 // TestReloadPanelWebPluginIDsIsCold 验证允许列表是信任边界开关：SIGHUP 不热更、
 // 保留旧值并 WARN 需重启（httpapi 构造时固化）。
 func TestReloadPanelWebPluginIDsIsCold(t *testing.T) {

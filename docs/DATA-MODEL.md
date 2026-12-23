@@ -61,6 +61,7 @@ CLI 形态：运维子命令全部由单二进制 `kored` 提供，用标准库 
 | `plugins.allow_unsigned` | ~~bool~~ | **已退役**（ADR-0063） | 不再进入配置结构、不生效、不热更、不随迁移导出；旧配置文件保留该键时解析器仍识别并**显式 WARN「已退役、不生效」**，请删除。包级签名已退役，篡改检测见已验签索引 sha256 / CLI `--sha256` |
 | `plugins.autostart` | string[] | `[]` | 元素必须是已安装插件 id；启动时按序拉起。默认不硬编码任何插件：`site` 由 M2 安装流程显式写入 |
 | `panel.web_plugin_ids` | string[] | `[]` | ADR-0081：允许内核在 `/plugin-assets/<id>@<version>/` 下托管 `web/` 资产的面板插件 id **显式允许列表**。默认空 = 不托管任何插件资产；只对列出的插件开放，不对所有声明 `web` 段的插件开放。元素非空、无路径分隔符、不重复；插件必须已安装且 URL 版本 == 当前版本。**冷字段**：需重启生效（SIGHUP 保留旧值并 WARN） |
+| `panel.default_entry` | string | `shell` | ADR-0081 S3：Web 根入口默认指向。`shell`（默认）= `GET /` 返回主壳；`panel` = 面板入口可用且请求已登录时 `GET /` 302 到 `/plugin-assets/<id>@<version>/index.html`，否则回退主壳（200）并在页面提示。只影响 `GET /` 的跳转，**不删除主壳路由**。只接受 `shell` / `panel`，非法值拒绝启动（退出码 2）。**冷字段**：需重启生效（SIGHUP 保留旧值并 WARN） |
 | `store.allow_unsigned` | bool | `false`（零值，**不在 `Default()` 中设置**） | 仅显式配置；为 `true` 时允许未签名/验签失败的索引（M2 索引级 ed25519 签名）；与已退役的 `plugins.allow_unsigned`（插件包签名，ADR-0063）是两个不同对象，勿混用 |
 | `backup.keep_count` | int | `2` | 1–10；`<plugin_dir>/<id>/` 下旧版本目录保留份数；保底 1 份可回滚版本（清理层强制），**冷字段**：需重启生效（ADR-0059 §3.5） |
 | `backup.max_disk_bytes` | int64 | `268435456`（256 MiB） | 1048576（1 MiB）–1073741824（1 GiB）；旧版本目录合计字节上限，超限触发清理；**冷字段**：需重启生效（ADR-0059 §3.5） |
@@ -125,6 +126,7 @@ plugins:
 
 panel:                          # 面板插件前端资产托管（ADR-0081）；冷字段，改后需重启内核
   web_plugin_ids: []            # 允许托管 web/ 资产的面板插件 id 显式允许列表；默认空 = /plugin-assets/ 不开放
+  default_entry: shell          # Web 根入口默认指向：shell（默认）/ panel；panel 只影响 GET / 的跳转，不删主壳
 
 store:                          # 软件商店：索引仓签名（M2），与已退役的 plugins.allow_unsigned 不同对象
   allow_unsigned: false         # 默认零值 false，不在 Default() 中设置；true = 允许未签名/验签失败的索引，需显式配置并写 WARN 审计

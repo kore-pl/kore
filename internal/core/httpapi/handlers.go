@@ -36,6 +36,8 @@ type systemInfo struct {
 	Paths PathsInfo `json:"paths"`
 	// Demotion 是插件降权是否真的生效（非 root 时 enabled=false + 原因）。
 	Demotion DemotionInfo `json:"demotion"`
+	// Panel 是面板入口投影（ADR-0081 S3）：默认指向 + 当前可用入口 URL。
+	Panel PanelInfo `json:"panel"`
 }
 
 // pluginsPath 是插件管理端点前缀。
@@ -200,6 +202,10 @@ func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, systemInfo{
 		Report: s.opts.Report, Version: s.opts.Version, Supervisor: stats, Paths: s.opts.Paths,
 		Demotion: s.demotionInfo(),
+		Panel: PanelInfo{
+			DefaultEntry: s.panelDefaultEntryValue(),
+			EntryURL:     s.panelEntryURL(r.Context()),
+		},
 	})
 }
 

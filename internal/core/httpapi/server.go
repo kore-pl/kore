@@ -79,6 +79,11 @@ type Options struct {
 	// （配置 panel.web_plugin_ids，ADR-0081 Q2）。默认空 = /plugin-assets/ 对任何
 	// 插件都不开放；只对显式列出的面板插件开放，不对所有声明 web 段的插件开放。
 	PanelWebPluginIDs []string
+	// PanelDefaultEntry 是 Web 根入口的默认指向（配置 panel.default_entry，
+	// ADR-0081 S3）：空 / "shell" = 始终返回主壳；"panel" = 面板入口可用且请求已
+	// 登录时 GET / 302 到面板，否则回退主壳（不 404、不白屏）。只影响 GET / 的
+	// 跳转，不删除任何主壳路由。
+	PanelDefaultEntry string
 	// Backend 是插件管理后端；nil 表示未装配（仅健康检查与系统信息可用）。
 	Backend Backend
 	// Auth 是鉴权管理器；nil 表示不启用鉴权（测试与 M0 探活骨架用）。
@@ -711,6 +716,16 @@ func staticFile(w http.ResponseWriter, path, contentType string) {
 }
 
 // handleIndex 提供主壳 HTML 壳（浏览器面板入口）。
-func (s *Server) handleIndex(w http.ResponseWriter, _ *http.Request) {
+//
+// panel.default_entry=panel 时（ADR-0081 S3）：面板入口可用且请求已登录 →
+// 302 到 /plugin-assets/<id>@<version>/index.html；否则照旧返回主壳 200
+// （面板未安装 / 未启用 / 未允许 / 未登录都不 404、不白屏）。
+func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
+	if s.panelDefaultEntryValue() == panelDefaultEntryPanel {
+		if entry := s.panelEntryURL(r.Context()); entry != "" && s.panelEntryReachable(r) {
+			http.Redirect(w, r, entry, http.StatusFound)
+			return
+		}
+	}
 	staticFile(w, staticIndexPath, contentTypeHTML)
 }

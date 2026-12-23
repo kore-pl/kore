@@ -19,7 +19,7 @@ var (
 	resourcesKeys = []string{"defaults", "enforce", "resident_max"}
 	defaultsKeys  = []string{"memory_mb", "cpu_quota", "pids_max"}
 	pluginsKeys   = []string{"allow_unsigned", "autostart"}
-	panelKeys     = []string{"web_plugin_ids"}
+	panelKeys     = []string{"web_plugin_ids", "default_entry"}
 	securityKeys  = []string{"login_rate_limit"}
 	auditKeys     = []string{"invoke_all", "retention", "clean_enabled", "clean_interval", "clean_batch", "max_records"}
 	rateKeys      = []string{"attempts", "window", "lock"}

@@ -98,6 +98,15 @@ func panelWebPluginIDs(cfg config) []string {
 	return cfg.snapshot.Panel.WebPluginIDs
 }
 
+// panelDefaultEntry 返回 Web 根入口默认指向（panel.default_entry，ADR-0081 S3）。
+// 空串交给 httpapi 按主壳处理；配置层已把非法值挡在启动前（退出码 2）。
+func panelDefaultEntry(cfg config) string {
+	if cfg.snapshot == nil {
+		return ""
+	}
+	return cfg.snapshot.Panel.DefaultEntry
+}
+
 // pathsInfo 把配置加载后归一化的绝对路径映射为 /api/v1/system/info 视图。
 func pathsInfo(cfg config) httpapi.PathsInfo {
 	if cfg.snapshot == nil {

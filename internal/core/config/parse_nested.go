@@ -130,6 +130,12 @@ func (p *parser) decodePanel(n *yaml.Node, out *Panel) error {
 			return err
 		}
 	}
+	// panel.default_entry（ADR-0081 S3）：只影响 GET / 的跳转，不删除主壳。
+	if v := m["default_entry"]; v != nil {
+		if out.DefaultEntry, err = p.str(v, "panel.default_entry"); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

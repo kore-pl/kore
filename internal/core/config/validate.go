@@ -187,6 +187,12 @@ func validatePanel(s *Snapshot, add func(string, string)) {
 		}
 		seen[id] = struct{}{}
 	}
+	// 默认入口是二值枚举：写错必须拒绝启动（退出码 2），不静默回退 shell。
+	switch s.Panel.DefaultEntry {
+	case PanelEntryShell, PanelEntryPanel:
+	default:
+		add("panel.default_entry", `必须是 shell / panel，实际为 `+s.Panel.DefaultEntry)
+	}
 }
 
 // validateBackup 校验旧版本备份份数与磁盘上限（ADR-0059 §3.5）。

@@ -165,6 +165,26 @@
 .app-locale-text { min-width: 1.5em; text-align: center; font-weight: 600; }
 .app-menu-btn { display: none; }
 
+/* 面板默认入口回退提示（ADR-0081 S3）：默认指向面板但入口不可用时，
+   明确说明当前仍是主壳，而不是静默停在这里。 */
+.app-panel-fallback {
+  display: flex;
+  align-items: center;
+  gap: var(--kore-space-2);
+  margin: var(--kore-space-3) var(--kore-space-4) 0;
+  padding: var(--kore-space-2) var(--kore-space-3);
+  color: var(--kore-text-2);
+  background: var(--kore-bg-1);
+  border: 1px solid var(--kore-warning);
+  border-radius: var(--kore-radius-control);
+  font-size: var(--kore-font-12);
+}
+
+.app-panel-fallback svg {
+  flex: 0 0 auto;
+  color: var(--kore-warning);
+}
+
 .app-kbd {
   display: inline-flex;
   align-items: center;

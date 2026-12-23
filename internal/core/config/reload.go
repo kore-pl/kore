@@ -196,6 +196,11 @@ func coldChanged(dst, src *Snapshot) []string {
 	if stringsDiffer(dst.Panel.WebPluginIDs, src.Panel.WebPluginIDs) {
 		keys = append(keys, "panel.web_plugin_ids")
 	}
+	// 默认入口在 httpapi 构造时固化为启动参数，热更会造成「配置显示 panel、
+	// 实际仍回主壳」的假象，必须重启生效（ADR-0081 S3）。
+	if dst.Panel.DefaultEntry != src.Panel.DefaultEntry {
+		keys = append(keys, "panel.default_entry")
+	}
 	if dst.Resources.ResidentMax != src.Resources.ResidentMax {
 		// 槽位配额在 supervisor.New 时固化，运行中改值无法热更；
 		// 保留旧值并提示重启，避免「配置显示 1、实际仍按 2 跑」。
