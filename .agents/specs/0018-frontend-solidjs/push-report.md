@@ -476,3 +476,8 @@ EXIT=0
 - 只读 `ls-remote` 在 60s 内正常返回，说明 HTTPS 通道与认证路径可用；240s 超时发生在推送阶段（无法区分是钥匙串 get 挂起、打包 68 个提交、还是上传慢）。
 - 未 force、未推其它引用、未改配置、未打印凭据；本报告追加内容未提交（本轮无 commit 授权）。
 - 遗留：gitee main 仍为 `32a8086`；需要时在更长超时 / 后台执行下重试同一命令（推 `a46994c:main`）。
+
+## 补记（2026-12-23 深夜）：Gitee main 实际已同步
+
+后续以 900s 超时在后台重跑同一推送（`a46994c:main`，keychain helper 单次覆盖），结果 `PUSH_EXIT=0` 且 stderr 为 `Everything up-to-date`；复核 `git ls-remote https://gitee.com/pengtang1024/kore.git refs/heads/main` = `a46994c3be2844b5ff33e7a613dd90cc18fa5381`。
+即前一次被 `timeout 240` 终止的推送在服务端已生效（客户端超时不等于推送失败）。Gitee 的 main 与 SDK tag 现均与 origin 一致；GitHub main 仍分叉、待用户决定对齐方式。
