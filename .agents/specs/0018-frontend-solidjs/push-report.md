@@ -481,3 +481,51 @@ EXIT=0
 
 后续以 900s 超时在后台重跑同一推送（`a46994c:main`，keychain helper 单次覆盖），结果 `PUSH_EXIT=0` 且 stderr 为 `Everything up-to-date`；复核 `git ls-remote https://gitee.com/pengtang1024/kore.git refs/heads/main` = `a46994c3be2844b5ff33e7a613dd90cc18fa5381`。
 即前一次被 `timeout 240` 终止的推送在服务端已生效（客户端超时不等于推送失败）。Gitee 的 main 与 SDK tag 现均与 origin 一致；GitHub main 仍分叉、待用户决定对齐方式。
+
+---
+
+## kore-plugins 索引仓推送 · 2026-12-23 21:24
+
+仓库：`/home/pt/Work/GolandProjects/kore-pl/kore-plugins`（索引仓）。
+
+推送前：
+
+```
+$ git rev-parse HEAD
+d400fd8bd065f17512262b58157b8c49f0e41ad3
+$ git log --oneline -1
+d400fd8 [agent:lead] fix(presets): 预设版本对齐索引（site 0.12.1 / backup 0.7.1）
+$ git ls-remote origin refs/heads/main
+a59e76c213f629db1281fcf07a83f2f7ddda55d4	refs/heads/main
+$ git rev-list --count origin/main..HEAD
+1
+```
+
+推送命令（HTTPS + `/tmp` 临时凭证副本 + 环境变量覆盖 helper，不改配置、不打印凭据）：
+
+```
+$ cp ~/.git-credentials /tmp/kc-git-credentials && chmod 600 /tmp/kc-git-credentials
+$ GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=2 \
+    GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0= \
+    GIT_CONFIG_KEY_1=credential.helper GIT_CONFIG_VALUE_1='store --file=/tmp/kc-git-credentials' \
+    git push origin main
+EXIT=0
+To https://gitea.iouf.cn/kore-pl/kore-plugins.git
+   a59e76c..d400fd8  main -> main
+```
+
+推送后核对：
+
+```
+$ git rev-parse HEAD
+d400fd8bd065f17512262b58157b8c49f0e41ad3
+$ git ls-remote origin refs/heads/main
+d400fd8bd065f17512262b58157b8c49f0e41ad3	refs/heads/main
+$ git status -sb | head -1
+## main...origin/main
+```
+
+→ 远端 sha == 本地 HEAD，一致。
+
+- github / gitee 对该仓未动；未推 tag、未 force、未改配置、未 commit。
+- 工作树未跟踪文件（`.tmp-validate-out.txt`、`dist/`）未进入推送。
