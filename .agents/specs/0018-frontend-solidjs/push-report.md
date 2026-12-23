@@ -426,3 +426,53 @@ EXIT=0
 
 - 只推了 `pkg/pluginapi/v0.6.3` 一个 tag：未推分支、未 `--tags` / `--all`、未 force、未删除 tag、未改配置、未打印任何凭据。
 - 本报告追加内容未提交（本轮无 commit 授权）；github / gitee 的 `main` 镜像状态未变（仍见上批待办）。
+
+---
+
+## 第六批 · 2026-12-23 21:14–21:18（gitee main 分支推送 · 单次尝试超时）
+
+> 执行者：gitee-branch（agent lead 下的发布执行者）。本轮未 commit、未改 git 配置（只用 `-c` 单次覆盖）、未 force、未 `--all` / `--tags`、未碰 github、未碰运行态。
+
+背景：Gitee 镜像 main 停在 `32a8086`；最近 `pkg/pluginapi/v0.6.3` tag 推送在 90s 内成功。只推 origin 已发布的 sha，不发明引用。
+
+### 1. 基线（两端 sha）
+
+```
+$ git ls-remote origin refs/heads/main
+a46994c3be2844b5ff33e7a613dd90cc18fa5381	refs/heads/main
+$ git ls-remote https://gitee.com/pengtang1024/kore.git refs/heads/main
+32a80861277ecf2ab8b96b32347042a298dbc40f	refs/heads/main
+$ git merge-base --is-ancestor 32a8086 a46994c
+EXIT=0
+$ git rev-list --count 32a8086..a46994c
+68
+```
+
+→ gitee 落后 origin 68 个提交，且可 fast-forward（无分叉）。
+
+### 2. 推送（一次尝试，超时即停）
+
+```
+$ GIT_TERMINAL_PROMPT=0 timeout 240 git -c credential.helper= \
+    -c 'credential.helper=!/home/pt/.local/bin/git-credential-secrets' \
+    push https://gitee.com/pengtang1024/kore.git a46994c3be2844b5ff33e7a613dd90cc18fa5381:main
+EXIT=124
+```
+
+- 无任何 stdout / stderr 输出，240s 被 `timeout` 终止；按「一次尝试，失败即停」未重试。
+
+### 3. 推送后复核（gitee main 未变）
+
+```
+$ GIT_TERMINAL_PROMPT=0 timeout 60 git ls-remote https://gitee.com/pengtang1024/kore.git refs/heads/main
+32a80861277ecf2ab8b96b32347042a298dbc40f	refs/heads/main
+EXIT=0
+```
+
+→ 不等于 origin sha；推送未生效。
+
+### 4. 观察与遗留
+
+- 只读 `ls-remote` 在 60s 内正常返回，说明 HTTPS 通道与认证路径可用；240s 超时发生在推送阶段（无法区分是钥匙串 get 挂起、打包 68 个提交、还是上传慢）。
+- 未 force、未推其它引用、未改配置、未打印凭据；本报告追加内容未提交（本轮无 commit 授权）。
+- 遗留：gitee main 仍为 `32a8086`；需要时在更长超时 / 后台执行下重试同一命令（推 `a46994c:main`）。
