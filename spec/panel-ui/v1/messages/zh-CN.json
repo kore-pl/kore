@@ -85,6 +85,26 @@
     "common.errorHint": "请稍后重试；如果一直失败，请检查服务是否在运行，或查看日志。",
     "common.details": "查看错误详情",
     "common.docs": "查看文档",
-    "common.moreActions": "更多操作"
+    "common.moreActions": "更多操作",
+    "nav.alert": "告警",
+    "nav.alertRules": "告警规则",
+    "nav.batch": "批量操作",
+    "nav.calendar": "运维日历",
+    "nav.certLifecycle": "证书看板",
+    "nav.configDrift": "配置漂移",
+    "nav.diskAnalysis": "磁盘分析",
+    "nav.faultdrill": "故障演练",
+    "nav.governance": "配置治理",
+    "nav.health": "系统体检",
+    "nav.logAlerts": "日志告警",
+    "nav.macros": "操作宏",
+    "nav.migrate": "配置迁移",
+    "nav.networkBoundary": "网络边界",
+    "nav.report": "运行报告",
+    "nav.slowquery": "慢查询分析",
+    "nav.snapshot": "配置快照",
+    "nav.topology": "服务拓扑",
+    "nav.webhook": "通知通道",
+    "nav.menu": "打开导航"
   }
 }

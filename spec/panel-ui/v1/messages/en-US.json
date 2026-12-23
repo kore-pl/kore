@@ -85,6 +85,26 @@
     "common.errorHint": "",
     "common.details": "",
     "common.docs": "",
-    "common.moreActions": ""
+    "common.moreActions": "",
+    "nav.alert": "Alerts",
+    "nav.alertRules": "Alert Rules",
+    "nav.batch": "Batch Operations",
+    "nav.calendar": "Ops Calendar",
+    "nav.certLifecycle": "Certificate Board",
+    "nav.configDrift": "Config Drift",
+    "nav.diskAnalysis": "Disk Analysis",
+    "nav.faultdrill": "Fault Drills",
+    "nav.governance": "Config Governance",
+    "nav.health": "System Health",
+    "nav.logAlerts": "Log Alerts",
+    "nav.macros": "Macros",
+    "nav.migrate": "Config Migration",
+    "nav.networkBoundary": "Network Boundary",
+    "nav.report": "Runtime Report",
+    "nav.slowquery": "Slow Queries",
+    "nav.snapshot": "Config Snapshots",
+    "nav.topology": "Service Topology",
+    "nav.webhook": "Notification Channels",
+    "nav.menu": "Open navigation"
   }
 }
