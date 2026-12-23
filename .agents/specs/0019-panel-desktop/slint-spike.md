@@ -1,6 +1,6 @@
 # Slint 桌面管理面板可行性 Spike（Ubuntu 24.04 VM）
 
-> 状态: 完成（有条件通过 / 部分项未验证）· 日期: 2026-12-23 · 执行者: slint-spike（verifier 角色）
+> 状态: 完成（有条件通过 / 部分项未验证）· 里程碑: M5 · 日期: 2026-12-23 · 执行者: slint-spike（verifier 角色）
 > 关联: [ADR-0078](../../../docs/DECISIONS/0078-server-management-panel-is-a-plugin.md) §3.4.2 证伪条件①–④、[ADR-0080](../../../docs/DECISIONS/0080-main-web-framework-solidjs.md)
 > 纪律: 本 spike 不改 kore 主仓任何源码、不提交、不 push；所有构建/运行在一次性 Ubuntu 24.04 VM 的 `/tmp` 内完成，结束后 VM 已删除。
 > 证据目录: [evidence/ubuntu-noble/slint-spike/](evidence/ubuntu-noble/slint-spike/)（原始日志、指标、源码、渲染帧）
