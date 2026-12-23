@@ -169,3 +169,172 @@ stderr: Bad owner or permissions on /etc/ssh/ssh_config.d/20-systemd-ssh-proxy.c
 - 未推 tag、未 force、未 `--all` / `--tags`、未删除 tag、未改配置、未 commit。
 - 工作树仍有 108 项未提交改动，未进入本次推送。
 - 待办同前：github / gitee 的 `main` 镜像与所需 tag 仍需在 ssh 配置可读、家目录可写的环境执行。
+
+---
+
+## 第三批 · 2026-12-23 20:10–20:14（HTTPS + gh 凭据改写尝试）
+
+> 执行者：mirror-push（agent lead 下的发布执行者）。本轮未 commit、未改任何 git 配置（只用 `-c` 单次覆盖）、未 force、未 `--all` / `--tags`、未碰运行态。
+
+现状记录：
+
+```
+$ gh auth status
+  ✓ Logged in to github.com account pengtang1024 (keyring)
+  - Git operations protocol: ssh
+$ git -C kore status -sb | head -1
+## main...origin/main [领先 3]
+$ git -C kore rev-parse HEAD
+a46994c3be2844b5ff33e7a613dd90cc18fa5381
+$ git -C kore rev-parse origin/main
+48166c74f96afecb502f31f755c645a5f2d3d07b
+```
+
+→ 本地 main 比 origin 多 3 个未推提交（`48166c7..a46994c`），origin 仍是上一批的 sha。
+
+### github：可达，但推送被拒（non-fast-forward）
+
+只读探测（不写入）：
+
+```
+$ GIT_TERMINAL_PROMPT=0 git ls-remote https://github.com/kore-pl/kore.git refs/heads/main
+01275ada0f9d7a04dcf3ab0a7ecaa0c330da0d12	refs/heads/main
+EXIT=0
+```
+
+推送一次（未重试）：
+
+```
+$ GIT_TERMINAL_PROMPT=0 git -c credential.helper='!gh auth git-credential' \
+    push https://github.com/kore-pl/kore.git main:main
+To https://github.com/kore-pl/kore.git
+ ! [rejected]        main -> main (non-fast-forward)
+error: 无法推送一些引用到 'https://github.com/kore-pl/kore.git'
+EXIT=1
+```
+
+原因：github 的 main（`01275ad`，2026-12-08）与本地 / origin 已分叉——`origin/main..01275ad` 25 个提交、`01275ad..origin/main` 107 个提交，不是 fast-forward。按纪律不加 force，停止。
+
+### gitee：凭据存在，但推送失败（凭证存储锁）
+
+- 凭据检查（不打印值）：`GITEE_TOKEN` / `GITEE_ACCESS_TOKEN` / `GITEE_USERNAME` / `GITEE_PASSWORD` 均未设置；`~/.git-credentials` 无 gitee 条目；钥匙串 helper（`~/.local/bin/git-credential-secrets`）对 `host=gitee.com` 返回 username / password 均存在。
+- 只读探测：`refs/heads/main = 32a80861277ecf2ab8b96b32347042a298dbc40f`（EXIT=0，是 origin/main 的祖先）。
+- 推送：因本地 main 比 origin 多 3 个提交，为守住「origin 先推」纪律，只推权威 sha（`origin/main:main`）一次：
+
+```
+$ GIT_TERMINAL_PROMPT=0 git push https://gitee.com/pengtang1024/kore.git origin/main:main
+fatal: 无法在 1000 ms 获得凭证存储锁: 只读文件系统
+EXIT=无（挂起 60s 后转后台并被终止）
+```
+
+- 推送后复核：gitee main 仍为 `32a8086`（未变）。未重试。
+
+### 收尾核对
+
+```
+$ git ls-remote https://github.com/kore-pl/kore.git refs/heads/main   # 01275ad（未变）
+$ git ls-remote https://gitee.com/pengtang1024/kore.git refs/heads/main   # 32a8086（未变）
+$ git -C kore status -sb | head -1   # ## main...origin/main [领先 3]
+```
+
+### 待办
+
+1. origin 先推本地领先的 3 个提交（`48166c7 → a46994c`），镜像才有权威 sha 可跟。
+2. github 镜像已分叉（远端多 25 个提交），需人工决定如何对齐；未获授权不得 force。
+3. gitee 推送需绕开 `credential.helper=store` 的只读锁（例如 `-c credential.helper=` 后只保留钥匙串 helper），且同样建议在 origin 推平后再执行。
+
+---
+
+## 第四批 · 2026-12-23 20:15–20:20（origin 推平 + gitee 钥匙串单次覆盖）
+
+> 执行者：mirror-retry（agent lead 下的发布执行者）。本轮未 commit、未改任何 git 配置（只用环境变量 / `-c` 单次覆盖）、未 force、未 `--all` / `--tags`、未碰 github、未碰运行态。
+
+推送前基线：
+
+```
+$ git -C kore status -sb | head -1
+## main...origin/main [领先 3]
+$ git -C kore rev-parse HEAD
+a46994c3be2844b5ff33e7a613dd90cc18fa5381
+$ git -C kore rev-parse origin/main
+48166c74f96afecb502f31f755c645a5f2d3d07b
+```
+
+### 1. origin main 推送：成功
+
+沿用上批方式（环境变量临时覆盖 helper + 同一次 shell 内的 `/tmp` 凭证副本，600 权限、结束即删；未打印内容、未改配置）：
+
+```
+$ cp ~/.git-credentials /tmp/kc-git-credentials.XXXXXX && chmod 600 ...
+$ GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=2 \
+    GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0= \
+    GIT_CONFIG_KEY_1=credential.helper GIT_CONFIG_VALUE_1='store --file=/tmp/kc-git-credentials.XXXXXX' \
+    timeout 120 git push origin main
+EXIT=0
+To https://gitea.iouf.cn/kore-pl/kore.git
+   48166c7..a46994c  main -> main
+```
+
+推送后核对：
+
+```
+$ git rev-parse HEAD
+a46994c3be2844b5ff33e7a613dd90cc18fa5381
+$ git ls-remote origin refs/heads/main
+a46994c3be2844b5ff33e7a613dd90cc18fa5381	refs/heads/main
+EXIT=0
+```
+
+→ 远端 sha == 本地 HEAD（当时），一致。
+
+### 2. 凭据辅助器（只读探测）
+
+```
+$ git -C kore config --get-all credential.helper
+!/home/pt/.local/bin/git-credential-secrets
+store
+```
+
+- 钥匙串 helper：`~/.local/bin/git-credential-secrets`（libsecret / Secret Service；已读源码，仅 get/store/erase，无明文落盘）。
+- gitee 只读探测：`refs/heads/main = 32a80861277ecf2ab8b96b32347042a298dbc40f`（EXIT=0）。
+- 本地祖先核对：`git merge-base --is-ancestor 32a8086 a46994c` → EXIT=0（可 fast-forward）。
+
+### 3. gitee 推送（单次覆盖为钥匙串 helper）：失败（90s 超时）
+
+```
+$ GIT_TERMINAL_PROMPT=0 timeout 90 git \
+    -c credential.helper= -c 'credential.helper=!/home/pt/.local/bin/git-credential-secrets' \
+    push https://gitee.com/pengtang1024/kore.git a46994c3be2844b5ff33e7a613dd90cc18fa5381:main
+EXIT=124
+```
+
+- 无任何输出，90s 被 `timeout` 终止；按「一次失败即停」未重试。
+- 未验证的观察（不是结论）：超时点无法区分是钥匙串 get 挂起（DBus / 解锁等待）、还是网络认证 / 上传挂起，需下次带可见日志或分段探测再定位。
+
+推送后复核（gitee main 未变）：
+
+```
+$ GIT_TERMINAL_PROMPT=0 git ls-remote https://gitee.com/pengtang1024/kore.git refs/heads/main
+32a80861277ecf2ab8b96b32347042a298dbc40f	refs/heads/main
+EXIT=0
+```
+
+### 4. github：本轮未触碰
+
+按指令不对 github 做任何操作（远端 main 已分叉，需用户决定对齐方式；不 force）。
+
+### 收尾状态
+
+```
+$ git -C kore status -sb | head -1
+## main...origin/main [领先 1]
+```
+
+说明：origin 推送完成后，同仓并发 agent 又提交了 `e021610`，故 HEAD 前移、显示领先 1；`origin/main` 仍为本次推送的 `a46994c`，gitee main 仍为 `32a8086`。
+
+### 待办
+
+1. 并发 agent 的新提交 `e021610` 尚未推 origin，需要时再执行一次 origin 推送。
+2. gitee 镜像仍停在 `32a8086`：90s 超时未定位阻塞点；下次先确认沙箱内 Secret Service（DBus）可用，或改用 token 方式并给足超时后台执行。
+3. github 镜像已分叉（远端 `01275ad`），需人工决定对齐方式；未获授权不得 force。
+4. 工作树未提交改动仍在（未进入本轮推送）。
