@@ -338,3 +338,91 @@ $ git -C kore status -sb | head -1
 2. gitee 镜像仍停在 `32a8086`：90s 超时未定位阻塞点；下次先确认沙箱内 Secret Service（DBus）可用，或改用 token 方式并给足超时后台执行。
 3. github 镜像已分叉（远端 `01275ad`），需人工决定对齐方式；未获授权不得 force。
 4. 工作树未提交改动仍在（未进入本轮推送）。
+
+---
+
+## 第五批 · 2026-12-23 20:29–20:30（HTTPS 推送 SDK tag `pkg/pluginapi/v0.6.3`）
+
+> 执行者：sdk-tag-push（agent lead 下的发布执行者）。本轮未 commit、未改 git 配置（只用 `-c` 单次覆盖）、未 force、未 `--tags` / `--all`、未推任何分支、未碰运行态。
+
+背景：GitHub 镜像缺 `pkg/pluginapi/v0.6.3` tag，导致 goproxy 无法为插件仓解析 `github.com/pengtang1024/kore/pkg/pluginapi v0.6.3`。SSH 在沙箱不可用，本轮走 HTTPS。
+
+本地 tag（annotated）：
+
+```
+$ git rev-parse pkg/pluginapi/v0.6.3
+3d8f98d96a9919ccd0b335a74f7c5e26fb7e7992
+$ git rev-parse 'pkg/pluginapi/v0.6.3^{}'
+e2723caf7f843f4c1723c5f8d8b9fbfc5f93b01b
+$ git cat-file -t pkg/pluginapi/v0.6.3
+tag
+```
+
+### 1. github：探测缺失 → 推送成功 → 复核一致
+
+推送前只读探测（无输出 = 缺失）：
+
+```
+$ GIT_TERMINAL_PROMPT=0 timeout 60 git ls-remote https://github.com/kore-pl/kore.git 'refs/tags/pkg/pluginapi/v0.6.3*'
+（无输出）
+EXIT=0
+```
+
+推送（一次，成功；`gh` 登录凭据经 `-c` 单次覆盖使用）：
+
+```
+$ GIT_TERMINAL_PROMPT=0 timeout 120 git -c credential.helper='!gh auth git-credential' \
+    push https://github.com/kore-pl/kore.git refs/tags/pkg/pluginapi/v0.6.3
+To https://github.com/kore-pl/kore.git
+ * [new tag]         pkg/pluginapi/v0.6.3 -> pkg/pluginapi/v0.6.3
+EXIT=0
+```
+
+推送后复核：
+
+```
+$ GIT_TERMINAL_PROMPT=0 timeout 60 git ls-remote https://github.com/kore-pl/kore.git 'refs/tags/pkg/pluginapi/v0.6.3*'
+3d8f98d96a9919ccd0b335a74f7c5e26fb7e7992	refs/tags/pkg/pluginapi/v0.6.3
+e2723caf7f843f4c1723c5f8d8b9fbfc5f93b01b	refs/tags/pkg/pluginapi/v0.6.3^{}
+EXIT=0
+```
+
+→ tag 对象 `3d8f98d` 与 peeled `e2723ca` 均与本地一致。
+
+### 2. gitee：探测缺失 → 钥匙串 helper 单次尝试成功 → 复核一致
+
+推送前只读探测（无输出 = 缺失）：
+
+```
+$ GIT_TERMINAL_PROMPT=0 timeout 60 git ls-remote https://gitee.com/pengtang1024/kore.git 'refs/tags/pkg/pluginapi/v0.6.3*'
+（无输出）
+EXIT=0
+```
+
+推送（单次尝试，90s 内完成；上一批的 90s 超时本轮未复现）：
+
+```
+$ GIT_TERMINAL_PROMPT=0 timeout 90 git -c credential.helper= \
+    -c 'credential.helper=!/home/pt/.local/bin/git-credential-secrets' \
+    push https://gitee.com/pengtang1024/kore.git refs/tags/pkg/pluginapi/v0.6.3
+remote: Powered by GITEE.COM [1.1.23]
+To https://gitee.com/pengtang1024/kore.git
+ * [new tag]         pkg/pluginapi/v0.6.3 -> pkg/pluginapi/v0.6.3
+EXIT=0
+```
+
+推送后复核：
+
+```
+$ GIT_TERMINAL_PROMPT=0 timeout 60 git ls-remote https://gitee.com/pengtang1024/kore.git 'refs/tags/pkg/pluginapi/v0.6.3*'
+3d8f98d96a9919ccd0b335a74f7c5e26fb7e7992	refs/tags/pkg/pluginapi/v0.6.3
+e2723caf7f843f4c1723c5f8d8b9fbfc5f93b01b	refs/tags/pkg/pluginapi/v0.6.3^{}
+EXIT=0
+```
+
+→ 与本地一致。
+
+### 3. 边界与遗留
+
+- 只推了 `pkg/pluginapi/v0.6.3` 一个 tag：未推分支、未 `--tags` / `--all`、未 force、未删除 tag、未改配置、未打印任何凭据。
+- 本报告追加内容未提交（本轮无 commit 授权）；github / gitee 的 `main` 镜像状态未变（仍见上批待办）。
