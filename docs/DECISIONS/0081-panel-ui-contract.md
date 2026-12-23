@@ -1,5 +1,5 @@
 > 状态: proposed · 归属: architect（panel-adr）· 更新: 2026-12-23 · 里程碑: M5
-> ADR 状态: proposed（architect 起草，**待用户逐条确认**；OQ-1/2/3 已由用户拍板，其余未定）· 决策者: 用户 · 关联: [ADR-0078](./0078-server-management-panel-is-a-plugin.md)、[ADR-0040](./0040-plugin-ui-distribution.md)、[ADR-0080](./0080-main-web-framework-solidjs.md)、[ADR-0050](./0050-db-and-runtime-aggregation.md)、[ADR-0016](./0016-resource-budget-final.md)、[ADR-0023](./0023-zero-intrusion.md)、[ADR-0025](./0025-index-signing-redesign.md)、[ADR-0057](./0057-login-account-model.md)、[FRONTEND](../FRONTEND.md)、[PLUGIN-PROTOCOL](../PLUGIN-PROTOCOL.md)、[Slint Spike 报告](../../.agents/specs/0019-panel-desktop/slint-spike.md)
+> ADR 状态: proposed（architect 起草，**待用户逐条确认**；OQ-1/2/3/13 已由用户拍板，其余未定）· 决策者: 用户 · 关联: [ADR-0078](./0078-server-management-panel-is-a-plugin.md)、[ADR-0040](./0040-plugin-ui-distribution.md)、[ADR-0080](./0080-main-web-framework-solidjs.md)、[ADR-0050](./0050-db-and-runtime-aggregation.md)、[ADR-0016](./0016-resource-budget-final.md)、[ADR-0023](./0023-zero-intrusion.md)、[ADR-0025](./0025-index-signing-redesign.md)、[ADR-0057](./0057-login-account-model.md)、[FRONTEND](../FRONTEND.md)、[PLUGIN-PROTOCOL](../PLUGIN-PROTOCOL.md)、[Slint Spike 报告](../../.agents/specs/0019-panel-desktop/slint-spike.md)
 > 纪律: 本 ADR 只做形态、分发与 UI 契约的裁决草案，**不改**任何 `.go` / `web/**` / 索引 / 插件仓 / 运行态，不建仓、不提交、不 push。`file:line` 相对 `kore` 仓根；跨仓路径单独标注。
 
 # ADR-0081：面板 UI 契约与双端分发形态（T3 落地）
@@ -160,7 +160,7 @@ L3 插件的进程由 supervisor 以系统账号 `kore-<id>` 启动，带 cgroup
 
 1. **L3 层（服务器）**：插件提供 `manifest` / `tokens` / `messages` / `config` / `client.info`，并（Web 端）提供 `web/` 资产。它是可安装、可禁用、有版本、进商店的单位。
 2. **GUI 层（用户会话）**：Slint 进程由用户启动（应用菜单、托盘或 URL scheme），登录后拉取 `manifest`，渲染桌面子集，直接调用内核 API。它是插件的表现层，不是第二个插件。
-3. **启动器**：v1 由用户启动；可选注册 `kore-panel://` URL scheme，由浏览器/主壳链接触发 OS 拉起 GUI。**插件进程不直接拉起 GUI**。
+3. **启动器（OQ-13 已拍板 A+B）**：GUI 由用户启动（应用菜单/托盘），并注册 `kore-panel://` URL scheme，由浏览器/主壳链接触发 OS 拉起 GUI。**插件进程不直接拉起 GUI**（无用户会话，C/D 已否决）。
 4. **远程场景**：L3 插件在服务器，GUI 在用户机器，经 HTTPS 反代/隧道连接；**本机场景同构**，只是回环地址。两种场景没有第二套模型。
 
 **为什么不能「由插件拉起本地壳」**：插件进程没有用户会话，`fork/exec` 出的 GUI 也拿不到 Wayland socket、seat 与输入法；即使同机也会显示失败。若一定要插件触发 GUI，需要用户会话侧的代理（systemd --user unit / D-Bus activation / 托盘守护），这些都是安装目录外的新文件与新进程，必须先改 ADR-0023 并单独评审。**列为 OQ-13，不擅自选。**
@@ -303,7 +303,7 @@ L3 插件的进程由 supervisor 以系统账号 `kore-<id>` 启动，带 cgroup
 | OQ-10 | 是否提供只读模式（read token）？ | 提供 / 不提供 | 不提供（v1） | 多一套连接与 UI 状态 |
 | OQ-11 | 是否允许第三方开发面板插件？ | 官方 / 第三方 | 官方（v1） | 第三方引入信任与签名策略 |
 | OQ-12 | 是否需要面板离线安装包？ | 需要 / 不需要 | 需要 | 影响安装入口与文档 |
-| **OQ-13** | **桌面 GUI 的会话归属与启动方式**：GUI 进程在用户会话、由用户启动（本文建议）；是否要插件触发启动（URL scheme / 用户会话代理 / D-Bus）？是否接受 GUI 不是 L3 进程这一事实？ | A 用户启动（推荐）；B URL scheme；C 用户会话代理；D 要求 GUI 本身受监管 | A | 选 C/D 需改 ADR-0023 或 supervisor 会话模型，必须另开 ADR |
+| **OQ-13** | **桌面 GUI 的会话归属与启动方式**：GUI 进程在用户会话、由用户启动；是否要插件触发启动（URL scheme / 用户会话代理 / D-Bus）？是否接受 GUI 不是 L3 进程这一事实？ | A 用户启动；B URL scheme；C 用户会话代理；D 要求 GUI 本身受监管 | **已拍板（2026-12-23）：A + B**——GUI 由用户启动，并注册 `kore-panel://` URL scheme 供主壳/浏览器拉起；不接受 C/D（插件进程不直接拉起 GUI） | 选 C/D 需改 ADR-0023 或 supervisor 会话模型，必须另开 ADR（用户已否决） |
 
 ## 7. 影响面
 
