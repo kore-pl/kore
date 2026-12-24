@@ -48,7 +48,7 @@ G-20 判据①静态面：四类覆盖（异常输入 / 并发 / 权限 / 资源
 
 ## 3. VM 验证证据
 
-照 [vm-prep.log](../../0017-r5-fix-reverify/evidence/ubuntu-noble/vm-prep.log) 流程建一次性 Ubuntu 24.04.5 LTS VM `kore-pg20`（4 vCPU / 4 GiB，base `/mnt/data/vm/kore-evidence/noble.img` + 30G qcow2 overlay，cloud-localds NoCloud seed + 一次性 ed25519 key）；VM 内装 Go 1.26.8 / make 4.3 / gcc 13.3.0；`GOPROXY=https://goproxy.cn,direct`（探测 http=200 / 0.024s）。仓库外临时 modfile `/tmp/panel-web.mod`（追加 `replace github.com/pengtang1024/kore/pkg/pluginapi => /home/kore/work/kore/pkg/pluginapi`）仅 VM 内使用、不入库。
+照 [vm-prep.log](../0017-r5-fix-reverify/evidence/ubuntu-noble/vm-prep.log) 流程建一次性 Ubuntu 24.04.5 LTS VM `kore-pg20`（4 vCPU / 4 GiB，base `/mnt/data/vm/kore-evidence/noble.img` + 30G qcow2 overlay，cloud-localds NoCloud seed + 一次性 ed25519 key）；VM 内装 Go 1.26.8 / make 4.3 / gcc 13.3.0；`GOPROXY=https://goproxy.cn,direct`（探测 http=200 / 0.024s）。仓库外临时 modfile `/tmp/panel-web.mod`（追加 `replace github.com/pengtang1024/kore/pkg/pluginapi => /home/kore/work/kore/pkg/pluginapi`）仅 VM 内使用、不入库。
 
 | 命令（VM 内 `/home/kore/work/kore-plugin-panel-web`） | 退出码 | 关键输出 |
 | --- | ---: | --- |

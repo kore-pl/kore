@@ -2,7 +2,7 @@
 
 > 状态: 已完成 · 里程碑: M5 · 依据 kore v0.2.0 全量门禁第19段修复
 - 执行者：`fix-v020-fixtures`（写域仅 3 个夹具文件 + 本报告；未改门禁判据、未 push、未碰运行态、未装宿主包、未跑宿主构建）
-- 依据：[gate-full.md §3.3](./gate-full.md)（第 19 段 6 个顶层用例失败原文与归因）、[kore/AGENTS.md §2/§3](../../AGENTS.md)、[vm-prep.log](../0017-r5-fix-reverify/evidence/ubuntu-noble/vm-prep.log)
+- 依据：[gate-full.md §3.3](./gate-full.md)（第 19 段 6 个顶层用例失败原文与归因）、[kore/AGENTS.md §2/§3](../../../AGENTS.md)、[vm-prep.log](../0017-r5-fix-reverify/evidence/ubuntu-noble/vm-prep.log)
 
 ## 1. 改动
 
