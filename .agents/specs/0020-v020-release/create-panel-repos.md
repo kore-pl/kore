@@ -3,7 +3,7 @@
 # 0020 · v0.2.0 面板仓建仓、推送与 Release 报告（create-panel-repos）
 
 > 执行者: `create-panel-repos` · 执行时间: 2026-12-24 12:57–13:07 CST
-> 依据: `PUSH_RULES.md`、`kore/AGENTS.md` §3/§6、[ADR-0081](../../docs/DECISIONS/0081-panel-ui-contract.md) §3.4/§4、[batch4.md](batch4.md)
+> 依据: `PUSH_RULES.md`、`kore/AGENTS.md` §3/§6、[ADR-0081](../../../docs/DECISIONS/0081-panel-ui-contract.md) §3.4/§4、[batch4.md](batch4.md)
 > 授权: 用户 2026-12-24 明确「1,创建仓库呗」；写域仅两面板仓远端仓库 / push / tag / Release 与本报告。未碰 `kore-plugins` 索引仓、未改任何本地源码与 git 配置、未碰运行态。
 
 ## 1. 远端建仓（三端 × 两仓 = 6 仓）

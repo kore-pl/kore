@@ -3,7 +3,7 @@
 > 状态: 已完成 · 里程碑: M5 · 依据用户 2026-12-24 合并授权
 - 执行时间：2026-12-24 13:00–13:10 CST
 - 执行者：`merge-github`（lead 下发布执行者）
-- 依据：[push-report.md 第八批分叉分析](../0018-frontend-solidjs/push-report.md)、[kore/AGENTS.md §3](../../AGENTS.md)、[PUSH_RULES.md](./PUSH_RULES.md)
+- 依据：[push-report.md 第八批分叉分析](../0018-frontend-solidjs/push-report.md)、[kore/AGENTS.md §3](../../../AGENTS.md)、[PUSH_RULES.md](./PUSH_RULES.md)
 - 口径：只做 **merge（非 force）** 提交与三端 `main` 推送；不改任何源码文件、不碰面板两仓、不建 Release、不推/改 tag、不提交本报告（由 lead 统一提交）。
 
 ## 1. kore 仓
@@ -35,7 +35,7 @@ MERGE_EXIT=1（4 处冲突，逐项按本地 HEAD 解决）
 
 | 冲突路径 | 类型 | 解决 | 依据 |
 | --- | --- | --- | --- |
-| `docs/DECISIONS/adr-0021-amendment-i18n-budget.md` | 添加/添加 | 取 HEAD | GitHub 侧链接 `[en-US.js](../../web/i18n/en-US.js)` 指向已在 SolidJS 重构中删除的旧前端文件；HEAD 裸 `en-US.js` 不产生死链，`docs-check` 相对链接可达 |
+| `docs/DECISIONS/adr-0021-amendment-i18n-budget.md` | 添加/添加 | 取 HEAD | GitHub 侧链接 `en-US.js`（旧路径已随 SolidJS 重构删除） 指向已在 SolidJS 重构中删除的旧前端文件；HEAD 裸 `en-US.js` 不产生死链，`docs-check` 相对链接可达 |
 | `docs/RELEASE.md` | 内容 | 取 HEAD | HEAD 为 20 target / `18–19` `service`+`sysconfig` / `20` `index` 的新口径；GitHub 侧为 `18` `service`/`sysconfig` / `19` `index` 的旧 19 target 编号，取 HEAD 避免发版链文档回退 |
 | `web/i18n/en-US.js` | 修改/删除（HEAD 删除） | 取 HEAD 删除（`git rm -f --`） | 旧 web/*.js 已在 SolidJS 主壳迁移中删除，不能复活；本地 `web/src/i18n/en-US.ts` 已含 1502 键 |
 | `web/sysconfig.js` | 修改/删除（HEAD 删除） | 取 HEAD 删除（`git rm -f --`） | 同上，旧插件式视图已由 `web/src/views/` 的 SolidJS 视图取代 |
