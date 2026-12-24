@@ -1,0 +1,27 @@
+VM=kore-s4g2
+Linux kore-s4g2 6.8.0-147-generic #147-Ubuntu SMP PREEMPT_DYNAMIC Thu Sep 24 11:33:16 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+8
+               total        used        free      shared  buff/cache   available
+Mem:            5923         569        1337           1        4316        5354
+KORED_VERSION=kored 0.1.18
+协议 kore.plugin.v1
+RUSTC=rustc 1.100.1 (20ddd0171 2026-11-25)
+GO=go version go1.26.8 linux/amd64
+SLINT=1.19.1 UREQ=2.12.1
+--- file
+frames/login-error.png:  PNG image data, 1180 x 760, 8-bit/color RGB, non-interlaced
+frames/overview.png:     PNG image data, 1180 x 760, 8-bit/color RGB, non-interlaced
+frames/restored.png:     PNG image data, 1180 x 760, 8-bit/color RGB, non-interlaced
+frames/static-login.png: PNG image data, 1180 x 760, 8-bit/color RGB, non-interlaced
+frames/static-shell.png: PNG image data, 1180 x 760, 8-bit/color RGB, non-interlaced
+--- sha256
+dd32c12bc604e1e6fa9e85e2c60e7caa647eabde55bc040ec9334f1f53df6b18  frames/login-error.png
+fcf8691bd1fa1bf528378b4215286db6d6b971f06a1b5beda5b0956aac9411d6  frames/overview.png
+03d5f8b938387d41bc6676f3f198d550d78a977f006fb62a586d723d128dbc90  frames/restored.png
+1e131d0318e9b15e302dc82f59d75fa2968692822823467659dcea6d2f45da4d  frames/static-login.png
+2df5b6e88f2ee6244aa03ee2dadf67288309a34ab3ae3a77ec7af0f832e5007f  frames/static-shell.png
+--- api
+frames/api-alerts.json: {"alerts":[{"id":"01798011131177984967-000000","ts":"2026-12-23T07:32:11.177984967Z","severity":"critical","source":"plugin","title":"插件 panel-desktop 意外退出","detail":"id=panel-desktop；crashes=1；err=signal: terminated","seen":false,"count":2}],"count":1,"unread":1,"limit":100}
+frames/api-metrics.json: {"cpu_pct":0.5122843700993205,"rss_kib":20320,"disk_used_kib":9824128,"disk_total_kib":39535100,"load1":0.58,"goroutines":13,"fds":15,"uptime_sec":14}
+frames/api-plugins.json: {"plugins":[{"id":"panel-desktop","name":"桌面管理面板","version":"0.1.0","update_available":false,"lifecycle":"lazy","depth_level":"production","state":"ready","desired":"enabled","restarts":0,"crashes":0,"pid":30263,"enabled":true,"granted_capabilities":["panel-desktop:ui"],"granted_by":"install:auto","granted_at":"2026-12-23T07:14:50Z"}]}
+frames/api-system-info.json: {"os":"linux","os_version":"Ubuntu 24.04.5 LTS","arch":"amd64","kernel":"6.8.0-147-generic","cgroup_mode":"v2","delegation":false,"systemd":true,"selinux":"disabled","apparmor":true,"fs_type":"ext4","warnings":["cgroup 委派不可写，限额不生效","SELinux 未强制（disabled），策略拦截不可依赖"],"version":"0.1.18","supervisor":{"resident":0,"restarts":0,"resident_max":2,"lazy_sl

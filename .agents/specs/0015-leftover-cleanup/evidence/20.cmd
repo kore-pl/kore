@@ -1,0 +1,1 @@
+bad=0; while IFS= read -r f; do if git ls-files --error-unmatch -- "$f" >/dev/null 2>&1; then echo "SKIP-TRACKED: $f"; bad=1; else rm -rf -- "$f" || { echo "RM-FAIL: $f"; bad=1; }; fi; done < <(git ls-files --others --exclude-standard dist/); exit $bad

@@ -1,0 +1,41 @@
+# s4-gui-pages VM 取证指标
+date: 2026-12-23T16:37:03+08:00
+vm: kore-s4gp (libvirt/KVM, 8 vCPU / 5923 MiB, overlay on /mnt/data/vm/kore-evidence/noble.img)
+os: Ubuntu 24.04.5 LTS / kernel 6.8.0-147-generic
+rustc: 1.100.1 (20ddd0171 2026-11-25)
+cargo: 1.100.1 (3acc79c0c 2026-11-05)
+go: go1.26.8 linux/amd64
+kored: 0.1.20 (protocol kore.plugin.v1)
+slint: 1.19.1 · ureq: 2.12.1
+
+## 帧（file + sha256）
+all-1180-p0.png: PNG image data, 1180 x 760, 8-bit/color RGB, non-interlaced 118519 bytes sha256=dab8c590f43766be966da289cfc718a675b4725aaaa3b4a12a8cbba7ceb26b9c
+all-1180-p1.png: PNG image data, 1180 x 760, 8-bit/color RGB, non-interlaced 115306 bytes sha256=32753ed34fb1a9241bacfd4a8fb0a18c6cc030c4c4aa6125ab2ea5d58bc58e9c
+all-1180-p2.png: PNG image data, 1180 x 760, 8-bit/color RGB, non-interlaced 145867 bytes sha256=d7f6019561440bfbd481a50cb4a3d34642a4b11214bd5a1642233ba8013e5aff
+all-1180-p3.png: PNG image data, 1180 x 760, 8-bit/color RGB, non-interlaced 120344 bytes sha256=b849cbc80fb30f1799d02388fc8a6bcd71fa9ac7ae7c83e4e84668fe5f49ce5b
+all-1180-p4.png: PNG image data, 1180 x 760, 8-bit/color RGB, non-interlaced 100763 bytes sha256=84bba6af1c7576700274f2f31f9089f819a39900b2b7e490036d952e0d58a30b
+all-1180-p5.png: PNG image data, 1180 x 760, 8-bit/color RGB, non-interlaced 117258 bytes sha256=f7a4351af22f33914062e6b9a0e802ed23fa968ab5f7f6deb8ffde848b70975b
+all-1180-p6.png: PNG image data, 1180 x 760, 8-bit/color RGB, non-interlaced 153956 bytes sha256=0f8574224a0259f48735d44d19694ad66661e5b63bcdd0021cbbaa45b1fe365b
+all-390-p0.png: PNG image data, 390 x 844, 8-bit/color RGB, non-interlaced 90207 bytes sha256=a9cbce54adbe74e84a22f08f508b745475119b7620ea96ef772f9fc930aab1bf
+all-390-p1.png: PNG image data, 390 x 844, 8-bit/color RGB, non-interlaced 92750 bytes sha256=3235ffac678cc7007cf558c219e6399574036a48b592a32f4d34c2b93fe9016f
+all-390-p2.png: PNG image data, 390 x 844, 8-bit/color RGB, non-interlaced 138097 bytes sha256=6bf321972cf94d8facfa6511c589a5f6e0d7af904c7b6f18361f5cc02526ba60
+all-390-p3.png: PNG image data, 390 x 844, 8-bit/color RGB, non-interlaced 98468 bytes sha256=3f7d58a6c307f33da6c2a84cad32e620e186a9808896efcecda22094d2996dbb
+all-390-p4.png: PNG image data, 390 x 844, 8-bit/color RGB, non-interlaced 81277 bytes sha256=a0eff57d0ff74057fb7e3267c2dede57d7f71b2491597b8a18ebda012f22bf07
+all-390-p5.png: PNG image data, 390 x 844, 8-bit/color RGB, non-interlaced 123895 bytes sha256=4423e69afe0a9eeb14d6ee3934f449d4b43b4ba5769c24c5a79f1ce32b8378fb
+all-390-p6.png: PNG image data, 390 x 844, 8-bit/color RGB, non-interlaced 126647 bytes sha256=b9dcd62d70d9b7d3facc7bd0f6acaa79a48e1d729a38c2f17a9e5e596783c31d
+confirm-disable.png: PNG image data, 1180 x 760, 8-bit/color RGB, non-interlaced 114987 bytes sha256=3e375c6acb6fdc1acd9495a348a52b1ebf4fb385d4154359087450da0341a27b
+logs-denied.png: PNG image data, 1180 x 760, 8-bit/color RGB, non-interlaced 103894 bytes sha256=d07bdad1d0d93a5eea44bd33879b0df7add654eb4533860c94d611cbb47fdd4d
+logs-empty.png: PNG image data, 1180 x 760, 8-bit/color RGB, non-interlaced 108963 bytes sha256=e7c77c011556dc4120ff0cb3e98520b4a0f969b40bd456f00476c7a9509e28e3
+plugins-after-disable.png: PNG image data, 1180 x 760, 8-bit/color RGB, non-interlaced 121221 bytes sha256=83cc80813c5cdd8ba4b74247c0c8d074a0b629416613421a1025cc14e053de60
+plugins-after-enable.png: PNG image data, 1180 x 760, 8-bit/color RGB, non-interlaced 121194 bytes sha256=0a0970b5ccc5f90610f0ac1d16661150414052601bf284a155b55f5ec1f2e7b5
+store-install.png: PNG image data, 1180 x 760, 8-bit/color RGB, non-interlaced 172097 bytes sha256=66a4dab8690f00c3c3cd74916ffcc9d0a7276b9ced14da0e981805845d015170
+
+## API 快照摘要
+api-logs-sources.json sources= [('kore', True, 62), ('empty', True, 0), ('denied', False, 7)]
+api-logs-tail.json source= kore count= 3 entries= ['line one from kore', 'level=warn line two', 'level=error line three']
+api-metrics.json {'cpu_pct': 10.204081632653061, 'rss_kib': 18280, 'disk_used_kib': 11207296, 'disk_total_kib': 39535100, 'load1': 0.54, 'uptime_sec': 1548}
+api-monitor-system.json cpu= 0 mem= 9.55 history= 7
+api-plugins.json plugins= [('echo', '0.1.7', 'stopped', False), ('logs', '0.5.5', 'ready', True), ('monitor', '0.7.0', 'ready', True), ('panel-desktop', '0.1.0', 'ready', True)]
+api-store-plugins.json count= 27
+api-store-presets.json presets= ['db-only', 'dev', 'full', 'gateway', 'minimal', 'security', 'web-lite', 'web-pro']
+api-system-info.json version= 0.1.20 cgroup= v2 demotion= False plugins_dir= /tmp/kore-s4gp/plugins

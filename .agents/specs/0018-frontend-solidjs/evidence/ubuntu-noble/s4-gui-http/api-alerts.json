@@ -1,0 +1,1 @@
+{"alerts":[{"id":"01798011131177984967-000000","ts":"2026-12-23T07:32:11.177984967Z","severity":"critical","source":"plugin","title":"插件 panel-desktop 意外退出","detail":"id=panel-desktop；crashes=1；err=signal: terminated","seen":false,"count":2}],"count":1,"unread":1,"limit":100}

@@ -1,0 +1,1 @@
+git ls-files --error-unmatch -- .agents/specs/0010-siteroot-d1-verification/spec.md .agents/specs/0011-siteroot-d1-fix-redteam/spec.md && stat -c "%n  mtime=%y" .agents/specs/0010-siteroot-d1-verification/spec.md .agents/specs/0011-siteroot-d1-fix-redteam/spec.md .agents/specs/0015-leftover-cleanup/summary.md

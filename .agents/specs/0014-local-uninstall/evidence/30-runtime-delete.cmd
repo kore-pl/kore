@@ -1,0 +1,1 @@
+dsh-root --shell 'rm -rf -- /home/pt/Work/GolandProjects/kore-pl/kore/data /home/pt/Work/GolandProjects/kore-pl/kore/config /home/pt/Work/GolandProjects/kore-pl/kore/bin /home/pt/Work/GolandProjects/kore-pl/kore/run /home/pt/Work/GolandProjects/kore-pl/kore/logs /home/pt/Work/GolandProjects/kore-pl/kore/.kore-local.yaml'

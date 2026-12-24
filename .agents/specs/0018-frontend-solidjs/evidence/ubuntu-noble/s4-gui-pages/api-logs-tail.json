@@ -1,0 +1,1 @@
+{"source":"kore","file":"kore.log","requested":50,"count":3,"entries":[{"text":"line one from kore","truncated":false},{"text":"level=warn line two","truncated":false},{"text":"level=error line three","truncated":false}],"position":62,"scanned_bytes":62,"truncated":false,"line_truncated":false}

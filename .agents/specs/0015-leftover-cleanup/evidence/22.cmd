@@ -1,0 +1,1 @@
+for p in .tmp/portable-migration-backup web/dist; do if [ -e "$p" ]; then echo "STILL-EXISTS: $p"; else echo "GONE: $p"; fi; done; if [ -d dist ]; then echo "EXISTS: dist/"; else echo "MISSING: dist/"; fi

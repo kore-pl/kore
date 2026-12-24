@@ -1,0 +1,6 @@
+批次: 0013-status-combined-size-fix
+执行环境: 宿主机（VM 不可用，原因见 vm-availability.md）
+宿主 OS:
+PRETTY_NAME=Ubuntu 26.04.1 LTS
+node: v24.21.0  make: GNU Make 4.4.1
+执行时间: 2026-12-12 15:51:59 +0800

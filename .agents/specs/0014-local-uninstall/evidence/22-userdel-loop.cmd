@@ -1,0 +1,1 @@
+dsh-root --shell 'set +e; for u in $(getent passwd | grep "^kore-" | cut -d: -f1); do userdel "$u" 2>&1; echo "userdel $u exit=$?"; done; echo "--- remaining kore users ---"; getent passwd | grep "^kore-" || echo "(none)"'

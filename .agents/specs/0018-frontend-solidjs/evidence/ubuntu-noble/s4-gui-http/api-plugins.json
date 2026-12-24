@@ -1,0 +1,1 @@
+{"plugins":[{"id":"panel-desktop","name":"桌面管理面板","version":"0.1.0","update_available":false,"lifecycle":"lazy","depth_level":"production","state":"ready","desired":"enabled","restarts":0,"crashes":0,"pid":30263,"enabled":true,"granted_capabilities":["panel-desktop:ui"],"granted_by":"install:auto","granted_at":"2026-12-23T07:14:50Z"}]}

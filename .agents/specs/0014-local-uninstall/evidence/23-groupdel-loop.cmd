@@ -1,0 +1,1 @@
+dsh-root --shell 'set +e; for g in $(getent group | grep "^kore" | cut -d: -f1); do mem=$(getent group "$g" | cut -d: -f4); if [ -n "$mem" ]; then echo "SKIP $g members=[$mem]"; else groupdel "$g" 2>&1; echo "groupdel $g exit=$?"; fi; done; echo "--- remaining kore groups ---"; getent group | grep "^kore" || echo "(none)"'

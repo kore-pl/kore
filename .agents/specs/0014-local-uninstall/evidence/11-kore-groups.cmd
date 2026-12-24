@@ -1,0 +1,1 @@
+getent group | grep "^kore"

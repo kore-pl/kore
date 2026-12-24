@@ -1,0 +1,20 @@
+{
+  "vm": "kore-s3e",
+  "vm_type": "kvm",
+  "os": "Ubuntu 24.04.5 LTS",
+  "arch": "amd64",
+  "vcpus": 4,
+  "memory_mib": 4096,
+  "go": "go1.26.8 linux/amd64",
+  "node": "v24.21.0",
+  "pnpm": "12.26.0",
+  "isolated_instance_port": 18891,
+  "date": "2026-12-23",
+  "artifacts": {
+    "gates.log": "make build（Vite + kored）、gofmt、go vet、go test 的命令与退出码",
+    "e2e.log": "隔离实例 E2E：29 PASS / 0 FAIL",
+    "toolchain-install.log": "VM 内 Go 1.26.8 / Node 24.21.0 / pnpm 12.26.0 安装",
+    "vm-create.log": "VM 创建与基础连通性",
+    "e2e.sh": "E2E 原始脚本（可重跑）"
+  }
+}

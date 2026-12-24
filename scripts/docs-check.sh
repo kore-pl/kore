@@ -70,19 +70,44 @@ flush_details() {
 }
 section() { printf '\n-- %s --\n' "$*"; }
 
-# 文档范围：docs/ 与 .agents/ 下全部 *.md（递归），排除 .agents/verify/（冻结证据）
+# 文档范围（2026-12-18 收敛）：只校验 **git 已跟踪** 的 *.md。
+# 范围依据：docs-check 是「交付物」门禁（G-06 数字唯一来源 / G-07 验证），判据只对交付物负责；
+#   未跟踪草稿（新 spec / prototype 草稿）尚未成为交付物，其元信息 / 占位词 / 链接不应拖红门禁，
+#   草稿入库（git add）那一刻自动进入同一套判据，届时再按契约补元信息。
+# 这是「范围收敛」，不是「判据放宽」：元信息契约、占位词阈值、链接可达性、行数区间一律不动。
+# 无 git 环境（发布 tarball / 非仓库副本）时回退全量 find，避免门禁空转后假绿。
+TRACKED_MD=()
+UNTRACKED_MD=()
+if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  declare -A TRACKED_SET=()
+  while IFS= read -r f; do
+    if [ -n "$f" ]; then
+      TRACKED_MD+=("$f")
+      TRACKED_SET["$f"]=1
+    fi
+  done < <(git -C "$ROOT" ls-files -- docs .agents 2>/dev/null | grep -E '\.md$' | sort || true)
+  while IFS= read -r f; do
+    if [ -n "$f" ] && [ -z "${TRACKED_SET[$f]:-}" ]; then
+      UNTRACKED_MD+=("$f")
+    fi
+  done < <(find docs .agents -type f -name '*.md' 2>/dev/null | sort || true)
+else
+  printf '[WARN] 非 git 工作区，文档范围回退为全量 find（未跟踪草稿无法区分）\n'
+  while IFS= read -r f; do
+    if [ -n "$f" ]; then
+      TRACKED_MD+=("$f")
+    fi
+  done < <(find docs .agents -type f -name '*.md' 2>/dev/null | sort || true)
+fi
+
 DOC_FILES=()
 EVIDENCE_FILES=()
-while IFS= read -r f; do
-  if [ -n "$f" ]; then
-    DOC_FILES+=("$f")
-  fi
-done < <(find docs .agents -type f -name '*.md' 2>/dev/null | grep -v '^\.agents/verify/' | sort || true)
-while IFS= read -r f; do
-  if [ -n "$f" ]; then
-    EVIDENCE_FILES+=("$f")
-  fi
-done < <(find .agents/verify -type f -name '*.md' 2>/dev/null | sort || true)
+for f in "${TRACKED_MD[@]+"${TRACKED_MD[@]}"}"; do
+  case "$f" in
+    .agents/verify/*) EVIDENCE_FILES+=("$f") ;;
+    *) DOC_FILES+=("$f") ;;
+  esac
+done
 
 # 链接检查范围 = 文档 + 证据（证据里引用 docs/... 也必须可达）
 LINK_FILES=()
@@ -93,6 +118,12 @@ done
 printf '[INFO] 已排除 .agents/verify/（冻结证据，按证据规范而非文档模板）\n'
 printf '[INFO] 文档计数: %d 份（docs/**.md + .agents/**.md，不含 verify）· 证据计数: %d 份（.agents/verify/，仅参与链接检查）\n' \
   "${#DOC_FILES[@]}" "${#EVIDENCE_FILES[@]}"
+if [ "${#UNTRACKED_MD[@]}" -gt 0 ]; then
+  printf '[INFO] 未跟踪草稿 %d 份不参与校验（入库后自动进入判据）: %s\n' \
+    "${#UNTRACKED_MD[@]}" "${UNTRACKED_MD[*]}"
+else
+  printf '[INFO] 未跟踪草稿 0 份（全部文档均已跟踪）\n'
+fi
 
 # 提取 markdown 链接（跳过 ``` / ~~~ 围栏代码块），输出形如 [text](target) 或 ![alt](target)
 links_of() {

@@ -1,0 +1,360 @@
+<!doctype html>
+<!--
+  概览页「苹果式极简」静态样板。只看风格方向，不接入任何后端 / 8787。
+  信息语义取自 web/app.js 的 renderDashboardView / buildOverviewInto / ovHealth / OV_ACTIONS：
+  健康焦点 + 7 项检查 + 快捷 3 项 + 待办；数值均为示例。
+  设计约束取自 docs/DESIGN-SYSTEM.md C1–C10 与 docs/DESIGN-REDUCTION.md §2.2。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>概览 · 极简样板</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #fbfbfc;
+    --surface: #ffffff;
+    --text-1: #1d1d1f;
+    --text-2: #6e6e73;
+    --text-3: #9a9aa0;
+    --border: #e6e6e9;
+    --border-strong: #d2d2d7;
+    --accent: #4a7fb5;
+    --ok: #3f8f6b;
+    --track: #ececf0;
+    --radius: 12px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+            "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  /* 手动浅色优先于系统深色 */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #141416;
+      --surface: #1c1c1e;
+      --text-1: #f5f5f7;
+      --text-2: #a1a1a6;
+      --text-3: #6e6e73;
+      --border: #303034;
+      --border-strong: #45454a;
+      --accent: #86add2;
+      --ok: #74c29a;
+      --track: #2c2c30;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #141416;
+    --surface: #1c1c1e;
+    --text-1: #f5f5f7;
+    --text-2: #a1a1a6;
+    --text-3: #6e6e73;
+    --border: #303034;
+    --border-strong: #45454a;
+    --accent: #86add2;
+    --ok: #74c29a;
+    --track: #2c2c30;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text-1);
+    font: 400 14px/1.55 var(--font);
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { max-width: 880px; margin: 0 auto; padding: 0 24px 64px; }
+  button { font: inherit; }
+  :is(button, summary):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+
+  /* 顶栏：只有一个低调的主题切换，没有状态灯阵列 */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 64px;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand { font-size: 14px; font-weight: 600; letter-spacing: .01em; }
+  .brand span { color: var(--text-3); font-weight: 400; }
+  .theme-btn {
+    border: 0;
+    background: none;
+    color: var(--text-2);
+    cursor: pointer;
+    min-height: 44px;
+    padding: 0 2px;
+    font-size: 13px;
+  }
+  .theme-btn:hover { color: var(--text-1); text-decoration: underline; text-underline-offset: 4px; }
+
+  main { padding-top: 56px; }
+
+  /* ① 唯一焦点：图形 + 一句结论，不做卡片 */
+  .focus {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding-bottom: 40px;
+    border-bottom: 1px solid var(--border);
+  }
+  .focus-check { width: 44px; height: 44px; flex: 0 0 auto; }
+  .focus-check circle, .focus-check path { fill: none; stroke: var(--ok); }
+  .focus-check circle { stroke-width: 1.4; }
+  .focus-check path { stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .focus h1 {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -.02em;
+  }
+  .focus-sub { margin: 6px 0 0; color: var(--text-2); font-size: 13px; }
+
+  /* ② 四个关键指标：大数字 + 细线 SVG，不铺表格 */
+  .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 32px; }
+  .metric { padding: 0 24px; border-left: 1px solid var(--border); }
+  .metric:first-child { padding-left: 0; border-left: 0; }
+  .metric-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .metric-label { font-size: 13px; color: var(--text-2); }
+  .flag { font-size: 11px; color: var(--text-3); }
+  .metric-value {
+    margin-top: 8px;
+    font-size: 38px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .metric-value .unit { margin-left: 2px; font-size: 16px; font-weight: 500; color: var(--text-2); }
+  .bar { display: block; width: 100%; height: 3px; margin-top: 14px; }
+  .bar .track { fill: var(--track); }
+  .bar .fill { fill: var(--accent); }
+  .metric-foot { margin-top: 8px; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+
+  /* ③ 快捷操作：纯文字，不用彩色按钮阵列 */
+  .quick {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 40px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+  .quick button {
+    min-height: 44px;
+    margin-right: 20px;
+    padding: 0 20px 0 0;
+    border: 0;
+    border-right: 1px solid var(--border);
+    background: none;
+    color: var(--accent);
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .quick button:last-child { margin-right: 0; border-right: 0; }
+  .quick button:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .quiet { margin: 0; color: var(--text-3); font-size: 13px; }
+  .todos { margin-top: 4px; }
+
+  /* ④ 复杂下沉：默认收起，原生 details，不额外请求 */
+  .advanced { margin-top: 56px; border-top: 1px solid var(--border); }
+  .advanced-title { padding: 20px 0 4px; color: var(--text-2); font-size: 13px; }
+  .advanced details { border-bottom: 1px solid var(--border); }
+  .advanced summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    list-style: none;
+    color: var(--text-2);
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .advanced summary::-webkit-details-marker { display: none; }
+  .advanced summary:hover { color: var(--text-1); }
+  .chev { width: 12px; height: 12px; flex: 0 0 auto; transition: transform .15s ease; }
+  .chev path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  details[open] .chev { transform: rotate(90deg); }
+  .body { padding: 2px 0 20px 20px; }
+  .dot { display: inline-block; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: var(--ok); vertical-align: 1px; }
+  .dot.neutral { background: var(--text-3); }
+  .checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; margin: 0; }
+  .checks > div, .rows > li, .info > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 32px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .checks dt, .info dt { color: var(--text-2); }
+  .checks dd, .info dd { margin: 0; color: var(--text-1); font-variant-numeric: tabular-nums; }
+  .rows { margin: 0; padding: 0; list-style: none; }
+  .rows .state { color: var(--text-2); font-size: 12px; }
+  .foot { margin-top: 64px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--text-3); font-size: 12px; }
+
+  @media (max-width: 640px) {
+    .page { padding: 0 20px 48px; }
+    main { padding-top: 32px; }
+    .focus { align-items: flex-start; gap: 14px; padding-bottom: 28px; }
+    .focus-check { width: 36px; height: 36px; }
+    .focus h1 { font-size: 24px; }
+    .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; margin-top: 24px; }
+    .metric { padding: 0 16px; }
+    .metric:nth-child(odd) { padding-left: 0; border-left: 0; }
+    .metric:nth-child(n+3) { padding-top: 24px; border-top: 1px solid var(--border); }
+    .metric-value { font-size: 32px; }
+    .quick { margin-top: 28px; }
+    .quick button { margin-right: 14px; padding-right: 14px; }
+    .advanced { margin-top: 40px; }
+    .checks { grid-template-columns: minmax(0, 1fr); }
+    .foot { margin-top: 48px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="topbar">
+    <div class="brand">Kore <span>· 概览</span></div>
+    <button class="theme-btn" id="themeBtn" type="button" title="切换深浅主题">深色</button>
+  </header>
+
+  <main>
+    <!-- 焦点：只回答「现在怎么样」 -->
+    <section class="focus" aria-labelledby="focus-title">
+      <svg class="focus-check" viewBox="0 0 44 44" aria-hidden="true">
+        <circle cx="22" cy="22" r="20"></circle>
+        <path d="M13.5 22.5 19 28 31 16"></path>
+      </svg>
+      <div>
+        <h1 id="focus-title">系统运行正常</h1>
+        <p class="focus-sub">健康评分 100 · 7 项检查全部通过 · 刚刚检查</p>
+      </div>
+    </section>
+
+    <!-- 四项关键指标：数值均为示例 -->
+    <section class="metrics" aria-label="关键指标（示例）">
+      <div class="metric">
+        <div class="metric-head"><span class="metric-label">CPU</span><span class="flag">示例</span></div>
+        <div class="metric-value">23<span class="unit">%</span></div>
+        <svg class="bar" viewBox="0 0 100 3" preserveAspectRatio="none" role="img" aria-label="CPU 已用 23%，示例">
+          <rect class="track" width="100" height="3"></rect><rect class="fill" width="23" height="3"></rect>
+        </svg>
+        <div class="metric-foot">24 核</div>
+      </div>
+      <div class="metric">
+        <div class="metric-head"><span class="metric-label">内存</span><span class="flag">示例</span></div>
+        <div class="metric-value">61<span class="unit">%</span></div>
+        <svg class="bar" viewBox="0 0 100 3" preserveAspectRatio="none" role="img" aria-label="内存已用 61%，示例">
+          <rect class="track" width="100" height="3"></rect><rect class="fill" width="61" height="3"></rect>
+        </svg>
+        <div class="metric-foot">10.2 / 16 GiB</div>
+      </div>
+      <div class="metric">
+        <div class="metric-head"><span class="metric-label">磁盘</span><span class="flag">示例</span></div>
+        <div class="metric-value">29<span class="unit">%</span></div>
+        <svg class="bar" viewBox="0 0 100 3" preserveAspectRatio="none" role="img" aria-label="根分区已用 29%，示例">
+          <rect class="track" width="100" height="3"></rect><rect class="fill" width="29" height="3"></rect>
+        </svg>
+        <div class="metric-foot">/ · 128 / 439 GiB</div>
+      </div>
+      <div class="metric">
+        <div class="metric-head"><span class="metric-label">网络</span><span class="flag">示例</span></div>
+        <div class="metric-value">18<span class="unit">%</span></div>
+        <svg class="bar" viewBox="0 0 100 3" preserveAspectRatio="none" role="img" aria-label="网络占用 18%，示例">
+          <rect class="track" width="100" height="3"></rect><rect class="fill" width="18" height="3"></rect>
+        </svg>
+        <div class="metric-foot">↓ 8.2 / ↑ 3.1 MB/s</div>
+      </div>
+    </section>
+
+    <!-- 快捷操作：与现有概览的三个入口一致，纯文字 -->
+    <nav class="quick" aria-label="快捷操作">
+      <button type="button" title="建站点、绑域名、部署应用">新建网站</button>
+      <button type="button" title="按来源看实时日志">查日志</button>
+      <button type="button" title="直接进本机命令行">打开终端</button>
+    </nav>
+    <section class="todos" aria-label="待办事项"><p class="quiet">一切正常，没有需要处理的事</p></section>
+
+    <!-- 高级 / 详情：默认收起，信息没有删，只是降权 -->
+    <section class="advanced" aria-label="详情与高级信息">
+      <div class="advanced-title">详情 <span class="flag">示例数据</span></div>
+
+      <details>
+        <summary><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2 8 6 4 10"></path></svg>7 项检查明细</summary>
+        <div class="body">
+          <dl class="checks">
+            <div><dt>CPU</dt><dd><span class="dot"></span>23%</dd></div>
+            <div><dt>内存</dt><dd><span class="dot"></span>61%</dd></div>
+            <div><dt>磁盘 /</dt><dd><span class="dot"></span>29%</dd></div>
+            <div><dt>负载</dt><dd><span class="dot"></span>0.42</dd></div>
+            <div><dt>服务</dt><dd><span class="dot"></span>正常</dd></div>
+            <div><dt>证书</dt><dd><span class="dot"></span>42 天</dd></div>
+            <div><dt>任务</dt><dd><span class="dot"></span>正常</dd></div>
+          </dl>
+        </div>
+      </details>
+
+      <details>
+        <summary><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2 8 6 4 10"></path></svg>全部站点</summary>
+        <div class="body">
+          <ul class="rows">
+            <li><span>example.com</span><span class="state"><span class="dot"></span>运行中</span></li>
+            <li><span>blog.example.com</span><span class="state"><span class="dot"></span>运行中</span></li>
+            <li><span>api.example.com</span><span class="state"><span class="dot"></span>运行中</span></li>
+          </ul>
+        </div>
+      </details>
+
+      <details>
+        <summary><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2 8 6 4 10"></path></svg>最近告警</summary>
+        <div class="body"><p class="quiet"><span class="dot neutral"></span>最近 5 分钟没有告警</p></div>
+      </details>
+
+      <details>
+        <summary><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2 8 6 4 10"></path></svg>系统信息</summary>
+        <div class="body">
+          <dl class="info">
+            <div><dt>版本</dt><dd>v0.1.0</dd></div>
+            <div><dt>运行时长</dt><dd>12 天 4 小时</dd></div>
+            <div><dt>已启用插件</dt><dd>12 个</dd></div>
+            <div><dt>常驻插件</dt><dd>2 / 3</dd></div>
+          </dl>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <footer class="foot">风格样板 · 所有数值与列表均为示例，未接入真实数据；未改动主代码。</footer>
+</div>
+
+<script>
+  // 仅用于样板演示：默认跟随系统，可手动切浅/深；无网络、无后端依赖。
+  (function () {
+    var btn = document.getElementById('themeBtn');
+    var root = document.documentElement;
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    function current() { return root.getAttribute('data-theme') || (mq.matches ? 'dark' : 'light'); }
+    function sync() { btn.textContent = current() === 'dark' ? '浅色' : '深色'; }
+    sync();
+    btn.addEventListener('click', function () {
+      root.setAttribute('data-theme', current() === 'dark' ? 'light' : 'dark');
+      sync();
+    });
+    if (mq.addEventListener) mq.addEventListener('change', function () {
+      if (!root.getAttribute('data-theme')) sync();
+    });
+  })();
+</script>
+</body>
+</html>
