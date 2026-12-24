@@ -714,3 +714,15 @@ $ git status -sb | head -1
 - GitHub Release 15/15 创建成功，`gh release view --json assets` 均含 `<id>-<ver>.tar.gz` 与 `.sha256` 两件；tarball 下载 HTTP 200 且实算 sha256 == 本地 dist sha == `.sha256` 索引 == Release `digest`；`.sha256` 附件下载 HTTP 200。
 - Gitea / Gitee Release：跳过（`GITEA_TOKEN` / `GITEA_ACCESS_TOKEN` / `GITEE_TOKEN` / `GITEE_ACCESS_TOKEN` 均未设置，未硬造凭据）。
 - 异常与处置：`echo` 首轮 origin HTTPS 推送被仓内 `insteadOf` 改写为 SSH、ControlPath 落只读文件系统，失败 `ORIGIN_PUSH_EXIT=128`（错误原文见 push-p1.md §4），当仓即停；改用单次 `-c core.sshCommand=ssh -o ControlMaster=no -o ControlPath=none ...` 推同一 Gitea origin 后全链成功，未改配置。`network` gitee 复核曾报凭证存储锁 stderr 但 `EXIT=0` 且 sha 匹配，独立复核干净通过。
+
+---
+
+## kore 主仓收尾报告提交推送 · 2026-12-24 11:17–11:19（push-final）
+
+> 只推 `kore` 最新 1 个报告提交 `fc623c6`（`[agent:lead] docs(agents): v0.2.0 全链发布收口报告…`），不推 github / tag、不 force、不改配置、不碰运行态。本报告追加未提交。
+
+- 本地 HEAD：`fc623c6e415665f0000abdf04f5992e0b272c0c4`；推送前 origin / gitee main 均为 `40a5d64`。
+- **origin（Gitea）✓**：HTTPS + `/tmp` 临时凭证副本（同一次 shell 内创建 / chmod 600 / 删除，未打印凭据）+ 环境变量覆盖 helper，`git push origin main` → `40a5d64..fc623c6  main -> main`，`EXIT=0`；`git ls-remote origin refs/heads/main` = `fc623c6e415665f0000abdf04f5992e0b272c0c4`（EXIT=0）。
+- **gitee ✓**：钥匙串 helper + HTTPS，`timeout 900 git -c credential.helper= -c 'credential.helper=!/home/pt/.local/bin/git-credential-secrets' push https://gitee.com/pengtang1024/kore.git main:main` → `40a5d64..fc623c6  main -> main`，`EXIT=0`（未超时，无需超时复核）；`git ls-remote https://gitee.com/pengtang1024/kore.git refs/heads/main` = `fc623c6e415665f0000abdf04f5992e0b272c0c4`（EXIT=0）。
+- **github 未推**（main 分叉待用户决定）：只读 `ls-remote` 仍为 `01275ada0f9d7a04dcf3ab0a7ecaa0c330da0d12`，未变。
+- 收尾：`git status -sb | head -1` = `## main...origin/main`；工作树未提交改动未进入推送。
