@@ -195,7 +195,7 @@ func writeCLITestPackage(t *testing.T, dir, id, version string) (string, string)
 		"capabilities":  []string{id + ":read"},
 		"triggers":      []string{"event:cert.renew_due"},
 		"resources":     map[string]any{"memory_mb": 8, "cpu_quota": "50%", "pids_max": 128},
-		"requires_kore": ">=0.1.0 <0.2.0",
+		"requires_kore": ">=0.1.0 <0.3.0",
 	}, "", "  ")
 	if err != nil {
 		t.Fatalf("序列化清单失败: %v", err)

@@ -16,7 +16,7 @@ import (
 // 测试插件固定版本；与 testdata/echoplugin 的 hello 字段保持一致。
 const (
 	testVersion      = "0.1.0"
-	testRequiresKore = ">=0.1.0 <0.2.0"
+	testRequiresKore = ">=0.1.0 <0.3.0"
 )
 
 // pluginSpec 描述一个待安装的测试插件。

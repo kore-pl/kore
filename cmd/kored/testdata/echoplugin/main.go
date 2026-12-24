@@ -16,7 +16,7 @@ import (
 // 与测试清单固定的协议字段；version 与 extraMethod 用 -ldflags -X 覆盖，
 // 让热升级测试能构造「v1 无新方法 / v2 有新方法」的两个真实二进制。
 const (
-	requiresKore = ">=0.1.0 <0.2.0"
+	requiresKore = ">=0.1.0 <0.3.0"
 	helloRequest = "00000000000000000000000000000002"
 )
 
