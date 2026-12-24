@@ -670,3 +670,47 @@ $ git status -sb | head -1
 
 - 未推 tag、未 force、未改配置、未 commit；github / gitee 未动。
 - 工作树未提交改动未进入推送。
+
+---
+
+## 第九批 · 2026-12-24 11:01–11:16（kore v0.2.0 批次 4–6 · 14 插件仓 · 执行者 push-p2）
+
+> 完整证据见 `kore/.agents/specs/0020-v020-release/push-p2.md` 与 `evidence/ubuntu-noble/repack/`、`evidence/push-p2/`。
+
+- 缺失 dist 补齐：`panel-desktop` / `panel-web` / `process` / `redis` / `runtime-node` 5 仓在临时 VM `kore-v020-repack` 内 `git archive v<ver>` 干净树 + `make dist`，sha256 与 `batch4.md` 一致后回拷宿主 `dist/`（未 git add），VM 已 destroy + undefine --remove-all-storage；另为 `ssl` / `sysconfig` / `terminal` / `waf` 补齐缺失 `.sha256`。
+- 成功 12 仓：`process` 0.3.2 / `redis` 0.8.1 / `runtime-node` 0.4.3 / `runtime-php` 0.4.1 / `runtime-python` 0.5.2 / `service` 0.2.3 / `site` 0.12.2 / `ssh-guard` 0.7.1 / `ssl` 0.9.1 / `sysconfig` 0.3.2 / `terminal` 0.2.4 / `waf` 0.9.1。各仓 `origin → github → gitee` 分支与 annotated tag 推送及 `ls-remote` 核对全绿（分支 HEAD / tag 对象 / peeled 一致），GitHub Release 挂 `.tar.gz` + `.sha256` 两资产，下载 HTTP 200 且 sha256 与本地一致。
+- 失败 2 仓：`panel-desktop` 0.1.1 / `panel-web` 0.1.1 三端均无远端仓库（Gitea/GitHub `Repository not found`、Gitee `404 not found`，EXIT=128），未擅自建仓；dist 已补齐，待 lead 决定是否建仓后补推。
+- Gitea / Gitee Release 跳过（四类 token 环境变量均未设置）；`service` 的他人未跟踪 `zeroparam_test.go` 未提交未删除；未 commit、未改配置、未 force、未碰运行态。
+
+---
+
+## kore v0.2.0 全链发布 · 2026-12-24 11:02–11:10（push-core）
+
+> 详细命令 / 退出码 / 复核见 `../0020-v020-release/push-core.md`。未 commit、未改源码、未改配置、未 force、未碰运行态。
+
+关键 sha：`kore-plugins` HEAD `86043f5`；`kore` HEAD `40a5d64`；bump / `v0.2.0` peeled `b4ad26e`；annotated tag 对象 `a166142`；发行包 sha256 `63d4446fc595c335ae528382a37ccf2785dda2454540723e6f70eb915169f90f`。
+
+| 仓库 / 端 | main | `v0.2.0` tag (peeled) | 结果 |
+| --- | --- | --- | --- |
+| `kore-plugins` origin | `86043f5` | — | ✓（`d400fd8..86043f5`） |
+| `kore-plugins` gitee | `86043f5` | — | ✓（`fad2c78..86043f5`） |
+| `kore-plugins` github | `2eeceb0`（未变） | — | ✗ non-fast-forward：与本地**无共同祖先**（21 vs 152，patch-id 交集 0），禁 force，留待用户决定 |
+| `kore` origin | `40a5d64` | `b4ad26e` | ✓ |
+| `kore` github | `01275ad`（按禁令未推） | `b4ad26e` | ✓ 仅推 tag；main 分叉（25 / 133）留待用户决定 |
+| `kore` gitee | `40a5d64` | `b4ad26e` | ✓ |
+
+- GitHub Release `v0.2.0` 创建成功（`https://github.com/kore-pl/kore/releases/tag/v0.2.0`）：`kore-0.2.0.tar.gz` 与 `.sha256` 两资产下载链接 HTTP 200，下载 sha256 == 本地 == `.sha256` 内容。
+- Gitea / Gitee Release：跳过（`GITEA_TOKEN` / `GITEA_ACCESS_TOKEN` / `GITEE_TOKEN` / `GITEE_ACCESS_TOKEN` 均未设置，未硬造凭据）。
+- `kore-plugins` 索引仓无新 tag，未建 Release。
+
+---
+
+## kore v0.2.0 · 批次 1–3 共 15 插件仓全链推送与 Release · 2026-12-24 11:02–11:09（push-p1）
+
+> 详细逐仓 sha / 资产表与异常原文见 [push-p1.md](../0020-v020-release/push-p1.md)。未 commit、未改源码、未改配置、未 force、未碰运行态。
+
+- 15/15 仓成功：`app-deploy v0.4.4`（main）、`backup v0.7.2`（main）、`container v0.6.8`（develop）、`cron v0.9.2`（develop）、`db-mysql v0.10.1`（develop）、`db-postgres v0.11.1`（develop）、`discover v0.3.3`（develop）、`dns v0.6.2`（develop）、`echo v0.1.8`（main）、`file v0.3.8`（develop）、`firewall v0.5.1`（main）、`integrity v0.6.2`（develop）、`logs v0.5.6`（develop）、`monitor v0.7.1`（develop）、`network v0.2.2`（master）。
+- 顺序：origin（Gitea）先行 → github → gitee（900s 超时，15 仓均 exit 0，无超时复核情形）→ GitHub Release。三端逐仓 `ls-remote` 复核：`refs/heads/<b>` 与 `refs/tags/v<ver>^{}` 均等于本地 HEAD；annotated tag 对象 sha 三端一致；dist sha256 与 `sync-index.md` 索引值逐条一致。
+- GitHub Release 15/15 创建成功，`gh release view --json assets` 均含 `<id>-<ver>.tar.gz` 与 `.sha256` 两件；tarball 下载 HTTP 200 且实算 sha256 == 本地 dist sha == `.sha256` 索引 == Release `digest`；`.sha256` 附件下载 HTTP 200。
+- Gitea / Gitee Release：跳过（`GITEA_TOKEN` / `GITEA_ACCESS_TOKEN` / `GITEE_TOKEN` / `GITEE_ACCESS_TOKEN` 均未设置，未硬造凭据）。
+- 异常与处置：`echo` 首轮 origin HTTPS 推送被仓内 `insteadOf` 改写为 SSH、ControlPath 落只读文件系统，失败 `ORIGIN_PUSH_EXIT=128`（错误原文见 push-p1.md §4），当仓即停；改用单次 `-c core.sshCommand=ssh -o ControlMaster=no -o ControlPath=none ...` 推同一 Gitea origin 后全链成功，未改配置。`network` gitee 复核曾报凭证存储锁 stderr 但 `EXIT=0` 且 sha 匹配，独立复核干净通过。

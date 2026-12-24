@@ -1,0 +1,9 @@
+#cloud-config
+users:
+  - name: kore
+    groups: sudo
+    shell: /bin/bash
+    sudo: 'ALL=(ALL) NOPASSWD:ALL'
+    ssh_authorized_keys:
+      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFMDAsPoDykaodDYSYQ/X/E3o821OS3vDWBBlJ2ilYxL remote-access-key
+package_update: false

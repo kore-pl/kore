@@ -1,0 +1,1 @@
+fbef2075be88a8a3d2a5dba69b4341a23a2bdc6fe8ce0a7fa1579e30aaa9111f  /home/pt/Work/GolandProjects/kore-pl/kore/.agents/specs/0020-v020-release/evidence/ubuntu-noble/kore-pkg020/kore-0.2.0-src.tar.gz
