@@ -242,7 +242,7 @@ export interface SiteToggleResult extends NginxStatus {
 
 // ===== SSL =====
 
-/** GET /api/v1/invoke/ssl/ssl.list 的证书条目（旧 web/sites.js 消费的字段）。 */
+/** POST /api/v1/invoke/ssl/ssl.list 的证书条目（旧 web/sites.js 消费的字段）。 */
 export interface SslCert {
   domain?: string
   file: string
