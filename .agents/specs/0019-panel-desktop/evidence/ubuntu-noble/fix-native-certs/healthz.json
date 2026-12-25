@@ -1,0 +1,1 @@
+{"status":"ok","invoke_budget":"16 MiB","invoke_budget_source":"default(无 cgroup 限额，16 MiB)","memory_limit":"unknown","memory_advice":"未检测到 cgroup memory.max（无限额或不可读）：按默认/环境变量预算 16 MiB 运行，无额外内存限制建议"}
