@@ -1,0 +1,5 @@
+SNAPSHOT_BYTES=1790456889
+7f01a723dd2069fd0321cba07869efd47e1223fa94a072968c0ef59efeb7d5b7  /tmp/kore-g28b1-snap.tar.gz
+EXCLUDES=--exclude=.verify-gocache* --exclude=.verify-gomodcache --exclude=.tmp --exclude=.tmp-build-check --exclude=.screenshots --exclude=*/.git --exclude=*/node_modules --exclude=*/web/dist --exclude=*/dist-legacy --exclude=kore/data --exclude=kore/config
+12460
+0

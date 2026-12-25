@@ -1,0 +1,7 @@
+tar: ./kore/.agents/verify/iso-monitor/run/plugins/monitor.sock: 忽略套接字(socket)
+tar: ./kore/.agents/verify/iso-monitor/run/kore.sock: 忽略套接字(socket)
+tar: ./kore/run/kore-selfupdate.sock: 忽略套接字(socket)
+tar: ./kore/run/plugins/site.sock: 忽略套接字(socket)
+tar: ./kore/run/plugins/terminal.sock: 忽略套接字(socket)
+tar: ./kore/run/kore.sock: 忽略套接字(socket)
+tar: ./kore/run/kore-channel.sock: 忽略套接字(socket)

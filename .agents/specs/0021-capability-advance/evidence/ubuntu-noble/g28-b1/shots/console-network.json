@@ -1,0 +1,332 @@
+{
+  "base": "http://127.0.0.1:18890",
+  "time": "2026-12-25T18:00:38.009Z",
+  "desktop": {
+    "preLoginSystemInfo": {
+      "status": 401
+    },
+    "login": {
+      "httpStatus": 200,
+      "title": "Kore",
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18890/api/v1/invoke/monitor/monitor.system",
+          "status": 404
+        }
+      ],
+      "authed": true
+    },
+    "appdeploy": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 501 (Not Implemented)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18890/api/v1/invoke/app-deploy/app-deploy.list",
+          "status": 501
+        }
+      ],
+      "hash": "#/sites/appdeploy?section=appdeploy",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 1616,
+        "scrollWidth": 1440,
+        "overflowX": 0
+      },
+      "title": "网站 / 应用部署 / 应用部署 · Kore",
+      "viewSnippet": "应用部署一键部署内置模板或上传自己的制品；管理运行状态、日志、升级与历史任务。刷新0应用0运行中0已停止0容器已不在应用列表状态、端口、访问地址与资源占用一览刷新列表应用列表读取失败未找到 docker 命令行 \"docker\"：请安装 Docker CLI，或用 KORE_DOCKER_BIN 指定绝对路径先点「重试」；反复出现说明前端与插件的方法契约不一致，请把错误原文交给维护者。重试查看错误详情E_UNSUPPORTED运行日志容器最近的输出（stdout + stde"
+    },
+    "container": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 501 (Not Implemented)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18890/api/v1/invoke/container/container.list",
+          "status": 501
+        }
+      ],
+      "hash": "#/sites/appdeploy?section=container",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 900,
+        "scrollWidth": 1440,
+        "overflowX": 0
+      },
+      "title": "网站 / 应用部署 / 容器 · Kore",
+      "viewSnippet": "容器本机 Docker 容器：列表、日志、统计、启停与资源限额；切到「镜像」页可拉取/删除镜像，切到「引擎」页可查看引擎状态与启停。核心服务容器带锁标不可操作。容器镜像引擎容器列表包含已停止的容器刷新容器列表读取失败容器引擎不可用：未找到 docker 命令行 \"docker\"：请安装 Docker CLI，或用 KORE_DOCKER_BIN 指定绝对路径Docker 未安装或未启动：Debian/Ubuntu 用 curl -fsSL https://get.docker"
+    },
+    "discover": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 501 (Not Implemented)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18890/api/v1/invoke/process/process.ports",
+          "status": 404
+        },
+        {
+          "url": "http://127.0.0.1:18890/api/v1/invoke/process/process.list",
+          "status": 404
+        },
+        {
+          "url": "http://127.0.0.1:18890/api/v1/invoke/container/container.list",
+          "status": 501
+        }
+      ],
+      "hash": "#/security/integrity?section=discover",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 3271,
+        "scrollWidth": 1440,
+        "overflowX": 0
+      },
+      "title": "安全 / 完整性 / 服务发现 · Kore",
+      "viewSnippet": "安全 · 完整性服务发现这台机器上装了什么、谁在监听哪个端口、属于哪个服务或容器——一眼看清，还能看到和上次相比多了什么。重新探测概览summary + services + ports暂未检测到可用服务本机暂未检测到可用的 Web 服务或数据库，建议先安装 nginx 或 Docker 再安装对应插件。已检测服务6 个共探测 22 项在听端口3 个同一端口 IPv4 / IPv6 各一条，这里按端口去重Web 服务器未检测到可装 nginx / caddy数据库未检测到可装"
+    },
+    "dns": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "hash": "#/security/network?section=dns",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 900,
+        "scrollWidth": 1440,
+        "overflowX": 0
+      },
+      "title": "安全 / 网络边界 / DNS 解析 · Kore",
+      "viewSnippet": "安全 · 网络边界DNS 解析查看本机 DNS 服务与区域记录，并直接查询任意域名的解析结果。DNS 设置刷新全部解析状态服务管理即时查询区域与记录增删记录重新加载解析状态只读探测 · 不启停任何服务重新探测已检测到 DNS 服务主引擎：systemd-resolved主引擎systemd-resolved · 255.4-1ubuntu8.18监听地址127.0.0.53:53/tcp；127.0.0.54:53/tcp；127.0.0.53:53/udp；127.0.0."
+    },
+    "integrity": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "hash": "#/security/integrity?section=integrity",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 900,
+        "scrollWidth": 1440,
+        "overflowX": 0
+      },
+      "title": "安全 / 完整性 / 完整性 · Kore",
+      "viewSnippet": "安全 · 完整性关键文件完整性给关键文件建一份 sha256 基线，之后随时比对新增 / 修改 / 删除；高危目录单独高亮，单条变更可接受或按指引恢复。刷新全部新建基线概览变更追踪基线版本定时扫描单文件校验完整性概览基线记录关键文件的指纹；每次扫描比对新增、修改与删除。刷新尚未建立完整性基线基线会记录关键文件的指纹（sha256），之后每次扫描都能看出谁新增、谁被改、谁消失了。建立基线"
+    },
+    "runtime-node": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "hash": "#/sites/runtimes?section=runtimes",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 1934,
+        "scrollWidth": 1440,
+        "overflowX": 0
+      },
+      "title": "网站 / 运行环境 · Kore",
+      "viewSnippet": "运行环境Node.js / PHP / Python 的版本、详情、项目与健康检查；Python 另可建虚拟环境、装依赖（仅写插件允许目录）。重新探测Node.jsPHPPython1个版本检测到 1 个 Node，默认 24.21.0已安装版本列表点击版本行展开该版本的详情版本路径来源默认操作▸24.21.0/usr/local/bin/nodepath默认设为默认进程守护启动 / 停止 / 重启单个进程，看日志尾部；不做集群与编排刷新状态添加应用全部启动全部停止日志目录："
+    },
+    "runtime-php": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "hash": "#/sites/runtimes?section=runtimes",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 2004,
+        "scrollWidth": 1440,
+        "overflowX": 0
+      },
+      "title": "网站 / 运行环境 · Kore",
+      "viewSnippet": "运行环境Node.js / PHP / Python 的版本、详情、项目与健康检查；Python 另可建虚拟环境、装依赖（仅写插件允许目录）。重新探测Node.jsPHPPython0个版本未检测到 PHP未安装版本列表未检测到 PHP未检测到 PHP，可执行 apt install php-cli，或用 phpenv / 官方包安装后把 php 放进 PATHapt install php-cliDebian / Ubuntuphpenv install 8.4.0已安装 "
+    }
+  },
+  "mobile": {
+    "preLoginSystemInfo": {
+      "status": 401
+    },
+    "login": {
+      "httpStatus": 200,
+      "title": "Kore",
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18890/api/v1/invoke/monitor/monitor.system",
+          "status": 404
+        }
+      ],
+      "authed": true
+    },
+    "appdeploy": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 501 (Not Implemented)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18890/api/v1/invoke/app-deploy/app-deploy.list",
+          "status": 501
+        }
+      ],
+      "hash": "#/sites/appdeploy?section=appdeploy",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 3910,
+        "scrollWidth": 390,
+        "overflowX": 0
+      },
+      "title": "网站 / 应用部署 / 应用部署 · Kore",
+      "viewSnippet": "应用部署一键部署内置模板或上传自己的制品；管理运行状态、日志、升级与历史任务。刷新0应用0运行中0已停止0容器已不在应用列表状态、端口、访问地址与资源占用一览刷新列表应用列表读取失败未找到 docker 命令行 \"docker\"：请安装 Docker CLI，或用 KORE_DOCKER_BIN 指定绝对路径先点「重试」；反复出现说明前端与插件的方法契约不一致，请把错误原文交给维护者。重试查看错误详情E_UNSUPPORTED运行日志容器最近的输出（stdout + stde"
+    },
+    "container": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 501 (Not Implemented)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18890/api/v1/invoke/container/container.list",
+          "status": 501
+        }
+      ],
+      "hash": "#/sites/appdeploy?section=container",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 844,
+        "scrollWidth": 390,
+        "overflowX": 0
+      },
+      "title": "网站 / 应用部署 / 容器 · Kore",
+      "viewSnippet": "容器本机 Docker 容器：列表、日志、统计、启停与资源限额；切到「镜像」页可拉取/删除镜像，切到「引擎」页可查看引擎状态与启停。核心服务容器带锁标不可操作。容器镜像引擎容器列表包含已停止的容器刷新容器列表读取失败容器引擎不可用：未找到 docker 命令行 \"docker\"：请安装 Docker CLI，或用 KORE_DOCKER_BIN 指定绝对路径Docker 未安装或未启动：Debian/Ubuntu 用 curl -fsSL https://get.docker"
+    },
+    "discover": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 501 (Not Implemented)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18890/api/v1/invoke/process/process.ports",
+          "status": 404
+        },
+        {
+          "url": "http://127.0.0.1:18890/api/v1/invoke/process/process.list",
+          "status": 404
+        },
+        {
+          "url": "http://127.0.0.1:18890/api/v1/invoke/container/container.list",
+          "status": 501
+        }
+      ],
+      "hash": "#/security/integrity?section=discover",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 6042,
+        "scrollWidth": 390,
+        "overflowX": 0
+      },
+      "title": "安全 / 完整性 / 服务发现 · Kore",
+      "viewSnippet": "安全 · 完整性服务发现这台机器上装了什么、谁在监听哪个端口、属于哪个服务或容器——一眼看清，还能看到和上次相比多了什么。重新探测概览summary + services + ports暂未检测到可用服务本机暂未检测到可用的 Web 服务或数据库，建议先安装 nginx 或 Docker 再安装对应插件。已检测服务6 个共探测 22 项在听端口3 个同一端口 IPv4 / IPv6 各一条，这里按端口去重Web 服务器未检测到可装 nginx / caddy数据库未检测到可装"
+    },
+    "dns": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "hash": "#/security/network?section=dns",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 1474,
+        "scrollWidth": 390,
+        "overflowX": 0
+      },
+      "title": "安全 / 网络边界 / DNS 解析 · Kore",
+      "viewSnippet": "安全 · 网络边界DNS 解析查看本机 DNS 服务与区域记录，并直接查询任意域名的解析结果。DNS 设置刷新全部解析状态服务管理即时查询区域与记录增删记录重新加载解析状态只读探测 · 不启停任何服务重新探测已检测到 DNS 服务主引擎：systemd-resolved主引擎systemd-resolved · 255.4-1ubuntu8.18监听地址127.0.0.53:53/tcp；127.0.0.54:53/tcp；127.0.0.53:53/udp；127.0.0."
+    },
+    "integrity": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "hash": "#/security/integrity?section=integrity",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 1181,
+        "scrollWidth": 390,
+        "overflowX": 0
+      },
+      "title": "安全 / 完整性 / 完整性 · Kore",
+      "viewSnippet": "安全 · 完整性关键文件完整性给关键文件建一份 sha256 基线，之后随时比对新增 / 修改 / 删除；高危目录单独高亮，单条变更可接受或按指引恢复。刷新全部新建基线概览变更追踪基线版本定时扫描单文件校验完整性概览基线记录关键文件的指纹；每次扫描比对新增、修改与删除。刷新尚未建立完整性基线基线会记录关键文件的指纹（sha256），之后每次扫描都能看出谁新增、谁被改、谁消失了。建立基线"
+    },
+    "runtime-node": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "hash": "#/sites/runtimes?section=runtimes",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 2461,
+        "scrollWidth": 390,
+        "overflowX": 0
+      },
+      "title": "网站 / 运行环境 · Kore",
+      "viewSnippet": "运行环境Node.js / PHP / Python 的版本、详情、项目与健康检查；Python 另可建虚拟环境、装依赖（仅写插件允许目录）。重新探测Node.jsPHPPython1个版本检测到 1 个 Node，默认 24.21.0已安装版本列表点击版本行展开该版本的详情版本路径来源默认操作▸24.21.0/usr/local/bin/nodepath默认设为默认进程守护启动 / 停止 / 重启单个进程，看日志尾部；不做集群与编排刷新状态添加应用全部启动全部停止日志目录："
+    },
+    "runtime-php": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "hash": "#/sites/runtimes?section=runtimes",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 2404,
+        "scrollWidth": 390,
+        "overflowX": 0
+      },
+      "title": "网站 / 运行环境 · Kore",
+      "viewSnippet": "运行环境Node.js / PHP / Python 的版本、详情、项目与健康检查；Python 另可建虚拟环境、装依赖（仅写插件允许目录）。重新探测Node.jsPHPPython0个版本未检测到 PHP未安装版本列表未检测到 PHP未检测到 PHP，可执行 apt install php-cli，或用 phpenv / 官方包安装后把 php 放进 PATHapt install php-cliDebian / Ubuntuphpenv install 8.4.0已安装 "
+    }
+  }
+}
