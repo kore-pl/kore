@@ -726,3 +726,35 @@ $ git status -sb | head -1
 - **gitee ✓**：钥匙串 helper + HTTPS，`timeout 900 git -c credential.helper= -c 'credential.helper=!/home/pt/.local/bin/git-credential-secrets' push https://gitee.com/pengtang1024/kore.git main:main` → `40a5d64..fc623c6  main -> main`，`EXIT=0`（未超时，无需超时复核）；`git ls-remote https://gitee.com/pengtang1024/kore.git refs/heads/main` = `fc623c6e415665f0000abdf04f5992e0b272c0c4`（EXIT=0）。
 - **github 未推**（main 分叉待用户决定）：只读 `ls-remote` 仍为 `01275ada0f9d7a04dcf3ab0a7ecaa0c330da0d12`，未变。
 - 收尾：`git status -sb | head -1` = `## main...origin/main`；工作树未提交改动未进入推送。
+
+---
+
+## kore 主仓最终收口提交推送 · 2026-12-24 13:48–13:50（push-last）
+
+> 只推最终收口提交 `2bfd421`（`[agent:lead] docs(agents): v0.2.0 全链发布最终收口（面板仓建仓/merge 对齐/索引收录/Gitea·Gitee 56 Release）`），不推 tag、不 force、不改配置、不打印凭据、不碰运行态。依据 `../0020-v020-release/PUSH_RULES.md`。本报告追加未提交。
+
+- 本地 HEAD：`2bfd421dd3fecd68e5abd8a3aa273c191fbf97b7`；推送前三端 main 均为 `2631219d40f69d7b4ff4a99ce349ec4bf96ee641`，`git merge-base --is-ancestor 2631219 HEAD` = 0（快进 1 个提交，无分叉）。
+- 顺序 `origin → github → gitee`，逐端 `git ls-remote refs/heads/main` 核对 == `2bfd421dd3fecd68e5abd8a3aa273c191fbf97b7`：
+
+| 端 | 推送方式 | 推送输出 | 退出码 | `ls-remote` sha | 核对 |
+| --- | --- | --- | --- | --- | --- |
+| origin（Gitea） | HTTPS + `/tmp` 临时凭证副本（同一次 shell 内创建 / chmod 600 / 删除）+ 环境变量临时覆盖 helper | `2631219..2bfd421  HEAD -> main` | 0 | `2bfd421dd3fecd68e5abd8a3aa273c191fbf97b7` | ✓ |
+| github | `git -c credential.helper='!gh auth git-credential'` + HTTPS | `2631219..2bfd421  HEAD -> main` | 0 | `2bfd421dd3fecd68e5abd8a3aa273c191fbf97b7` | ✓ |
+| gitee | 钥匙串 helper + HTTPS（900s 超时，未超时） | `2631219..2bfd421  HEAD -> main` | 0 | `2bfd421dd3fecd68e5abd8a3aa273c191fbf97b7` | ✓ |
+
+- 未推 tag、未 force、未 `--all` / `--tags`、未改仓库或全局配置、未打印凭据、未碰运行态；工作树原有未提交/未跟踪改动（`.agents/LOG/DECISIONS.md`、`dist/`、本报告追加等）未进入推送。
+
+---
+
+## native-certs 收尾批次 · 两仓三端推送 · 2026-12-26（push-native-certs）
+
+> 详细命令与逐端核对见 `../0020-v020-release/push-native-certs.md`。多提交少推送，每端一次 `HEAD:main`；未推 tag、未建 Release、未 force、未改配置、未打印凭据、未碰运行态；本报告追加未提交。
+
+| 仓库 / 端 | 推送输出 | PUSH EXIT | `ls-remote refs/heads/main` | LS EXIT | 核对 |
+| --- | --- | --- | --- | --- | --- |
+| `kore` origin | `80ef8ee..ceb53e0  HEAD -> main` | 0 | `ceb53e02990afda7be7f6e1573e4c0315f720397` | 0 | ✓ |
+| `kore` github | `80ef8ee..ceb53e0  HEAD -> main` | 0 | `ceb53e02990afda7be7f6e1573e4c0315f720397` | 0 | ✓ |
+| `kore` gitee | `80ef8ee..ceb53e0  HEAD -> main` | 0 | `ceb53e02990afda7be7f6e1573e4c0315f720397` | 0 | ✓ |
+| `panel-desktop` origin | `cb49bee..0a0568c  HEAD -> main` | 0 | `0a0568c60387ea4d982c9ce4ab2e1e1f4174855f` | 0 | ✓ |
+| `panel-desktop` github | `cb49bee..0a0568c  HEAD -> main` | 0 | `0a0568c60387ea4d982c9ce4ab2e1e1f4174855f` | 0 | ✓ |
+| `panel-desktop` gitee | `cb49bee..0a0568c  HEAD -> main` | 0 | `0a0568c60387ea4d982c9ce4ab2e1e1f4174855f` | 0 | ✓ |
