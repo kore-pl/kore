@@ -1,0 +1,362 @@
+{
+  "base": "http://127.0.0.1:18891",
+  "time": "2026-12-25T17:46:19.065Z",
+  "desktop": {
+    "prelogin": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "status": 401
+    },
+    "login": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18891/api/v1/system/info",
+          "status": 401
+        }
+      ],
+      "httpStatus": 200,
+      "title": "概览 · Kore",
+      "authed": true
+    },
+    "file": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docWidth": 1440,
+        "docHeight": 1898,
+        "textLen": 985,
+        "sample": "Kore 控制台 · 文件文件管理浏览、上传、下载、压缩、解压、改权限与移动；路径始终以根目录相对形式显示。24当前条目0回收站可恢复/当前位置根目录上传新建刷新按文件名按内容搜索按文件名：支持 * 通配；直接输入 report 会自动按 *report* 匹配共 24 项 · /目录内容24 项文件回收站当前目录的文件与目录列表名称大小修改时间权限操作目录"
+      },
+      "hash": "#/files/files",
+      "title": "文件管理 / 文件管理 · Kore"
+    },
+    "firewall": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docWidth": 1440,
+        "docHeight": 900,
+        "textLen": 461,
+        "sample": "安全 · 网络防护防火墙查看系统防火墙与规则；放行/拒绝端口、IP 名单与转发都先预览真实命令，确认后才执行。刷新状态概览端口规则IP 名单端口转发规则测试导入导出系统防火墙 · UFW状态不可读当前没有读取防火墙状态的权限，先按下面的提示提权。只读降级：执行 `/usr/sbin/ufw status verbose` 失败: ERROR: You nee"
+      },
+      "hash": "#/security/network?section=firewall",
+      "title": "安全 / 网络边界 / 防火墙 · Kore"
+    },
+    "logs": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docWidth": 1440,
+        "docHeight": 900,
+        "textLen": 151,
+        "sample": "日志按来源查看尾部日志、关键字搜索与级别筛选；支持跟随、导出与维护，只读不暴露宿主路径。设置维护日志来源未配置日志来源添加一个日志文件或 systemd journal 来源后即可查看、搜索与跟随；保存后立即生效，无需重启。添加来源日志内容只读 · 单行上限 8 KiB从左侧选择一个日志来源开始查看。"
+      },
+      "hash": "#/monitor/logs",
+      "title": "监控 / 日志 · Kore"
+    },
+    "monitor": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docWidth": 1440,
+        "docHeight": 2296,
+        "textLen": 987,
+        "sample": "监控 · 系统监控数据来源：monitor 插件 · Linux 系统文件最后更新 17:46:27刷新⚙ 阈值设置CPU 使用率正常5.1%4 核 · 采样 200 ms内存正常733.4 MiB/ 3.8 GiB18.7%Swap 未启用负载0.935 分钟 1.12 · 15 分钟 0.69 · 运行 2 / 278运行时长10 分 21 秒空闲累计 "
+      },
+      "hash": "#/monitor/monitor?section=monitor",
+      "title": "监控 / 监控 / 监控 · Kore"
+    },
+    "network": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docWidth": 1440,
+        "docHeight": 900,
+        "textLen": 403,
+        "sample": "安全 · 网络边界网络管理查看本机网卡、地址、路由、DNS 与监听端口，并对网络配置生成可复核的变更计划（含备份、回读校验与回滚）。 写操作不会自动执行。刷新全部连通性网卡与地址路由系统 DNS监听端口变更记录连通性自检默认网关 · DNS 解析 · 外网连通（只读）重新自检全部正常3 项正常网络状态良好：网关、DNS、外网均可达✓默认网关通过邻居表状态 R"
+      },
+      "hash": "#/security/network?section=network",
+      "title": "安全 / 网络边界 / 网络管理 · Kore"
+    },
+    "process": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docWidth": 1440,
+        "docHeight": 1607,
+        "textLen": 5926,
+        "sample": "进程来自 /proc 的真实进程：排序、过滤、详情、进程树与信号投递；危险操作二次确认。刷新已显示 20 / 共 151 个进程首次采样无历史基线，CPU 显示为 0系统资源趋势CPU % · 内存 MiB · 悬停/点按读数CPU 使用率0.0%内存占用763.5 MiB共 1 点 · 采样间隔 30s · 单图 ≤1000 点 · 悬停/点按读数进程列表"
+      },
+      "hash": "#/monitor/process",
+      "title": "监控 / 进程 · Kore"
+    },
+    "redis": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+        "Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+        "Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+        "Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+        "Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+        "Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+        "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18891/api/v1/invoke/discover/discover.services",
+          "status": 404
+        },
+        {
+          "url": "http://127.0.0.1:18891/api/v1/invoke/redis/redis.dbList",
+          "status": 502
+        },
+        {
+          "url": "http://127.0.0.1:18891/api/v1/invoke/redis/redis.keyScan",
+          "status": 502
+        },
+        {
+          "url": "http://127.0.0.1:18891/api/v1/invoke/redis/redis.serverConfig.get",
+          "status": 502
+        },
+        {
+          "url": "http://127.0.0.1:18891/api/v1/invoke/redis/redis.info",
+          "status": 502
+        },
+        {
+          "url": "http://127.0.0.1:18891/api/v1/invoke/redis/redis.persistence",
+          "status": 502
+        },
+        {
+          "url": "http://127.0.0.1:18891/api/v1/invoke/redis/redis.memory",
+          "status": 502
+        },
+        {
+          "url": "http://127.0.0.1:18891/api/v1/invoke/redis/redis.slowlog",
+          "status": 502
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docWidth": 1440,
+        "docHeight": 2182,
+        "textLen": 1721,
+        "sample": "Redis连接一个已有的 Redis 服务：查看连接与内存、浏览键、读取值、批量删除。刷新设置Redis 连接1 个连接设置自动检测不可用未能完成自动检测原因：E_NOTFOUND：插件 discover 未安装。可以手动填写连接信息，或点「重新检测」。手动配置重新检测默认连接不可达127.0.0.1:6379连接失败：连接 Redis 127.0.0.1:"
+      },
+      "hash": "#/db/redis",
+      "title": "数据库 / Redis · Kore"
+    }
+  },
+  "mobile": {
+    "prelogin": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "status": 401
+    },
+    "login": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18891/api/v1/system/info",
+          "status": 401
+        }
+      ],
+      "httpStatus": 200,
+      "title": "概览 · Kore",
+      "authed": true
+    },
+    "file": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docWidth": 390,
+        "docHeight": 7950,
+        "textLen": 985,
+        "sample": "Kore 控制台 · 文件文件管理浏览、上传、下载、压缩、解压、改权限与移动；路径始终以根目录相对形式显示。24当前条目0回收站可恢复/当前位置根目录上传新建刷新按文件名按内容搜索按文件名：支持 * 通配；直接输入 report 会自动按 *report* 匹配共 24 项 · /目录内容24 项文件回收站当前目录的文件与目录列表名称大小修改时间权限操作目录"
+      },
+      "hash": "#/files/files",
+      "title": "文件管理 / 文件管理 · Kore"
+    },
+    "firewall": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docWidth": 390,
+        "docHeight": 1006,
+        "textLen": 461,
+        "sample": "安全 · 网络防护防火墙查看系统防火墙与规则；放行/拒绝端口、IP 名单与转发都先预览真实命令，确认后才执行。刷新状态概览端口规则IP 名单端口转发规则测试导入导出系统防火墙 · UFW状态不可读当前没有读取防火墙状态的权限，先按下面的提示提权。只读降级：执行 `/usr/sbin/ufw status verbose` 失败: ERROR: You nee"
+      },
+      "hash": "#/security/network?section=firewall",
+      "title": "安全 / 网络边界 / 防火墙 · Kore"
+    },
+    "logs": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docWidth": 390,
+        "docHeight": 844,
+        "textLen": 151,
+        "sample": "日志按来源查看尾部日志、关键字搜索与级别筛选；支持跟随、导出与维护，只读不暴露宿主路径。设置维护日志来源未配置日志来源添加一个日志文件或 systemd journal 来源后即可查看、搜索与跟随；保存后立即生效，无需重启。添加来源日志内容只读 · 单行上限 8 KiB从左侧选择一个日志来源开始查看。"
+      },
+      "hash": "#/monitor/logs",
+      "title": "监控 / 日志 · Kore"
+    },
+    "monitor": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docWidth": 390,
+        "docHeight": 3109,
+        "textLen": 982,
+        "sample": "监控 · 系统监控数据来源：monitor 插件 · Linux 系统文件最后更新 17:46:36刷新⚙ 阈值设置CPU 使用率正常2.5%4 核 · 采样 200 ms内存正常689.8 MiB/ 3.8 GiB17.6%Swap 未启用负载0.795 分钟 1.08 · 15 分钟 0.68 · 运行 2 / 277运行时长10 分 30 秒空闲累计 "
+      },
+      "hash": "#/monitor/monitor?section=monitor",
+      "title": "监控 / 监控 / 监控 · Kore"
+    },
+    "network": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docWidth": 390,
+        "docHeight": 1316,
+        "textLen": 403,
+        "sample": "安全 · 网络边界网络管理查看本机网卡、地址、路由、DNS 与监听端口，并对网络配置生成可复核的变更计划（含备份、回读校验与回滚）。 写操作不会自动执行。刷新全部连通性网卡与地址路由系统 DNS监听端口变更记录连通性自检默认网关 · DNS 解析 · 外网连通（只读）重新自检全部正常3 项正常网络状态良好：网关、DNS、外网均可达✓默认网关通过邻居表状态 R"
+      },
+      "hash": "#/security/network?section=network",
+      "title": "安全 / 网络边界 / 网络管理 · Kore"
+    },
+    "process": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docWidth": 390,
+        "docHeight": 1810,
+        "textLen": 5968,
+        "sample": "进程来自 /proc 的真实进程：排序、过滤、详情、进程树与信号投递；危险操作二次确认。刷新已显示 20 / 共 150 个进程首次采样无历史基线，CPU 显示为 0系统资源趋势CPU % · 内存 MiB · 悬停/点按读数CPU 使用率0.0%内存占用763.5 MiB共 1 点 · 采样间隔 30s · 单图 ≤1000 点 · 悬停/点按读数 · 距"
+      },
+      "hash": "#/monitor/process",
+      "title": "监控 / 进程 · Kore"
+    },
+    "redis": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+        "Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+        "Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+        "Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+        "Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+        "Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+        "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18891/api/v1/invoke/discover/discover.services",
+          "status": 404
+        },
+        {
+          "url": "http://127.0.0.1:18891/api/v1/invoke/redis/redis.dbList",
+          "status": 502
+        },
+        {
+          "url": "http://127.0.0.1:18891/api/v1/invoke/redis/redis.keyScan",
+          "status": 502
+        },
+        {
+          "url": "http://127.0.0.1:18891/api/v1/invoke/redis/redis.info",
+          "status": 502
+        },
+        {
+          "url": "http://127.0.0.1:18891/api/v1/invoke/redis/redis.serverConfig.get",
+          "status": 502
+        },
+        {
+          "url": "http://127.0.0.1:18891/api/v1/invoke/redis/redis.persistence",
+          "status": 502
+        },
+        {
+          "url": "http://127.0.0.1:18891/api/v1/invoke/redis/redis.memory",
+          "status": 502
+        },
+        {
+          "url": "http://127.0.0.1:18891/api/v1/invoke/redis/redis.slowlog",
+          "status": 502
+        }
+      ],
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docWidth": 390,
+        "docHeight": 3729,
+        "textLen": 1721,
+        "sample": "Redis连接一个已有的 Redis 服务：查看连接与内存、浏览键、读取值、批量删除。刷新设置Redis 连接1 个连接设置自动检测不可用未能完成自动检测原因：E_NOTFOUND：插件 discover 未安装。可以手动填写连接信息，或点「重新检测」。手动配置重新检测默认连接不可达127.0.0.1:6379连接失败：连接 Redis 127.0.0.1:"
+      },
+      "hash": "#/db/redis",
+      "title": "数据库 / Redis · Kore"
+    }
+  }
+}

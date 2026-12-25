@@ -1,0 +1,36 @@
+### desktop
+prelogin /api/v1/system/info = 401 (expected 401 unauthenticated)
+login httpStatus = 200 authed = True
+-- file: console=0 pageerror=0 failed=0 httpErrors=0 distinct=0
+-- firewall: console=0 pageerror=0 failed=0 httpErrors=0 distinct=0
+-- logs: console=0 pageerror=0 failed=0 httpErrors=0 distinct=0
+-- monitor: console=0 pageerror=0 failed=0 httpErrors=0 distinct=0
+-- network: console=0 pageerror=0 failed=0 httpErrors=0 distinct=0
+-- process: console=0 pageerror=0 failed=0 httpErrors=0 distinct=0
+-- redis: console=8 pageerror=0 failed=0 httpErrors=8 distinct=8
+   404 x1 http://127.0.0.1:18891/api/v1/invoke/discover/discover.services
+   502 x1 http://127.0.0.1:18891/api/v1/invoke/redis/redis.dbList
+   502 x1 http://127.0.0.1:18891/api/v1/invoke/redis/redis.keyScan
+   502 x1 http://127.0.0.1:18891/api/v1/invoke/redis/redis.serverConfig.get
+   502 x1 http://127.0.0.1:18891/api/v1/invoke/redis/redis.info
+   502 x1 http://127.0.0.1:18891/api/v1/invoke/redis/redis.persistence
+   502 x1 http://127.0.0.1:18891/api/v1/invoke/redis/redis.memory
+   502 x1 http://127.0.0.1:18891/api/v1/invoke/redis/redis.slowlog
+### mobile
+prelogin /api/v1/system/info = 401 (expected 401 unauthenticated)
+login httpStatus = 200 authed = True
+-- file: console=0 pageerror=0 failed=0 httpErrors=0 distinct=0
+-- firewall: console=0 pageerror=0 failed=0 httpErrors=0 distinct=0
+-- logs: console=0 pageerror=0 failed=0 httpErrors=0 distinct=0
+-- monitor: console=0 pageerror=0 failed=0 httpErrors=0 distinct=0
+-- network: console=0 pageerror=0 failed=0 httpErrors=0 distinct=0
+-- process: console=0 pageerror=0 failed=0 httpErrors=0 distinct=0
+-- redis: console=8 pageerror=0 failed=0 httpErrors=8 distinct=8
+   404 x1 http://127.0.0.1:18891/api/v1/invoke/discover/discover.services
+   502 x1 http://127.0.0.1:18891/api/v1/invoke/redis/redis.dbList
+   502 x1 http://127.0.0.1:18891/api/v1/invoke/redis/redis.keyScan
+   502 x1 http://127.0.0.1:18891/api/v1/invoke/redis/redis.info
+   502 x1 http://127.0.0.1:18891/api/v1/invoke/redis/redis.serverConfig.get
+   502 x1 http://127.0.0.1:18891/api/v1/invoke/redis/redis.persistence
+   502 x1 http://127.0.0.1:18891/api/v1/invoke/redis/redis.memory
+   502 x1 http://127.0.0.1:18891/api/v1/invoke/redis/redis.slowlog

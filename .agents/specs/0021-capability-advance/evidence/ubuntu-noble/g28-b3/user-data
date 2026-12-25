@@ -1,0 +1,10 @@
+#cloud-config
+users:
+  - name: kore
+    groups: [sudo, adm]
+    shell: /bin/bash
+    sudo: 'ALL=(ALL) NOPASSWD:ALL'
+    ssh_authorized_keys:
+      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE7AxugA69mXMN1IDuILscQkHiGx2skshzOrv8pQZBgW pt@U-PT
+disable_root: true
+package_update: false
