@@ -1,0 +1,88 @@
+{
+  "base": "http://127.0.0.1:18892",
+  "time": "2026-12-25T17:49:57.023Z",
+  "scenarios": [
+    [
+      "dbpostgres",
+      "#/db/db?section=db"
+    ]
+  ],
+  "desktop": {
+    "login": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18892/api/v1/system/info",
+          "status": 401
+        },
+        {
+          "url": "http://127.0.0.1:18892/api/v1/invoke/monitor/monitor.system",
+          "status": 404
+        }
+      ],
+      "httpStatus": 200,
+      "authed": true
+    },
+    "dbpostgres": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "route": "#/db/db?section=db",
+      "hash": "#/db/db?section=db",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 900,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "textLen": 143
+      },
+      "title": "数据库 / 数据库 / 数据库 · Kore"
+    }
+  },
+  "mobile": {
+    "login": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18892/api/v1/system/info",
+          "status": 401
+        },
+        {
+          "url": "http://127.0.0.1:18892/api/v1/invoke/monitor/monitor.system",
+          "status": 404
+        }
+      ],
+      "httpStatus": 200,
+      "authed": true
+    },
+    "dbpostgres": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "route": "#/db/db?section=db",
+      "hash": "#/db/db?section=db",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 844,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "textLen": 143
+      },
+      "title": "数据库 / 数据库 / 数据库 · Kore"
+    }
+  }
+}

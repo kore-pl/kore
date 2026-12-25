@@ -1,0 +1,292 @@
+{
+  "base": "http://127.0.0.1:18891",
+  "time": "2026-12-25T17:49:14.055Z",
+  "scenarios": [
+    [
+      "runtimepython",
+      "#/sites/runtimes"
+    ],
+    [
+      "sshguard",
+      "#/security/network?section=sshguard"
+    ],
+    [
+      "waf",
+      "#/security/network?section=waf"
+    ],
+    [
+      "backup",
+      "#/files/backup"
+    ],
+    [
+      "cron",
+      "#/tasks/tasks?section=tasks"
+    ],
+    [
+      "dbmysql",
+      "#/db/db?section=db"
+    ]
+  ],
+  "desktop": {
+    "login": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18891/api/v1/system/info",
+          "status": 401
+        },
+        {
+          "url": "http://127.0.0.1:18891/api/v1/invoke/monitor/monitor.system",
+          "status": 404
+        }
+      ],
+      "httpStatus": 200,
+      "authed": true
+    },
+    "runtimepython": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "route": "#/sites/runtimes",
+      "hash": "#/sites/runtimes",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 900,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "textLen": 144
+      },
+      "title": "网站 / 运行环境 · Kore"
+    },
+    "sshguard": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "route": "#/security/network?section=sshguard",
+      "hash": "#/security/network?section=sshguard",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 1098,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "textLen": 1258
+      },
+      "title": "安全 / 网络边界 / SSH 防护 · Kore"
+    },
+    "waf": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "route": "#/security/network?section=waf",
+      "hash": "#/security/network?section=waf",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 1230,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "textLen": 522
+      },
+      "title": "安全 / 网络边界 / Web 防火墙 · Kore"
+    },
+    "backup": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "route": "#/files/backup",
+      "hash": "#/files/backup",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 1892,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "textLen": 1049
+      },
+      "title": "文件管理 / 备份 · Kore"
+    },
+    "cron": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "route": "#/tasks/tasks?section=tasks",
+      "hash": "#/tasks/tasks?section=tasks",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 1853,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "textLen": 1342
+      },
+      "title": "计划任务 / 计划任务 · Kore"
+    },
+    "dbmysql": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18891/api/v1/invoke/discover/discover.services",
+          "status": 404
+        }
+      ],
+      "route": "#/db/db?section=db",
+      "hash": "#/db/db?section=db",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 1489,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "textLen": 724
+      },
+      "title": "数据库 / 数据库 / 数据库 · Kore"
+    }
+  },
+  "mobile": {
+    "login": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18891/api/v1/system/info",
+          "status": 401
+        },
+        {
+          "url": "http://127.0.0.1:18891/api/v1/invoke/monitor/monitor.system",
+          "status": 404
+        }
+      ],
+      "httpStatus": 200,
+      "authed": true
+    },
+    "runtimepython": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "route": "#/sites/runtimes",
+      "hash": "#/sites/runtimes",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 844,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "textLen": 144
+      },
+      "title": "网站 / 运行环境 · Kore"
+    },
+    "sshguard": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "route": "#/security/network?section=sshguard",
+      "hash": "#/security/network?section=sshguard",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 1625,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "textLen": 1258
+      },
+      "title": "安全 / 网络边界 / SSH 防护 · Kore"
+    },
+    "waf": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "route": "#/security/network?section=waf",
+      "hash": "#/security/network?section=waf",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 2830,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "textLen": 1480
+      },
+      "title": "安全 / 网络边界 / Web 防火墙 · Kore"
+    },
+    "backup": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "route": "#/files/backup",
+      "hash": "#/files/backup",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 4407,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "textLen": 1623
+      },
+      "title": "文件管理 / 备份 · Kore"
+    },
+    "cron": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "route": "#/tasks/tasks?section=tasks",
+      "hash": "#/tasks/tasks?section=tasks",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 3219,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "textLen": 1342
+      },
+      "title": "计划任务 / 计划任务 · Kore"
+    },
+    "dbmysql": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18891/api/v1/invoke/discover/discover.services",
+          "status": 404
+        }
+      ],
+      "route": "#/db/db?section=db",
+      "hash": "#/db/db?section=db",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 2415,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "textLen": 763
+      },
+      "title": "数据库 / 数据库 / 数据库 · Kore"
+    }
+  }
+}

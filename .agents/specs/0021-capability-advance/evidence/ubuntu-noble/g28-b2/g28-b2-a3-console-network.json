@@ -1,0 +1,91 @@
+{
+  "base": "http://127.0.0.1:18891",
+  "time": "2026-12-25T18:01:05.094Z",
+  "scenarios": [
+    [
+      "runtimepython",
+      "#/sites/runtimes",
+      "Python>重新探测"
+    ]
+  ],
+  "desktop": {
+    "login": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18891/api/v1/system/info",
+          "status": 401
+        },
+        {
+          "url": "http://127.0.0.1:18891/api/v1/invoke/monitor/monitor.system",
+          "status": 404
+        }
+      ],
+      "httpStatus": 200,
+      "authed": true
+    },
+    "runtimepython": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "route": "#/sites/runtimes",
+      "click": "Python>重新探测",
+      "hash": "#/sites/runtimes",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docHeight": 2765,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "textLen": 1154
+      },
+      "title": "网站 / 运行环境 · Kore"
+    }
+  },
+  "mobile": {
+    "login": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18891/api/v1/system/info",
+          "status": 401
+        },
+        {
+          "url": "http://127.0.0.1:18891/api/v1/invoke/monitor/monitor.system",
+          "status": 404
+        }
+      ],
+      "httpStatus": 200,
+      "authed": true
+    },
+    "runtimepython": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "route": "#/sites/runtimes",
+      "click": "Python>重新探测",
+      "hash": "#/sites/runtimes",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docHeight": 4092,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "textLen": 1154
+      },
+      "title": "网站 / 运行环境 · Kore"
+    }
+  }
+}
