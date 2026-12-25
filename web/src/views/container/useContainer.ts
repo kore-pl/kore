@@ -13,8 +13,9 @@ import type { ListNotice } from './useContainerList'
 import { createDrawerSection } from './useDrawer'
 import { createImagesSection } from './useImages'
 import { createEngineSection } from './useEngine'
+import { createBackupSection } from './useBackup'
 
-export type ContainerTab = 'containers' | 'images' | 'engine'
+export type ContainerTab = 'containers' | 'images' | 'engine' | 'backup'
 
 export function createContainerController() {
   const [plugins, setPlugins] = createSignal<InstalledPlugin[] | null>(null)
@@ -39,6 +40,7 @@ export function createContainerController() {
     onContainersChanged: () => void list.reload(),
   })
   const engine = createEngineSection()
+  const backup = createBackupSection()
 
   async function init(): Promise<void> {
     setProbeError('')
@@ -62,6 +64,7 @@ export function createContainerController() {
     setTab(next)
     if (next === 'images' && !images.state.loaded && !images.state.loading) void images.load()
     if (next === 'engine' && !engine.state.loaded && !engine.state.loading) void engine.load()
+    if (next === 'backup' && !backup.state.loaded && !backup.state.loading) void backup.load()
   }
 
   function dismissNotice(): void {
@@ -74,6 +77,7 @@ export function createContainerController() {
     list.dispose()
     images.dispose()
     engine.dispose()
+    backup.dispose()
   }
 
   return {
@@ -88,6 +92,7 @@ export function createContainerController() {
     drawer,
     images,
     engine,
+    backup,
     init,
     dispose,
   }

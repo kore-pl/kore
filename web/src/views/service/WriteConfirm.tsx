@@ -74,6 +74,13 @@ export default function WriteConfirm(props: { c: ServiceController }) {
               <div class="svc-guard">
                 <b>{tt('confirm.protected', '这是关键服务：')}</b>
                 <span>{current().protection?.reason}</span>
+                <span>
+                  {' '}
+                  {tt(
+                    'confirm.protectedAck',
+                    '确认后将以二次确认标记提交；后端会拒绝未确认的关键服务操作。',
+                  )}
+                </span>
               </div>
             </Show>
             <p class="kore-modal-text">{describe(current().verb)}</p>
@@ -98,7 +105,7 @@ export default function WriteConfirm(props: { c: ServiceController }) {
                 {c.writeBlocked()
                   ? tt(
                       'confirm.warnBlocked',
-                      '当前版本没有插入启停能力（需要宿主 root，受控通道未开放 systemctl 写动词）。确认后请求会被明确拒绝并展示原因，不会真正执行。',
+                      '当前无法执行启停（需要宿主 root 权限，受控提权通道未开放 systemctl 写动词）。确认后请求会被明确拒绝并展示原因，不会真正执行。',
                     )
                   : tt('confirm.warnOk', '该操作会立即执行并记入操作审计。')}
               </span>

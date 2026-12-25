@@ -328,8 +328,13 @@ export function createServiceController() {
         const data = await serviceApi.status(unit)
         if (disposed) return
         guard = data.protection
-      } catch {
+      } catch (err) {
+        if (disposed) return
         guard = null
+        setNotice({
+          tone: 'warn',
+          text: `${errInfo(err).message}；未能读取保护信息，请先打开服务详情核对后再操作。`,
+        })
       }
     }
     const needType = Boolean(guard?.protected) && (verb === 'stop' || verb === 'disable')
@@ -356,7 +361,7 @@ export function createServiceController() {
       setConfirm(null)
       setConfirmInput('')
       setNotice({
-        tone: 'ok',
+        tone: data.applied === false ? 'warn' : 'ok',
         text: `已${VERB_LABEL[verb]} ${unit}（当前 ${data.active_state || '未知'} / ${data.enabled || '未知'}）`,
       })
       await loadList(false)

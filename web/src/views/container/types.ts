@@ -1,6 +1,7 @@
 // 容器视图的类型：逐项对照 kore-plugin-container/internal/containerop 的 Go struct。
 // 真源：types.go（list/images/inspect/logs/health/stats/update/action）、engine.go（EngineInfo/
-// EngineUpgrade/EngineActionResult）、engine_install.go（EngineInstallPlan/Result）、exec.go。
+// EngineUpgrade/EngineActionResult）、engine_install.go（EngineInstallPlan/Result）、exec.go、
+// maintenance.go（DiskUsageResult/BackupResult/BackupEntry/RestoreResult/RotateResult/UndoResult）。
 
 /** GET /api/v1/plugins 的单插件视图（内核 httpapi.PluginStatus 的子集）。 */
 export interface InstalledPlugin {
@@ -275,4 +276,82 @@ export interface EngineInstallResult {
   version_after?: string
   verified: boolean
   hint?: string
+}
+
+/** container.diskUsage 的一行（maintenance.go DiskUsageEntry）。 */
+export interface DiskUsageEntry {
+  type: string
+  total: number
+  active: number
+  size: string
+  reclaimable: string
+}
+
+/** container.diskUsage 的结果（maintenance.go DiskUsageResult）。 */
+export interface DiskUsageResult {
+  entries: DiskUsageEntry[]
+  checked_at: string
+  hint?: string
+}
+
+/** container.backup 的结果（maintenance.go BackupResult）。 */
+export interface BackupResult {
+  kind: string
+  ref: string
+  path: string
+  bytes: number
+  command: string
+  created_at: string
+  note?: string
+  hint?: string
+}
+
+/** container.backups 的一条历史备份（maintenance.go BackupEntry；结果直接是数组）。 */
+export interface BackupEntry {
+  kind: string
+  file: string
+  bytes: number
+  created_at: string
+}
+
+/** container.restore 的结果（maintenance.go RestoreResult）。 */
+export interface RestoreResult {
+  kind: string
+  ref?: string
+  file: string
+  command: string
+  ok: boolean
+  overwrite: boolean
+  loaded_refs?: string[]
+  note?: string
+  hint?: string
+}
+
+/** 一次可回滚的文件移动（maintenance.go BackupMove）。 */
+export interface BackupMove {
+  from: string
+  to: string
+}
+
+/** container.backup.rotate 的单个类型结果（maintenance.go RotateKindResult）。 */
+export interface RotateKindResult {
+  kind: string
+  keep: number
+  kept: number
+  rotation_id?: string
+  quarantine_dir?: string
+  moved: BackupMove[]
+}
+
+/** container.backup.rotate 的结果（maintenance.go RotateResult）。 */
+export interface RotateResult {
+  checked_at: string
+  results: RotateKindResult[]
+}
+
+/** container.backup.rotate.undo 的结果（maintenance.go UndoResult）。 */
+export interface UndoResult {
+  rotation_id: string
+  restored: BackupMove[]
+  skipped: string[]
 }

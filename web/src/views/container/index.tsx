@@ -1,5 +1,5 @@
 // 此 key 对应旧模块 web/container.js。
-// 容器管理：容器列表 / 日志 / 详情 / 统计 / 健康检查 / 终端命令 / 启停 / 镜像 / 引擎状态与启停。
+// 容器管理：容器列表 / 日志 / 详情 / 统计 / 健康检查 / 终端命令 / 启停 / 镜像 / 引擎 / 备份与空间。
 // 契约逐项对照 kore-plugin-container/internal/containerop（见 ./types.ts 文件头）；
 // 视图只经 ./api.ts 调插件方法，插件未装时给可操作空态。
 import { Match, Show, Switch, onSettled } from 'solid-js'
@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, Loading, Tabs } from '../../components'
 import type { TabItem } from '../../components'
 import { tt } from './api'
 import ActionConfirm from './ActionConfirm'
+import BackupTab from './BackupTab'
 import ContainerDrawer from './ContainerDrawer'
 import ContainersTab from './ContainersTab'
 import EngineTab from './EngineTab'
@@ -20,6 +21,7 @@ const TABS: TabItem[] = [
   { id: 'containers', label: '容器' },
   { id: 'images', label: '镜像' },
   { id: 'engine', label: '引擎' },
+  { id: 'backup', label: '备份与空间' },
 ]
 
 /** 容器视图（默认导出，registry.tsx 懒加载）。 */
@@ -40,7 +42,7 @@ export default function ContainerView() {
           <p class="view-sub">
             {tt(
               'subtitle',
-              '本机 Docker 容器：列表、日志、统计、启停与资源限额；切到「镜像」页可拉取/删除镜像，切到「引擎」页可查看引擎状态与启停。核心服务容器带锁标不可操作。',
+              '本机 Docker 容器：列表、日志、统计、启停与资源限额；另有镜像、引擎与「备份与空间」分区。核心服务容器带锁标不可操作。',
             )}
           </p>
         </div>
@@ -118,6 +120,9 @@ export default function ContainerView() {
               </Match>
               <Match when={c.tab() === 'engine'}>
                 <EngineTab engine={c.engine} />
+              </Match>
+              <Match when={c.tab() === 'backup'}>
+                <BackupTab backup={c.backup} />
               </Match>
             </Switch>
           </Tabs>

@@ -521,6 +521,81 @@
 
 .ctr-row .btn { min-height: var(--kore-touch); }
 
+/* ---- 备份与空间页 ---- */
+.ctr-backup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kore-space-4);
+  min-width: 0;
+}
+
+.ctr-backup-body {
+  padding: var(--kore-space-3) var(--kore-space-4) var(--kore-space-4);
+}
+
+.ctr-backup-form {
+  display: flex;
+  gap: var(--kore-space-2);
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.ctr-backup-form .ctr-field {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
+.ctr-backup-form .btn { min-height: var(--kore-touch); }
+
+.ctr-backup-hint {
+  margin: var(--kore-space-2) 0 0;
+  color: var(--kore-text-3);
+  font-size: var(--kore-font-12);
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.ctr-backup-result {
+  padding: var(--kore-space-2) var(--kore-space-3);
+  border: 1px solid var(--kore-border-1);
+  border-left: 3px solid var(--kore-info);
+  border-radius: var(--kore-radius-control);
+  background: var(--kore-bg-1);
+  color: var(--kore-text-2);
+  font-size: var(--kore-font-13);
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.ctr-backup-warn {
+  margin: var(--kore-space-2) 0;
+  padding: var(--kore-space-2) var(--kore-space-3);
+  border: 1px solid var(--kore-warning);
+  border-radius: var(--kore-radius-control);
+  color: var(--kore-warning);
+  font-size: var(--kore-font-12);
+  line-height: 1.6;
+}
+
+.ctr-backup-rotations {
+  margin-top: var(--kore-space-3);
+  padding-top: var(--kore-space-3);
+  border-top: 1px solid var(--kore-border-1);
+}
+
+.ctr-backup-rotation {
+  display: flex;
+  gap: var(--kore-space-2);
+  align-items: center;
+  flex-wrap: wrap;
+  padding: var(--kore-space-2) 0;
+  border-bottom: 1px solid var(--kore-border-2);
+  font-size: var(--kore-font-12);
+  word-break: break-all;
+}
+
+.ctr-backup-rotation .btn { margin-left: auto; }
+
 /* ---- 640px 断点：表格卡片化、按钮撑满、输入 16px ---- */
 @media (max-width: 639px) {
   .ctr-table thead {
@@ -595,4 +670,9 @@
 
   .ctr-eng-cmd-row { flex-direction: column; }
   .ctr-eng-cmd-row .btn { width: 100%; }
+
+  .ctr-backup-form { flex-direction: column; align-items: stretch; }
+  .ctr-backup-form .ctr-field { width: 100%; min-width: 0; }
+  .ctr-backup-form .btn { width: 100%; }
+  .ctr-backup-rotation .btn { margin-left: 0; width: 100%; }
 }

@@ -5,7 +5,7 @@
 // 契约：service.list{filter} / status{unit} / logs{unit,limit,since} / config.get{unit}
 //       / startup.list{} / protected{} / environment{}
 //       / start|stop|restart|reload|enable|disable{unit,danger_ack}
-import { apiGet, invoke, toApiError } from '../../api/client'
+import { apiGet, apiPost, invoke, toApiError } from '../../api/client'
 import { t } from '../../i18n'
 import type { TranslateParams } from '../../i18n'
 
@@ -177,6 +177,9 @@ export const SINCE_OPTIONS: { value: string; label: string }[] = [
 /** 日志行数上限（插件上限 2000）。 */
 export const LOG_LIMIT = 200
 
+/** 写动作超时：内核 root-action timeout_s=30，另留回读与排队余量。 */
+export const CONTROL_TIMEOUT_MS = 45_000
+
 /** 服务插件的全部业务方法。 */
 export const serviceApi = {
   environment: () => invoke<ServiceEnvironment>('service', 'environment'),
@@ -188,7 +191,11 @@ export const serviceApi = {
   startupList: () => invoke<StartupResult>('service', 'startup.list'),
   protectedList: () => invoke<ProtectedResult>('service', 'protected'),
   control: (verb: WriteVerb, unit: string, dangerAck = false) =>
-    invoke<ControlResult>('service', verb, { unit, danger_ack: dangerAck }),
+    apiPost<ControlResult>(
+      `/api/v1/invoke/service/service.${encodeURIComponent(verb)}`,
+      { unit, danger_ack: dangerAck },
+      { timeoutMs: CONTROL_TIMEOUT_MS },
+    ),
 }
 
 /** 归一化后的错误信息（保留后端原文与 hint）。 */

@@ -115,7 +115,12 @@ export function errorView(err: unknown): ErrorView {
   if (code === 'E_NEED_ROOT' || detail === 'need_root') {
     return {
       title: '需要宿主授权',
-      action: tt('hint.needRoot', '当前服务没有 docker 权限：请管理员给 Kore 运行用户授权 docker socket（或加入 docker 组）后重试。'),
+      action: /引擎|提权通道/.test(msg)
+        ? tt(
+            'hint.engineRoot',
+            '引擎启停需要宿主 root：请用 sudo 启动 Kore 服务，或在宿主终端执行 sudo systemctl start/stop/restart <引擎名> 后刷新本页。',
+          )
+        : tt('hint.needRoot', '当前服务没有 docker 权限：请管理员给 Kore 运行用户授权 docker socket（或加入 docker 组）后重试。'),
       detail: clean,
     }
   }
@@ -200,6 +205,62 @@ export function imageHint(rule: 'pull' | 'rmi' | 'update', err: unknown): string
     return tt('hint.protectedUpdate', '该容器在保护名单内，不允许修改资源限额；联系管理员从 KORE_PROTECTED_CONTAINERS 移除后再试。')
   }
   return hintFor(msg)
+}
+
+/** 备份 / 恢复 / 轮转的「怎么办」：按错误码与后端原文给可执行下一步。 */
+export function backupHint(rule: 'backup' | 'restore' | 'rotate' | 'undo', err: unknown): string {
+  const code = errorCode(err)
+  const msg = errorMessage(err)
+  if (code === 'E_CONFLICT' || /拒绝覆盖|overwrite=true/.test(msg)) {
+    return tt(
+      'hint.backupConflict',
+      '目标镜像标签或数据卷已有内容：先确认是否需要覆盖，勾选「覆盖已有内容」后再执行恢复。',
+    )
+  }
+  if (code === 'E_INVALID') {
+    if (rule === 'rotate') {
+      return tt('hint.rotateInvalid', '保留份数需在 1～200 之间，类型只能选镜像、数据卷或全部；改好再确认。')
+    }
+    if (rule === 'undo') {
+      return tt('hint.undoInvalid', '轮转批次号不正确：请从上方轮转结果里复制完整批次号，再执行撤销。')
+    }
+    if (rule === 'restore') {
+      return tt(
+        'hint.restoreInvalid',
+        '请从历史备份列表里选择文件；卷恢复还需填写以字母数字开头的目标卷名，检查后重试。',
+      )
+    }
+    return tt(
+      'hint.backupInvalid',
+      '请选择镜像或数据卷，并填写正确的镜像名或卷名（字母数字开头，可含 . _ -），检查后重试。',
+    )
+  }
+  if (code === 'E_NOTFOUND' || /不存在/.test(msg)) {
+    return tt('hint.backupGone', '备份或轮转记录可能已被移除：点「刷新」重新读取备份列表后再试。')
+  }
+  if (/KORE_STATE_DIR|状态目录/.test(msg)) {
+    return tt(
+      'hint.backupDir',
+      '备份目录尚未就绪：请确认 Kore 由服务方式启动并设置了状态目录，然后刷新重试。',
+    )
+  }
+  if (/helper 镜像/.test(msg)) {
+    return tt(
+      'hint.helperImage',
+      '卷备份需要本机已有 alpine:3 辅助镜像：先拉取该镜像，或在「辅助镜像」栏填写本机已有的镜像名。',
+    )
+  }
+  return errorView(err).action
+}
+
+/** 备份页错误摘要：保留错误标题与备份专项「怎么办」。 */
+export function summarizeBackupError(rule: 'backup' | 'restore' | 'rotate' | 'undo', err: unknown): ErrorSummary {
+  const view = errorView(err)
+  return {
+    message: view.title ? `${view.title}：${view.detail}` : errorMessage(err),
+    hint: backupHint(rule, err),
+    code: errorCode(err),
+  }
 }
 
 /** 存入 store 的错误摘要（纯字符串：不把 Error 实例放进 Solid store，避免被代理后丢 instanceof）。 */
