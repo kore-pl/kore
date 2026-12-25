@@ -1,5 +1,5 @@
 // 运行环境视图的控制器：三个运行时各持一份状态（切 tab 不丢），并共享插件可用性探测。
-import { createSignal, createStore } from 'solid-js'
+import { createEffect, createSignal, createStore } from 'solid-js'
 import { fetchRuntimePlugins, RUNTIMES, runtimeTab } from './data'
 // RuntimeTab 是 data.ts 的运行时展示配置类型，不属于 types.ts 的插件契约。
 import type { RuntimeTab } from './data'
@@ -80,8 +80,6 @@ export interface RuntimesController {
   runtime: (id: RuntimeId) => RuntimeController
   availability: (id: RuntimeId) => PluginAvailability
   loadPlugins: () => Promise<void>
-  /** 加载当前 tab 的各面板（插件缺失 / 未启用时跳过 invoke）。 */
-  loadActive: () => void
   refresh: () => void
   dispose: () => void
 }
@@ -101,6 +99,25 @@ export function createRuntimesController(): RuntimesController {
   }
   let disposed = false
   let pluginsRequested = false
+  // 每次「重新探测」递增：面板 reset() 与重新加载分两拍，确保读到清空后的状态。
+  const [reloadSeq, setReloadSeq] = createSignal(0)
+
+  // Solid 2.0 的信号 / 存储写入暂存到下一次 flush 才提交：setActive、
+  // setAvailability 与各面板 reset() 之后同一轮读到的都是旧提交值（切 tab
+  // 首访不发 invoke、Node 点「重新探测」只清空不重发的根因）。把当前 tab、
+  // 该 tab 可用性与重探序号作为计算依赖，effect 阶段在写入落定后发起真实 invoke。
+  createEffect(
+    () => {
+      const id = active()
+      return `${id}:${availability[id]}:${reloadSeq()}`
+    },
+    (key) => {
+      if (disposed) return
+      const [id, state] = key.split(':')
+      const tab = RUNTIMES.find((item) => item.id === id)
+      if (tab && state === 'ready') runtimes[tab.id].loadInitial()
+    },
+  )
 
   async function loadPlugins(): Promise<void> {
     if (pluginsRequested) return
@@ -120,25 +137,15 @@ export function createRuntimesController(): RuntimesController {
     }
   }
 
-  function loadActive(): void {
-    if (disposed) return
-    const id = active()
-    const state = availability[id]
-    if (state === 'missing' || state === 'disabled') return
-    runtimes[id].loadInitial()
-  }
-
   function select(id: RuntimeId): void {
     if (active() === id) return
     setActive(id)
-    loadActive()
   }
 
   function refresh(): void {
     if (disposed) return
-    const runtime = runtimes[active()]
-    runtime.reload()
-    loadActive()
+    runtimes[active()].reload()
+    setReloadSeq((n) => n + 1)
   }
 
   function dispose(): void {
@@ -152,7 +159,6 @@ export function createRuntimesController(): RuntimesController {
     runtime: (id) => runtimes[id],
     availability: (id) => availability[id],
     loadPlugins,
-    loadActive,
     refresh,
     dispose,
   }

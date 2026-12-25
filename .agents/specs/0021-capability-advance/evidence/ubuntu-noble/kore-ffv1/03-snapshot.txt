@@ -1,0 +1,3 @@
+SNAPSHOT_BYTES=796080748
+9e176b8b896396da269d51d3b2e8ecedb50118bbab2ae72766c8414c8309e635  /home/pt/Work/GolandProjects/kore-pl/kore/.tmp/kore-ffv1/snap.tar.gz
+10882

@@ -19,8 +19,9 @@ export default function RuntimesView() {
   const c = createRuntimesController()
 
   onSettled(() => {
-    // 先确认运行时插件是否可用，再发起 invoke：未安装 / 未启用时只显示空态，不打无意义的请求。
-    void c.loadPlugins().then(() => c.loadActive())
+    // 先确认运行时插件是否可用，再由控制器的响应 effect 在可用性落定后发起 invoke：
+    // 未安装 / 未启用时只显示空态，不打无意义的请求。
+    void c.loadPlugins()
     // 卸载清理：让所有在途 invoke 的响应失效（本视图不建定时器 / 轮询）。
     return () => c.dispose()
   })

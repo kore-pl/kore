@@ -3,7 +3,7 @@
 // - 长任务进度条（上传完成→服务端解压/登记/快照这段空窗用阶段文案推进，所有 timer 随操作
 //   结束或页面卸载清理，不做后台常驻轮询，G-19）；
 // - 组合四个分区（应用列表、日志、任务、模板 / 制品表单）。
-import { createMemo, createSignal } from 'solid-js'
+import { createEffect, createMemo, createSignal } from 'solid-js'
 import {
   MIN_CONTROL_VERSION,
   PLUGIN_ID,
@@ -45,6 +45,8 @@ export function createAppDeployController() {
   const [plugins, setPlugins] = createSignal<InstalledPlugin[] | null>(null)
   const [probeError, setProbeError] = createSignal('')
   const [progress, setProgress] = createSignal<ProgressState>({ tone: 'idle', phase: '', hint: '' })
+  // 每次 init() 递增：即使可用性仍为 ready，「刷新」也要重新发一次只读 invoke。
+  const [probeSeq, setProbeSeq] = createSignal(0)
   let disposed = false
   let timers: ReturnType<typeof setTimeout>[] = []
   const alive = () => !disposed
@@ -134,24 +136,33 @@ export function createAppDeployController() {
     onChanged: refreshAfterWrite,
   })
 
+  // Solid 2.0 的写入暂存到下一次 flush 才提交：setPlugins 之后同一轮读 availability()
+  // 与各分区读 shared.availability() 都会拿到旧提交值，首访因此停在「正在读取…」。
+  // 把「可用性就绪 + 探测序号」作为 effect 的计算依赖，effect 阶段在写入落定后
+  // 统一发起三个只读 invoke；未就绪（含探测失败）时返回 -1，不发任何请求。
+  createEffect(
+    () => (availability() === 'ready' ? probeSeq() : -1),
+    (trigger) => {
+      if (!alive() || trigger < 0) return
+      void apps.reload()
+      void jobs.reload()
+      void templates.reload()
+    },
+  )
+
   async function init(): Promise<void> {
     setProbeError('')
-    let list: InstalledPlugin[]
     try {
-      list = await fetchPlugins()
+      const list = await fetchPlugins()
       if (!alive()) return
       setPlugins(list)
+      setProbeSeq((n) => n + 1)
     } catch (err) {
       if (!alive()) return
       // 探测失败不等于「没装插件」：保持未知态并给可操作错误，绝不发 invoke。
       setProbeError(errorMessage(err) || '无法读取插件状态')
       return
     }
-    // 不读刚写入的 memo：Solid 的写入要等 flush 才可见，这里直接用探测结果判断。
-    if (!alive() || availabilityOf(list, PLUGIN_ID) !== 'ready') return
-    void apps.reload()
-    void jobs.reload()
-    void templates.reload()
   }
 
   function dispose(): void {

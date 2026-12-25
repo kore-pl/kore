@@ -1,0 +1,405 @@
+{
+  "requests": [
+    {
+      "ctx": "desktop",
+      "phase": "",
+      "method": "GET",
+      "url": "http://127.0.0.1:18890/api/v1/plugins",
+      "status": 200
+    },
+    {
+      "ctx": "desktop",
+      "phase": "",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/monitor/monitor.system",
+      "status": 404
+    },
+    {
+      "ctx": "desktop",
+      "phase": "appdeploy-firstvisit-desktop",
+      "method": "GET",
+      "url": "http://127.0.0.1:18890/api/v1/plugins",
+      "status": 200
+    },
+    {
+      "ctx": "desktop",
+      "phase": "appdeploy-firstvisit-desktop",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/app-deploy/app-deploy.list",
+      "status": 501
+    },
+    {
+      "ctx": "desktop",
+      "phase": "appdeploy-firstvisit-desktop",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/app-deploy/app-deploy.jobs",
+      "status": 200
+    },
+    {
+      "ctx": "desktop",
+      "phase": "appdeploy-firstvisit-desktop",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/app-deploy/app-deploy.templates",
+      "status": 200
+    },
+    {
+      "ctx": "desktop",
+      "phase": "runtimes-node-firstvisit",
+      "method": "GET",
+      "url": "http://127.0.0.1:18890/api/v1/plugins",
+      "status": 200
+    },
+    {
+      "ctx": "desktop",
+      "phase": "runtimes-node-firstvisit",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.versions",
+      "status": 200
+    },
+    {
+      "ctx": "desktop",
+      "phase": "runtimes-node-firstvisit",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.doctor",
+      "status": 200
+    },
+    {
+      "ctx": "desktop",
+      "phase": "runtimes-node-firstvisit",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.guard.list",
+      "status": 200
+    },
+    {
+      "ctx": "desktop",
+      "phase": "runtimes-node-firstvisit",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.ext.list",
+      "status": 200
+    },
+    {
+      "ctx": "desktop",
+      "phase": "runtimes-php-firstvisit",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-php/runtime-php.versions",
+      "status": 200
+    },
+    {
+      "ctx": "desktop",
+      "phase": "runtimes-php-firstvisit",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-php/runtime-php.doctor",
+      "status": 200
+    },
+    {
+      "ctx": "desktop",
+      "phase": "runtimes-php-firstvisit",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-php/runtime-php.guard.list",
+      "status": 200
+    },
+    {
+      "ctx": "desktop",
+      "phase": "runtimes-php-firstvisit",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-php/runtime-php.ext.list",
+      "status": 200
+    },
+    {
+      "ctx": "desktop",
+      "phase": "runtimes-python-firstvisit",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-python/runtime-python.versions",
+      "status": 200
+    },
+    {
+      "ctx": "desktop",
+      "phase": "runtimes-python-firstvisit",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-python/runtime-python.doctor",
+      "status": 200
+    },
+    {
+      "ctx": "desktop",
+      "phase": "runtimes-python-firstvisit",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-python/runtime-python.guard.list",
+      "status": 200
+    },
+    {
+      "ctx": "desktop",
+      "phase": "runtimes-python-firstvisit",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-python/runtime-python.venv.list",
+      "status": 200
+    },
+    {
+      "ctx": "desktop",
+      "phase": "runtimes-python-firstvisit",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-python/runtime-python.ext.list",
+      "status": 200
+    },
+    {
+      "ctx": "desktop",
+      "phase": "runtimes-node-redetect",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.versions",
+      "status": 200
+    },
+    {
+      "ctx": "desktop",
+      "phase": "runtimes-node-redetect",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.doctor",
+      "status": 200
+    },
+    {
+      "ctx": "desktop",
+      "phase": "runtimes-node-redetect",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.guard.list",
+      "status": 200
+    },
+    {
+      "ctx": "desktop",
+      "phase": "runtimes-node-redetect",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.ext.list",
+      "status": 200
+    },
+    {
+      "ctx": "mobile",
+      "phase": "runtimes-node-redetect",
+      "method": "GET",
+      "url": "http://127.0.0.1:18890/api/v1/plugins",
+      "status": 200
+    },
+    {
+      "ctx": "mobile",
+      "phase": "runtimes-node-redetect",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/monitor/monitor.system",
+      "status": 404
+    },
+    {
+      "ctx": "mobile",
+      "phase": "appdeploy-firstvisit-mobile",
+      "method": "GET",
+      "url": "http://127.0.0.1:18890/api/v1/plugins",
+      "status": 200
+    },
+    {
+      "ctx": "mobile",
+      "phase": "appdeploy-firstvisit-mobile",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/app-deploy/app-deploy.list",
+      "status": 501
+    },
+    {
+      "ctx": "mobile",
+      "phase": "appdeploy-firstvisit-mobile",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/app-deploy/app-deploy.jobs",
+      "status": 200
+    },
+    {
+      "ctx": "mobile",
+      "phase": "appdeploy-firstvisit-mobile",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/app-deploy/app-deploy.templates",
+      "status": 200
+    },
+    {
+      "ctx": "mobile",
+      "phase": "runtimes-php-firstvisit-mobile",
+      "method": "GET",
+      "url": "http://127.0.0.1:18890/api/v1/plugins",
+      "status": 200
+    },
+    {
+      "ctx": "mobile",
+      "phase": "runtimes-php-firstvisit-mobile",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.versions",
+      "status": 200
+    },
+    {
+      "ctx": "mobile",
+      "phase": "runtimes-php-firstvisit-mobile",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.doctor",
+      "status": 200
+    },
+    {
+      "ctx": "mobile",
+      "phase": "runtimes-php-firstvisit-mobile",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.guard.list",
+      "status": 200
+    },
+    {
+      "ctx": "mobile",
+      "phase": "runtimes-php-firstvisit-mobile",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.ext.list",
+      "status": 200
+    },
+    {
+      "ctx": "mobile",
+      "phase": "runtimes-php-firstvisit-mobile",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-php/runtime-php.versions",
+      "status": 200
+    },
+    {
+      "ctx": "mobile",
+      "phase": "runtimes-php-firstvisit-mobile",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-php/runtime-php.doctor",
+      "status": 200
+    },
+    {
+      "ctx": "mobile",
+      "phase": "runtimes-php-firstvisit-mobile",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-php/runtime-php.guard.list",
+      "status": 200
+    },
+    {
+      "ctx": "mobile",
+      "phase": "runtimes-php-firstvisit-mobile",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-php/runtime-php.ext.list",
+      "status": 200
+    },
+    {
+      "ctx": "mobile",
+      "phase": "runtimes-python-firstvisit-mobile",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-python/runtime-python.versions",
+      "status": 200
+    },
+    {
+      "ctx": "mobile",
+      "phase": "runtimes-python-firstvisit-mobile",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-python/runtime-python.doctor",
+      "status": 200
+    },
+    {
+      "ctx": "mobile",
+      "phase": "runtimes-python-firstvisit-mobile",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-python/runtime-python.guard.list",
+      "status": 200
+    },
+    {
+      "ctx": "mobile",
+      "phase": "runtimes-python-firstvisit-mobile",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-python/runtime-python.venv.list",
+      "status": 200
+    },
+    {
+      "ctx": "mobile",
+      "phase": "runtimes-python-firstvisit-mobile",
+      "method": "POST",
+      "url": "http://127.0.0.1:18890/api/v1/invoke/runtime-python/runtime-python.ext.list",
+      "status": 200
+    }
+  ],
+  "pageerrors": [],
+  "checks": {
+    "phase": "runtimes-python-firstvisit-mobile",
+    "appdeploy": {
+      "urls": [
+        "http://127.0.0.1:18890/api/v1/plugins -> 200",
+        "http://127.0.0.1:18890/api/v1/invoke/app-deploy/app-deploy.list -> 501",
+        "http://127.0.0.1:18890/api/v1/invoke/app-deploy/app-deploy.jobs -> 200",
+        "http://127.0.0.1:18890/api/v1/invoke/app-deploy/app-deploy.templates -> 200"
+      ],
+      "hasLoadingStuck": false,
+      "hasTemplatesContent": true,
+      "hasJobsOrListContent": true
+    },
+    "runtimesNodeInitial": [
+      "http://127.0.0.1:18890/api/v1/plugins -> 200",
+      "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.versions -> 200",
+      "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.doctor -> 200",
+      "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.guard.list -> 200",
+      "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.ext.list -> 200"
+    ],
+    "runtimesPhp": {
+      "urls": [
+        "http://127.0.0.1:18890/api/v1/invoke/runtime-php/runtime-php.versions -> 200",
+        "http://127.0.0.1:18890/api/v1/invoke/runtime-php/runtime-php.doctor -> 200",
+        "http://127.0.0.1:18890/api/v1/invoke/runtime-php/runtime-php.guard.list -> 200",
+        "http://127.0.0.1:18890/api/v1/invoke/runtime-php/runtime-php.ext.list -> 200"
+      ],
+      "notStuck": true,
+      "hasRealContent": true
+    },
+    "runtimesPython": {
+      "urls": [
+        "http://127.0.0.1:18890/api/v1/invoke/runtime-python/runtime-python.versions -> 200",
+        "http://127.0.0.1:18890/api/v1/invoke/runtime-python/runtime-python.doctor -> 200",
+        "http://127.0.0.1:18890/api/v1/invoke/runtime-python/runtime-python.guard.list -> 200",
+        "http://127.0.0.1:18890/api/v1/invoke/runtime-python/runtime-python.venv.list -> 200",
+        "http://127.0.0.1:18890/api/v1/invoke/runtime-python/runtime-python.ext.list -> 200"
+      ],
+      "notStuck": true,
+      "hasRealContent": true
+    },
+    "runtimesNodeRedetect": {
+      "beforeVersionsRequests": 1,
+      "afterVersionsRequests": 2,
+      "reissued": true,
+      "urls": [
+        "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.versions -> 200",
+        "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.doctor -> 200",
+        "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.guard.list -> 200",
+        "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.ext.list -> 200"
+      ],
+      "notStuck": true,
+      "hasRealContent": true
+    }
+  },
+  "screenshots": [
+    {
+      "file": "/tmp/kore-ffv1/evidence/appdeploy-firstvisit-desktop.png",
+      "sw": 1440,
+      "iw": 1440
+    },
+    {
+      "file": "/tmp/kore-ffv1/evidence/runtimes-php-firstvisit-desktop.png",
+      "sw": 1440,
+      "iw": 1440
+    },
+    {
+      "file": "/tmp/kore-ffv1/evidence/runtimes-python-firstvisit-desktop.png",
+      "sw": 1440,
+      "iw": 1440
+    },
+    {
+      "file": "/tmp/kore-ffv1/evidence/runtimes-node-redetect-desktop.png",
+      "sw": 1440,
+      "iw": 1440
+    },
+    {
+      "file": "/tmp/kore-ffv1/evidence/appdeploy-firstvisit-mobile.png",
+      "sw": 390,
+      "iw": 390
+    },
+    {
+      "file": "/tmp/kore-ffv1/evidence/runtimes-php-firstvisit-mobile.png",
+      "sw": 390,
+      "iw": 390
+    },
+    {
+      "file": "/tmp/kore-ffv1/evidence/runtimes-python-firstvisit-mobile.png",
+      "sw": 390,
+      "iw": 390
+    }
+  ]
+}
