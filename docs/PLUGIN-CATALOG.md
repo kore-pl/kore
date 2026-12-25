@@ -14,6 +14,8 @@
 
 生命周期三态：`resident`（常驻，占配额）/ `lazy`（**默认**，按需拉起、空闲 300 s 退出）/ `oneshot`（每次调用拉起、用完即退，空闲 RSS=0）。
 
+> **v0.2.0 版本口径（2026-12-26 收敛）**：§1–§5 表内「当前 0.x：N 方法」等括注为 2026-11-30 前后的历史快照；截至 2026-11-30 快照，当前 v0.2.0 实数见 §6 与 `.agents/specs/0021-capability-advance/inventory.md` §1/§2（29 仓 / 479 业务方法 / 28 production + 1 basic / 2 resident + 27 lazy + 0 oneshot），索引与仓库版本逐项见 `../kore-plugins/index/plugins.json`。
+
 ## 1. web 族
 
 | id | 名称 | 等级 | lifecycle | 预估 RSS | capabilities | 依赖 | 冲突 | pids | 对标 | 里程碑 | 仓库 |
@@ -66,21 +68,21 @@
 
 ## 6. 生命周期与配额汇总
 
-### 6.0 计数两层：已交付 vs 规划（G-06 数字唯一来源）
+### 6.0 计数两层：已交付 vs 规划（G-06 数字唯一来源；v0.2.0 已全量交付）
 
 | 层 | 插件仓 | 产品插件 | 生产级 / 基础级 | 依据与状态 |
 | --- | --- | --- | --- | --- |
-| **已交付**（用户可经商店安装） | **27** | **22** | 19 / 3 | 发布物实数：`kore-plugins/index/plugins.json` **27 条**。工作区 `../kore-plugin-*` 现有 **29 个目录** = 27 已交付 + 2 个面板仓（未进索引，不计入本层）。22 = 19 + 3（见 §6.1），**不含** 4 个支撑件（`echo` / `terminal` / `process` / `discover`）与 1 个网络能力插件 `network`；27 = 22 + 4 + 1 |
-| **规划（未交付）** | 29（目标） | 24（目标） | 19 / 3 不变（两件为前端外壳，不改变既有能力域分级） | 目标 = 已交付 27 + `kore-plugin-panel-web`（Web 管理面板）与 `kore-plugin-panel-desktop`（桌面管理面板：Slint GUI，桌面 v1 子集），裁决见 [ADR-0078](./DECISIONS/0078-server-management-panel-is-a-plugin.md) §3.4 与 [ADR-0081](./DECISIONS/0081-panel-ui-contract.md)。**两仓现状（2026-12-23）**：仓库已在本地建立并完成实现（各 `main` 分支，无 tag、无远端；`panel-web` 本地已打 `dist/panel-web-0.1.0.tar.gz`），但**未进索引、未发版、未推远端** → 仍属未交付；任何"已交付 / 已装 N 个插件"的表述都不得含它们 |
+| **已交付**（用户可经商店安装） | **29** | **22** | 19 / 3 | 发布物实数：`kore-plugins/index/plugins.json` **29 条**，工作区 **29 个 `../kore-plugin-*` 仓全部已进索引并三端发版**（含 `panel-web` / `panel-desktop` 0.1.1；`.agents/specs/0020-v020-release/sync-index.md` §1、`push-gate-fixes.md`、`release-mirrors.md`）。22 = 19 + 3（见 §6.1），**不含** 4 个支撑件（`echo` / `terminal` / `process` / `discover`）、1 个网络能力插件 `network` 与 2 个面板仓；29 = 22 + 4 + 1 + 2 |
+| **规划（未交付）** | **0**（目标已全部交付） | — | — | 原规划的 `kore-plugin-panel-web`（Web 管理面板）与 `kore-plugin-panel-desktop`（桌面管理面板：Slint GUI，桌面 v1 子集），裁决见 [ADR-0078](./DECISIONS/0078-server-management-panel-is-a-plugin.md) §3.4 与 [ADR-0081](./DECISIONS/0081-panel-ui-contract.md)，均已有 `v0.1.1` tag 与三端远端并进索引。**截至 2026-11-30 快照**：两仓本地已实现但无 tag、无远端、未进索引/未发版 → 仍属未交付；**当前 v0.2.0 实数见上行与 `0021-capability-advance/inventory.md` §1**，任何"已交付 / 已装 N 个插件"的表述现在均含两仓 |
 
-口径纪律：**已交付**只以索引与发布物实数为准（G-08 / canonical-check 可校验），不以工作区目录数代替；**规划**必须带"未进索引 / 未发版"字样，且不得进入 README / 商店首屏 / 安装器三处文案——那三处只说已交付。
+口径纪律：**已交付**只以索引与发布物实数为准（G-08 / canonical-check 可校验），不以工作区目录数代替；若未来新增**规划**项，必须带"未进索引 / 未发版"字样，且不得进入 README / 商店首屏 / 安装器三处文案——那三处只说已交付。
 
 | 生命周期 | 数量 | 插件 |
 | --- | --- | --- |
-| `resident` | **2** | `site`(10) `monitor`(6) → 合计 **16 MiB（目标 ≤19.2，余量 8.0）** |
-| `lazy`（默认） | 14 | `cron` `runtime-php` `runtime-node` `runtime-python` `db-mysql` `db-postgres` `redis` `logs` `firewall` `waf` `dns` `container` `sysconfig` `service` |
-| `oneshot` | 6 | `ssl` `file` `backup` `ssh-guard` `integrity` `app-deploy` |
-| 合计 | **22** | 常驻 **2 / 22 = 9.1%**，其余 lazy/oneshot 按需（**本表只数 22 个产品插件**；`network` 不在其中，含它则 23 个插件条目，见 §4 口径注与 §6.0） |
+| `resident` | **2** | `site`(10) `terminal`(6) → 合计 **16 MiB（目标 ≤19.2，余量 8.0）** |
+| `lazy`（默认） | **27** | 29 仓除 `site` / `terminal` 外全部（含 `monitor`、原 oneshot 6 仓、`network`、2 面板仓与 4 支撑件；逐仓见 `0021-capability-advance/inventory.md` §2） |
+| `oneshot` | **0** | 现网无 oneshot 仓；**截至 2026-11-30 快照**为 2 resident（`site` / `monitor`）+ 14 lazy + 6 oneshot = 22 产品插件，当前 v0.2.0 29 仓实数见上两行与 `0021-capability-advance/inventory.md` §1/§2 |
+| 合计 | **29** | 常驻 **2 / 29**，其余 27 lazy 按需；索引与 29 仓 `info.json` 三字段 29/29 一致（`0021-capability-advance/inventory.md` §1/§2） |
 
 **每个里程碑的同时常驻数**（硬门禁 ≤3）：
 
@@ -90,7 +92,7 @@
 | M3 | `monitor`(6) | 2 | 16 MiB | ✅ 推荐 ≤2 / 目标 ≤19.2 |
 | M4 | 无（全部 lazy/oneshot） | 2 | 16 MiB | ✅ 推荐 ≤2 / 目标 ≤19.2 |
 
-为什么只有这两个常驻：站点要接请求（晚 300 ms 冷启动不可接受）、监控要连续采样（lazy 会让采样断档）。`cron` 看似必须常驻，其实它不自己跑调度：`shell` / `http` 任务写**本插件用户 crontab**（由系统 cron 直接 exec 插件二进制的 `__task-run`，全程不经内核），`plugin` 任务只返回 `scheduler_task` 建议、由内核 scheduler（ADR-0019，`POST /api/v1/scheduler/tasks`）到点经 bus 拉起插件，因此 `cron` 仍转 lazy。**没有对外 CLI 唤醒入口**（`kored invoke` 未实现，ADR-0046 裁为设计选择、不再计划）。其余能力都可以"用户点开/事件到达时才拉起"，代价是首次点击多 100–300 ms。
+为什么只有这两个常驻：`site` 要接请求（晚 300 ms 冷启动不可接受）、`terminal` 要保交互式 PTY 会话（重连游标与历史需在进程内）；`monitor` 已转 lazy（采样由内核 scheduler 与请求级触发，不再常驻）。`cron` 看似必须常驻，其实它不自己跑调度：`shell` / `http` 任务写**本插件用户 crontab**（由系统 cron 直接 exec 插件二进制的 `__task-run`，全程不经内核），`plugin` 任务只返回 `scheduler_task` 建议、由内核 scheduler（ADR-0019，`POST /api/v1/scheduler/tasks`）到点经 bus 拉起插件，因此 `cron` 仍转 lazy。**没有对外 CLI 唤醒入口**（`kored invoke` 未实现，ADR-0046 裁为设计选择、不再计划）。其余能力都可以"用户点开/事件到达时才拉起"，代价是首次点击多 100–300 ms。
 
 ### 6.1 深度等级（19 生产级 / 3 基础级）
 
@@ -99,9 +101,9 @@
 | **生产级** | 19 | `site` `ssl` `runtime-php` `db-mysql` `file` `backup` `cron` `logs` `monitor` `firewall` `redis` `app-deploy` `runtime-node` `runtime-python` `db-postgres` `dns` `container` `waf` `service` | 边界用例 + 故障注入 + 完整错误处理；`tests/fault/` 必须存在 | 商店标「生产级」 |
 | **基础级** | 3 | `ssh-guard` `integrity` `sysconfig` | 核心路径可用；边界用例与高级配置延到 v1.1 | 商店标「基础级 · 边界能力 v1.1」 |
 
-> 口径澄清：索引中 `echo` 的 depth_level 为 `production`（0.1.7，与仓库 `info.json` 一致），但它是 M1 验证件、不参与 19 生产级 / 3 基础级评级；19/3 统计只数 22 个产品插件。**索引 / 仓库 `info.json` 的 `depth_level` 口径为 26 production / 1 basic（仅 `integrity`）；`echo` 计入 27 仓 depth 统计、不参与产品评级。**（2026-12-01 新增 `network`；2026-12-18 核对 `network` 0.2.1、`depth_level=production`，属网络能力插件，**不计入本表 19 / 3**，见 §4 口径注）
+> 口径澄清：索引中 `echo` 的 depth_level 为 `production`（当前 0.1.8，与仓库 `info.json` 一致），但它是 M1 验证件、不参与 19 生产级 / 3 基础级评级；19/3 统计只数 22 个产品插件。**索引 / 仓库 `info.json` 的 `depth_level` 口径为 28 production / 1 basic（29 仓，仅 `integrity`；`echo` 与 2 个面板仓均计入 depth 统计、不参与产品评级）。**（截至 2026-11-30 快照为 26 production / 1 basic、27 仓，当前 v0.2.0 实数见 §6.0 与 `0021-capability-advance/inventory.md` §1/§2；`network` 当前 0.2.2、`depth_level=production`，属网络能力插件，**不计入本表 19 / 3**，见 §4 口径注）
 
-**升级判据**（基础级 → 生产级，两条都要满足）：① 边界用例覆盖（异常输入、并发、权限不足、资源耗尽各 ≥1 例并进 CI）；② 故障注入通过（`kill -9`、超时、磁盘满、cgroup 超限四类各 1 次，行为符合 `PLUGIN-CATALOG` §8 DoD）。等级不是永久标签，v1.1 目标是把剩余 2 个基础级（`ssh-guard` / `integrity`）升到生产级；`waf` 已按 [ADR-0070](./DECISIONS/0070-waf-product-grade-18-2.md) 升生产级（附 B1–B3 技术债）。
+**升级判据**（基础级 → 生产级，两条都要满足）：① 边界用例覆盖（异常输入、并发、权限不足、资源耗尽各 ≥1 例并进 CI）；② 故障注入通过（`kill -9`、超时、磁盘满、cgroup 超限四类各 1 次，行为符合 `PLUGIN-CATALOG` §8 DoD）。等级不是永久标签，v1.1 目标是把剩余 3 个基础级（`ssh-guard` / `integrity` / `sysconfig`）按 G-20 单独裁决升到生产级；`waf` 已按 [ADR-0070](./DECISIONS/0070-waf-product-grade-18-2.md) 升生产级（附 B1–B3 技术债）。
 
 ## 7. 资源预算推导
 
@@ -185,6 +187,8 @@
 
 ## 13. 仓库清单速查
 
+> 截至 2026-11-30 快照：本表记各仓首个可发布版本时的生命周期规划（`cron` resident、`monitor` 第 3 个配额等）；当前 v0.2.0 实数（2 resident = `site` / `terminal`、27 lazy、0 oneshot，29 仓全部已进索引并三端发版）见 §6 与 `.agents/specs/0021-capability-advance/inventory.md` §2。
+
 | 仓库 | 里程碑 | 首个可发布版本 | 说明 |
 | --- | --- | --- | --- |
 | `kore-plugin-site` | M2 | v0.2.0 | 首个 resident，配额基线 |
@@ -219,7 +223,7 @@
 
 ## 15. 开源信息
 
-21 个产品插件各自一个公开仓库，许可一律 MIT，**九件套齐备**（贡献指南 / 披露政策 / 行为准则 / AGENTS / PR 模板 / issue 模板三件 / CI）。仓库地址模板 `https://github.com/kore-pl/kore-plugin-<id>`（GitHub 镜像），**issue / PR 只在 Gitea 更新**：`https://gitea.iouf.cn/kore-pl/kore-plugin-<id>` 是唯一权威源（[ADR-0024](./DECISIONS/0024-repo-topology-and-gitea.md) 决策 B/D），把 `<id>` 换成下表第一列即可得到该仓入口。
+22 个产品插件各自一个公开仓库，许可一律 MIT，**九件套齐备**（贡献指南 / 披露政策 / 行为准则 / AGENTS / PR 模板 / issue 模板三件 / CI）。仓库地址模板 `https://github.com/kore-pl/kore-plugin-<id>`（GitHub 镜像），**issue / PR 只在 Gitea 更新**：`https://gitea.iouf.cn/kore-pl/kore-plugin-<id>` 是唯一权威源（[ADR-0024](./DECISIONS/0024-repo-topology-and-gitea.md) 决策 B/D），把 `<id>` 换成下表第一列即可得到该仓入口。
 
 | id | 仓库（GitHub 镜像） | 许可 | Issues（Gitea 权威源） | Releases（GitHub 镜像） | 维护状态 | 验证方式 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -245,7 +249,7 @@
 | `container` | <https://github.com/kore-pl/kore-plugin-container> | MIT | <https://gitea.iouf.cn/kore-pl/kore-plugin-container/issues> | <https://github.com/kore-pl/kore-plugin-container/releases> | 维护中 | `make check` 本地 + GitHub 手动/Gitea tag CI |
 | `network` | <https://github.com/kore-pl/kore-plugin-network> | MIT | <https://gitea.iouf.cn/kore-pl/kore-plugin-network/issues> | <https://github.com/kore-pl/kore-plugin-network/releases> | 维护中 | `make check` 本地 + GitHub 手动/Gitea tag CI |
 
-**`echo` 单列**：`kore-plugin-echo` 是 M1 验证件（Walking Skeleton），`depth_level=production`（0.1.7），**不参与产品评级**，也不计入 §6.1 的「18 生产级 / 2 基础级」。它有同样的九件套与 MIT 许可，仓库为 <https://github.com/kore-pl/kore-plugin-echo>，仅用于验证 `info.json` + `Makefile dist` + `CHANGELOG` 三件套与 `pluginapi` 调用链。
+**`echo` 单列**：`kore-plugin-echo` 是 M1 验证件（Walking Skeleton），`depth_level=production`（当前 0.1.8），**不参与产品评级**，也不计入 §6.1 的「19 生产级 / 3 基础级」。它有同样的九件套与 MIT 许可，仓库为 <https://github.com/kore-pl/kore-plugin-echo>，仅用于验证 `info.json` + `Makefile dist` + `CHANGELOG` 三件套与 `pluginapi` 调用链。
 
 **验证口径**：每仓本地跑该仓 `make check`；GitHub CI 只手动触发（`workflow_dispatch`），Gitea CI 按版本 tag 触发（`push` tag `v*` + 手动），都只做"能否拉取 / 能否构建"的兜底；GitHub 绝不被 push / tag 自动触发。九件套的唯一真源与同步命令见 [OPEN-SOURCE.md](./OPEN-SOURCE.md) §4。
 
@@ -259,4 +263,4 @@
 | [OPEN-SOURCE.md](./OPEN-SOURCE.md) | 逐仓开源资产矩阵与九件套规范（§3 / §4） |
 | [CORE.md](./CORE.md) | `installer` / `market` / supervisor 的 lazy 配额仲裁规格 |
 
-> 目录的价值是让"对标"可执行，也让**预算可执行**：21 个插件里只有 3 个允许常驻。谁想让自己的插件常驻，先回答"它凭什么替代 site / monitor / cron 其中之一"。
+> 目录的价值是让"对标"可执行，也让**预算可执行**：22 个产品插件里只有 2 个常驻（`site` / `terminal`），硬上限 3。谁想让自己的插件常驻，先回答"它凭什么替代 site / terminal 其中之一"。

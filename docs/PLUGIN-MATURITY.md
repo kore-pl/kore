@@ -1,8 +1,23 @@
-> 状态: draft · 归属: architect · 更新: 2026-12-01 · 里程碑: M5 · 收口: task-131 triage / task-134 文档回写
+> 状态: draft · 归属: architect · 更新: 2026-12-26 · 里程碑: M5 · 收口: task-131 triage / task-134 文档回写；v0.2.0 实数订正见 §0.1 与 `.agents/specs/0021-capability-advance/inventory.md`
 
 # PLUGIN-MATURITY — 插件与主壳成熟度分级 · 功能矩阵 · 改造优先级
 
 ## 0. 口径
+
+### 0.1 v0.2.0 当前实数订正（2026-12-26，G-06 口径收敛）
+
+> 本文 §0/§2/§6 正文保留 2026-11-23 / 12-01 盘点快照原貌；**截至 2026-11-30 快照，当前 v0.2.0 实数见下表**，真源为 `kore/Makefile:29`、`../kore-plugins/index/plugins.json`（29 条）、29 仓 `info.json` 与 `.agents/specs/0021-capability-advance/inventory.md` §1/§2/§5.3。
+
+| 维度 | 旧快照（本文正文） | 当前 v0.2.0 实数 |
+| --- | --- | --- |
+| 插件仓 / 索引条目 | 24 仓 / 24 索引 | **29 仓 / 29 索引**（28 production / 1 basic，仅 `integrity`；含 2 面板仓 0.1.1） |
+| Go 白名单业务方法总数 | 253 | **479**（26 仓 `method_capabilities` 493 键 = 465 业务 + 28 `config.*`；`echo` 5 / `panel-web` 4 / `panel-desktop` 5 无声明） |
+| 配置契约仓数 | 9 | **17**（Go 源字面 `"config.get"` 口径） |
+| 方法级 `method_capabilities` | 23 仓 / 24 | **26 仓 / 29**（14 个业务方法无声明） |
+| lifecycle | 旧产品表 2 resident（`site`/`monitor`） | **2 resident（`site` / `terminal`）+ 27 lazy + 0 oneshot** |
+| G-28 当前版本双端证据 | 24 仓发版前证据 | **0/29**（28 UI 仓仅有发版前成对证据判过期，`echo` 不适用） |
+
+**当前各仓版本（v0.2.0，按 `../kore-plugins/index/plugins.json` 与 inventory §2）**：`app-deploy` 0.4.4 · `backup` 0.7.2 · `container` 0.6.8 · `cron` 0.9.2 · `db-mysql` 0.10.1 · `db-postgres` 0.11.1 · `discover` 0.3.3 · `dns` 0.6.2 · `echo` 0.1.8 · `file` 0.3.8 · `firewall` 0.5.1 · `integrity` 0.6.2（唯一 basic）· `logs` 0.5.6 · `monitor` 0.7.1 · `network` 0.2.2 · `panel-desktop` 0.1.1 · `panel-web` 0.1.1 · `process` 0.3.2 · `redis` 0.8.1 · `runtime-node` 0.4.3 · `runtime-php` 0.4.1 · `runtime-python` 0.5.2 · `service` 0.2.3 · `site` 0.12.2（resident）· `ssh-guard` 0.7.1 · `ssl` 0.9.1 · `sysconfig` 0.3.2 · `terminal` 0.2.4（resident）· `waf` 0.9.1。产品分级仍按 [PLUGIN-CATALOG.md](./PLUGIN-CATALOG.md) §6.1 的 19 生产级 / 3 基础级（`ssh-guard` / `integrity` / `sysconfig`）。
 
 | 项 | 内容 |
 | --- | --- |
@@ -10,13 +25,13 @@
 | 作用 | 回答"每个能力域现在是什么水平、离能用差哪些动作、先补哪个"，作为后续补全的唯一依据 |
 | 不作用 | 不替代 [FEATURE-PARITY.md](./FEATURE-PARITY.md)（对标归属）、[PARITY-GAP.md](./PARITY-GAP.md)（差距账）、[PLUGIN-CATALOG.md](./PLUGIN-CATALOG.md)（字段规格） |
 | 盘点方法 | 逐仓读 `info.json` / `CHANGELOG.md` / `methods.go` / `internal/*/call.go`，再核对真实副作用（`os/exec`、真实文件读写、网络连接、非 `noopExecutor`）；**不采信 README / tag message / CHANGELOG 的级别自述**，以 **git HEAD** 为准、未提交工作树不计入 |
-| 盘点基线 | 24 个 `kore-plugin-*` 仓、**完整方法面 253**（`§6` 实测：各仓 dispatch 白名单 / `businessVerb` / `verbRegistry` / `methodTable` 逐仓计数；不含 `config.get/set`，`waf.blockLog` 为别名不另计）、主壳 **22 导航项 / 20 懒加载视图模块**（**2026-11-23 历史快照**；当前口径为 **10 个一级菜单（hub）+ 20 tab**，见 §3.3.1）、**9 个仓有配置契约**、**23 个仓有方法级 `method_capabilities`**（`grep -l` 实测；`echo` 验证件不计）；`echo` 不参与 L 分级 |
+| 盘点基线 | 24 个 `kore-plugin-*` 仓、**完整方法面 253**（`§6` 实测：各仓 dispatch 白名单 / `businessVerb` / `verbRegistry` / `methodTable` 逐仓计数；不含 `config.get/set`，`waf.blockLog` 为别名不另计）、主壳 **22 导航项 / 20 懒加载视图模块**（**2026-11-23 历史快照**；当前口径为 **10 个一级菜单（hub）+ 20 tab**，见 §3.3.1）、**9 个仓有配置契约**、**23 个仓有方法级 `method_capabilities`**（`grep -l` 实测；`echo` 验证件不计）；`echo` 不参与 L 分级。**截至 2026-11-30 快照，当前 v0.2.0 实数见 §0.1**（29 仓 / 479 业务方法 / 17 仓配置契约 / 26 仓 `method_capabilities`〔493 键〕/ 29 索引） |
 | 竞品口径 | 宝塔面板 / 1Panel 专业版**公开功能**的常识描述；无法确认的项标"待核实"，不臆造 |
 | 盘点范围 | 任务给定的 **24 个** `kore-plugin-*` 仓；`discover` 自 Round 2 起纳入，不留在表外 |
-| 盘点时刻 | **2026-11-23 21:00 +08:00**。HEAD 实测版本（2026-11-24 复核）：`site` 0.4.3 / `file` 0.3.2 / `db-mysql` 0.4.1 / `db-postgres` 0.3.3 / `dns` 0.4.0 / `ssl` 0.6.0 / `redis` 0.6.0 / `container` 0.5.5 / `integrity` 0.4.0 / `logs` 0.5.1 / `cron` 0.7.0 / `firewall` 0.2.6 / `process` 0.3.0 / `ssh-guard` 0.3.1 / `waf` 0.4.4 / `runtime-node` 0.2.4 / `runtime-python` 0.3.1 / `runtime-php` 0.2.2 / `app-deploy` 0.3.1 / `backup` 0.5.1 / `monitor` 0.3.0 / `terminal` 0.2.1 / `discover` 0.3.1 / `echo` 0.1.4（`depth_level` 两镜头（2026-11-30 复核）：**索引 23 个 `production` / 1 个 `basic`**、**仓库 HEAD 23 / 1**，两侧 basic 均只剩 `integrity`；`dns` / `container` / `db-postgres` / `runtime-node` / `runtime-python` 五仓已升 production 并被索引收录。产品分级仍以 [PLUGIN-CATALOG.md](./PLUGIN-CATALOG.md) §6.1 的 **18 生产级 / 2 基础级** 为准，偏差按 [ADR-0045](./DECISIONS/0045-depth-level-convergence.md) 收敛），按 **HEAD** 计；索引对齐与方法数都是滚动量，以 §6 命令实测为准。**当前索引版本以 `index/plugins.json` 为准（waf 0.6.0 / runtime-node 0.4.2 / runtime-python 0.5.1 / runtime-php 0.4.0 / ssl 0.8.1 / cron 0.9.1 / dns 0.5.4 / container 0.6.2 / db-postgres 0.6.1 等；上列为 11-23 历史快照，保留原值不抹掉）** |
+| 盘点时刻 | **2026-11-23 21:00 +08:00**。HEAD 实测版本（2026-11-24 复核）：`site` 0.4.3 / `file` 0.3.2 / `db-mysql` 0.4.1 / `db-postgres` 0.3.3 / `dns` 0.4.0 / `ssl` 0.6.0 / `redis` 0.6.0 / `container` 0.5.5 / `integrity` 0.4.0 / `logs` 0.5.1 / `cron` 0.7.0 / `firewall` 0.2.6 / `process` 0.3.0 / `ssh-guard` 0.3.1 / `waf` 0.4.4 / `runtime-node` 0.2.4 / `runtime-python` 0.3.1 / `runtime-php` 0.2.2 / `app-deploy` 0.3.1 / `backup` 0.5.1 / `monitor` 0.3.0 / `terminal` 0.2.1 / `discover` 0.3.1 / `echo` 0.1.4（`depth_level` 两镜头（2026-11-30 复核）：**索引 23 个 `production` / 1 个 `basic`**、**仓库 HEAD 23 / 1**，两侧 basic 均只剩 `integrity`；`dns` / `container` / `db-postgres` / `runtime-node` / `runtime-python` 五仓已升 production 并被索引收录。产品分级仍以 [PLUGIN-CATALOG.md](./PLUGIN-CATALOG.md) §6.1 的 **18 生产级 / 2 基础级** 为准，偏差按 [ADR-0045](./DECISIONS/0045-depth-level-convergence.md) 收敛），按 **HEAD** 计；索引对齐与方法数都是滚动量，以 §6 命令实测为准。**当前索引版本以 `index/plugins.json` 为准（waf 0.6.0 / runtime-node 0.4.2 / runtime-python 0.5.1 / runtime-php 0.4.0 / ssl 0.8.1 / cron 0.9.1 / dns 0.5.4 / container 0.6.2 / db-postgres 0.6.1 等；上列为 11-23 历史快照，保留原值不抹掉）。截至 2026-11-30 快照，当前 v0.2.0 的 28 production / 1 basic、29 仓版本与方法面见 §0.1 与 `0021-capability-advance/inventory.md` §2** |
 | 分级口径 | **唯一分级真源是 [PLUGIN-CATALOG.md](./PLUGIN-CATALOG.md) §6.1 的 18 生产级 / 2 基础级**；本文出现的 `depth_level` 指仓库 `info.json` 的**当前字面值**（盘点观测），不等于产品分级；两者偏差按 [ADR-0045](./DECISIONS/0045-depth-level-convergence.md) 随各仓自然发版收敛 |
 
-**当前结论一句话**：23 个可分级仓里 **L0 0 / L1 0 / L1.5 0 / L2 23 / L3 0**（改前 L1.5 2 / L2 21；更早 L1.5 18 / L2 5）。本轮升级依据 = **代码事实 + G-28 双端截图**（`.agents/verify/screenshots/` 同名 desktop+mobile 成对）；**`app-deploy` 与 `discover` 已补当前版本 G-28 双端截图并按证据升 L2**（当前索引 `app-deploy` 0.4.3 / `discover` 0.3.2，包 sha256 与 `index/plugins.json` 一致、离线 install/enable HTTP 200；报告 [g28-appdeploy-discover-maturity.md](../.agents/verify/g28-appdeploy-discover-maturity.md)；早前后端快照 `app-deploy` 0.3.0 upload/upgrade/jobs、`discover` 0.3.0 探测增强保留不抹掉）；**边界：`app-deploy` 写动作（deploy / deployFromArtifact / upload / upgrade / start / stop / remove）端到端实际点击与回滚未验证，按 G-28 边界不宣称全绿**（`discover` 3/3 业务方法 API 真跑并渲染，L2 证据齐备）。L2 = `site`/`file`/`db-mysql`/`cron`/`terminal`/`logs`/`process`/`ssl`/`backup`/`monitor`/`firewall`/`waf`/`dns`/`redis`/`db-postgres`/`runtime-node`/`runtime-php`/`runtime-python`/`container`/`integrity`/`ssh-guard`/`app-deploy`/`discover`。**插件降权已落地**（#13）；**方法级 capability 23/24**（`echo` 验证件不计）；`depth_level` 两镜头（2026-11-30 复核，HEAD 口径）：索引 **23 `production` / 1 `basic`**、仓库 HEAD **23 / 1**（basic = `integrity`），明细见 §0 盘点时刻行；产品分级为 **18 生产级 / 2 基础级**（[PLUGIN-CATALOG.md](./PLUGIN-CATALOG.md) §6.1；waf 升级见 [ADR-0070](./DECISIONS/0070-waf-product-grade-18-2.md)）。索引对齐：**24/24 版本与 depth 一致**（原「22/24、2 仓待入」的旧表述已过时）。
+**当前结论一句话（2026-11-30 快照，保留原判）**：23 个可分级仓里 **L0 0 / L1 0 / L1.5 0 / L2 23 / L3 0**（改前 L1.5 2 / L2 21；更早 L1.5 18 / L2 5）。本轮升级依据 = **代码事实 + G-28 双端截图**（`.agents/verify/screenshots/` 同名 desktop+mobile 成对）；**`app-deploy` 与 `discover` 已补当前版本 G-28 双端截图并按证据升 L2**（当时索引 `app-deploy` 0.4.3 / `discover` 0.3.2，包 sha256 与 `index/plugins.json` 一致、离线 install/enable HTTP 200；报告 [g28-appdeploy-discover-maturity.md](../.agents/verify/g28-appdeploy-discover-maturity.md)；早前后端快照 `app-deploy` 0.3.0 upload/upgrade/jobs、`discover` 0.3.0 探测增强保留不抹掉）；**边界：`app-deploy` 写动作（deploy / deployFromArtifact / upload / upgrade / start / stop / remove）端到端实际点击与回滚未验证，按 G-28 边界不宣称全绿**（`discover` 3/3 业务方法 API 真跑并渲染，L2 证据齐备）。L2 = `site`/`file`/`db-mysql`/`cron`/`terminal`/`logs`/`process`/`ssl`/`backup`/`monitor`/`firewall`/`waf`/`dns`/`redis`/`db-postgres`/`runtime-node`/`runtime-php`/`runtime-python`/`container`/`integrity`/`ssh-guard`/`app-deploy`/`discover`。**插件降权已落地**（#13）；**方法级 capability 23/24**（`echo` 验证件不计）；`depth_level` 两镜头（2026-11-30 复核，HEAD 口径）：索引 **23 `production` / 1 `basic`**、仓库 HEAD **23 / 1**（basic = `integrity`），明细见 §0 盘点时刻行；产品分级为 **18 生产级 / 2 基础级**（[PLUGIN-CATALOG.md](./PLUGIN-CATALOG.md) §6.1；waf 升级见 [ADR-0070](./DECISIONS/0070-waf-product-grade-18-2.md)）。索引对齐：**24/24 版本与 depth 一致**（原「22/24、2 仓待入」的旧表述已过时）。**截至 2026-11-30 快照，当前 v0.2.0 实数见 §0.1**（29 仓 / 479 业务方法 / 28 production + 1 basic / 26 仓 `method_capabilities` / 29 索引；G-28 当前版本证据 0/29）。
 
 ### 0.1 文档声明 vs 代码事实（本轮重判）
 
@@ -65,9 +80,9 @@
 
 ## 2. 功能矩阵（3.2，24 个插件仓）
 
-> **版本列口径**：下表「插件（版本）」列多为 **2026-11-23/24 历史快照**，保留原值不抹掉；**当前索引版本以 `index/plugins.json` 为准**（2026-11-30 复核：site 0.9.0 / file 0.3.7 / waf 0.6.0 / monitor 0.6.0 / backup 0.6.0 / redis 0.6.1 / ssh-guard 0.6.0 / db-postgres 0.6.1 / dns 0.5.4 / container 0.6.2 / terminal 0.2.2 / process 0.3.1 / discover 0.3.2 / runtime-python 0.5.1 / runtime-node 0.4.2 / runtime-php 0.4.0 / ssl 0.8.1 / cron 0.9.1 等），已在相关行的「已补」列就地标注当前值；各行「索引已同步 <ver>」为当时 triage 快照，与本节不一致时以本节与 `index/plugins.json` 为准（旧值不逐条回填）。
+> **版本列口径**：下表「插件（版本）」列多为 **2026-11-23/24 历史快照**，保留原值不抹掉；截至 2026-11-30 快照曾复核过一批索引版本（site 0.9.0 / file 0.3.7 / waf 0.6.0 / monitor 0.6.0 / backup 0.6.0 / redis 0.6.1 / ssh-guard 0.6.0 / db-postgres 0.6.1 / dns 0.5.4 / container 0.6.2 / terminal 0.2.2 / process 0.3.1 / discover 0.3.2 / runtime-python 0.5.1 / runtime-node 0.4.2 / runtime-php 0.4.0 / ssl 0.8.1 / cron 0.9.1 等），已在相关行的「已补」列就地标注当时值；**当前 v0.2.0 各仓版本实数见 §0.1 与 `.agents/specs/0021-capability-advance/inventory.md` §2**，各行「索引已同步 <ver>」为当时 triage 快照（旧值不逐条回填）。
 
-**depth_level（本轮升 8 仓）**：`container` 0.4.1 / `db-postgres` 0.3.1 / `dns` 0.3.1 / `integrity` 0.3.2 / `runtime-node` 0.2.3 / `runtime-python` 0.2.3 / `ssh-guard` 0.2.3 / `waf` 0.3.1 从 `basic` 升 **`production`**；`echo` 0.1.4 为当时**最后一个**升 production 的仓（`file` 0.3.1 同批）。G-20 判据：`tests/fault/` + dist 可复现——本盘点只实测 `info.json` 版本与方法面，**fault 测试未复跑**（各仓证据以仓库内 `tests/fault/` 与 CHANGELOG 为准，不在此文冒充已证）。方法总数见 §6 实测（**253** 业务方法，口径见 §6 标题）。（**2026-11-30 复核**：以上是当时盘点动作的记录——「`basic` 清零」的口径只在当时成立。当前**索引侧 23 `production` / 1 `basic`**、**仓库 HEAD 侧 23 / 1**，两侧 basic 均只剩 `integrity`；`dns` / `container` / `db-postgres` / `runtime-node` / `runtime-python` 五仓已升 production 并被索引收录。产品分级以 [PLUGIN-CATALOG.md](./PLUGIN-CATALOG.md) §6.1 的 18/2 为准（[ADR-0045](./DECISIONS/0045-depth-level-convergence.md)）；[`scripts/depth-level-pending.txt`](../scripts/depth-level-pending.txt) 已清空。）
+**depth_level（本轮升 8 仓）**：`container` 0.4.1 / `db-postgres` 0.3.1 / `dns` 0.3.1 / `integrity` 0.3.2 / `runtime-node` 0.2.3 / `runtime-python` 0.2.3 / `ssh-guard` 0.2.3 / `waf` 0.3.1 从 `basic` 升 **`production`**；`echo` 0.1.4 为当时**最后一个**升 production 的仓（`file` 0.3.1 同批）。G-20 判据：`tests/fault/` + dist 可复现——本盘点只实测 `info.json` 版本与方法面，**fault 测试未复跑**（各仓证据以仓库内 `tests/fault/` 与 CHANGELOG 为准，不在此文冒充已证）。方法总数见 §6 实测（**253** 业务方法，口径见 §6 标题）。（**2026-11-30 复核**：以上是当时盘点动作的记录——「`basic` 清零」的口径只在当时成立。当时**索引侧 23 `production` / 1 `basic`**、**仓库 HEAD 侧 23 / 1**，两侧 basic 均只剩 `integrity`；`dns` / `container` / `db-postgres` / `runtime-node` / `runtime-python` 五仓已升 production 并被索引收录。产品分级以 [PLUGIN-CATALOG.md](./PLUGIN-CATALOG.md) §6.1 的 19/3 为准（[ADR-0045](./DECISIONS/0045-depth-level-convergence.md)）；[`scripts/depth-level-pending.txt`](../scripts/depth-level-pending.txt) 已清空。**截至 2026-11-30 快照，当前 v0.2.0 实数见 §0.1**：索引与 29 仓 `info.json` 均 **28 production / 1 basic**，479 业务方法。）
 
 | 能力域 | 插件（版本） | 现级别 | 现有方法（数量） | 已补（代码事实） | 仍缺（到 L2 / L3） |
 | --- | --- | --- | --- | --- | --- |
@@ -184,6 +199,8 @@
 汇总：**14 条 = 已补 13（#1 #2 #3 #4 #6 #7 #8 #9 #10 #11 #12 #13 #14）/ 部分补 1（#5：下划线命名约束，已文档化）/ 仍在 0**；v1.0 前**无硬缺口**（#8 一期已补，剩余挂账：`redis` 未采用 / 凭据 UI 未截图 / 无轮换=方案 D 留 v1.1）；索引对齐 **24/24 版本与 depth 一致**（2026-11-30 复核）。
 
 ## 6. 附录：24 仓方法清单（**2026-11-23 盘点快照**；**253 业务方法**；口径 = 各仓 dispatch 白名单 / `businessVerb` / `verbRegistry` / `methodTable`，**不采信 README / CHANGELOG 的自述方法表**；`config.get/set` 另计 9 仓，`waf.blockLog` 是别名不另计）
+
+> **截至 2026-11-30 快照，当前 v0.2.0 实数见 §0.1 与 `0021-capability-advance/inventory.md` §2/§7**：29 仓 / **479 业务方法** / 17 仓配置契约 / 26 仓 `method_capabilities`（493 键 = 465 业务 + 28 `config.*`）/ 29 索引；下面复现命令中的「期望 247 / 20 / 17 / 23 / 24 行」均为 2026-11-23/30 历史快照期望值，保留原判不涂改。
 
 | 仓库 | 方法数 | 方法名 | 一句话职责 |
 | --- | --- | --- | --- |

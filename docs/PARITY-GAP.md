@@ -1,24 +1,40 @@
-> 状态: active · 归属: lead · 更新: 2026-12-01 · 里程碑: M5（版本 v0.1.13；v1.0 gate 未开考）
+> 状态: active · 归属: lead · 更新: 2026-12-26 · 里程碑: M5（本文正文为 2026-11-30 / v0.1.13 现场快照；截至 2026-11-30 快照，当前 v0.2.0 实数见 §0.1 与 `.agents/specs/0021-capability-advance/inventory.md` §1/§2）
 
 # PARITY-GAP — 现状 vs 目标：对标宝塔 / 1Panel 专业版的差距账
 
-本文件只回答一个问题：**按「对标宝塔 / 1Panel 专业版」的能力覆盖面口径，现在还差什么、差多少、下一步推不推。** 它是 2026-11-30 的现场快照，不是承诺书。
+本文件只回答一个问题：**按「对标宝塔 / 1Panel 专业版」的能力覆盖面口径，现在还差什么、差多少、下一步推不推。** 它是 2026-11-30 的现场快照，不是承诺书；截至 2026-11-30 快照，当前 v0.2.0 实数见 §0.1。
 
 ## 0. 口径与基线
 
-- **快照基线**：`kore` HEAD `3441c8c`（2026-11-30 本轮收口现场采集基线；并发轨道持续提交，采集后 HEAD 会前进，数字以 §4 复跑为准）、最新 tag `v0.1.13`（`Makefile:29` 的 `VERSION ?= 0.1.13`）。全部数字与证据为当日现场采集，命令见 §4。
-- **22 能力域 = 20 生产级 + 2 基础级 + 6 项明确不做**：20 个产品插件承载 22 域（`site` 一仓覆盖站点 / 域名 / 反代 3 域），`echo` 为验证件不评级，另有 `discover` / `process` / `terminal` 3 个支撑件，合计 **24 个插件仓**。来源 [FEATURE-PARITY.md](./FEATURE-PARITY.md):12、[PLUGIN-CATALOG.md](./PLUGIN-CATALOG.md):81-90。
+- **快照基线**：`kore` HEAD `3441c8c`（2026-11-30 本轮收口现场采集基线；并发轨道持续提交，采集后 HEAD 会前进，数字以 §4 复跑为准）、最新 tag `v0.1.13`（`Makefile:29` 当时为 `VERSION ?= 0.1.13`）。全部数字与证据为当日现场采集，命令见 §4。**截至 2026-11-30 快照，当前 v0.2.0 实数见 §0.1**（`Makefile:29` 现为 `VERSION ?= 0.2.0`）。
+- **22 能力域 = 20 生产级 + 2 基础级 + 6 项明确不做**：20 个产品插件承载 22 域（`site` 一仓覆盖站点 / 域名 / 反代 3 域），`echo` 为验证件不评级，另有 `discover` / `process` / `terminal` 3 个支撑件，合计 **24 个插件仓**。**截至 2026-11-30 快照，当前 v0.2.0 实数见 §0.1**（25 域 = 22 生产级 + 3 基础级、29 仓全部已进索引）。来源 [FEATURE-PARITY.md](./FEATURE-PARITY.md):12、[PLUGIN-CATALOG.md](./PLUGIN-CATALOG.md):81-90。
 - **域数 vs 插件数**：20 个生产级域由 18 个生产级插件承载（`site` 覆盖 3 域）；2 个基础级域与 2 个基础级插件一一对应（`ssh-guard` / `integrity`）。两种说法不矛盾，本账按「域」计数、按「仓」列证据。
 - **v1.0 = Linux GA**：macOS 12+ / Windows 10 1809+ 仅 preview（交叉编译 + 基础链路），不计入 v1.0 gate（[ROADMAP.md](./ROADMAP.md):14）。
 - **状态定义**：`已交付` = 代码在且核心动作有验收；`部分交付` = 主干可用、明确边界未做；`未取证` = 实现可能存在但缺可复核证据；`不做` = G-11 非目标或已裁决不做。**已实现只认代码事实（file:line / commit）与现场命令**，不认文档宣称。
 - **分级口径的三处差异（不掩盖，否则会读错表）**：① 产品分级真源 = [PLUGIN-CATALOG.md](./PLUGIN-CATALOG.md):81-90 的 **18 生产级 / 2 基础级**（[ADR-0070](./DECISIONS/0070-waf-product-grade-18-2.md) 于 2026-12-01 将 `waf` 升生产级），本账「等级」列采用（基础级：`ssh-guard`、`integrity`）；② **`depth_level` 两个镜头现已同值**：**已发布索引 23 production / 1 basic**、**仓库 `info.json` 现场 23 production / 1 basic**，两侧 basic 均只剩 `integrity`——`dns` / `container` / `db-postgres` / `runtime-node` / `runtime-python` 五仓已升 production 并被索引收录（dns 0.5.4 / container 0.6.2 / db-postgres 0.7.1 / runtime-node 0.4.2 / runtime-python 0.5.1）；`waf` 与 `echo` 亦为 production；③ [PLUGIN-MATURITY.md](./PLUGIN-MATURITY.md):70 旧述「`basic` 已清零」已被现场推翻（当前仅 `integrity` 仍 basic，其升级属另一裁决，不在本轮）。**24/24 版本与 depth 两侧一致，`scripts/depth-level-pending.txt` 为空，`make presets-check` 的 G-20 depth 一致性 0 条不一致（判据①② 23/23 满足），见 §1.2。**
 - **上一版（2026-11-22、HEAD `e2043da`）整体作废**：那是插件仓尚未落地时的快照，与当前 HEAD 的事实冲突，不再引用（需要追溯看 git 历史）。[README.md](./README.md):40 与 `docs/site/build-index.sh:34` 仍按同一路径引用本文件，故本版按当前 HEAD 全量重算。
 
+### 0.1 v0.2.0 当前实数订正（2026-12-26，G-06 口径收敛）
+
+> 本账正文保留 2026-11-30 / v0.1.13 现场快照原貌（历史证据不涂改）；**截至 2026-11-30 快照，当前 v0.2.0 实数见下表**，真源为 `kore/Makefile:29`、`../kore-plugins/index/plugins.json`、`../kore-plugin-*/info.json`、`internal/core/httpapi/*.go` 与 `.agents/specs/0021-capability-advance/inventory.md` §1/§2/§5.3。
+
+| 维度 | 本账正文（2026-11-30 / v0.1.13 快照） | 当前 v0.2.0 实数 | 依据 |
+| --- | --- | --- | --- |
+| 内核版本 | `v0.1.13`（`VERSION ?= 0.1.13`） | **v0.2.0**（2026-12-24 联动发版） | `kore/Makefile:29`；`.agents/specs/0020-v020-release/push-p1.md`、`release-mirrors.md`、`sync-index.md` |
+| 插件仓 / 索引条目 | 24 仓 / 24 条索引 | **29 仓 / 29 条索引**（含 `panel-web` / `panel-desktop` 0.1.1；28 已交付原仓 + 2 面板仓全量进索引并三端发版） | `../kore-plugins/index/plugins.json`；inventory §1 |
+| `depth_level`（索引与仓库同值） | 23 production / 1 basic | **28 production / 1 basic**（29 仓，basic 仅 `integrity`） | 29 仓 `info.json` 与索引逐项；inventory §1/§2 |
+| `lifecycle` | 正文未列 | **2 resident（`site` / `terminal`）+ 27 lazy + 0 oneshot** | 29 仓 `info.json` 与索引；inventory §1/§2 |
+| Go 白名单业务方法 | 正文未列 | **479**（26 仓 `method_capabilities` 493 键 = 465 业务 + 28 `config.*`；`echo` / `panel-web` / `panel-desktop` 14 方法无声明） | inventory §0/§1/§2 |
+| 配置契约 | 正文未列 | **17 仓**（Go 源字面 `"config.get"` 口径） | inventory §5.3 #6 |
+| 内核 HTTP 端点 | 83（76 业务 + 7 store；主 mux 82 = 75 业务 + 7 store，另 UDS 1） | **84 端点口径**：93 处 `HandleFunc` = 82 具体主 mux（74 `/api/v1` 业务 + 7 store + 1 面板资产）+ 7 catch-all + 2 静态 + 2 `/-/`（`healthz` + `onboarding`），另 UDS-only 1 条；主 mux + UDS = 83，含 `/-/onboarding` = 84 | `internal/core/httpapi/*.go`；[CORE.md](./CORE.md) §2.4/§12.2；inventory §1/§5.3 #12 |
+| 能力域 / 产品分级 | 22 域 / 20 生产级 + 2 基础级 | **25 域 / 22 生产级 + 3 基础级**（产品插件 19 生产级 + 3 基础级：`ssh-guard` / `integrity` / `sysconfig`） | [FEATURE-PARITY.md](./FEATURE-PARITY.md) §0；[PLUGIN-CATALOG.md](./PLUGIN-CATALOG.md) §6.1 |
+| G-28 当前版本双端证据 | 正文为 2026-11-30 前证据 | **0/29**（28 UI 仓仅有发版前成对证据判过期，`echo` 不适用；最新截图与自评 mtime 2026-12-23） | inventory §0/§4 |
+
 ## 1. 现状盘点
 
 ### 1.1 22 能力域逐行
 
-证据列可复跑：`info.json` 给 `version` / `depth_level`，方法行给分发入口；批量命令见 §4。
+证据列可复跑：`info.json` 给 `version` / `depth_level`，方法行给分发入口；批量命令见 §4。**截至 2026-11-30 快照**，下表「承载插件（版本）」为当日实数；**当前 v0.2.0 各仓版本见 §0.1 与 `0021-capability-advance/inventory.md` §2 逐仓表**（如 `site` 0.12.2 / `ssl` 0.9.1 / `db-mysql` 0.10.1 / `db-postgres` 0.11.1 / `redis` 0.8.1 / `container` 0.6.8 / `dns` 0.6.2 / `waf` 0.9.1 / `firewall` 0.5.1 / `monitor` 0.7.1 / `app-deploy` 0.4.4 / `runtime-node` 0.4.3 / `runtime-python` 0.5.2 / `runtime-php` 0.4.1）。
 
 | 能力域 | 承载插件（版本） | 等级 | 现状 | 证据（file:line） |
 | --- | --- | --- | --- | --- |
@@ -45,15 +61,15 @@
 | DNS | dns 0.5.4 | 生产级 | 部分交付：区域与记录 CRUD；zone 增删 / DNSSEC 刻意不做（C5）；边界用例 19 用例 / 802 行已补 | `../kore-plugin-dns/methods.go:84`；`.agents/verify/repo-prep.md` |
 | 容器管理 | container 0.6.3 | 生产级 | 部分交付：list / inspect / logs / start / stats / exec / health；compose 编排不做（C6）；边界用例 + G-33 A1 回归已补；0.6.3 补齐 docker 连接失败 5 类文案并收紧 fault 断言 | `../kore-plugin-container/internal/containerop/call.go:84`；`.agents/verify/repo-prep.md` |
 
-合计：**22 / 22 域有承载插件**，其中产品分级为生产级 20、基础级 2（`ssh-guard` / `integrity`）；**边界用例 24/24 仓齐备且全部已跟踪**（G03 闭环：`tests/fault/` 与 `tests/boundary/` 均 24/24；`integrity` 的 `tests/boundary/` 已由提交 `4462883` 入库，不再依赖工作树未跟踪目录，见 §1.2）；**生产级收录账见 G10（索引 23/1、仓库 23/1，仅 `integrity` 仍 basic，其升级属另一裁决）**。
+合计：**22 / 22 域有承载插件**，其中产品分级为生产级 20、基础级 2（`ssh-guard` / `integrity`）；**边界用例 24/24 仓齐备且全部已跟踪**（G03 闭环：`tests/fault/` 与 `tests/boundary/` 均 24/24；`integrity` 的 `tests/boundary/` 已由提交 `4462883` 入库，不再依赖工作树未跟踪目录，见 §1.2）；**生产级收录账见 G10（索引 23/1、仓库 23/1，仅 `integrity` 仍 basic，其升级属另一裁决）**。**截至 2026-11-30 快照，当前 v0.2.0 实数见 §0.1**（25 域 / 22 生产级 + 3 基础级；索引与仓库 28 production / 1 basic、29 仓，479 业务方法）。
 
 ### 1.2 仓库、索引与门禁对账
 
-- **24 / 24 仓在索引中**：`../kore-plugins/index/plugins.json` 共 24 条。**索引版本 ↔ 仓库 `info.json` 版本：24 一致 / 0 在途**（`dns` 0.5.4、`container` 0.6.3、`db-postgres` 0.6.1、`runtime-node` 0.4.2、`runtime-python` 0.5.1 均已收录）。复跑见 §4，本卡现场输出 24 行全 `OK`。
-- **`depth_level` 两个镜头现已同值**：**已发布索引 23 production / 1 basic**、**仓库 `info.json` 现场 23 production / 1 basic**，两侧 basic 均只剩 `integrity`。`waf` / `echo` 为 production；`dns` / `container` / `db-postgres` / `runtime-node` / `runtime-python` 五仓已升 production 且索引已收录（索引三批：`.agents/verify/index-batch-a.md` / `index-batch-b.md` / `index-batch-c.md`）。**24/24 一致，`scripts/depth-level-pending.txt` 为空，`make presets-check` 的 G-20 depth 一致性 0 条不一致、判据①② 23/23 满足，当前无 FAIL**。
+- **24 / 24 仓在索引中**：`../kore-plugins/index/plugins.json` 共 24 条。**索引版本 ↔ 仓库 `info.json` 版本：24 一致 / 0 在途**（`dns` 0.5.4、`container` 0.6.3、`db-postgres` 0.6.1、`runtime-node` 0.4.2、`runtime-python` 0.5.1 均已收录）。复跑见 §4，本卡现场输出 24 行全 `OK`。**截至 2026-11-30 快照，当前 v0.2.0 实数见 §0.1**（29 / 29 仓在索引中，29 条索引与 29 仓 `info.json` 版本一致）。
+- **`depth_level` 两个镜头现已同值**：**已发布索引 23 production / 1 basic**、**仓库 `info.json` 现场 23 production / 1 basic**，两侧 basic 均只剩 `integrity`。`waf` / `echo` 为 production；`dns` / `container` / `db-postgres` / `runtime-node` / `runtime-python` 五仓已升 production 且索引已收录（索引三批：`.agents/verify/index-batch-a.md` / `index-batch-b.md` / `index-batch-c.md`）。**24/24 一致，`scripts/depth-level-pending.txt` 为空，`make presets-check` 的 G-20 depth 一致性 0 条不一致、判据①② 23/23 满足，当前无 FAIL**。**截至 2026-11-30 快照，当前 v0.2.0 实数见 §0.1**（28 production / 1 basic、29 仓，仅 `integrity` 仍 basic）。
 - **G-20 判据物**：`tests/fault/` 24 / 24 仓有；`tests/boundary/` 24 / 24 仓有且均已入库（G03 闭环；runtime-node / runtime-python 见 §4 现场目录探测与 `rn-prod.md` / `rp-prod.md`，dns 见 `repo-prep.md`，integrity 0.6.1 见 `ws-cleanup.md` 与提交 `4462883`）。口径注记：G-20 判据①只约束 production 仓（23 仓），`integrity` 仍为 basic，其边界用例属额外覆盖，不改变判据① 23/23 的口径。
-- **内核侧**：`internal/core/` 15 个包、HTTP API 83 端点（76 业务 + 7 store；主 mux 82 条 = 75 业务 + 7 store，另 ADR-0058 的 UDS-only `POST /api/v1/system/self-update` 1 条不进主 mux，按既有口径计入总数；2026-12-12 移除竞品迁入 7 条，逐条见 [CORE.md](./CORE.md) §12.2）、8 个场景预设；单实例主壳**空载 14.50 MiB（14,852 KiB，60s 中位）**、**满载 14.70 MiB（15,052 KiB）**、单二进制 **12.90 MiB（13,525,154 B，构建自 `aea2404`，固定 sha256 `343373ba…`）**（`.agents/verify/resource-full-load.md` §3/§4）；**首屏 59,709 B gzip 是 2026-11-23 时点值（未复测），不是当前实测**。
-- **发布态**：`kore` `v0.1.13` 三端（Gitea / GitHub / Gitee）main 与 tag 一致、ahead / behind 全 0；24 条下载 URL 全 200 且 sha 与索引一致（`.agents/verify/delivery-final-r80.md` §1、§3.1；该快照早于本轮索引收录，域名/资产状态未在本轮重测）。
+- **内核侧**：`internal/core/` 15 个包、HTTP API 83 端点（76 业务 + 7 store；主 mux 82 条 = 75 业务 + 7 store，另 ADR-0058 的 UDS-only `POST /api/v1/system/self-update` 1 条不进主 mux，按既有口径计入总数；2026-12-12 移除竞品迁入 7 条，逐条见 [CORE.md](./CORE.md) §12.2）、8 个场景预设；单实例主壳**空载 14.50 MiB（14,852 KiB，60s 中位）**、**满载 14.70 MiB（15,052 KiB）**、单二进制 **12.90 MiB（13,525,154 B，构建自 `aea2404`，固定 sha256 `343373ba…`）**（`.agents/verify/resource-full-load.md` §3/§4）；**首屏 59,709 B gzip 是 2026-11-23 时点值（未复测），不是当前实测**。**截至 2026-11-30 快照，当前 v0.2.0 端点实数见 §0.1**（93 处 `HandleFunc` = 82 具体主 mux〔74 `/api/v1` 业务 + 7 store + 1 面板资产〕+ 7 catch-all + 2 静态 + 2 `/-/`〔`healthz` + `onboarding`〕，另 UDS 1 条；主 mux + UDS = 83，含 `/-/onboarding` = 84）。
+- **发布态**：`kore` `v0.1.13` 三端（Gitea / GitHub / Gitee）main 与 tag 一致、ahead / behind 全 0；24 条下载 URL 全 200 且 sha 与索引一致（`.agents/verify/delivery-final-r80.md` §1、§3.1；该快照早于本轮索引收录，域名/资产状态未在本轮重测）。**截至 2026-11-30 快照，当前 v0.2.0 实数见 §0.1**（内核 v0.2.0、29 仓进索引并三端发版）。
 - **门禁**：`bash scripts/docs-check.sh` = 5 pass / 1 warn / 0 fail（既有 WARN 为 11 份文档行数越界，与本文件无关）。
 
 ### 1.3 内核与平台机制（不构成能力域，但决定能力上限）

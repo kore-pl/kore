@@ -55,11 +55,11 @@ Kore 是**多仓库项目**：内核一仓、插件中心一仓、每个插件�
 | GitHub（公开镜像） | <https://github.com/kore-pl/kore> | 镜像 + CI badge 宿主、release 基线；release 全量保留 |
 | Gitee（国内镜像） | <https://gitee.com/pengtang1024/kore> | 同步 `main` 与 tag；release 只保留最新 5 个 |
 
-镜像覆盖 29 个已交付仓库（内核 + 插件中心 + 27 个已交付插件仓）同一策略；工作区 `kore-plugin-*` 目录另有 2 个本地面板仓（共 29 个 = 27 已交付 + 2 面板，面板未进索引 / 未发版、无远端），不参与镜像；推送约定、失败处理与清理脚本见 [docs/GITEE-MIRROR.md](docs/GITEE-MIRROR.md)，拓扑决策见 [ADR-0024](docs/DECISIONS/0024-repo-topology-and-gitea.md)。
+镜像覆盖 31 个已交付仓库（内核 + 插件中心 + 29 个已交付插件仓，含 `panel-web` / `panel-desktop` 0.1.1）同一策略；工作区 29 个 `kore-plugin-*` 仓全部已进索引、已发版并有三端远端（`.agents/specs/0020-v020-release/push-gate-fixes.md`、`release-mirrors.md`、`sync-index.md`），无「本地未发版」例外；推送约定、失败处理与清理脚本见 [docs/GITEE-MIRROR.md](docs/GITEE-MIRROR.md)，拓扑决策见 [ADR-0024](docs/DECISIONS/0024-repo-topology-and-gitea.md)。
 
 ## 能力来源
 
-内核不含任何运维业务：功能由已交付插件提供，插件生态共 **29 个插件仓目录**（`kore-plugin-*`）= 27 个已交付插件仓（22 个产品插件：19 项生产级 + 3 项基础级；另有 `echo` 验证件、`terminal` / `process` / `discover` 3 个通用能力插件与 `network` 网络能力插件）+ 2 个本地面板仓（`kore-plugin-panel-web` / `kore-plugin-panel-desktop`，未进索引 / 未发版）；每个已交付插件独立仓库、独立版本线、独立 CI，可以只装需要的那些。
+内核不含任何运维业务：功能由已交付插件提供，插件生态共 **29 个插件仓目录**（`kore-plugin-*`），全部已进索引、已发版并有三端远端 = 27 个原插件仓（22 个产品插件：19 项生产级 + 3 项基础级；另有 `echo` 验证件、`terminal` / `process` / `discover` 3 个通用能力插件与 `network` 网络能力插件）+ 2 个面板仓（`kore-plugin-panel-web` / `kore-plugin-panel-desktop` 0.1.1）；索引 `depth_level` 为 28 production / 1 basic（仅 `integrity`），生命周期为 2 resident（`site` / `terminal`）+ 27 lazy + 0 oneshot，Go 白名单合计 479 个业务方法（v0.2.0 实数见 `.agents/specs/0021-capability-advance/inventory.md` §1/§2）；每个已交付插件独立仓库、独立版本线、独立 CI，可以只装需要的那些。
 首次安装可选 **8 类场景预设**一键成型——预设 embed 在二进制里，可刷新到新版本，离线环境下也有目录兜底；装完之后由软件商店自管：装什么、卸什么、升不升，用户说了算，没有审核队列、没有账号。
 
 **和宝塔 / 1Panel 的关系**（不贬低竞品，只说取舍）：Kore 覆盖 **25 项能力域——22 项由生产级插件承载 / 3 项由基础级插件承载（能力边界延 v1.1：`ssh-guard` / `integrity` / `sysconfig`）/ 6 项明确不做**（分级口径见 [ADR-0064](docs/DECISIONS/0064-product-grading-17-3.md) §8 与 [ADR-0070](docs/DECISIONS/0070-waf-product-grade-18-2.md)，能力域逐行实数见 [FEATURE-PARITY](docs/FEATURE-PARITY.md) §0/§2）。**明示不做，比含糊对标更可信**：不做的 6 项是多用户 RBAC、集群 / 多机、模板市场、厂商云存储深度集成、拖拽建站、多语言（i18n）。
@@ -102,7 +102,7 @@ M4 ░░░░░░░░░░░░ 生态开放
 | --- | --- | --- |
 | [docs/VISION.md](docs/VISION.md) | 定位、五锚点、非目标、成功判据 | 所有人，先读 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 组件图、进程模型、插件状态机、故障域 | architect / implementer |
-| [docs/CORE.md](docs/CORE.md) | 15 个内核模块 + 3 个支撑小节（共 18 节）的职责、输入输出、失败模式、不做什么；**84 个端点**（76 业务 + 7 store + 1 面板资产；主 mux 83 条 = 75 业务 + 7 store + 1 面板资产，另 ADR-0058 的 1 条 UDS-only `POST /api/v1/system/self-update` 不进主 mux；含 ADR-0056 的 3 条 system/restart·config、ADR-0057 的 1 条 auth/captcha 与 R27 的 1 条 `PUT /api/v1/security/tokens/{id}`，口径与逐组清单见 docs/CORE.md §2.4 / §12.2） | 改内核的人 |
+| [docs/CORE.md](docs/CORE.md) | 15 个内核模块 + 3 个支撑小节（共 18 节）的职责、输入输出、失败模式、不做什么；**84 端点口径**（v0.2.0 实测 93 处 `HandleFunc` = 82 具体主 mux〔74 `/api/v1` 业务 + 7 store + 1 面板资产〕+ 7 catch-all + 2 静态 + 2 `/-/`〔`healthz` / `onboarding`〕，另 ADR-0058 的 UDS-only `POST /api/v1/system/self-update` 1 条：主 mux + UDS = 83，含 `GET /-/onboarding` = 84；含 ADR-0056 的 3 条 system/restart·config、ADR-0057 的 1 条 auth/captcha 与 R27 的 1 条 `PUT /api/v1/security/tokens/{id}`，逐组清单见 docs/CORE.md §2.4 / §12.2 与 `.agents/specs/0021-capability-advance/inventory.md` §1/§5.3 #12） | 改内核的人 |
 | [docs/GLOSSARY.md](docs/GLOSSARY.md) | 术语表：五锚点、插件类型、能力、预算、角色的准确定义 | 所有人，写文档前先对齐用词 |
 | [docs/PLUGIN-PROTOCOL.md](docs/PLUGIN-PROTOCOL.md) | UDS + 4B 长度前缀 + JSON、8 MiB 帧上限、方法表、错误码、生命周期 | 写插件 / 写 supervisor |
 | [docs/RESOURCE-MODEL.md](docs/RESOURCE-MODEL.md) | 预算表、cgroup v2 落地、度量口径、超预算处置 | 做资源门禁的人 |
@@ -143,7 +143,7 @@ Makefile                  # 唯一入口：make help 看全部目标
 
 ## 快速开始
 
-**当前版本（v0.1.16）可直接构建运行**：`make build` 产出 `bin/kored`（CGO_ENABLED=0 单二进制，已内嵌 `web/dist` 前端三件套），首次启动生成一次性管理员口令，浏览器访问 `http://127.0.0.1:8787/` 登录后即可操作。从构建、最小配置、启动到首登改密的完整步骤见 **[QUICKSTART.md](QUICKSTART.md)**（约 5 分钟）；升级、备份与回滚见 [docs/OPERATIONS.md](docs/OPERATIONS.md)。
+**当前版本（v0.2.0，`Makefile:29`）可直接构建运行**：`make build` 产出 `bin/kored`（CGO_ENABLED=0 单二进制，已内嵌 `web/dist` 前端三件套），首次启动生成一次性管理员口令，浏览器访问 `http://127.0.0.1:8787/` 登录后即可操作。从构建、最小配置、启动到首登改密的完整步骤见 **[QUICKSTART.md](QUICKSTART.md)**（约 5 分钟）；升级、备份与回滚见 [docs/OPERATIONS.md](docs/OPERATIONS.md)。
 
 ```bash
 make build                                          # 产出 bin/kored
@@ -202,7 +202,7 @@ go work use kore-plugins              # 需要联调索引脚本时再加
 | 承诺 | 硬红线（判未完成） | 目标（争取，不判） |
 | --- | --- | --- |
 | 空载进程数 | 1 个主壳（`kored`） | — |
-| 同时常驻插件 | ≤ 3 个（24 个插件全装也按需唤醒，不常驻） | 1–2 个 |
+| 同时常驻插件 | ≤ 3 个（29 个插件全装也按需唤醒，仅 2 个 resident） | 1–2 个 |
 | 主壳空载内存 | ≤ 16 MiB（硬红线） | 8 MiB（目标） |
 | 常驻插件内存 | 单 ≤ 24 MiB / 合计 ≤ 48 MiB（硬红线） | 单 12 MiB / 合计 24 MiB（目标） |
 | 空闲 CPU | 空载 60s CPU 时间 ≤ 60ms（0.1%，无轮询） | ≈ 0 |
@@ -220,9 +220,9 @@ go work use kore-plugins              # 需要联调索引脚本时再加
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-Kore 以 **MIT** 协议开源。**版权人**是 [`pengtang1024`](https://github.com/pengtang1024)（自然人），**仓库归属**是 GitHub 组织 [`kore-pl`](https://github.com/kore-pl)——两者是不同概念，Go module 路径仍是 `github.com/pengtang1024/kore`（见 [ADR-0024](docs/DECISIONS/0024-repo-topology-and-gitea.md)）。内核、索引与 29 个插件仓目录（27 个已交付插件仓 + 2 个本地面板仓）放同一份 `LICENSE`；治理规则（贡献、决策、发版、安全披露）唯一真源见 [docs/OPEN-SOURCE.md](docs/OPEN-SOURCE.md)。
+Kore 以 **MIT** 协议开源。**版权人**是 [`pengtang1024`](https://github.com/pengtang1024)（自然人），**仓库归属**是 GitHub 组织 [`kore-pl`](https://github.com/kore-pl)——两者是不同概念，Go module 路径仍是 `github.com/pengtang1024/kore`（见 [ADR-0024](docs/DECISIONS/0024-repo-topology-and-gitea.md)）。内核、索引与 29 个插件仓目录（全部已进索引、已发版并有三端远端）放同一份 `LICENSE`；治理规则（贡献、决策、发版、安全披露）唯一真源见 [docs/OPEN-SOURCE.md](docs/OPEN-SOURCE.md)。
 
-**28 个兄弟仓统一九件套**（27 个已交付插件仓 + `kore-plugins`；2 个本地面板仓未进索引 / 未发版，不在同步范围：`CONTRIBUTING` / `SECURITY` / `CODE_OF_CONDUCT` / `AGENTS` / PR 模板 / issue 模板三件 / `ci.yml` / README 开源段）：唯一真源是 `scripts/plugin-templates/`，幂等同步 `bash scripts/plugin-oss-sync.sh`，跨仓校验 `bash scripts/plugin-oss-check.sh`，并由 `make check` **第 13 段**逐仓复核（口径见 [OPEN-SOURCE.md §3–§4](docs/OPEN-SOURCE.md)）。
+**30 个兄弟仓统一九件套**（29 个已交付插件仓 + `kore-plugins`，含 2 个面板仓：`CONTRIBUTING` / `SECURITY` / `CODE_OF_CONDUCT` / `AGENTS` / PR 模板 / issue 模板三件 / `ci.yml` / README 开源段）：唯一真源是 `scripts/plugin-templates/`，幂等同步 `bash scripts/plugin-oss-sync.sh`，跨仓校验 `bash scripts/plugin-oss-check.sh`，并由 `make check` **第 13 段**逐仓复核（口径见 [OPEN-SOURCE.md §3–§4](docs/OPEN-SOURCE.md)）。
 
 - **如何贡献**：[CONTRIBUTING.md](CONTRIBUTING.md)——PR 即按 MIT 授权（inbound = outbound），**不要求 CLA**，签名用 `git commit -s`（DCO）；行为准则见 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。
 - **安全披露**：[SECURITY.md](SECURITY.md)（披露流程，72 小时确认 / 90 天协调披露）与 [docs/SECURITY.md](docs/SECURITY.md)（安全设计）——**两者不要混**。
