@@ -233,7 +233,7 @@ describe('setTheme 持久化与 html 双属性', () => {
     assert.equal(storage.get('kore.theme'), undefined)
   })
 
-  it('重载后从 kore.theme 读回已保存的偏好（子进程新模块实例）', () => {
+  it('重载后从 kore.theme 读回已保存的偏好（子进程重新加载模块）', () => {
     const themeUrl = new URL('./theme.ts', import.meta.url).href
     const script = `
       const storage = new Map([['kore.theme', 'dark']]);
