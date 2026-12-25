@@ -1,0 +1,254 @@
+{
+  "base": "http://127.0.0.1:18894",
+  "time": "2026-12-25T17:46:33.608Z",
+  "desktop": {
+    "login": {
+      "httpStatus": 200,
+      "console": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18894/api/v1/system/info",
+          "status": 401
+        },
+        {
+          "url": "http://127.0.0.1:18894/api/v1/invoke/monitor/monitor.system",
+          "status": 404
+        }
+      ],
+      "authed": true
+    },
+    "service": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "ready": true,
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docWidth": 1440,
+        "docHeight": 2567,
+        "bodyTextLen": 3047
+      },
+      "hash": "#/monitor/service",
+      "file": "/tmp/kore-g28b4/shots/service-desktop-20261226.png"
+    },
+    "site": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "ready": true,
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docWidth": 1440,
+        "docHeight": 1439,
+        "bodyTextLen": 845
+      },
+      "hash": "#/sites/sites?section=sites",
+      "file": "/tmp/kore-g28b4/shots/site-desktop-20261226.png"
+    },
+    "ssl": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "ready": true,
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docWidth": 1440,
+        "docHeight": 3417,
+        "bodyTextLen": 1858
+      },
+      "hash": "#/security/ssl?section=ssl",
+      "file": "/tmp/kore-g28b4/shots/ssl-desktop-20261226.png"
+    },
+    "sysconfig": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "ready": true,
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docWidth": 1440,
+        "docHeight": 1870,
+        "bodyTextLen": 1671
+      },
+      "hash": "#/settings/sysconfig",
+      "file": "/tmp/kore-g28b4/shots/sysconfig-desktop-20261226.png"
+    },
+    "terminal": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "ready": true,
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docWidth": 1440,
+        "docHeight": 981,
+        "bodyTextLen": 400
+      },
+      "hash": "#/terminal/terminal",
+      "file": "/tmp/kore-g28b4/shots/terminal-desktop-20261226.png"
+    },
+    "panelweb": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18894/api/v1/invoke/monitor/monitor.system",
+          "status": 404
+        }
+      ],
+      "ready": true,
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "docWidth": 1440,
+        "docHeight": 1722,
+        "bodyTextLen": 1193
+      },
+      "hash": "#/dashboard/dashboard",
+      "file": "/tmp/kore-g28b4/shots/panelweb-desktop-20261226.png"
+    }
+  },
+  "mobile": {
+    "login": {
+      "httpStatus": 200,
+      "console": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18894/api/v1/system/info",
+          "status": 401
+        },
+        {
+          "url": "http://127.0.0.1:18894/api/v1/invoke/monitor/monitor.system",
+          "status": 404
+        }
+      ],
+      "authed": true
+    },
+    "service": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "ready": true,
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docWidth": 390,
+        "docHeight": 7666,
+        "bodyTextLen": 2897
+      },
+      "hash": "#/monitor/service",
+      "file": "/tmp/kore-g28b4/shots/service-mobile-20261226.png"
+    },
+    "site": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "ready": true,
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docWidth": 390,
+        "docHeight": 844,
+        "bodyTextLen": 208
+      },
+      "hash": "#/sites/sites?section=sites",
+      "file": "/tmp/kore-g28b4/shots/site-mobile-20261226.png"
+    },
+    "ssl": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "ready": true,
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docWidth": 390,
+        "docHeight": 844,
+        "bodyTextLen": 227
+      },
+      "hash": "#/security/ssl?section=ssl",
+      "file": "/tmp/kore-g28b4/shots/ssl-mobile-20261226.png"
+    },
+    "sysconfig": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "ready": true,
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docWidth": 390,
+        "docHeight": 4073,
+        "bodyTextLen": 1663
+      },
+      "hash": "#/settings/sysconfig",
+      "file": "/tmp/kore-g28b4/shots/sysconfig-mobile-20261226.png"
+    },
+    "terminal": {
+      "console": [],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [],
+      "ready": true,
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docWidth": 390,
+        "docHeight": 873,
+        "bodyTextLen": 414
+      },
+      "hash": "#/terminal/terminal",
+      "file": "/tmp/kore-g28b4/shots/terminal-mobile-20261226.png"
+    },
+    "panelweb": {
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageerror": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "url": "http://127.0.0.1:18894/api/v1/invoke/monitor/monitor.system",
+          "status": 404
+        }
+      ],
+      "ready": true,
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "docWidth": 390,
+        "docHeight": 2608,
+        "bodyTextLen": 1128
+      },
+      "hash": "#/dashboard/dashboard",
+      "file": "/tmp/kore-g28b4/shots/panelweb-mobile-20261226.png"
+    }
+  }
+}
