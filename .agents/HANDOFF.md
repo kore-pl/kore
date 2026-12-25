@@ -939,3 +939,22 @@ ADR-0041 为 `superseded-in-part`（`9b5d4dc`）；`web/.cache/` 已进 `.gitign
 3. Gitee `main` 镜像落后（推送多次超时，tag 已同步）；
 4. ADR-0081 的 OQ-4…OQ-12 推荐值待逐条确认；
 5. 旧 `web/*.js` 已删除（`aa62fc0`），ADR-0021 修订等文档仍含历史引用属正常。
+
+## v0.2.0 发布与全量门禁收口（2026-12-24）
+
+> 接手者只读本节即可接上 2026-12-24 的当前态；上方 2026-12-23 及更早快照均为历史，保留不动。
+> 事实口径：均照 `.agents/specs/0020-v020-release/` 各执行 / 独立 verifier 报告抄录，未重跑门禁、未改代码与运行态。
+
+**版本与 29 仓联动**：内核 bump **0.2.0**（`Makefile:29` / `cmd/kored/main.go:17` / `CHANGELOG.md`，`feat→minor`，协议 `kore.plugin.v1` 未变）；用户 2026-12-24 拍板「继续 0.2.0，联动 29 仓抬上界」，**29 个插件仓**统一把 `requires_kore` 上界 `<0.2.0` → `<0.3.0`（下界不动）并 patch bump、`make dist` / tag / Release 同步；`make version-check` exit 0（覆盖 29 个插件，全部落在区间内）。依据 [PUSH_RULES.md](specs/0020-v020-release/PUSH_RULES.md)、[RULES.md](specs/0020-v020-release/RULES.md)。
+
+**索引 29 条**：`kore-plugins/index/plugins.json` 由 27 → **29 条**，新增 `panel-web 0.1.1` 与 `panel-desktop 0.1.1`（`production` / `lazy`），`versions.lock.json` 追加两条、市场页重建；`sign-index.sh` 长期密钥重签（公钥 `3e461a07…` 不变，无需 `make build` / 重启 kored），`validate-index.sh` exit 0（29 条 schema / 53 条预设引用 / market 逐字节 / ed25519 验签，篡改反例 exit 1），三端 main 对齐 `1b5b775`。依据 [panel-index.md](specs/0020-v020-release/panel-index.md)。
+
+**三端 Release**：`kore v0.2.0` + 27 个已交付插件仓新版本 = **28 tag × Gitea/GitHub/Gitee 共 56 Release 全绿**（112 件资产，下载 sha 与宿主 dist / 索引一致；4 个 Gitee Release 公开 GET 撞 WAF 限流，改带 token 官方 API 复核 200 且 sha 一致）；两面板仓三端建仓 + `v0.1.1` Release 齐备（Gitee 资产下载 403 WAF 为已知 WARN，Gitea / GitHub 复核通过）。依据 [release-mirrors.md](specs/0020-v020-release/release-mirrors.md)、[create-panel-repos.md](specs/0020-v020-release/create-panel-repos.md)。
+
+**GitHub 分叉已 merge 对齐**：经用户 2026-12-24 授权，`kore` 以本地 HEAD 树为准 merge `github/main` 25 个 Dec-06 并行提交（4 处冲突取 HEAD，合并树与本地 HEAD 逐字一致、零功能回退），合并提交 **`2631219`** 并推齐 origin / github / gitee 三端 main；随后最终收口提交 `2bfd421` 亦三端对齐。`kore-plugins` 合并 GitHub 旧索引历史（`7ce1e27`，冲突全取本地已重签树、内容零变动，先 `fetch --unshallow` 解浅克隆拒绝）；全程无 force / rebase / amend / reset。依据 [merge-github.md](specs/0020-v020-release/merge-github.md)、[push-report.md](specs/0018-frontend-solidjs/push-report.md) 第九批。
+
+**全量门禁 21/21 全绿**：独立 verifier `gate-final` 在 Ubuntu 24.04 VM `kore-gfinal` 实跑 `make check` → **`MAKE_CHECK_EXIT=0`，20 段 PASS + 第 20 段 usability WARN（不阻断；A1 waf 因 VM userns 不可用）**，0 段阻断 FAIL；`docs-check: 5 pass, 1 warn, 0 fail`、`validate-index` 29 条、`pnpm -C web test` 100/100、21 段含全仓 `-race` 17 包零 DATA RACE 与 29 仓跨仓 race 全过。见 [gate-final.md](specs/0020-v020-release/gate-final.md)（`07-make-check-final.log`）。
+
+**当前待用户决策（仅此两项）**：
+1. [ADR-0081 §6](../docs/DECISIONS/0081-panel-ui-contract.md) 的 **OQ-4…OQ-12**：已整理成 [OQ 简明决策材料](specs/0019-panel-desktop/oq-decision-brief.md)（结论先行 + 四栏对照）；其中 OQ-9（kore 令牌重做未引 Material）与 OQ-12（tar.gz / deb / AppImage 离线安装包）已既成事实，勿重复拍板，实质待选仅 OQ-6（钥匙串未接、0600 兜底）与 OQ-8（`panel-clients.json` 登记）。
+2. **桌面真机 IME / a11y 验收**：中文输入法、Orca/AT-SPI、交互式 Wayland 窗口、钥匙串、远程 HTTPS、TOTP 成功路径仍为未验证项，见 [Slint Spike](specs/0019-panel-desktop/slint-spike.md) §7 与 [S4 Pages](specs/0018-frontend-solidjs/s4-gui-pages.md) §6；v0.2.0 发版与门禁全绿不代表这些真机项已通过。
