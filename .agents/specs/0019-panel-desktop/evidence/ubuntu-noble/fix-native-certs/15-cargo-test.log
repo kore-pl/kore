@@ -1,0 +1,24 @@
+    Finished `release` profile [optimized] target(s) in 0.12s
+     Running unittests src/main.rs (target/release/build/kore-panel-desktop/2d7f9f6d3dd6520d/out/kore_panel_desktop-2d7f9f6d3dd6520d)
+
+running 17 tests
+test api::tests::base_url_requires_scheme_and_trims_slash ... ok
+test api::tests::retry_after_parses_seconds_only ... ok
+test api::tests::set_cookie_parsing_handles_delete ... ok
+test api::tests::error_body_is_normalized ... ok
+test api::tests::non_json_error_falls_back_to_status_message ... ok
+test auth::tests::contract_mismatch_is_actionable ... ok
+test auth::tests::login_outcome_kinds_are_stable ... ok
+test pages::tests::format_helpers_are_stable ... ok
+test pages::tests::sanitize_strips_controls ... ok
+test pages::tests::polyline_scales_and_caps ... ok
+test auth::tests::version_compare ... ok
+test pages::tests::plugin_filter_matches_name_and_id ... ok
+test prefs::tests::corrupt_file_is_ignored ... ok
+test session::tests::corrupt_file_is_reported ... ok
+test session::tests::overly_permissive_file_is_rejected ... ok
+test session::tests::save_load_clear_roundtrip_and_mode ... ok
+test prefs::tests::theme_roundtrip_and_missing_file ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s
+

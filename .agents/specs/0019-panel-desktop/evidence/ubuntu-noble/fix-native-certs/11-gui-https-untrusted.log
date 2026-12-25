@@ -1,0 +1,7 @@
+AUTH_SERVER=https://127.0.0.1:8443
+AUTH_USER=admin
+LOGIN_OK=0
+LOGIN_KIND=failed
+LOGIN_MESSAGE=无法连接到服务器：https://127.0.0.1:8443/api/v1/auth/login: Connection Failed: tls connection init failed: invalid peer certificate: UnknownIssuer。请确认服务器地址正确、kore 正在运行，且本机可访问该地址。
+DISPLAYED_LOGIN_ERROR=无法连接到服务器：https://127.0.0.1:8443/api/v1/auth/login: Connection Failed: tls connection init failed: invalid peer certificate: UnknownIssuer。请确认服务器地址正确、kore 正在运行，且本机可访问该地址。
+FRAME_WRITTEN=1180x760 PATH=/tmp/kore-nc1/frames/https-untrusted.png NONZERO_PIXELS=896800/896800 PAGE=-

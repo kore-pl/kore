@@ -1,0 +1,12 @@
+VM_NAME=kore-nc1
+6.8.0-147-generic
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+4
+               total        used        free      shared  buff/cache   available
+Mem:           3.8Gi       577Mi       1.0Gi       1.0Mi       2.6Gi       3.3Gi
+go version go1.26.8 linux/amd64
+rustc 1.101.0 (4fe83d837 2026-12-22)
+cargo 1.101.0 (6b5fa4792 2026-12-16)
+nginx version: nginx/1.24.0 (Ubuntu)
+OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)
+GUI_BIN_BYTES=14169184
