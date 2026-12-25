@@ -291,14 +291,14 @@
       "apis": [
         {
           "method": "POST",
-          "path": "/api/v1/invoke/site/site.write",
+          "path": "/api/v1/invoke/file/file.write",
           "kind": "invoke",
-          "plugin": "site",
+          "plugin": "file",
           "pluginCandidates": [],
           "methods": [
             "write"
           ],
-          "source": "web/src/views/sites/"
+          "source": "web/src/views/sites/api.ts"
         },
         {
           "method": "POST",
@@ -408,9 +408,21 @@
             "guard.add",
             "guard.list",
             "guard.logs",
+            "projects"
+          ],
+          "source": "web/src/views/runtimes/"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/invoke/{plugin}/{plugin}.{method}",
+          "kind": "invoke",
+          "plugin": null,
+          "pluginCandidates": [
+            "runtime-python"
+          ],
+          "methods": [
             "pip.install",
             "pip.list",
-            "projects",
             "venv.create",
             "venv.list"
           ],
@@ -693,11 +705,21 @@
             "persistence",
             "serverConfig.get",
             "serverConfig.set",
-            "services",
             "set",
             "slowlog"
           ],
           "source": "web/src/views/redis/"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/invoke/discover/discover.services",
+          "kind": "invoke",
+          "plugin": "discover",
+          "pluginCandidates": [],
+          "methods": [
+            "services"
+          ],
+          "source": "web/src/views/redis/api.ts"
         },
         {
           "method": "GET",
@@ -1520,7 +1542,6 @@
           "methods": [
             "add",
             "batch",
-            "cron",
             "disable",
             "enable",
             "list",
@@ -1856,15 +1877,27 @@
           "plugin": "ssl",
           "pluginCandidates": [],
           "methods": [
-            "acme",
-            "bind",
-            "config",
-            "deploy",
+            "acme.auto",
+            "acme.builtin.issue",
+            "acme.builtin.status",
+            "acme.issue",
+            "acme.status",
+            "bind.list",
+            "bind.remove",
+            "bind.set",
+            "config.get",
+            "config.set",
+            "deploy.apply",
+            "deploy.retry",
+            "deploy.status",
             "expiring",
-            "https",
+            "https.enforce",
+            "https.status",
+            "https.unenforce",
             "import",
             "list",
             "renew",
+            "renew.set",
             "selfsign",
             "verify"
           ],
@@ -1991,10 +2024,36 @@
           "plugin": "discover",
           "pluginCandidates": [],
           "methods": [
-            "container",
-            "process"
+            "config.get",
+            "ports",
+            "services",
+            "summary"
           ],
           "source": "web/src/views/discover/"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/invoke/process/process.{method}",
+          "kind": "invoke",
+          "plugin": "process",
+          "pluginCandidates": [],
+          "methods": [
+            "detail",
+            "list",
+            "ports"
+          ],
+          "source": "web/src/views/discover/api.ts"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/invoke/container/container.list",
+          "kind": "invoke",
+          "plugin": "container",
+          "pluginCandidates": [],
+          "methods": [
+            "list"
+          ],
+          "source": "web/src/views/discover/api.ts"
         },
         {
           "method": "GET",

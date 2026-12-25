@@ -1182,6 +1182,22 @@
       ]
     },
     {
+      "method": "PUT",
+      "path": "/api/v1/security/tokens/{id}",
+      "handler": "handleTokenUpdate",
+      "requestType": "tokenUpdateRequest",
+      "responseType": "auth.TokenView",
+      "errorCodes": [
+        "E_UNAUTHORIZED",
+        "E_INVALID"
+      ],
+      "csrf": true,
+      "auth": "session",
+      "usedBy": [
+        "user-center"
+      ]
+    },
+    {
       "method": "DELETE",
       "path": "/api/v1/security/tokens/{id}",
       "handler": "handleTokenRevoke",

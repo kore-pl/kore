@@ -168,6 +168,62 @@ if ia:
     orders = sorted(p.get('order') for p in pages)
     if orders != list(range(1, 46)):
         fail('ia.json page order 必须是 1..45 且不重复')
+
+    # ia invoke 声明必须在对应插件仓的 Go 方法白名单中真实存在（只读兄弟仓源码）。
+    go_roots = os.path.dirname(ROOT)
+    whitelist_re = re.compile(
+        r'func (?:businessVerb|cronVerb|normalizeMethod)\([^)]*\)\s*\([^)]*\)\s*\{'
+        r'|var (?:verbRegistry|methodTable|dottedMethods|lifecycleMethods)\s*=\s*map\[[^\]]+\][^{]+\{'
+        r'|var (?:businessVerbs|terminalVerbs)\s*=\s*\[\]string\{'
+        r'|func Methods\(\)\s*\[\]string\s*\{'
+    )
+    go_cache = {}
+
+    def go_methods(pid):
+        if pid in go_cache:
+            return go_cache[pid]
+        root = os.path.join(go_roots, 'kore-plugin-' + pid)
+        verbs = set()
+        if os.path.isdir(root):
+            for dirpath, dirnames, filenames in os.walk(root):
+                dirnames[:] = [d for d in dirnames
+                               if d not in {'.git', 'web', 'tests', 'dist', 'node_modules'}]
+                for fname in filenames:
+                    if not fname.endswith('.go') or fname.endswith('_test.go'):
+                        continue
+                    text = open(os.path.join(dirpath, fname), encoding='utf-8').read()
+                    for m in whitelist_re.finditer(text):
+                        start, end = m.end(), text.find('\n}', m.end())
+                        if end < 0:
+                            continue
+                        for verb in re.findall(r'"([A-Za-z][A-Za-z0-9_.-]*)"', text[start:end]):
+                            if verb.startswith(pid + '.'):
+                                verb = verb[len(pid) + 1:]
+                            if verb and not verb.startswith('kore.') and not verb.endswith('.'):
+                                verbs.add(verb)
+                    for verb in re.findall(r'case\s+(?:cfg\.)?id\s*\+\s*"\.([A-Za-z][A-Za-z0-9_.-]*)"', text):
+                        verbs.add(verb)
+        go_cache[pid] = verbs
+        return verbs
+
+    invoke_checked = 0
+    dynamic_entries = 0
+    for page in pages:
+        for api in page.get('apis', []):
+            if api.get('kind') != 'invoke':
+                continue
+            candidates = [api['plugin']] if api.get('plugin') else list(api.get('pluginCandidates') or [])
+            if not candidates:
+                dynamic_entries += 1
+                continue
+            for method in api.get('methods', []):
+                invoke_checked += 1
+                if not any(method in go_methods(pid) for pid in candidates):
+                    fail(f"ia.json page {page.get('id')} invoke 方法不在插件 Go 白名单: "
+                         f"{api.get('path')} method={method} candidates={candidates}")
+    if not failures:
+        ok(f"ia.json invoke：{invoke_checked} 条 (plugin,method) 声明全部命中插件仓 Go 方法白名单"
+           f"（另 {dynamic_entries} 条无候选插件的动态探测跳过）")
     if not failures:
         ok(f"ia.json：10 个一级导航 / {len(pages)} 页 / {sum(len(p['apis']) for p in pages)} 条 API 引用 / 全部页面 id ⊆ registry VIEW_KEYS")
 
