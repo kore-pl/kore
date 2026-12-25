@@ -1,0 +1,57 @@
+Warning: Permanently added '192.168.122.19' (ED25519) to the list of known hosts.
+{
+  "phase": "runtimes-python-firstvisit-mobile",
+  "appdeploy": {
+    "urls": [
+      "http://127.0.0.1:18890/api/v1/plugins -> 200",
+      "http://127.0.0.1:18890/api/v1/invoke/app-deploy/app-deploy.list -> 501",
+      "http://127.0.0.1:18890/api/v1/invoke/app-deploy/app-deploy.jobs -> 200",
+      "http://127.0.0.1:18890/api/v1/invoke/app-deploy/app-deploy.templates -> 200"
+    ],
+    "hasLoadingStuck": false,
+    "hasTemplatesContent": true,
+    "hasJobsOrListContent": true
+  },
+  "runtimesNodeInitial": [
+    "http://127.0.0.1:18890/api/v1/plugins -> 200",
+    "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.versions -> 200",
+    "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.doctor -> 200",
+    "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.guard.list -> 200",
+    "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.ext.list -> 200"
+  ],
+  "runtimesPhp": {
+    "urls": [
+      "http://127.0.0.1:18890/api/v1/invoke/runtime-php/runtime-php.versions -> 200",
+      "http://127.0.0.1:18890/api/v1/invoke/runtime-php/runtime-php.doctor -> 200",
+      "http://127.0.0.1:18890/api/v1/invoke/runtime-php/runtime-php.guard.list -> 200",
+      "http://127.0.0.1:18890/api/v1/invoke/runtime-php/runtime-php.ext.list -> 200"
+    ],
+    "notStuck": true,
+    "hasRealContent": true
+  },
+  "runtimesPython": {
+    "urls": [
+      "http://127.0.0.1:18890/api/v1/invoke/runtime-python/runtime-python.versions -> 200",
+      "http://127.0.0.1:18890/api/v1/invoke/runtime-python/runtime-python.doctor -> 200",
+      "http://127.0.0.1:18890/api/v1/invoke/runtime-python/runtime-python.guard.list -> 200",
+      "http://127.0.0.1:18890/api/v1/invoke/runtime-python/runtime-python.venv.list -> 200",
+      "http://127.0.0.1:18890/api/v1/invoke/runtime-python/runtime-python.ext.list -> 200"
+    ],
+    "notStuck": true,
+    "hasRealContent": true
+  },
+  "runtimesNodeRedetect": {
+    "beforeVersionsRequests": 1,
+    "afterVersionsRequests": 2,
+    "reissued": true,
+    "urls": [
+      "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.versions -> 200",
+      "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.doctor -> 200",
+      "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.guard.list -> 200",
+      "http://127.0.0.1:18890/api/v1/invoke/runtime-node/runtime-node.ext.list -> 200"
+    ],
+    "notStuck": true,
+    "hasRealContent": true
+  }
+}
+PAGEERRORS=0

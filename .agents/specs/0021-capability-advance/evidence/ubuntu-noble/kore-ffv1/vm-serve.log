@@ -1,0 +1,35 @@
+Warning: Permanently added '192.168.122.19' (ED25519) to the list of known hosts.
+=== ISOLATED CONFIG ===
+已将口令哈希写入 /tmp/kore-ffv1/config.yaml（权限 0600）
+提示：哈希写入后向运行中的 kored 发送 SIGHUP 即生效（自动同步新哈希与 must_change 并吊销旧会话，无需重启）；忘记口令可再执行 `kored admin-password --set` 重置。
+=== INSTALL PLUGINS ===
+-- install app-deploy@0.4.4 sha=ab216036e5e9b63c4c20c5300f6a7a539bc03ce717dfbde4a584fa1a2ab938ce
+配置: /tmp/kore-ffv1/config.yaml（存在）｜状态目录: /tmp/kore-ffv1/state
+2026/12/25 18:17:04 INFO 状态库已打开 path=/tmp/kore-ffv1/state/state.db schema_version=1
+installed app-deploy 0.4.4
+-- install runtime-node@0.4.3 sha=ef0f69cbe83d1c4ae91d5f9b9e6951de8af23992a2d1aac76d7368733778ce04
+配置: /tmp/kore-ffv1/config.yaml（存在）｜状态目录: /tmp/kore-ffv1/state
+2026/12/25 18:17:04 INFO 状态库已打开 path=/tmp/kore-ffv1/state/state.db schema_version=1
+installed runtime-node 0.4.3
+-- install runtime-php@0.4.1 sha=0b9d185ab40caec72f50ac37e0ccaa7bfd748be02fea4590fef30ce88f7da600
+配置: /tmp/kore-ffv1/config.yaml（存在）｜状态目录: /tmp/kore-ffv1/state
+2026/12/25 18:17:04 INFO 状态库已打开 path=/tmp/kore-ffv1/state/state.db schema_version=1
+installed runtime-php 0.4.1
+-- install runtime-python@0.5.2 sha=934bec908c49dcebd10ddca33b5a98fe3ecd1f3b01c735e788e98024ae5b0326
+配置: /tmp/kore-ffv1/config.yaml（存在）｜状态目录: /tmp/kore-ffv1/state
+2026/12/25 18:17:04 INFO 状态库已打开 path=/tmp/kore-ffv1/state/state.db schema_version=1
+installed runtime-python 0.5.2
+=== SERVE ===
+HEALTHZ=200
+=== LOGIN + ENABLE ===
+{"authenticated":true,"expires_at":"2027-01-01T18:17:05Z"}
+
+CSRF_READY=yes
+ENABLE[app-deploy]=200
+ENABLE[runtime-node]=200
+ENABLE[runtime-php]=200
+ENABLE[runtime-python]=200
+=== SYSTEM INFO ===
+{"os":"linux","os_version":"Ubuntu 24.04.5 LTS","arch":"amd64","kernel":"6.8.0-147-generic","cgroup_mode":"v2","delegation":false,"systemd":true,"selinux":"disabled","apparmor":true,"fs_type":"ext4","warnings":["cgroup 委派不可写，限额不生效","SELinux 未强制（disabled），策略拦截不可依赖"],"version":"0.2.0","supervisor":{"resident":0,"restarts":0,"resident_max":2,"lazy_slots":3},"paths":{"state_dir":"/tmp/kore-ffv1/state","run_dir":"/tmp/kore-ffv1/run","log_dir":"/tmp/kore-ffv1/log","index_dir":"/tmp/kore-ffv1/index","plugin_dir":"/tmp/kore-ffv1/state/plugins"},"demotion":{"enabled":false,"kernel_uid":1000,"reason":"未生效：kored 以 uid=1000 运行（非 root），插件与内核同 uid；以 root 启动 kored 才会创建 kore-\u003cid\u003e 并降权。需要 root 的动作只能走 root-action 通道"},"panel":{"default_entry":"shell","entry_url":""}}
+
+=== BUILD_SERVE_DONE ===

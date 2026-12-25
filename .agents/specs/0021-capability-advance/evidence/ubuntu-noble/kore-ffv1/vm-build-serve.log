@@ -1,0 +1,461 @@
+Warning: Permanently added '192.168.122.19' (ED25519) to the list of known hosts.
+=== PNPM INSTALL ===
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Update available! 12.26.0 → 12.30.1.
+Changelog: https://pnpm.io/v/12.30.1
+To update, run: curl -fsSL https://get.pnpm.io/install.sh | sh -
+Packages are hard linked from the content-addressable store to the virtual store.
+  Content-addressable store is at: /home/kore/.local/share/pnpm/store/v11
+  Virtual store is at:             node_modules/.pnpm
+Downloading @typescript/typescript-linux-x64@7.0.2: 9.66 MB/9.66 MB, done
+Downloading @rolldown/binding-linux-x64-gnu@1.5.1: 10.73 MB/10.73 MB, done
+Progress: resolved 45, reused 0, downloaded 45, added 45, done
+Packages: +45 (100% downloaded)
+↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓
+
+✓ Lockfile passes supply-chain policies
+· Lockfile is up to date, resolution step is skipped
+
+Packages awaiting approval:
+  @solidjs/web  skills
+  solid-js  skills
+
+Run "pnpm approve" to review the packages awaiting approval.
+Done in 2.5s using pnpm v12.26.0
+=== PNPM TEST ===
+$ node --test --experimental-strip-types "src/**/*.test.ts"
+▶ CSRF 双提交
+  ✔ GET 不带 X-Kore-CSRF，即使 cookie 存在 (12.619993ms)
+  ✔ 写方法（POST / DELETE）带 cookie 里的令牌 (0.875797ms)
+  ✔ cookie 缺失时先 GET /-/healthz 引导，再用新下发的令牌 (0.725405ms)
+  ✔ 登录 / 登出 / healthz 免 CSRF：缺 cookie 也不引导、不报错 (0.468725ms)
+  ✔ 引导后仍无令牌 → E_CSRF_MISSING，且不发主请求 (0.69877ms)
+✔ CSRF 双提交 (16.582421ms)
+▶ 错误归一化
+  ✔ JSON 错误体：code / message / detail / hint 原样保留，Retry-After 解析 (0.589615ms)
+  ✔ detail 为 JSON 字符串时提取 hint 与 requires_restart (0.447261ms)
+  ✔ 非 JSON 错误体：code=HTTP_<status>，消息含可读片段 (0.344173ms)
+  ✔ 空错误体：按状态码给「怎么办」兜底文案 (0.279808ms)
+  ✔ JSON 错误体缺 code/message 时仍有兜底 (0.265481ms)
+✔ 错误归一化 (2.179948ms)
+▶ 401 全局回调
+  ✔ 401 触发 onUnauthorized，并带归一化 ApiError (0.27737ms)
+  ✔ skipAuthNotify 与认证尝试路径不触发回调 (0.539857ms)
+  ✔ 注销后不再收到回调 (0.213827ms)
+✔ 401 全局回调 (1.139222ms)
+▶ 超时与取消
+  ✔ 超时 abort → E_TIMEOUT（status 0） (20.73089ms)
+  ✔ 调用方已取消 → E_ABORTED (0.296246ms)
+  ✔ 网络错误 → E_NETWORK (0.128534ms)
+✔ 超时与取消 (21.305416ms)
+▶ parseRetryAfter
+  ✔ 缺失 / 空 / 非法 → null (0.102512ms)
+  ✔ delta-seconds 原样转数字 (0.043627ms)
+  ✔ HTTP-date 折算成秒：未来向上取整，过去夹到 0 (0.152756ms)
+✔ parseRetryAfter (0.372303ms)
+▶ 请求封装
+  ✔ invoke 拼接 /api/v1/invoke/{plugin}/{plugin}.{method} (0.296714ms)
+  ✔ invoke 对 plugin / method 做 URL 编码 (0.178307ms)
+  ✔ 默认带 Accept: application/json，调用方可覆盖 (0.210338ms)
+  ✔ 无 body 的 POST 不带 Content-Type / body (0.161369ms)
+  ✔ 204 空响应返回 undefined 而不是抛错 (0.096202ms)
+✔ 请求封装 (1.069417ms)
+▶ 队列与 id
+  ✔ 初始队列为空，pushToast 返回严格递增的 id 并按推入顺序保存条目 (0.844301ms)
+  ✔ 队列不设硬上限，连续推入 12 条全部按序保留，各自注册一个自动消失定时器 (0.248286ms)
+  ✔ dismissToast 只移除指定条目并取消其定时器，重复关闭或不存在的 id 均为无操作 (0.193252ms)
+✔ 队列与 id (1.85926ms)
+▶ tone 与自动消失
+  ✔ 默认 4000ms，error 默认 8000ms，自定义 duration 按传入值调度 (1.165429ms)
+  ✔ duration 为 0 不注册定时器，消息常驻直到手动关闭 (0.141475ms)
+  ✔ 虚拟时钟推进后按到期顺序自动移除，未到期条目仍在队列 (0.15225ms)
+  ✔ useToast 快捷方法与模块级 pushToast / dismissToast 共享同一队列与 tone 规则 (0.168856ms)
+✔ tone 与自动消失 (1.809996ms)
+▶ interpolate
+  ✔ 替换 {name} 占位符 (0.564518ms)
+  ✔ 缺参数时保留占位符原样 (0.156075ms)
+  ✔ 不传参数时原样返回 (0.104349ms)
+  ✔ 参数值不会被二次当模板展开 (0.117953ms)
+  ✔ 同名占位符全部替换 (0.136253ms)
+✔ interpolate (1.700296ms)
+▶ t
+  ✔ 默认中文并命中主表 (0.207394ms)
+  ✔ 未知 key 返回空串，绝不返回键名 (0.124762ms)
+  ✔ 空 key 返回空串或调用方 fallback (0.09617ms)
+  ✔ 未知 key 用调用方 fallback (0.084473ms)
+  ✔ 对译文做 {name} 插值 (0.117093ms)
+  ✔ 缺参数时保留占位符 (0.063396ms)
+  ✔ 英文表尚未加载时同步回退中文 (3.044344ms)
+  ✔ 英文表加载后英文生效，英文缺项仍回退中文 (0.340115ms)
+✔ t (4.351457ms)
+▶ locale 切换与持久化
+  ✔ setLocale 写 signal / localStorage / <html lang> (0.253676ms)
+  ✔ 非法值归一化为默认中文 (0.070959ms)
+  ✔ normalizeLocale 覆盖 null / undefined / 大小写 (0.057915ms)
+  ✔ localStorage 写入失败时本次切换仍生效 (0.159919ms)
+✔ locale 切换与持久化 (0.648002ms)
+▶ initSession 会话探测
+  ✔ 200：标记已登录并写入系统信息 (14.164751ms)
+  ✔ 401：视为未登录而不是网络错误，不触发全局 401 回调 (0.609966ms)
+  ✔ 网络错误：initError 给可读文案 (0.223774ms)
+  ✔ 超时：abort 触发 E_TIMEOUT，initError 给可读文案 (0.628797ms)
+  ✔ 并发探测复用同一次请求 (0.927619ms)
+✔ initSession 会话探测 (17.25096ms)
+▶ login 登录状态机
+  ✔ 成功：POST /api/v1/auth/login 带五个字段，随后刷新会话 (2.335061ms)
+  ✔ 428 E_CAPTCHA_REQUIRED：拉验证码并暴露挑战；带 captcha_id / captcha_answer 重试成功 (5.238943ms)
+  ✔ 401 E_CAPTCHA_INVALID：刷新验证码并保留可读错误（过期换新图） (0.49436ms)
+  ✔ 401 E_CAPTCHA_INVALID（非过期）：保留后端文案并刷新 (0.385879ms)
+  ✔ 401 E_UNAUTHORIZED：给「账号或口令错误」可读文案 (0.249915ms)
+  ✔ 401 文案提到验证码：展开验证码而不是误报账号错误 (1.759833ms)
+  ✔ 429：记录 Retry-After 截止时刻，且不自动重试 (0.295089ms)
+  ✔ 429 无 Retry-After：只显示文案，不设倒计时 (0.20169ms)
+  ✔ 2FA：428 E_2FA_REQUIRED 设置 needOtp，带 otp 重试成功 (0.643037ms)
+  ✔ 2FA 码错：401 E_2FA_INVALID 仍保持 needOtp 并给可读文案 (0.217505ms)
+✔ login 登录状态机 (12.16684ms)
+▶ loadCaptcha 验证码加载
+  ✔ 成功：映射字段并计算过期时刻 (0.184059ms)
+  ✔ 429：记录限速截止并给出 captchaError，不自动重试 (0.42589ms)
+✔ loadCaptcha 验证码加载 (0.691584ms)
+▶ logout 与全局 401
+  ✔ logout：POST /api/v1/auth/logout 并清空 authed / systemInfo (0.300406ms)
+  ✔ logout 请求失败也清本地状态（幂等的会话终止） (0.208599ms)
+  ✔ 全局 401 回调：把状态切回未登录并清空系统信息 (0.496034ms)
+  ✔ 认证尝试路径的 401 不触发全局登出（登录失败不踢掉已登录会话） (0.270234ms)
+✔ logout 与全局 401 (1.390625ms)
+▶ 模块初始化与归一化
+  ✔ 无存储时默认 auto，系统深色则生效 dark，并同步 html 双属性与 colorScheme (0.766004ms)
+  ✔ normalizeThemeMode 保留三种合法值，旧值 system 与未知值都归一为 auto (0.193617ms)
+  ✔ resolveEffectiveTheme：auto 跟随系统偏好，显式 light / dark 不受系统影响 (0.112628ms)
+✔ 模块初始化与归一化 (1.653712ms)
+▶ setTheme 持久化与 html 双属性
+  ✔ 显式 light / dark 写入 kore.theme，并同步 data-kore-theme / data-kore-effective / colorScheme (0.237786ms)
+  ✔ auto 生效值跟随当前系统偏好，data-kore-theme 仍是 auto (0.189895ms)
+  ✔ 非法 mode 归一后写入信号、localStorage 与 html 属性 (0.1119ms)
+  ✔ localStorage 写入失败时本次切换仍生效，只是不持久化 (0.129234ms)
+  ✔ 重载后从 kore.theme 读回已保存的偏好（子进程重新加载模块） (65.654495ms)
+✔ setTheme 持久化与 html 双属性 (66.58395ms)
+▶ applyTheme 与切换辅助
+  ✔ applyTheme 按当前 theme 重算生效值，可重复调用且结果一致 (0.228747ms)
+  ✔ cycleTheme 按 auto → light → dark → auto 循环并逐次持久化 (0.133084ms)
+  ✔ toggleTheme 以当前实际生效值为准切到相反主题 (0.105564ms)
+✔ applyTheme 与切换辅助 (0.604719ms)
+▶ initTheme 系统主题跟随
+  ✔ auto 模式下安装监听，系统配色变化即更新生效值与 html，清理后不再响应 (0.156638ms)
+  ✔ 显式 light / dark 模式下忽略系统配色变化 (0.070677ms)
+  ✔ 老浏览器无 addEventListener 时走 addListener / removeListener 回退 (0.077737ms)
+  ✔ 无 matchMedia 时默认深色且返回空清理函数 (0.244241ms)
+✔ initTheme 系统主题跟随 (0.642534ms)
+▶ format 模块边界特例
+  ✔ formatPercent / formatDuration 对正负无穷大同样返回「—」 (0.413978ms)
+  ✔ formatBytes 的 -0 视作真实 0，负数超大值同样在 PiB 封顶并保留符号 (0.146029ms)
+  ✔ formatTime 以 1e12 为秒/毫秒分界，与同刻 Date 输出一致 (0.208644ms)
+  ✔ formatTime 同时给 dateOnly 与 timeOnly 时 dateOnly 优先，seconds:false 不影响 dateOnly (0.135623ms)
+  ✔ formatTime 负数也是真实时间：数值按秒解释，Date 按毫秒解释 (0.095548ms)
+  ✔ formatDuration 四舍五入跨档：999.6ms 进到 1 秒，59999.6ms 进到 1 分 (0.09213ms)
+✔ format 模块边界特例 (1.775928ms)
+▶ formatBytes
+  ✔ 空值一律返回「—」，不用 0 冒充数据 (0.498574ms)
+  ✔ 0 是真实数据，显示 0 B 而不是「—」 (0.083974ms)
+  ✔ 字节单位不带小数，其余单位按 1024 进制并去掉尾随 0 (0.132965ms)
+  ✔ 负数保留符号 (0.072685ms)
+  ✔ 超大数进到最大单位 PiB 且不溢出 (0.074852ms)
+  ✔ decimals 控制小数位 (0.080226ms)
+✔ formatBytes (5.223774ms)
+▶ formatPercent
+  ✔ 空值返回「—」 (0.217083ms)
+  ✔ 0 与负数照常格式化 (0.105067ms)
+  ✔ 默认 1 位小数并去掉尾随 0 (0.093423ms)
+  ✔ 超大数与自定义小数位 (0.091557ms)
+✔ formatPercent (0.707672ms)
+▶ formatTime
+  ✔ 空值 / 非法日期返回「—」 (0.161769ms)
+  ✔ Date 按本地时间格式化 (0.135486ms)
+  ✔ 数字时间戳：< 1e12 视为秒，否则毫秒 (0.088509ms)
+  ✔ RFC3339 字符串可解析 (0.083022ms)
+  ✔ dateOnly / timeOnly / seconds:false (0.067969ms)
+  ✔ 0 时间戳按秒解释为 1970（不是空值） (0.12203ms)
+✔ formatTime (0.790856ms)
+▶ formatDuration
+  ✔ 空值返回「—」 (0.082916ms)
+  ✔ 0 与负数：0 显示 0 毫秒，负数夹到 0 (0.043265ms)
+  ✔ 各量级切换边界 (0.044424ms)
+  ✔ 超大时长不回绕 (0.028909ms)
+✔ formatDuration (0.268501ms)
+▶ parseHash
+  ✔ 空串与「#」都解析成空路由 (0.837199ms)
+  ✔ hub / tab 逐段解析 (0.125973ms)
+  ✔ 多斜杠与空段归一（只取前两段） (0.112774ms)
+  ✔ section 被单独取出并从 extra 删除 (0.189251ms)
+  ✔ 其它 query 原样保留在 extra（顺序与编码不变） (0.124744ms)
+  ✔ 只有 query 没有路径时 hub / tab 为空 (0.202814ms)
+✔ parseHash (2.740045ms)
+▶ hashFor
+  ✔ hub 缺省补概览（DEFAULT_HUB） (0.149988ms)
+  ✔ tab 拼在 hub 之后 (0.080102ms)
+  ✔ section 进 query (0.462091ms)
+  ✔ extra 原样合并 (0.116162ms)
+  ✔ section 与 extra 同时存在时顺序稳定 (0.107488ms)
+✔ hashFor (1.103585ms)
+▶ normalizeRoute
+  ✔ 空 hub 归位概览，并丢弃 tab / section (0.165948ms)
+  ✔ 空 hub 归位时保留 extra (0.048908ms)
+  ✔ LEGACY_SUB 每条旧 sub 都换到新 hub / tab，并把旧 sub 放进 section (0.472758ms)
+  ✔ 抽样三条：batch / container / webhook (0.070597ms)
+  ✔ 未知 sub 原样返回 (0.055061ms)
+  ✔ 重定向保留 extra，且旧 sub 覆盖已有 section (0.140663ms)
+✔ normalizeRoute (1.087136ms)
+▶ 往返性质：normalizeRoute(parseHash(h)) 再 hashFor 幂等
+  ✔ 二次解析等于首次结果，再生成 hash 不变 (0.192292ms)
+✔ 往返性质：normalizeRoute(parseHash(h)) 再 hashFor 幂等 (0.231391ms)
+(node:8315) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ VIEW_KEYS 与 VIEWS 登记表
+  ✔ 45 个视图 key 全部唯一，且符合小写连字符命名约定 (0.439984ms)
+  ✔ VIEWS 与 VIEW_KEYS 一一对应，每个条目都是 Solid lazy 组件函数 (0.430955ms)
+  ✔ 每个 key 对应的 <key>/index.tsx 源文件真实存在 (0.307651ms)
+✔ VIEW_KEYS 与 VIEWS 登记表 (1.802941ms)
+▶ isViewKey 类型守卫
+  ✔ 45 个已登记 key 全部判为真 (0.111799ms)
+  ✔ 未知 key、大小写变形、空串与原型属性名都判为假 (0.068785ms)
+✔ isViewKey 类型守卫 (0.284122ms)
+▶ viewFor 按路由 key 取组件
+  ✔ 对 45 个 key 均返回与 VIEWS 一致的组件 (0.15035ms)
+  ✔ 未知 key 返回 undefined，不猜测或回退到默认视图 (0.093017ms)
+✔ viewFor 按路由 key 取组件 (0.406786ms)
+ℹ tests 135
+ℹ suites 31
+ℹ pass 135
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 340.927762
+=== PNPM BUILD ===
+$ tsc -b && vite build
+vite v8.4.4 building client environment for production...
+transforming...
+✓ 521 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html            0.37 kB │ gzip:  0.24 kB
+dist/health.css            3.85 kB │ gzip:  0.94 kB
+dist/slowquery.css         3.89 kB │ gzip:  1.04 kB
+dist/topology.css          3.90 kB │ gzip:  1.03 kB
+dist/report.css            3.93 kB │ gzip:  0.92 kB
+dist/store.css             4.20 kB │ gzip:  0.93 kB
+dist/process.css           4.74 kB │ gzip:  1.15 kB
+dist/calendar.css          4.99 kB │ gzip:  1.15 kB
+dist/macros.css            5.49 kB │ gzip:  1.15 kB
+dist/alert-rules.css       6.32 kB │ gzip:  1.37 kB
+dist/disk-analysis.css     6.43 kB │ gzip:  1.44 kB
+dist/snapshot.css          6.57 kB │ gzip:  1.34 kB
+dist/config-drift.css      6.61 kB │ gzip:  1.33 kB
+dist/cert-lifecycle.css    6.79 kB │ gzip:  1.57 kB
+dist/dns.css               7.05 kB │ gzip:  1.52 kB
+dist/plugins.css           7.25 kB │ gzip:  1.39 kB
+dist/service.css           7.26 kB │ gzip:  1.52 kB
+dist/log-alerts.css        7.90 kB │ gzip:  1.63 kB
+dist/terminal.css          7.90 kB │ gzip:  1.71 kB
+dist/migrate.css           8.26 kB │ gzip:  1.55 kB
+dist/runtimes.css          8.32 kB │ gzip:  1.84 kB
+dist/fault-drill.css       8.45 kB │ gzip:  1.70 kB
+dist/webhook.css           8.89 kB │ gzip:  1.82 kB
+dist/db-tables.css         9.26 kB │ gzip:  1.83 kB
+dist/logs.css             10.75 kB │ gzip:  2.00 kB
+dist/firewall.css         10.80 kB │ gzip:  2.10 kB
+dist/appdeploy.css        10.89 kB │ gzip:  2.08 kB
+dist/sysconfig.css        11.09 kB │ gzip:  1.96 kB
+dist/sites.css            11.15 kB │ gzip:  2.12 kB
+dist/network.css          11.29 kB │ gzip:  2.06 kB
+dist/container.css        11.89 kB │ gzip:  1.99 kB
+dist/ssl.css              12.31 kB │ gzip:  2.24 kB
+dist/redis.css            12.32 kB │ gzip:  2.39 kB
+dist/batch.css            12.60 kB │ gzip:  2.24 kB
+dist/monitor.css          12.67 kB │ gzip:  2.26 kB
+dist/tasks.css            12.85 kB │ gzip:  2.32 kB
+dist/files.css            13.05 kB │ gzip:  2.63 kB
+dist/discover.css         13.44 kB │ gzip:  2.23 kB
+dist/sshguard.css         14.60 kB │ gzip:  2.64 kB
+dist/db.css               14.89 kB │ gzip:  2.45 kB
+dist/settings.css         15.33 kB │ gzip:  2.63 kB
+dist/user-center.css      15.73 kB │ gzip:  2.58 kB
+dist/backup.css           16.77 kB │ gzip:  2.94 kB
+dist/waf.css              17.10 kB │ gzip:  2.95 kB
+dist/integrity.css        17.80 kB │ gzip:  3.09 kB
+dist/dashboard.css        23.16 kB │ gzip:  4.14 kB
+dist/index.css           122.06 kB │ gzip: 17.18 kB
+dist/index2.js             1.27 kB │ gzip:  0.62 kB
+dist/index7.js             1.35 kB │ gzip:  0.73 kB
+dist/index22.js            9.95 kB │ gzip:  4.46 kB
+dist/index17.js           11.12 kB │ gzip:  4.68 kB
+dist/index46.js           11.53 kB │ gzip:  4.97 kB
+dist/index39.js           11.58 kB │ gzip:  4.64 kB
+dist/index9.js            13.46 kB │ gzip:  5.10 kB
+dist/index11.js           13.57 kB │ gzip:  5.67 kB
+dist/index10.js           14.53 kB │ gzip:  6.01 kB
+dist/index27.js           15.60 kB │ gzip:  6.08 kB
+dist/index4.js            16.04 kB │ gzip:  6.66 kB
+dist/index19.js           16.96 kB │ gzip:  6.78 kB
+dist/index24.js           17.04 kB │ gzip:  6.63 kB
+dist/index26.js           18.42 kB │ gzip:  6.84 kB
+dist/index38.js           18.92 kB │ gzip:  7.37 kB
+dist/index49.js           26.04 kB │ gzip:  9.65 kB
+dist/index33.js           26.42 kB │ gzip:  8.66 kB
+dist/index8.js            26.88 kB │ gzip:  9.29 kB
+dist/index35.js           29.67 kB │ gzip:  9.62 kB
+dist/index18.js           34.83 kB │ gzip: 11.71 kB
+dist/index31.js           40.45 kB │ gzip: 13.34 kB
+dist/index36.js           45.43 kB │ gzip: 16.18 kB
+dist/index43.js           46.12 kB │ gzip: 13.80 kB
+dist/index25.js           46.57 kB │ gzip: 15.13 kB
+dist/index29.js           46.66 kB │ gzip: 13.76 kB
+dist/index42.js           46.93 kB │ gzip: 15.11 kB
+dist/index30.js           47.48 kB │ gzip: 16.76 kB
+dist/index14.js           47.49 kB │ gzip: 14.02 kB
+dist/index47.js           47.75 kB │ gzip: 15.52 kB
+dist/index16.js           48.36 kB │ gzip: 15.18 kB
+dist/index13.js           50.37 kB │ gzip: 16.30 kB
+dist/index5.js            50.94 kB │ gzip: 16.02 kB
+dist/index23.js           51.98 kB │ gzip: 16.95 kB
+dist/index21.js           52.63 kB │ gzip: 15.00 kB
+dist/index40.js           55.01 kB │ gzip: 17.45 kB
+dist/index45.js           58.52 kB │ gzip: 20.37 kB
+dist/index34.js           61.94 kB │ gzip: 17.92 kB
+dist/index28.js           62.73 kB │ gzip: 21.55 kB
+dist/index41.js           70.87 kB │ gzip: 20.46 kB
+dist/index44.js           81.74 kB │ gzip: 24.37 kB
+dist/index32.js           82.28 kB │ gzip: 24.44 kB
+dist/index3.js            85.41 kB │ gzip: 25.34 kB
+dist/index20.js           86.50 kB │ gzip: 25.88 kB
+dist/index12.js           88.85 kB │ gzip: 25.40 kB
+dist/index6.js            92.51 kB │ gzip: 27.22 kB
+dist/index48.js           95.69 kB │ gzip: 28.59 kB
+dist/index37.js          103.95 kB │ gzip: 31.64 kB
+dist/index15.js          107.24 kB │ gzip: 31.57 kB
+dist/index.js            150.61 kB │ gzip: 53.79 kB
+
+✓ built in 429ms
+=== FRONTEND CHECK ===
+[OK] dist 无 source map / .vite / 全量字体
+[OK] index.html 引用自洽: /assets/index.css /assets/index.js
+[INFO] index.html               gzip -9:    259 字节
+[INFO] index.js                 gzip -9:  52955 字节
+[INFO] index.css                gzip -9:  17047 字节
+[INFO] 首屏合计（gzip -9）: 70261 字节 / 预算 307200 字节（300 KiB）
+[OK] 首屏体积达标：70261 字节 ≤ 307200 字节，余量 236939 字节
+[OK] 首屏体积无漂移告警：70261 字节 ≤ 基线+5%（73017）
+=== MAKE BUILD ===
+[RUN ] pnpm -C web run build（tsc -b && vite build）
+$ tsc -b && vite build
+vite v8.4.4 building client environment for production...
+transforming...
+✓ 521 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html            0.37 kB │ gzip:  0.24 kB
+dist/health.css            3.85 kB │ gzip:  0.94 kB
+dist/slowquery.css         3.89 kB │ gzip:  1.04 kB
+dist/topology.css          3.90 kB │ gzip:  1.03 kB
+dist/report.css            3.93 kB │ gzip:  0.92 kB
+dist/store.css             4.20 kB │ gzip:  0.93 kB
+dist/process.css           4.74 kB │ gzip:  1.15 kB
+dist/calendar.css          4.99 kB │ gzip:  1.15 kB
+dist/macros.css            5.49 kB │ gzip:  1.15 kB
+dist/alert-rules.css       6.32 kB │ gzip:  1.37 kB
+dist/disk-analysis.css     6.43 kB │ gzip:  1.44 kB
+dist/snapshot.css          6.57 kB │ gzip:  1.34 kB
+dist/config-drift.css      6.61 kB │ gzip:  1.33 kB
+dist/cert-lifecycle.css    6.79 kB │ gzip:  1.57 kB
+dist/dns.css               7.05 kB │ gzip:  1.52 kB
+dist/plugins.css           7.25 kB │ gzip:  1.39 kB
+dist/service.css           7.26 kB │ gzip:  1.52 kB
+dist/log-alerts.css        7.90 kB │ gzip:  1.63 kB
+dist/terminal.css          7.90 kB │ gzip:  1.71 kB
+dist/migrate.css           8.26 kB │ gzip:  1.55 kB
+dist/runtimes.css          8.32 kB │ gzip:  1.84 kB
+dist/fault-drill.css       8.45 kB │ gzip:  1.70 kB
+dist/webhook.css           8.89 kB │ gzip:  1.82 kB
+dist/db-tables.css         9.26 kB │ gzip:  1.83 kB
+dist/logs.css             10.75 kB │ gzip:  2.00 kB
+dist/firewall.css         10.80 kB │ gzip:  2.10 kB
+dist/appdeploy.css        10.89 kB │ gzip:  2.08 kB
+dist/sysconfig.css        11.09 kB │ gzip:  1.96 kB
+dist/sites.css            11.15 kB │ gzip:  2.12 kB
+dist/network.css          11.29 kB │ gzip:  2.06 kB
+dist/container.css        11.89 kB │ gzip:  1.99 kB
+dist/ssl.css              12.31 kB │ gzip:  2.24 kB
+dist/redis.css            12.32 kB │ gzip:  2.39 kB
+dist/batch.css            12.60 kB │ gzip:  2.24 kB
+dist/monitor.css          12.67 kB │ gzip:  2.26 kB
+dist/tasks.css            12.85 kB │ gzip:  2.32 kB
+dist/files.css            13.05 kB │ gzip:  2.63 kB
+dist/discover.css         13.44 kB │ gzip:  2.23 kB
+dist/sshguard.css         14.60 kB │ gzip:  2.64 kB
+dist/db.css               14.89 kB │ gzip:  2.45 kB
+dist/settings.css         15.33 kB │ gzip:  2.63 kB
+dist/user-center.css      15.73 kB │ gzip:  2.58 kB
+dist/backup.css           16.77 kB │ gzip:  2.94 kB
+dist/waf.css              17.10 kB │ gzip:  2.95 kB
+dist/integrity.css        17.80 kB │ gzip:  3.09 kB
+dist/dashboard.css        23.16 kB │ gzip:  4.14 kB
+dist/index.css           122.06 kB │ gzip: 17.18 kB
+dist/index2.js             1.27 kB │ gzip:  0.62 kB
+dist/index7.js             1.35 kB │ gzip:  0.73 kB
+dist/index22.js            9.95 kB │ gzip:  4.46 kB
+dist/index17.js           11.12 kB │ gzip:  4.68 kB
+dist/index46.js           11.53 kB │ gzip:  4.97 kB
+dist/index39.js           11.58 kB │ gzip:  4.64 kB
+dist/index9.js            13.46 kB │ gzip:  5.10 kB
+dist/index11.js           13.57 kB │ gzip:  5.67 kB
+dist/index10.js           14.53 kB │ gzip:  6.01 kB
+dist/index27.js           15.60 kB │ gzip:  6.08 kB
+dist/index4.js            16.04 kB │ gzip:  6.66 kB
+dist/index19.js           16.96 kB │ gzip:  6.78 kB
+dist/index24.js           17.04 kB │ gzip:  6.63 kB
+dist/index26.js           18.42 kB │ gzip:  6.84 kB
+dist/index38.js           18.92 kB │ gzip:  7.37 kB
+dist/index49.js           26.04 kB │ gzip:  9.65 kB
+dist/index33.js           26.42 kB │ gzip:  8.66 kB
+dist/index8.js            26.88 kB │ gzip:  9.29 kB
+dist/index35.js           29.67 kB │ gzip:  9.62 kB
+dist/index18.js           34.83 kB │ gzip: 11.71 kB
+dist/index31.js           40.45 kB │ gzip: 13.34 kB
+dist/index36.js           45.43 kB │ gzip: 16.18 kB
+dist/index43.js           46.12 kB │ gzip: 13.80 kB
+dist/index25.js           46.57 kB │ gzip: 15.13 kB
+dist/index29.js           46.66 kB │ gzip: 13.76 kB
+dist/index42.js           46.93 kB │ gzip: 15.11 kB
+dist/index30.js           47.48 kB │ gzip: 16.76 kB
+dist/index14.js           47.49 kB │ gzip: 14.02 kB
+dist/index47.js           47.75 kB │ gzip: 15.52 kB
+dist/index16.js           48.36 kB │ gzip: 15.18 kB
+dist/index13.js           50.37 kB │ gzip: 16.30 kB
+dist/index5.js            50.94 kB │ gzip: 16.02 kB
+dist/index23.js           51.98 kB │ gzip: 16.95 kB
+dist/index21.js           52.63 kB │ gzip: 15.00 kB
+dist/index40.js           55.01 kB │ gzip: 17.45 kB
+dist/index45.js           58.52 kB │ gzip: 20.37 kB
+dist/index34.js           61.94 kB │ gzip: 17.92 kB
+dist/index28.js           62.73 kB │ gzip: 21.55 kB
+dist/index41.js           70.87 kB │ gzip: 20.46 kB
+dist/index44.js           81.74 kB │ gzip: 24.37 kB
+dist/index32.js           82.28 kB │ gzip: 24.44 kB
+dist/index3.js            85.41 kB │ gzip: 25.34 kB
+dist/index20.js           86.50 kB │ gzip: 25.88 kB
+dist/index12.js           88.85 kB │ gzip: 25.40 kB
+dist/index6.js            92.51 kB │ gzip: 27.22 kB
+dist/index48.js           95.69 kB │ gzip: 28.59 kB
+dist/index37.js          103.95 kB │ gzip: 31.64 kB
+dist/index15.js          107.24 kB │ gzip: 31.57 kB
+dist/index.js            150.61 kB │ gzip: 53.79 kB
+
+✓ built in 443ms
+[OK] Vite 构建完成: web/dist/index.html web/dist/index.js web/dist/index.css
+go: downloading gopkg.in/yaml.v3 v3.0.1
+go: downloading go.etcd.io/bbolt v1.5.0
+go: downloading golang.org/x/sys v0.45.0
+[OK] 构建完成: ./bin/kored
+kored 0.2.0
+协议 kore.plugin.v1
+=== ISOLATED CONFIG ===
