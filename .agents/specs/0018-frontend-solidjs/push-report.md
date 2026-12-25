@@ -758,3 +758,15 @@ $ git status -sb | head -1
 | `panel-desktop` origin | `cb49bee..0a0568c  HEAD -> main` | 0 | `0a0568c60387ea4d982c9ce4ab2e1e1f4174855f` | 0 | ✓ |
 | `panel-desktop` github | `cb49bee..0a0568c  HEAD -> main` | 0 | `0a0568c60387ea4d982c9ce4ab2e1e1f4174855f` | 0 | ✓ |
 | `panel-desktop` gitee | `cb49bee..0a0568c  HEAD -> main` | 0 | `0a0568c60387ea4d982c9ce4ab2e1e1f4174855f` | 0 | ✓ |
+
+---
+
+## kore 主仓 P1–P5 六提交批次 · 三端推送 · 2026-12-26（push-p1p5）
+
+> 详细命令与逐端核对见 `../0020-v020-release/push-p1p5.md`。多提交少推送，每端一次 `HEAD:main`（`c0e4786..76721e9`，快进 6 提交）；未推 tag、未 force、未 `--all` / `--tags`、未改配置、未打印凭据、未碰运行态；本报告追加未提交。
+
+| 仓库 / 端 | 推送输出 | PUSH EXIT | `ls-remote refs/heads/main` | 核对 |
+| --- | --- | --- | --- | --- |
+| `kore` origin | `c0e4786..76721e9  HEAD -> main` | 0 | `76721e9163a1b95552e003600888d4db554199a5` | ✓ |
+| `kore` github | `c0e4786..76721e9  HEAD -> main` | 0 | `76721e9163a1b95552e003600888d4db554199a5` | ✓ |
+| `kore` gitee | `c0e4786..76721e9  HEAD -> main` | 0 | `76721e9163a1b95552e003600888d4db554199a5` | ✓ |
