@@ -1,0 +1,1 @@
+{"id":"panel-desktop","name":"桌面管理面板","version":"0.1.1","update_available":false,"lifecycle":"lazy","depth_level":"production","state":"stopped","desired":"enabled","restarts":0,"crashes":0,"pid":0,"enabled":true,"granted_capabilities":["panel-desktop:ui"],"granted_by":"install:auto","granted_at":"2026-12-25T16:13:59Z"}
