@@ -60,7 +60,7 @@
 
 ## 4. TOTP 成功路径（ADR-0081 Q4）
 
-内核真实契约（[handlers_security.go](../../../internal/core/httpapi/handlers_security.go:145)、[handlers_auth.go](../../../internal/core/httpapi/handlers_auth.go:157)）：`POST /api/v1/security/totp/begin {"password"}` → `{"secret","otpauthURI","recoveryCodes"}`；`POST /api/v1/security/totp/enable {"code"}`（RFC 6238 / HMAC-SHA1 / 6 位 / 30 秒，±1 步）；登录 `POST /api/v1/auth/login` 带 `otp` 字段，缺码 428 `E_2FA_REQUIRED`，错码 401 `E_2FA_INVALID`。
+内核真实契约（`internal/core/httpapi/handlers_security.go:145`、`internal/core/httpapi/handlers_auth.go:157`）：`POST /api/v1/security/totp/begin {"password"}` → `{"secret","otpauthURI","recoveryCodes"}`；`POST /api/v1/security/totp/enable {"code"}`（RFC 6238 / HMAC-SHA1 / 6 位 / 30 秒，±1 步）；登录 `POST /api/v1/auth/login` 带 `otp` 字段，缺码 428 `E_2FA_REQUIRED`，错码 401 `E_2FA_INVALID`。
 
 [12-totp-harness.log](evidence/ubuntu-noble/gui-https-totp/12-totp-harness.log) 原文关键行（口令、TOTP 密钥与动态码不落盘、不打印）：
 

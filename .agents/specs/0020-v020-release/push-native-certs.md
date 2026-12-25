@@ -1,3 +1,4 @@
+> 状态: 已完成 · 里程碑: M5 · 依据 kore v0.2.0 native-certs 修复三端推送
 # native-certs 收尾批次 · 两仓三端推送核对
 
 > 执行者：`push-native-certs` · 依据 `PUSH_RULES.md` · 顺序 origin（Gitea）→ github → gitee，多提交少推送（每端一次 `HEAD:main`）。
