@@ -770,3 +770,15 @@ $ git status -sb | head -1
 | `kore` origin | `c0e4786..76721e9  HEAD -> main` | 0 | `76721e9163a1b95552e003600888d4db554199a5` | ✓ |
 | `kore` github | `c0e4786..76721e9  HEAD -> main` | 0 | `76721e9163a1b95552e003600888d4db554199a5` | ✓ |
 | `kore` gitee | `c0e4786..76721e9  HEAD -> main` | 0 | `76721e9163a1b95552e003600888d4db554199a5` | ✓ |
+
+---
+
+## kore 主仓 G-28 补拍 6 提交批次 · 三端推送 · 2026-12-26（push-g28）
+
+> 详细命令与逐端核对见 `../0020-v020-release/push-g28.md`。多提交少推送，每端一次 `HEAD:main`（`76721e9..db1ffa7`，快进 6 提交）；未推 tag、未 force、未 `--all` / `--tags`、未改配置、未打印凭据、未碰运行态；本报告追加未提交。
+
+| 仓库 / 端 | 推送输出 | PUSH EXIT | `ls-remote refs/heads/main` | LS EXIT | 核对 |
+| --- | --- | --- | --- | --- | --- |
+| `kore` origin | `76721e9..db1ffa7  HEAD -> main` | 0 | `db1ffa711e6bf9843afaecab426d15ac6e97a90b` | 0 | ✓ |
+| `kore` github | `76721e9..db1ffa7  HEAD -> main` | 0 | `db1ffa711e6bf9843afaecab426d15ac6e97a90b` | 0 | ✓ |
+| `kore` gitee | `76721e9..db1ffa7  HEAD -> main` | 0 | `db1ffa711e6bf9843afaecab426d15ac6e97a90b` | 0 | ✓ |
