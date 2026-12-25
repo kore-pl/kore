@@ -50,3 +50,11 @@ VM 清理：`virsh destroy kore-wafa1`、`virsh undefine kore-wafa1 --remove-all
 - 未在有 `cap_net_admin` 或可用 userns 的环境实跑 3 个真实 e2e 用例（本 VM 无 userns，只能证明真实 e2e 路径仍尝试 `unshare -rn`、未被跳过；`-list` 证明用例仍在）；
 - `kore-plugin-waf` 自身 `make check` 在该无 userns VM 未通过（见上表归因）；
 - `KORE_REAL_FAULT=1` 真故障注入、宿主三端 CI 未跑；未做离线复跑（`goproxy.cn` 全程可达）。
+
+## 汇总补记（lead，2026-12-25）
+
+本轮清掉了 v0.2.0 之后全部客观 WARN/FAIL：
+- `store-check` 100 条 DOC_VERSION_DRIFT 清零（28 仓 README/CONTRIBUTING 仅同步 dist 版本号，不 bump、不改 dist sha），`29 pass / 0 fail / 0 warn`；三端推送见 push-docver.md。
+- 主壳前端第二批单测 35 例（100→135），VM `pnpm -C web test` 135/135 与 `pnpm run build` 全绿（web-tests-more.md）。
+- 本卡修 G-33 第 20 段唯一 A1 `[FAIL]`：`usability-check.sh` 完整真跑 exit 0 / 0 FAIL，`kore make check` 21/21 全绿（第 20 段无新违规告警）。
+- ADR-0081 剩余 OQ 决策材料与 HANDOFF v0.2.0 快照见 oq-decision-brief.md；实质待用户拍板仅 OQ-6（是否接 OS 钥匙串）与 OQ-8（三包登记真源）。
